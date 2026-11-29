@@ -10,6 +10,12 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** — a backward-incompatible change; may break user code when upgrading.
 
+## [0.27.2] - 2026-11-29
+
+### Added
+- `git-commit-changelog.cs`: `dotnet script` for releases and metrics
+- `git-commit-changelog.sh`: execute `git-commit-changelog.cs`
+
 ## [0.27.1] - 2026-11-28
 
 ### Added
