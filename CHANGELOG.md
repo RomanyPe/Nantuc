@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** — a backward-incompatible change; may break user code when upgrading.
 
+## [0.28.0] - 2026-11-30
+
+### Added
+- `OptimizationIdExtension` provides extension methods for `OptimizationId`: `WithIRPrefix()`, `WithRule()`, `WithASTNodePrefix()`.
+
+### Removed
+- All AST and IR optimization rules.
+- `ASTOptimizerExtension` and `IROptimizerExtension` classes.
+
 ## [0.27.2] - 2026-11-29
 
 ### Added

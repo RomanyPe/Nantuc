@@ -40,9 +40,7 @@ public class CompileCommand(bool needOpt, string pathToSave, IFileService fileSe
         VmCompilerOptimizator? opt = null;
         if (needOpt)
         {
-            opt = new();
-            opt.VmAstOptimizer.AddStdRules();
-            opt.VmIROptimizer.AddStdRules();
+            // сейчас no-op оптимизаций нет
         }
 
         var proj = new VmHostProjectBuilder()

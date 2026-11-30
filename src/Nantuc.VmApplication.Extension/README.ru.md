@@ -30,13 +30,12 @@
 - **Отладчик** (`Debugger`): пошаговое выполнение поверх `DeviceContext` — `Step` / `StepOver` / `StepOut` / `Continue` / `ContinueTo` / `RunToEnd`, точки останова, попытка восстановления стека вызовов (best-effort), чтение оперативной памяти (`ReadUInt16/32/64`, `ReadCString`), дизассемблирование текущей инструкции через `StringDisassembler`. Не использует `AsRawDevice` или `unsafe` — только публичный API `DeviceContext` / `ProcessorSnapshot`.
 - **Устройства ввода-вывода** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): вывод байтов/UTF-8/UTF-16 из ВМ в `TextWriter`. Плюс `PortCharEncoding` и `OutputPortLayout` (макет 8-байтового окна).
 - **Асинхронное устройство** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): устройство ВМ с собственной оперативной памятью, процессором и блоком портов ввода-вывода; асинхронные `Run` / `DebugRun` / `Step` / `StepDebug`, поддержка HALT/пробуждения, режимы Step/Continuous, вспомогательные методы регистрации и утилиты для работы с памятью. Пространство имен — `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
-- **Стандартные оптимизации**: правила AST (`FoldConstants`, `PropagateConstants`, `RemoveUnusedVariables`, `RemoveUnreachableCode`, `InlineSmallVoidFunctions`) и правила IR (`ConstantFolding`, `RemoveNoopMov`, `RemovePushPopPair`, `RemoveSwapMovPair`, `RemoveJumpToNextLabel`, `RemoveMultiEnd`).
 - **Утилиты компиляции** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.MiniC)` и `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` — одна строка вместо конвейера — плюс их асинхронные аналоги `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, построенные на базе `AsyncDeviceContext`. Все варианты могут регистрировать UART через `QueuedIOStream`, если передан параметр `output`.
 - **Встроенные библиотеки** (`Libraries`): строковые константы `heap_nanasm`, `alloc_minic`, `io_nanasm`, `print_minic`, `imath_minic`, `bitops_minic`, `ovf_minic` для `#include`. Подробности см. в [STDLIBRARIES.md](STDLIBRARIES.md).
 - **Утилиты для работы с оперативной памятью** (`DeviceContextExtensions`, плюс тот же набор для `AsyncDeviceContext`): `GetRamAsNewArray` / `GetAllRamAsNewArray`, `CopyRamTo` в `Span<byte>` / `byte[]` / `Memory<byte>` / `Stream`, `ReadRam<T>` / `CopyRamTo<T>` для `unmanaged` типов, `TryCopyRamTo` без исключений — чтение памяти **остановленной** ВМ (все, кроме `TryCopyRamTo`, выбрасывают `InvalidOperationException`, если `ctx.IsRunning`).
-- **Утилиты для работы с байт-кодом** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` — статический анализ `CompilationResult.Program` на наличие `*_UNSAFE` опкодов (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) и их локализация (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Полезно для проверки ненадежного кода перед запуском и для верификации результата работы `ReplaceSafeMemAccessWithUnsafeRule`.
+- **Утилиты для работы с байт-кодом** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` — статический анализ `CompilationResult.Program` на наличие `*_UNSAFE` опкодов (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) и их локализация (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Полезно для проверки ненадежного кода перед запуском.
 
-Ключевая идея заключается в том, чтобы не изменять контракт `Nantuc.VmApplication`, а расширять его. Все правила реализуют `IAstOptimizationRule` / `IOptimizerIRRule` из компилятора, все устройства ввода-вывода наследуют `PortControlBase` из `VmApplication`, отладчик работает через `DeviceContext.RunStepMode` / `StepDebug` / `GetRegistersSnapshot` / `NativeReadOnlyBuffer`, а `AsyncDevice` реализует `IPortController`, владея собственными `MemoryBus` / `Processor`. Никаких новых интерфейсов в `Kernel.Contracts`.
+Ключевая идея заключается в том, чтобы не изменять контракт `Nantuc.VmApplication`, а расширять его. Все правила реализуют `IAstOptimizationRule` / `IOptimizerIRRule` из компилятора, все устройства ввода-вывода наследуют `PortControlBase` из `VmApplication`, отладчик работает через `DeviceContext.RunStepMode` / `StepDebug` / `GetRegistersSnapshot` / `NativeReadOnlyBuffer`, а `AsyncDevice` реализует `IPortController`, владея собственными `MemoryBus` / `Processor`. Никаких новых интерфейсов в `Contracts`.
 
 ---
 
@@ -81,33 +80,18 @@ Nantuc.VmApplication.Extensions/
  ├── StdLibraries/
  │   └── Libraries.cs                          # static class Libraries: heap_nanasm, alloc_minic, io_nanasm, print_minic, imath_minic, bitops_minic, ovf_minic
  └── Optimizations/
-     ├── AstOptimizerExtension.cs              # extension(VmAstOptimizer).AddStdRules() + WithASTNodePrefix + константы OptimizationId
-     ├── IROptimizerExtension.cs               # extension(VmIROptimizer).AddStdRules() + WithIRPrefix / WithRule + константы OptimizationId
-     ├── IRLog.cs                              # IRLog : IRogOptimization — форматирование логов оптимизации
-     ├── AstRules/
-     │   ├── FoldConstantsRule.cs
-     │   ├── InlineSmallVoidFunctionsRule.cs
-     │   ├── PropagateConstantsRule.cs
-     │   ├── RemoveUnreachableCodeRule.cs
-     │   └── RemoveUnusedVariablesRule.cs
-     └── IRAsmRules/
-         ├── ConstantFoldingRule.cs
-         ├── RemoveJumpToNextLabelRule.cs
-         ├── RemoveMultiEndPairRule.cs
-         ├── RemoveNoopMovRule.cs
-         ├── RemovePushPopPairRule.cs
-         ├── RemoveSwapMovPairRule.cs
-         └── ReplaceSafeMemAccessWithUnsafeRule.cs
+     ├── OptimizationIdExtension.cs            # WithIRPrefix / WithRule / WithASTNodePrefix
+     └── IRLog.cs                              # IRLog : IRogOptimization — форматирование логов оптимизации
 ```
 
 **Организационные заметки:**
 - Папка и пространство имен — `StdLibraries`, файл и публичный класс — `Libraries`. Исторически папка называлась `Librares`, а в старых документах было `Librare` — обе опечатки исправлены. Пространство имен `Nantuc.VmApplication.Extensions.StdLibraries`, класс `Libraries`.
-- `AstOptimizerExtension.cs` и `IROptimizerExtension.cs` содержат не только методы расширения, но и константы `OptimizationId`. Они являются частью публичного контракта: по этим ID вы ищете логи в `OptimizationResultLog`.
-- `IRLog.cs` — отдельный файл (пространство имен `Nantuc.VmApplication.Extensions.Optimizations`), выделенный из `IROptimizerExtension.cs`.
+- `OptimizationIdExtension.cs` содержит только методы расширения для `OptimizationId`.
+- `IRLog.cs` — отдельный файл для логирования IR правил (пространство имен `Nantuc.VmApplication.Extensions.Optimizations`).
 - `Diagnostics/DiagnosticsCompilerExtension.cs` — расширение для `IReadOnlyDictionary<ErrorCode, string>` (`ValidateAllCodesCovered`/`TryValidateAllCodesCovered`). Согласно changelog 0.7.2 эти методы помечены как удаленные; файл все еще присутствует в коде — см. [Что необходимо исправить](#что-необходимо-исправить), пункт 3.
 - `Debugging/` — новый слой поверх `DeviceContext`, не изменяет `Nantuc.VmApplication`. Отладчик не является потокобезопасным (кроме `RequestStop`), что соответствует модели `DeviceContext`. Стек вызовов восстанавливается эвристически — ВМ не хранит указатель кадра (frame pointer). Подробности в [Особые примечания](#особые-примечания).
 - `AsyncDevice/` — пространство имен `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`. `AsyncDevice` реализует `IPortController`, владеет `MemoryBus` и `Processor`, и регистрируется как обычное устройство. `AsyncDeviceContext` зеркально отражает модель запуска/шага `DeviceContext` с явными режимами `Step` / `Continuous` / `None`. `AsyncDeviceExtension` добавляет вспомогательные методы регистрации и утилиты для RAM. `ReusableWakeSignal` является публичным только как внутренняя поддержка ожидания HALT/sleep — это не основной API.
-- `Bytecode/` — статический анализ `CompilationResult.Program`, не затрагивает `DeviceContext` / `VmEmulator`. `IsUnsafeOpcode` использует тот же набор, что и `ReplaceSafeMemAccessWithUnsafeRule`, поэтому модуль можно использовать для проверки результата работы IR-правила (после применения все `LOAD` / `STORE` / `LOAD_IND` / `STORE_IND` заменяются на `*_UNSAFE`).
+- `Bytecode/` — статический анализ `CompilationResult.Program`, не затрагивает `DeviceContext` / `VmEmulator`.
 - `Host/HostExtensions.cs` — синхронные `RunAndKeep` / `RunOnce` / `RunAndCleanup` принимают `deviceName` / `sector` / `output` / `encoding` и используют только безопасный API (`TryRegisterDevice`, `TryGetDeviceContext`, `TryLoadProgram`), без `!` — за исключением одного безусловного `UnregisterDevice(uartId!.Value)` в конце `RunAndKeep`, что является ошибкой, когда `output == null` (см. [Что необходимо исправить](#что-необходимо-исправить), пункт 19). Асинхронные `AsyncRunAndKeep` / `AsyncRunOnce` / `AsyncRunAndCleanup` зеркально отражают синхронный API поверх `AsyncDeviceContext`, но в настоящее время вообще не отменяют регистрацию UART (см. пункт 20).
 
 ---
@@ -187,22 +171,36 @@ Nantuc.VmApplication.Extensions/
 - `QueuedIOStream : PortControlBase` — асинхронный через `Channel<byte>`. `WritePort(Data, value)` -> `Channel.Writer.TryWrite(value)` + `Interlocked.Increment`. `ReadPort(Status)` -> `1`, если есть ожидающие данные, иначе `0`. `WritePort(Flush, _)` — опрос до 2 сек. `Dispose` -> `Complete` + `_drainTask.Wait(5s)`.
 
 ### Оптимизации
-- `AstOptimizerExtension`: `AddStdRules()` добавляет стандартные правила AST:
-  - `PropagateConstantsRule` — `IdentifierNode` -> `NumberNode`, если переменная объявлена как константа и не переназначается.
-  - `FoldConstantsRule` — `Number op Number` -> `Number`, включая унарные `-` / `!` / `~` и рекурсивно по всем выражениям.
-  - `RemoveUnusedVariablesRule` — удаляет `VariableNode`, которые никогда не читаются и не назначаются, только если инициализатор не имеет побочных эффектов.
-  - `RemoveUnreachableCodeRule` — удаляет код после `return`; `if(false)` заменяется содержимым `else` (или удаляется); `if(true)` заменяется содержимым `then`; `while(false)` и `for(...; false; ...)` удаляются. Рекурсивно по вложенным блокам.
-  - `InlineSmallVoidFunctionsRule` — встраивает `void` функции с `CountStatements(body) ≤ 10` (с учетом вложенных), без прямой саморекурсии. Тела `main` не встраиваются.
-  - `RemoveUnreachableCodeRule` — еще раз (после встраивания). См. [Что необходимо исправить](#что-необходимо-исправить), пункт 8.
-- `IROptimizerExtension`: `AddStdRules()` добавляет стандартные правила IR:
-  - `RemoveNoopMovRule` — `MOV rX, rX` (не сразу после метки).
-  - `RemovePushPopPairRule` — `PUSH rX; POP rX` (ни `PUSH`, ни `POP` не сразу после метки).
-  - `RemoveSwapMovPairRule` — `MOV rA, rB; MOV rB, rA` (не сразу после метки). См. примечание в [Что необходимо исправить](#что-необходимо-исправить), пункт 14.
-  - `RemoveJumpToNextLabelRule` — `JMP label; label:` -> удалить `JMP`.
-  - `ConstantFoldingRule` — `LDI rA, X; LDI rB, Y; OP rA, rB` -> `LDI opInstr.FirstReg, X op Y` (без меток между инструкциями). Поддерживаемые опкоды: `ADD`, `SUB`, `MULT_INT`, `DIV`, `AND`, `OR`, `XOR`, `SHR`. При `DIV` и `right == 0` правило является no-op.
-  - `RemoveMultiEndPairRule` — `END; END` -> один `END` (цепочки >2 `END` сворачиваются последовательно).
-  - `ReplaceSafeMemAccessWithUnsafeRule` — не является частью `AddStdRules`, добавляется вручную. Заменяет `LOAD`/`STORE`/`LOAD_IND`/`STORE_IND` на `*_UNSAFE` варианты, если адрес известен, `address + dataSize ≤ SizeRam.Bytes` и `address % dataSize == 0`. Значение по умолчанию `RamSize.B128` занижено — правило срабатывает только для самых маленьких адресов, если `SizeRam` не установлен в фактический размер RAM устройства.
+- `AstOptimizerExtension`: не добавляет стандартные правила AST из за изменений кодогенератора
+- `OptimizationIdExtension`: не добавляет стандартные правила IR из за изменений кодогенератора
 - `IRLog`: класс для форматирования логов оптимизации.
+
+**`OptimizationIdExtension`**:
+
+```csharp
+public static class OptimizationIdExtension 
+{
+    extension(OptimizationId id)
+    {
+        public OptimizationId WithIRPrefix();          // prefix "IR."
+        public OptimizationId WithRule();              // suffix "-rule"
+        public OptimizationId WithASTNodePrefix();     // prefix "astnode-opt."
+    }
+}
+```
+
+**`IRLog`**:
+
+```csharp
+public class IRLog(OptimizationId id) : IRogOptimization
+{
+    public OptimizationId Id => id;                  // no additional prefix
+    public void Append(int passCount, AsmItem item); // formats AsmItem into a string
+    public void Append(int pass, string message);
+    public void Clear();
+    public IReadOnlyList<OptimizationLogEntry> GetLogs(); // returns the log, does NOT clear it
+}
+```
 
 ### Утилиты компиляции и запуска
 - `ProjectExtension`: методы `CompileToIR`, `Compile`, `SaveFileInclude`, `SaveFileProject`. `localPath` не проверяется на `..` — см. [Что необходимо исправить](#что-необходимо-исправить).
@@ -406,24 +404,6 @@ var uart = new QueuedIOStream(writer, PortCharEncoding.Utf8);
 host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 ```
 
-**Стандартные оптимизации AST:**
-```csharp
-host.Project.Optimizator.VMAstOptimizer.AddStdRules();
-var comp = host.Project.CompileToIR(sources, 0, optimize: true).Build();
-if (comp.OptimizationResultLog is { } logs)
-    foreach (var (id, log) in logs.Logs)
-        foreach (var e in log.GetLogs())
-            Console.WriteLine($"[{id}] pass {e.Pass}: {e.Message}");
-```
-
-**Стандартные оптимизации IR:**
-```csharp
-host.Project.Optimizator.VMIROptimizer.AddStdRules();
-var il = host.Project.CompileToIR(sources, 0, optimize: false);
-il = host.Project.OptimizationIR(il, IROptimizationCount: 5);
-var comp = il.Build();
-```
-
 **Сохранение исходников в проект:**
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
@@ -468,32 +448,20 @@ switch (comp.GetOpCodeSafety())
 ```
 `Safe` означает "нет `*_UNSAFE` опкодов", а не "безопасно". Обычные `LOAD` / `STORE` также могут обращаться к произвольным адресам. `HasUnsafe`, напротив, означает, что код точно содержит небезопасные обращения.
 
-**Проверка результата работы `ReplaceSafeMemAccessWithUnsafeRule`:**
-```csharp
-host.Project.Optimizator.VMIROptimizer.AddStdRules();
-// … сборка IR с оптимизациями …
-var comp = il.Build();
-if (comp.GetOpCodeSafety() != OpCodeSafety.Safe)
-    foreach (var loc in comp.GetUnsafeOpCodes())
-        Console.Error.WriteLine($"missed at 0x{loc.Ip:X}: {loc.OpCode}");
-```
-
 ---
 
 ## Ориентированность модуля на пользователя
 
 Средне-высокая. Это необязательный слой поверх основного API.
-- Если вы просто хотите "запустить и посмотреть" — подключите `Nantuc.VmApplication.Extensions` и используйте `RunAndKeep` / `RunOnce` / `AsyncRunAndKeep` / `AddStdRules`.
+- Если вы просто хотите "запустить и посмотреть" — подключите `Nantuc.VmApplication.Extensions` и используйте `RunAndKeep` / `RunOnce` / `AsyncRunAndKeep` .
 - Если вы пишете IDE или отладчик — используйте `Debugger` / `Disassembler` / `StringDisassembler` / `InstructionFormatter`.
 - Если вы пишете игру — `SynchronousIOStream` / `QueuedIOStream` для UART.
 - Если вам нужно устройство с собственной RAM/CPU или асинхронное управление запуском/шагами — используйте `AsyncDeviceContext` или однострочники `AsyncRun*`.
 
 **Что вам следует делать:**
-- Подключайте `AddStdRules()` в сценариях типа `VmHostFactory.CreateDefault` для компиляции с оптимизациями.
 - Используйте `QueuedIOStream` для неблокирующего вывода (игровой цикл), `SynchronousIOStream` — для простых случаев.
 - Для отладки — `DisassembleToString()` (текст) или `Disassemble()` (структура).
 - Для экономии RAM — `GetRamAsNewArray` (снимок) и `CopyRamTo` (в подготовленный `Span<byte>`).
-- Устанавливайте `ReplaceSafeMemAccessWithUnsafeRule.SizeRam` в фактический размер RAM устройства.
 - Используйте `SaveFileProject`/`SaveFileInclude` с проверкой, что `localPath` не содержит `..`.
 - Для собственных правил оптимизации — назначайте `OptimizationId` через `WithIRPrefix()` / `WithRule()` / `WithASTNodePrefix()`, чтобы префикс совпадал со встроенными.
 - Для отладки — `Debugger` поверх `DeviceContext`: `dbg.Load(program)` -> `dbg.Step()` / `StepOver()` / `StepOut()` / `Continue()`, `dbg.AddBreakpoint(addr)`, `dbg.CurrentInstruction`, `dbg.GetCallStack()`. Чтобы остановить долгий запуск — `dbg.RequestStop()` из другого потока.
@@ -513,7 +481,6 @@ if (comp.GetOpCodeSafety() != OpCodeSafety.Safe)
 - Вызывать синхронные `RunAndKeep` / `RunOnce` / `RunAndCleanup` с `output: null` в текущей сборке — это выбрасывает `InvalidOperationException` в конце (`uartId!.Value`). См. [Что необходимо исправить](#что-необходимо-исправить), пункт 19. В качестве обходного пути передавайте `TextWriter`, пока ошибка не будет исправлена.
 - Многократно вызывать асинхронные `AsyncRunAndCleanup`/`AsyncRunOnce` с `output != null` на одном `sector` — UART не освобождается, и `sector + 1` будет "утекать". См. пункт 20.
 - Использовать `RunAndKeep` для ненадежного кода — он регистрирует ВМ на указанном секторе без песочницы.
-- Полагаться на `AddStdRules` для IR — `ReplaceSafeMemAccessWithUnsafeRule` не добавляется автоматически.
 - Ожидать, что `RunOutcome.Success` / `AsyncRunOutcome.Success` отражают только факт запуска — `Success == (fault.Status == BiosStatus.EndProgram)`. Ошибки времени выполнения видны как в `Success`, так и в `FaultInfo`.
 - Ожидать, что UART, зарегистрированный через `RunAndKeep`, останется доступным после возврата — текущая реализация отменяет его регистрацию перед возвратом.
 - Использовать `Libraries.alloc_minic` как "эталон" — он все еще использует глобальные переменные как наследие, и в `free` есть ошибка (см. [Что необходимо исправить](#что-необходимо-исправить), пункт 13).
@@ -619,7 +586,6 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 - `Thread.Sleep(1)` в `QueuedIOStream.Flush` — в WASM это либо no-op, либо `PlatformNotSupportedException`. Для WASM используйте `SynchronousIOStream`.
 - `Channel<byte>` и `Task.Run(DrainAsync)` — работают в WASM, но фоновые задачи могут не выполняться до явного `await`.
 - `ImmutableArray<T>` — работает в AOT/WASM, но каждая мутация через `CreateBuilder` выделяет память. Для больших программ (10k+ инструкций) `DisassemblyResult` может занимать много памяти. Для потоковой обработки используйте `StringDisassembler.Disassemble`.
-- `Guid.NewGuid().GetHashCode()` в `InlineSmallVoidFunctionsRule` — стабилен в пределах процесса, но не между процессами. Проблема для детерминированных сборок.
 - `Debugger` — `StepDebug` работает в WASM (одна инструкция — синхронно), но `Continue` / `StepOver` / `StepOut` / `GetCallStack` — это синхронные циклы, блокирующие текущий поток. В браузерном WASM (однопоточном) это блокирует UI. Для IDE в браузере — перенесите в Web Worker или используйте `Task.Run` с `RequestStop`.
 - `AsyncDevice` — асинхронные циклы используют `ValueTask`, `Task.Yield()` и `ReusableWakeSignal`; `Run` / `DebugRun` / `Step` ожидаемы (awaitable), но само устройство/контекст не являются потокобезопасными. В браузерном WASM длинные циклы `Run` все равно занимают единственный поток между `await`; используйте `Stop`/отмену и явные точки `await`.
 
@@ -630,14 +596,6 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 1. **[API/XML] `SaveFileInclude` / `SaveFileProject` — обход пути (path traversal).**
    - **Файл:** `Host/ProjectExtension.cs`. `localPath` не проверяется на наличие `..` и абсолютных путей.
    - **Исправление:** валидировать `localPath` (`Path.IsPathRooted` + отсутствие `..` в сегментах) или задокументировать, что вызов предполагает доверенный ввод.
-
-2. **[XML] `ReplaceSafeMemAccessWithUnsafeRule.SizeRam` — заниженное значение по умолчанию.**
-   - **Файл:** `Optimizations/IRAsmRules/ReplaceSafeMemAccessWithUnsafeRule.cs`. `RamSize.B128` — это не "безопасный" default, а минимум; правило молча не срабатывает (no-op), если пользователь не установит размер.
-   - **Исправление:** либо использовать `RamSize` из `Device` по умолчанию (но правило не знает о `Device`), либо добавить `<remarks>` с явным указанием: "вы должны установить `SizeRam` в размер RAM устройства, иначе правило не сработает".
-
-3. **[API] `AddStdRules` для AST содержит `RemoveUnreachableCodeRule` дважды.**
-   - **Файл:** `Optimizations/AstOptimizerExtension.cs`. Дублирование намеренное (после встраивания), но неочевидное.
-   - **Исправление:** добавить `<remarks>` к `AddStdRules`, объясняющий, зачем нужен второй проход, или выделить это в отдельный составной метод `AddStdRulesWithCleanup()`.
 
 4. **[API] `Debugger` — одноразовый для одного `Load`.**
    - **Файл:** `Debugging/Debugger.cs`. Повторный `Load` выбрасывает `InvalidOperationException`, чтобы режим шага не "утекал" (`ctx.RunStepMode` без `EndStepMode`).
@@ -658,10 +616,6 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 8. **[API] `alloc_minic.free` — ссылка на `b` до ее объявления.**
    - **Файл:** `StdLibraries/Libraries.cs`. В начале `free(ulong ptr)` есть строка `if (blkFree(b)) return;`, но `b` объявляется ниже (`ulong b = ptr - 8;`). Это ошибка — ссылка на необъявленную переменную.
    - **Исправление:** удалить лишнюю строку `if (blkFree(b)) return;` (двойное освобождение все равно не поддерживается, и проверка `if (ptr == 0) return;` уже есть), либо переместить ее **после** объявления `b`: `ulong b = ptr - 8; if (blkFree(b)) return;`.
-
-9. **[API/семантика] `RemoveSwapMovPairRule` удаляет `MOV rA, rB; MOV rB, rA`, предполагая "нулевой суммарный эффект".**
-   - **Файл:** `Optimizations/IRAsmRules/RemoveSwapMovPairRule.cs`. При типичной семантике `MOV dst, src` (`dst = src`) этот паттерн **не** является no-op: после `MOV A, B` имеем `A = old B`, после `MOV B, A` — `B = old B`; итоговый результат: `A = old B, B = old B`. Правило корректно только если `OpCode.MOV` в ВМ имеет семантику обмена (крайне необычно) или если автор правила опирался на другую конвенцию.
-   - **Исправление:** (a) прояснить семантику `OpCode.MOV` в `docs/bytecode.md`; (b) либо удалить правило из `AddStdRules`, либо переписать его для обмена (`XCHG` / `SWAP`), если такой опкод существует; (c) как минимум — добавить `<remarks>` с явным предупреждением.
 
 10. **[API/XML] `AsyncDevice.StepDebug` / `BatchStepDebug` / `DebugRun` вызывают `onStep` до шага.**
     - **Файл:** `AsyncDevice/AsyncDevice.cs`. Колбэк получает `_processor.CurrentProcessorSnapshot` **до** `await Step()`, поэтому снимок делается до выполнения инструкции. Это легко неправильно истолковать как снимок после шага (особенно по сравнению со слоем `Debugger`).

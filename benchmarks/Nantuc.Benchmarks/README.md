@@ -232,27 +232,18 @@ if (runner.Program is { } comp)
 **What you should not do:**
 - Run the benchmark in CI/headless — `Console.ReadLine()` at the end of `Main` will block the process, and `Console.Clear()` may throw.
 - Compare MIPS across machines — core affinity, frequency, JIT, GC, and thermal throttling have a strong impact. Compare only within one session.
-- Expect `optimize: true` in `BenchRunner.TryPrepare` to have the same effect as AST optimizations + IR for ASM: for MiniC, `optimize: true` enables AST optimizations, but IR (`VmIROptimizer.AddStdRules`) is not called automatically.
+- Expect `optimize: true` in `BenchRunner.TryPrepare` to have the same effect as AST optimizations + IR for ASM: for MiniC, `optimize: true` no-op.
 - Use `PeakMips` as the only metric — it takes `Min(Elapsed)`, which is sensitive to outliers. `TrimmedMean10` from `MipsLogs` is more reliable.
 
 ## Special notes
 
 ### `optimize: true` for MiniC
 
-`BenchRunner.TryPrepare` calls `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. For MiniC sources, `optimize: true` enables compiler AST optimizations but **does not** enable IR: nobody calls `VmIROptimizer.AddStdRules`, and `OptimizationIR(..., IROptimizationCount)` is not used in `BenchRunner`/`Program`. Therefore, all 14 cases are AST-optimized but not IR-optimized code.
-
-If you want to compare "with IR vs without", you need to do it explicitly:
-
-```csharp
-host.Project.Optimizator.VMIROptimizer.AddStdRules();
-var il = host.Project.CompileToIR(text, ProjectBuilder.BaseAddressProgram, optimize: false, SourceLanguage.MiniC);
-il = host.Project.OptimizationIR(il, IROptimizationCount: 5);
-var comp = il.Build();
-```
+`BenchRunner.TryPrepare` calls `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. For MiniC sources, `optimize: true` no-op.
 
 ### `Stats` — why several metrics
 
-- `Mean` — sensitive to outliers (GC pauses, thermal throttling).
+- `Mean` — sensitive to outliers (GC pauses, thermal throttling).s
 - `Median` — robust, but does not show the "average" scenario.
 - `TrimmedMean10` — a compromise: discards 10% from the top and bottom, ignores outliers, and shows a typical value. **The primary metric** for reporting.
 - `CV` — coefficient of variation; `CV < 5%` is stable, `CV > 15%` is noisy.

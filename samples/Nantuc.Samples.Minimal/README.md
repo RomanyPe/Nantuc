@@ -129,7 +129,6 @@ using var host = VmHostFactory.CreateDefault(fileService: fs);
 - For debugging, replace `Run()` with `RunStepMode` + `StepDebug`, as in the `[VmApplication README](../../src/Nantuc.VmApplication/README.md)`.
 
 **What you should not do:**
-- Expect `optimize: true` to provide a speedup — without `AddStdRules()` the AST optimizer is empty (see [What to fix, item 2](#what-to-fix)).
 - Change `portsPerDevice` in `VmHostFactory.CreateDefault(...)` without recalculating `portWrite`/`portFlush` in `print.minic` (see [Special information](#special-information)).
 - Use `RamFileService.Combine` in your own paths — it uses `\\` on all OSes, which breaks `DefaultFileService` when mixed.
 - Rely on `Console.Out` for Cyrillic on Windows without explicitly setting `Console.OutputEncoding` (see [What to fix, item 3](#what-to-fix)).
@@ -187,7 +186,7 @@ The string `"Hello world. Привет мир"` verifies that:
 
 ### `optimize: true` — no-op
 
-`CompileToIR(0, optimize: true)` enables only AST optimizations. But `VmHostProject.Optimizator.VMAstOptimizer` is created empty — if `AddStdRules()` is not called, no rule will apply. In this example `optimize: true` is a "flag for the future". See [What to fix, item 2](#what-to-fix).
+`CompileToIR(0, optimize: true)` enables only AST optimizations. But `VmHostProject.Optimizator.VMAstOptimizer` is created empty. In this example `optimize: true` is a "flag for the future". See [What to fix, item 2](#what-to-fix).
 
 ### `Run()` and `QueuedIOStream`
 
@@ -205,10 +204,6 @@ The string `"Hello world. Привет мир"` verifies that:
 1. **`QueuedIOStream` in WASM — background drain.**  
    File: `Nantuc.VmApplication.Extensions/Emulator/IO/QueuedIOStream.cs`. In WASM, `Task.Run` may not execute before the end of a synchronous `Main`, because there is no event loop for the background task.  
    Fix: for WASM examples use `SynchronousIOStream`, or document in `README`/`STDLIBRARIES` that `QueuedIOStream` requires an explicit `await`/`Dispose`.
-
-2. **`optimize: true` without `AddStdRules()` — no-op.**  
-   File: `Program.cs`. `CompileToIR(baseAddress: 0, optimize: true)` enables AST optimizations, but `VMAstOptimizer` is empty.  
-   Fix: either call `host.Project.Optimizator.VMAstOptimizer.AddStdRules()` before compiling, or pass `optimize: false` so as not to mislead the reader.
 
 3. **Cyrillic in `Console.Out`.**  
    File: `Program.cs`. On Windows without explicitly setting `Console.OutputEncoding`, the string `"Привет мир"` may display as `????`.  

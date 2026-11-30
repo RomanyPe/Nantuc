@@ -37,10 +37,10 @@ static class Program
     static bool ForceTag = false;
     static bool SignTag = false;
 
-    static readonly List<string> CleanupPaths = new();
+    static readonly List<string> CleanupPaths = [];
 
     // ---------- очистка временных файлов ----------
-    static void Cleanup()
+    private static void Cleanup()
     {
         foreach (var p in CleanupPaths)
         {
@@ -77,7 +77,7 @@ static class Program
     }
 
     // ---------- основной сценарий ----------
-    static int Run()
+    private static int Run()
     {
         // ---------- проверки ----------
         if (Capture("git", "rev-parse", "--git-dir").Code != 0)
@@ -293,7 +293,7 @@ static class Program
     }
 
     // ---------- извлечение секции ----------
-    static string ExtractSection(string path, bool includeUnreleased)
+    private static string ExtractSection(string path, bool includeUnreleased)
     {
         var lines = File.ReadAllLines(path);
         var result = new List<string>();
@@ -322,7 +322,7 @@ static class Program
     }
 
     // ---------- создание / верификация тега ----------
-    static bool CreateTag(string tag, string msgFile)
+    private static bool CreateTag(string tag, string msgFile)
     {
         int rc = SignTag
             ? RunVisible("git", "tag", "-s", tag, "-F", msgFile, "--cleanup=verbatim")
@@ -330,7 +330,7 @@ static class Program
         return rc == 0;
     }
 
-    static void VerifyTag(string tag)
+    private static void VerifyTag(string tag)
     {
         if (!SignTag) return;
         if (Capture("git", "verify-tag", tag).Code == 0)
@@ -345,7 +345,7 @@ static class Program
     }
 
     // ---------- парсинг аргументов ----------
-    static int? ParseArgs(string[] args)
+    private static int? ParseArgs(string[] args)
     {
         int i = 0;
         while (i < args.Length)
@@ -427,7 +427,7 @@ static class Program
         return null;
     }
 
-    static void PrintUsage()
+    private static void PrintUsage()
     {
         string name = "git-commit-changelog";
         Console.WriteLine($@"Usage: {name} [options]

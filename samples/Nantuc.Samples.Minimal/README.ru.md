@@ -129,7 +129,6 @@ using var host = VmHostFactory.CreateDefault(fileService: fs);
 - Для отладки заменить `Run()` на `RunStepMode` + `StepDebug`, как в `[VmApplication README](../../src/Nantuc.VmApplication/README.ru.md)`.
 
 **Что не стоит делать:**
-- Ожидать, что `optimize: true` даст ускорение — без `AddStdRules()` AST-оптимизатор пуст (см. [Что исправить, п.2](#что-исправить)).
 - Менять `portsPerDevice` в `VmHostFactory.CreateDefault(...)` без пересчёта `portWrite`/`portFlush` в `print.minic` (см. [Особенная информация](#особенная-информация)).
 - Использовать `RamFileService.Combine` в своих путях — он использует `\\` на всех ОС, что ломает `DefaultFileService` при смешивании.
 - Полагаться на `Console.Out` для кириллицы на Windows без явной настройки `Console.OutputEncoding` (см. [Что исправить, п.3](#что-исправить)).
@@ -187,7 +186,7 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 
 ### `optimize: true` — no-op
 
-`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но `VmHostProject.Optimizator.VMAstOptimizer` создаётся пустым — если не вызвать `AddStdRules()`, ни одно правило не применится. В этом примере `optimize: true` — "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
+`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но `VmHostProject.Optimizator.VMAstOptimizer` создаётся пустым. В этом примере `optimize: true` — "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
 
 ### `Run()` и `QueuedIOStream`
 
@@ -205,10 +204,6 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 1. **`QueuedIOStream` в WASM — фоновый drain.**  
    Файл: `Nantuc.VmApplication.Extensions/Emulator/IO/QueuedIOStream.cs`. В WASM `Task.Run` может не выполниться до конца синхронного `Main`, потому что нет event loop для фоновой задачи.  
    Фикс: для WASM-примеров использовать `SynchronousIOStream`, либо задокументировать в `README`/`STDLIBRARIES`, что `QueuedIOStream` требует явного `await`/`Dispose`.
-
-2. **`optimize: true` без `AddStdRules()` — no-op.**  
-   Файл: `Program.cs`. `CompileToIR(baseAddress: 0, optimize: true)` включает AST-оптимизации, но `VMAstOptimizer` пуст.  
-   Фикс: либо вызвать `host.Project.Optimizator.VMAstOptimizer.AddStdRules()` перед компиляцией, либо передать `optimize: false`, чтобы не вводить читателя в заблуждение.
 
 3. **Кириллица в `Console.Out`.**  
    Файл: `Program.cs`. На Windows без явной настройки `Console.OutputEncoding` строка `"Привет мир"` может отобразиться как `????`.  

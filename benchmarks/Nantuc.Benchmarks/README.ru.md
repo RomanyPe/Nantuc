@@ -232,23 +232,14 @@ if (runner.Program is { } comp)
 **Что не стоит делать:**
 - Запускать бенчмарк в CI/headless — `Console.ReadLine()` в конце `Main` заблокирует процесс, а `Console.Clear()` может бросить.
 - Сравнивать MIPS между машинами — привязка к ядру, частота, JIT, GC, thermal throttling сильно влияют. Сравнивайте только в пределах одной сессии.
-- Ожидать, что `optimize: true` в `BenchRunner.TryPrepare` даст тот же эффект, что AST-оптимизации + IR для ASM: `optimize: true` для MiniC включает AST-оптимизации, но IR (`VmIROptimizer.AddStdRules`) не вызывается автоматически.
+- Ожидать, что `optimize: true` в `BenchRunner.TryPrepare` даст тот же эффект, что AST-оптимизации + IR для ASM: `optimize: true` для MiniC no-op.
 - Использовать `PeakMips` как единственную метрику — он берёт `Min(Elapsed)`, что чувствительно к выбросам. `TrimmedMean10` из `MipsLogs` надёжнее.
 
 ## Особенная информация
 
 ### `optimize: true` для MiniC
 
-`BenchRunner.TryPrepare` вызывает `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. Для MiniC-источников `optimize: true` включает AST-оптимизации компилятора, но **не** включает IR: `VmIROptimizer.AddStdRules` никто не вызывает, а `OptimizationIR(..., IROptimizationCount)` в `BenchRunner`/`Program` не используется. Поэтому все 14 кейсов — это AST-оптимизированный, но не IR-оптимизированный код.
-
-Если хотите сравнить "с IR vs без", нужно явно:
-
-```csharp
-host.Project.Optimizator.VMIROptimizer.AddStdRules();
-var il = host.Project.CompileToIR(text, ProjectBuilder.BaseAddressProgram, optimize: false, SourceLanguage.MiniC);
-il = host.Project.OptimizationIR(il, IROptimizationCount: 5);
-var comp = il.Build();
-```
+`BenchRunner.TryPrepare` вызывает `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. Для MiniC-источников `optimize: true` no-op
 
 ### `Stats` — почему несколько метрик
 

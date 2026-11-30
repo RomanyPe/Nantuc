@@ -8,11 +8,11 @@ Path: `src/Nantuc.CLI/Nantuc.CLI.csproj`
 | --- | ---: |
 | Members analysed | 57 |
 | C# files | 14 |
-| Total lines | 1014 |
+| Total lines | 1012 |
 | C# classes | 11 |
 | C# records | 0 |
 | C# enums | 1 |
-| Analysed LOC | 421 |
+| Analysed LOC | 418 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 1 |
 | Cognitive p90 | 4 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.CLI/Nantuc.CLI.csproj`
 | Cyclomatic median | 3 |
 | Cyclomatic p90 | 8 |
 | Cyclomatic max | 27 |
-| MI avg | 70.8 |
+| MI avg | 70.9 |
 | MI minimum | 41.5 |
 
 Highest risk member: `LibCommand.Add` (cognitive 11, cyclomatic 8) — `LibCommand.cs:21`
@@ -44,7 +44,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 57 mem
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\LibCommand.cs | 21 | LibCommand | Add | 11 | 8 | 27 | 2 | 1 | 47.0 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\RunCommand.cs | 171 | RunCommand | TryGetOptionalFilePath | 6 | 7 | 14 | 1 | 6 | 55.5 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\CompileCommand.cs | 38 | CompileCommand | Execute | 6 | 6 | 24 | 2 | 0 | 49.1 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\CompileCommand.cs | 38 | CompileCommand | Execute | 6 | 6 | 21 | 2 | 0 | 50.8 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\DisassembleCommand.cs | 15 | DisassembleCommand | TryCreate | 6 | 6 | 16 | 2 | 5 | 53.6 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\RunCommand.cs | 52 | RunCommand | Execute | 4 | 5 | 26 | 1 | 0 | 46.8 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.CLI\Commands\RunCommand.cs | 120 | RunCommand | TryCreate | 4 | 5 | 29 | 1 | 5 | 48.2 |

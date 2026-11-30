@@ -10,6 +10,15 @@
 Краткие метки:
 - **BREAKING** — обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.28.0] - 2026-11-30
+
+### Добавлено
+- `OptimizationIdExtension` предоставляется методы расширения для `OptimizationId`: `WithIRPrefix()`, `WithRule()`, `WithASTNodePrefix()`
+
+### Удалено
+- все Ast и Ir правила для оптимизаций
+- классы ASTOptimizerExtension и IROptimizerExtension
+
 ## [0.27.2] - 2026-11-29
 
 ### Добавлено

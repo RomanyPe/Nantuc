@@ -18,7 +18,7 @@ public class TestHost
 
         foreach (var op in values)
             Assert.Equal(op.ToString(), op.AsText);
-        
+
     }
     [Fact]
     public void RegType_AllValuesDefined_AndNamesMatch()

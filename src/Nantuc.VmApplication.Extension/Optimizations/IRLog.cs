@@ -1,9 +1,8 @@
-﻿using Nantuc.Compiler.ASM.IR;
+﻿using Nantuc.Common;
+using Nantuc.Compiler.ASM.IR;
 using Nantuc.Compiler.C.Optimizations;
-using System.Text;
-using Nantuc.Compiler.ASM.Utils;
-using Nantuc.Common;
 using Nantuc.Contracts;
+using System.Text;
 
 namespace Nantuc.VmApplication.Extensions.Optimizations;
 
@@ -27,8 +26,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
         if (item is AsmInstruction inst)
         {
             var sb = new StringBuilder();
-            string opName = inst.OpCode.AsText;
-            sb.Append(opName);
+            sb.Append(inst.OpCode.AsText);
 
             // Суффикс размера для инструкций работы с памятью
             if (inst.OpCode is OpCode.LOAD or OpCode.STORE 
@@ -57,7 +55,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
                 case OpCode.POP:
                 case OpCode.WAKE_INT:
                 case OpCode.CALL_IND:
-                    return sb.Append(inst.FirstReg).ToString();
+                    return sb.Append(inst.FirstReg.AsText).ToString();
 
                 // Два регистра (обычные)
                 case OpCode.CMP:
@@ -75,18 +73,18 @@ public class IRLog(OptimizationId id) : IRogOptimization
                 case OpCode.SHR:
                 case OpCode.DIV:
                 case OpCode.MULT_INT:
-                    return sb.Append(inst.FirstReg).Append(", ").Append(inst.SecondReg).ToString();
+                    return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
 
                 // Два регистра (с размером)
                 case OpCode.STORE_IND_UNSAFE:
                 case OpCode.LOAD_IND_UNSAFE:
                 case OpCode.LOAD_IND:
                 case OpCode.STORE_IND:
-                    return sb.Append(inst.FirstReg).Append(", ").Append(inst.SecondReg).ToString();
+                    return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
 
                 // LDI: регистр, immediate/метка
                 case OpCode.LDI:
-                    sb.Append(inst.FirstReg).Append(", ");
+                    sb.Append(inst.FirstReg.AsText).Append(", ");
                     AppendImmediateOrLabel(sb, inst);
                     return sb.ToString();
 
@@ -95,7 +93,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
                 case OpCode.STORE_UNSAFE:
                 case OpCode.LOAD:
                 case OpCode.STORE:
-                    sb.Append(inst.FirstReg).Append(", ");
+                    sb.Append(inst.FirstReg.AsText).Append(", ");
                     AppendImmediateOrLabel(sb, inst);
                     return sb.ToString();
 
