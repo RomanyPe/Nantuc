@@ -39,10 +39,10 @@ public static class AsmLanguageDefinition
         }
         return items.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
-    /// <summary>Мнемоника → OpCode. Регистронезависимо.</summary>
+    /// <summary>Мнемоника -> OpCode. Регистронезависимо.</summary>
     public static FrozenDictionary<string, OpCode> MnemonicMap { get; } = BuildOpCodeMap();
 
-    /// <summary>Имя регистра → RegType. Регистронезависимо.</summary>
+    /// <summary>Имя регистра -> RegType. Регистронезависимо.</summary>
     public static FrozenDictionary<string, RegType> RegisterMap { get; } = BuildRegisterMap();
 
     // ------------------------------------------------------------------

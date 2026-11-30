@@ -165,7 +165,7 @@ internal sealed class CoalescingColorer(InterferenceGraph g, List<RegType> regs)
     private void SelectSpill()
     {
         // Оптимистичный спилл по Briggs: минимальная цена на единицу степени.
-        // SortedSet обходится в ordinal-порядке → детерминированный tie-break.
+        // SortedSet обходится в ordinal-порядке -> детерминированный tie-break.
         string? best = null; double bestScore = double.PositiveInfinity;
         foreach (var n in _spill)
         {

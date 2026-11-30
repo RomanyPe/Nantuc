@@ -37,7 +37,7 @@ public partial class StatementGenerator
         string startLabel = _getLabel();
         string endLabel = _getLabel();
 
-        _loopStack.Push((endLabel, startLabel));   // continue → startLabel
+        _loopStack.Push((endLabel, startLabel));   // continue -> startLabel
         _asm.MarkLabel(startLabel);
         _exprGen.GenerateCondition(whileNode.Condition, null, endLabel);
         GenerateBlock(whileNode.Body);
@@ -61,7 +61,7 @@ public partial class StatementGenerator
         _loopStack.Push((endLabel, continueLabel));
 
         GenerateBlock(forNode.Body);
-        _asm.MarkLabel(continueLabel);             // continue → increment
+        _asm.MarkLabel(continueLabel);             // continue -> increment
 
         if (forNode.Increment != null)
         {

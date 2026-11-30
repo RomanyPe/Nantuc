@@ -6,8 +6,8 @@ public partial class ExpressionGenerator
 {
     // ============================================================
     // Определение знаковости значения выражения.
-    // true  → signed   (JL/JG при сравнении)
-    // false → unsigned (JB/JA при сравнении), включая указатели.
+    // true  -> signed   (JL/JG при сравнении)
+    // false -> unsigned (JB/JA при сравнении), включая указатели.
     // ============================================================
     internal bool IsExpressionSigned(ASTNode expr) => expr switch
     {
@@ -16,14 +16,14 @@ public partial class ExpressionGenerator
         ArrayAccessNode arr => IsArrayElemSigned(arr.ArrayName),
         DereferenceNode deref => IsPointedSigned(deref.Operand),
         MemberAccessNode ma => IsMemberSigned(ma),
-        AddressOfNode => false,               // адрес → указатель
+        AddressOfNode => false,               // адрес -> указатель
         SizeofTypeNode
-            or SizeofExprNode => false,               // sizeof → size_t (unsigned)
+            or SizeofExprNode => false,               // sizeof -> size_t (unsigned)
         FunctionCallNode call => IsFunctionCallSigned(call.Name),
         IndirectCallNode => true,                // консервативно
         UnaryOpNode unop => unop.Operator switch
         {
-            "!" => true,                         // bool → int
+            "!" => true,                         // bool -> int
             "-" or "~" => IsExpressionSigned(unop.Operand),
             _ => true,
         },
@@ -36,7 +36,7 @@ public partial class ExpressionGenerator
 
     private bool IsIdentifierSigned(string name)
     {
-        if (_functionTable.ContainsKey(name)) return false;      // имя функции в выражении → адрес → указатель
+        if (_functionTable.ContainsKey(name)) return false;      // имя функции в выражении -> адрес -> указатель
 
         if (_funcCtx.VarMap.TryGetValue(name, out var loc))
         {
@@ -68,7 +68,7 @@ public partial class ExpressionGenerator
 
     private bool IsBinaryResultSigned(BinaryOpNode bin)
     {
-        // Сравнения, логика, запятая → int (signed)
+        // Сравнения, логика, запятая -> int (signed)
         if (CodeGenUtils.IsComparisonOperator(bin.Operator)
             || bin.Operator is "&&" or "||" or ",")
             return true;

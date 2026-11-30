@@ -139,7 +139,7 @@ public partial class AssemblerParser
         return null;
     }
 
-    /// <summary>Нормализует "LOAD . S8" → "LOAD.S8". Аллоцирует только при наличии " . ".</summary>
+    /// <summary>Нормализует "LOAD . S8" -> "LOAD.S8". Аллоцирует только при наличии " . ".</summary>
     private static string NormalizeSizeExtension(string instruction)
     {
         int dot = instruction.IndexOf('.');

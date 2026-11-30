@@ -66,7 +66,7 @@ public partial class StatementGenerator
         if (assign.LValue != null) return false;
         if (!_funcCtx.VarMap.TryGetValue(assign.Name, out var regLoc) || !regLoc.IsRegister) return false;
 
-        // Coalescing: x = y где оба в одном регистре → ничего не эмитим
+        // Coalescing: x = y где оба в одном регистре -> ничего не эмитим
         if (_funcCtx.Allocation.ElideCopies.Contains(assign)) return true;
 
         if (assign.Value is not (NumberNode or IdentifierNode)) return false;

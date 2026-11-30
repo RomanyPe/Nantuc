@@ -214,7 +214,7 @@ State fields:
 8. `_running = true; _cts = new CancellationTokenSource(); _loopTask = GameLoopAsync(_cts.Token);`.
 9. `_focusHost.FocusAsync()` — for keyboard.
 
-`GameLoopAsync` — `Input → Update → FixedUpdate → Render → Sleep`:
+`GameLoopAsync` — `Input -> Update -> FixedUpdate -> Render -> Sleep`:
 
 ```csharp
 while (!ct.IsCancellationRequested && _running)
