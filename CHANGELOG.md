@@ -16,8 +16,8 @@ Short labels:
 - `OptimizationIdExtension` provides extension methods for `OptimizationId`: `WithIRPrefix()`, `WithRule()`, `WithASTNodePrefix()`.
 
 ### Removed
-- All AST and IR optimization rules.
-- `ASTOptimizerExtension` and `IROptimizerExtension` classes.
+- **BREAKING:**  All AST and IR optimization rules.
+- **BREAKING:**  `ASTOptimizerExtension` and `IROptimizerExtension` classes.
 
 ## [0.27.2] - 2026-11-29
 
