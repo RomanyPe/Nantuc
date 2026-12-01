@@ -50,8 +50,8 @@
 - `OptimizationIdExtension` предоставляется методы расширения для `OptimizationId`: `WithIRPrefix()`, `WithRule()`, `WithASTNodePrefix()`
 
 ### Удалено
-- **BREAKING:**  все Ast и Ir правила для оптимизаций
-- **BREAKING:**  классы ASTOptimizerExtension и IROptimizerExtension
+- **BREAKING:** Все готовые реализации правил оптимизации AST и IR (контракты и алгоритмы самого оптимизатора остались без изменений).
+- **BREAKING:** классы ASTOptimizerExtension и IROptimizerExtension
 
 ## [0.27.2] - 2026-11-29
 
