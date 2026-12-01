@@ -24,6 +24,9 @@ public partial class ExpressionGenerator
             case DereferenceNode dr when dr.Operand is IdentifierNode p && _varAccessor.IsPointedConst(p.Name):
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(p.Name));
                 break;
+            case MemberAccessNode mem when ResolveMemberAccessType(mem).field.IsConst:   // ← новое
+                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(mem.FieldName));
+                break;
         }
 
         switch (node.Target)

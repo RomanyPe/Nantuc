@@ -1,6 +1,6 @@
 ﻿# Встроенные библиотеки (`Libraries`)
 
-> Справочник по строковым константам `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. Эти строки — содержимое `heap.nanasm`, `alloc.minic`, `io.nanasm`, `print.minic`, `imath.minic`, `bitops.minic`, `ovf.minic` — предназначены для `#include` в исходниках MiniC/NANASM.
+> Справочник по строковым константам `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. Эти строки - содержимое `heap.nanasm`, `alloc.minic`, `io.nanasm`, `print.minic`, `imath.minic`, `bitops.minic`, `ovf.minic` - предназначены для `#include` в исходниках MiniC/NANASM.
 > [← Корень](../README.ru.md), [VmApplication.Extensions](README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
 
 ## Содержание
@@ -46,11 +46,11 @@ int main() {
 }
 ```
 
-Библиотеки **независимы** по смыслу, но `alloc.minic` и `print.minic` подключают `heap.nanasm`/`io.nanasm` через `#include`. Поэтому при `SaveFileInclude` для `alloc.minic` нужен и `heap.nanasm` (аналогично — `print.minic` требует `io.nanasm`). `imath.minic`, `bitops.minic` и `ovf.minic` не требуют ничего дополнительно.
+Библиотеки **независимы** по смыслу, но `alloc.minic` и `print.minic` подключают `heap.nanasm`/`io.nanasm` через `#include`. Поэтому при `SaveFileInclude` для `alloc.minic` нужен и `heap.nanasm` (аналогично - `print.minic` требует `io.nanasm`). `imath.minic`, `bitops.minic` и `ovf.minic` не требуют ничего дополнительно.
 
 ## heap.nanasm
 
-Низкоуровневые ассемблерные обёртки над инструкциями процессора. Все функции — `func_*`, чтобы не конфликтовать с пользовательскими именами.
+Низкоуровневые ассемблерные обёртки над инструкциями процессора. Все функции - `func_*`, чтобы не конфликтовать с пользовательскими именами.
 
 | Функция | Сигнатура (для `extern`) | Что делает |
 |---|---|---|
@@ -63,11 +63,11 @@ int main() {
 | `func_Load16` / `func_Store16` | аналогично | `.16` |
 | `func_Load8` / `func_Store8` | аналогично | `.8` |
 
-Регистровая конвенция: аргументы — `r0`, `r1`; возврат — `r0`. `RET` в каждой функции. `rHP` — heap pointer, `rSP` — stack pointer (регистры процессора, не трогаются обёртками явно, но `HeapGet`/`HeapSet` работают с ними).
+Регистровая конвенция: аргументы - `r0`, `r1`; возврат - `r0`. `RET` в каждой функции. `rHP` - heap pointer, `rSP` - stack pointer (регистры процессора, не трогаются обёртками явно, но `HeapGet`/`HeapSet` работают с ними).
 
 ## alloc.minic
 
-First-fit аллокатор с split и coalescing. Публичное API — две функции:
+First-fit аллокатор с split и coalescing. Публичное API - две функции:
 
 | Функция | Сигнатура | Что делает |
 |---|---|---|
@@ -77,23 +77,23 @@ First-fit аллокатор с split и coalescing. Публичное API — 
 ### Раскладка блока
 
 ```
-+0..7    : size | FREE_BIT(бит0)        — заголовок
-+8..15   : next_free (только для free)  — либо начало payload
++0..7    : size | FREE_BIT(бит0)        - заголовок
++8..15   : next_free (только для free)  - либо начало payload
 +16..sz-8: продолжение payload / unused
-+sz-8..sz: size | FREE_BIT(бит0)        — футер (для слияния влево)
++sz-8..sz: size | FREE_BIT(бит0)        - футер (для слияния влево)
 ```
 
 - `size` всегда кратен 8.
 - `payload` для пользователя начинается с `+8`.
-- `MIN_BLOCK = 24` байта (8 hdr + 8 payload + 8 ftr) — минимальный блок, который может существовать в куче. `split` создаёт остаток только если `csz - need >= MIN_BLOCK`.
-- `FREE_BIT` (бит 0) — маркер свободного блока. `size` в заголовке/футере — всегда `size & ~FREE_BIT`.
-- `HDR_FTR = 16` — суммарный overhead заголовка и футера, прибавляется к выровненному payload'у в `alloc`.
+- `MIN_BLOCK = 24` байта (8 hdr + 8 payload + 8 ftr) - минимальный блок, который может существовать в куче. `split` создаёт остаток только если `csz - need >= MIN_BLOCK`.
+- `FREE_BIT` (бит 0) - маркер свободного блока. `size` в заголовке/футере - всегда `size & ~FREE_BIT`.
+- `HDR_FTR = 16` - суммарный overhead заголовка и футера, прибавляется к выровненному payload'у в `alloc`.
 
 ### Состояние
 
 ```c
-ulong heapFreeList = 0;   // голова free-list (0 — пусто)
-ulong heapCur;            // вершина bump'а (== rHP), 0 — не инициализировано
+ulong heapFreeList = 0;   // голова free-list (0 - пусто)
+ulong heapCur;            // вершина bump'а (== rHP), 0 - не инициализировано
 ulong heapStart;          // первый блок (для остановки coalesce влево)
 
 const ulong FREE_BIT  = 1;
@@ -101,31 +101,31 @@ const ulong MIN_BLOCK = 24;
 ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 ```
 
-> Состояние сейчас в **глобалах**. Это легаси от бага `FunctionGenerator.GenerateFunction` (см. [Историческая справка](#историческая-справка-про-баг-компилятора)); баг исправлен, миграция в локалы — задача следующей итерации.
+> Состояние сейчас в **глобалах**. Это легаси от бага `FunctionGenerator.GenerateFunction` (см. [Историческая справка](#историческая-справка-про-баг-компилятора)); баг исправлен, миграция в локалы - задача следующей итерации.
 
 ### Поток `alloc(size)`
 
 1. `size = max(size, 1)`.
 2. `need = ((size + 7) & ~7) + HDR_FTR` (hdr + payload + ftr, выровнено на 8), но не меньше `MIN_BLOCK`.
-3. `heapInit()` — если `heapCur == 0`, `heapCur = align8(rHP or 0x100000)`, `heapStart = heapCur`.
+3. `heapInit()` - если `heapCur == 0`, `heapCur = align8(rHP or 0x100000)`, `heapStart = heapCur`.
 4. **First-fit по `heapFreeList`.** Если `csz >= need`:
    - вырезать `curr` из free-list;
-   - если `csz - need >= MIN_BLOCK` — `blkMark(rest, csz - need, 1)` + `blkPush(rest)` + `blkMark(curr, need, 0)`; иначе — `blkMark(curr, csz, 0)`;
+   - если `csz - need >= MIN_BLOCK` - `blkMark(rest, csz - need, 1)` + `blkPush(rest)` + `blkMark(curr, need, 0)`; иначе - `blkMark(curr, csz, 0)`;
    - вернуть `curr + 8`.
-5. **Bump.** Если `heapCur + need > rSP` — вернуть `0` (OOM). Иначе `blkMark(heapCur, need, 0)`, `heapCur += need`, `HeapSet(heapCur)`, вернуть `old_heapCur + 8`.
+5. **Bump.** Если `heapCur + need > rSP` - вернуть `0` (OOM). Иначе `blkMark(heapCur, need, 0)`, `heapCur += need`, `HeapSet(heapCur)`, вернуть `old_heapCur + 8`.
 
 ### Поток `free(ptr)`
 
 1. `if (ptr == 0) return;`
 2. `b = ptr - 8` (заголовок).
-3. `blkMark(b, blkSize(b), 1)` — пометить free.
-4. `b = mergeRight(b)` — если правый сосед free, слить.
-5. `b = mergeLeft(b)` — если левый сосед free, слить.
-6. `blkPush(b)` — в голову free-list.
+3. `blkMark(b, blkSize(b), 1)` - пометить free.
+4. `b = mergeRight(b)` - если правый сосед free, слить.
+5. `b = mergeLeft(b)` - если левый сосед free, слить.
+6. `blkPush(b)` - в голову free-list.
 
 `mergeRight` останавливается на `heapCur` (дальше bump не продвинулся). `mergeLeft` останавливается на `heapStart` (левого соседа нет).
 
-> !!️ В текущей строковой константе `alloc_minic` в начале `free` стоит строка `if (blkFree(b)) return;` **до** объявления `b` — это баг (обращение к необъявленной переменной), который нужно убрать; выше описано целевое поведение.
+> !!️ В текущей строковой константе `alloc_minic` в начале `free` стоит строка `if (blkFree(b)) return;` **до** объявления `b` - это баг (обращение к необъявленной переменной), который нужно убрать; выше описано целевое поведение.
 
 ## io.nanasm
 
@@ -134,11 +134,11 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 | `func_In` | `byte func_In(int port)` | `IN r1, r0; MOV r0, r1; RET` |
 | `func_Out` | `void func_Out(byte value, int port)` | `OUT r0, r1; RET` |
 
-Регистровая конвенция: `func_In` — `r0 = port`, возврат в `r0`; `func_Out` — `r0 = value`, `r1 = port`.
+Регистровая конвенция: `func_In` - `r0 = port`, возврат в `r0`; `func_Out` - `r0 = value`, `r1 = port`.
 
 ## print.minic
 
-Функции вывода через `io.nanasm`. Порты — `portWrite = 0x10`, `portFlush = 0x12` (по умолчанию). Можно переопределить, присвоив `portWrite`/`portFlush` **до** вызова `print*`/`write*`.
+Функции вывода через `io.nanasm`. Порты - `portWrite = 0x10`, `portFlush = 0x12` (по умолчанию). Можно переопределить, присвоив `portWrite`/`portFlush` **до** вызова `print*`/`write*`.
 
 | Функция | Сигнатура | Что делает |
 |---|---|---|
@@ -199,19 +199,19 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 | `rotl64` | `ulong rotl64(ulong x, int n)` | Циклический сдвиг влево (`n & 63`; `n == 0` -> без изменений) |
 | `rotr64` | `ulong rotr64(ulong x, int n)` | Циклический сдвиг вправо (`n & 63`; `n == 0` -> без изменений) |
 | `urev64` | `ulong urev64(ulong x)` | Зеркальное отражение бит |
-| `unext_pow2` | `ulong unext_pow2(ulong x)` | Ближайшая степень двойки `>= x`; `0` — переполнение (для `x > 2^63`) |
+| `unext_pow2` | `ulong unext_pow2(ulong x)` | Ближайшая степень двойки `>= x`; `0` - переполнение (для `x > 2^63`) |
 
 ## ovf.minic
 
-Проверки целочисленного переполнения. Без `#include`, независима. Возвращают `1` при переполнении и `0` — иначе.
+Проверки целочисленного переполнения. Без `#include`, независима. Возвращают `1` при переполнении и `0` - иначе.
 
 | Функция | Сигнатура | Что делает |
 |---|---|---|
 | `add_ovf_i32` | `int add_ovf_i32(int a, int b, int* out)` | `a + b`; при переполнении `*out` не трогается |
 | `sub_ovf_i32` | `int sub_ovf_i32(int a, int b, int* out)` | `a - b`; при переполнении `*out` не трогается |
 | `mul_ovf_i32` | `int mul_ovf_i32(int a, int b, int* out)` | `a * b`; ловит `INT_MIN * -1` до умножения; при переполнении `*out` не трогается |
-| `add_ovf_u64` | `int add_ovf_u64(ulong a, ulong b, ulong* out)` | `a + b`; пишет усечённый результат в `*out` в любом случае, `1` — при переносе |
-| `sub_ovf_u64` | `int sub_ovf_u64(ulong a, ulong b, ulong* out)` | `a - b`; пишет усечённый результат в `*out` в любом случае, `1` — при заёме |
+| `add_ovf_u64` | `int add_ovf_u64(ulong a, ulong b, ulong* out)` | `a + b`; пишет усечённый результат в `*out` в любом случае, `1` - при переносе |
+| `sub_ovf_u64` | `int sub_ovf_u64(ulong a, ulong b, ulong* out)` | `a - b`; пишет усечённый результат в `*out` в любом случае, `1` - при заёме |
 | `mul_ovf_u64` | `int mul_ovf_u64(ulong a, ulong b, ulong* out)` | `a * b`; при переполнении `*out` не трогается |
 
 > `INT_MAX` = `2147483647`, `INT_MIN` = `-2147483647 - 1`.

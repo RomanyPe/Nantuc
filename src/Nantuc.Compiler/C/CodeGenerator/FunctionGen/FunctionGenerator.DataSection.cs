@@ -27,7 +27,7 @@ public partial class FunctionGenerator
             if (g.ArrayInitializer != null && !g.IsPointer)
                 FillArrayInitializerData(data, g);
 
-            // Иначе — нули; реальные значения пишет GenerateGlobalInit.
+            // Иначе - нули; реальные значения пишет GenerateGlobalInit.
             _asm.EmitData(GlobalMemoryManager.GetLabel(g.Name), data);
         }
     }

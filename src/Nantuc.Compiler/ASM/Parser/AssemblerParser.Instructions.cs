@@ -20,7 +20,7 @@ public partial class AssemblerParser
         string mnemonic = tokens[0].ToUpperInvariant();
         (string baseMnemonic, OpCodeSize size) = SplitMnemonicAndSize(mnemonic);
 
-        if (!_opMap.TryGetValue(baseMnemonic, out OpCode opCode))
+        if (!AsmLanguageDefinition.MnemonicMap.TryGetValue(baseMnemonic, out OpCode opCode))
             _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
                 DiagnosticData.Of(baseMnemonic));
 
@@ -36,7 +36,7 @@ public partial class AssemblerParser
         if (TryParseSize(sizePart, out var sz))
             return (mnemonic[..dot], sz);
 
-        // Неизвестный суффикс — оставляем как есть; _opMap даст понятную ошибку.
+        // Неизвестный суффикс - оставляем как есть; _opMap даст понятную ошибку.
         return (mnemonic, OpCodeSize.S64);
     }
 
@@ -150,8 +150,8 @@ public partial class AssemblerParser
         RegType rLdi = ParseReg(tokens[1]);
         string operand = tokens[2];
 
-        if (IsNumber(operand))
-            _asm.EmitLdi(rLdi, ParseNumber(operand));
+        if (TryParseNumberOperand(operand, out ulong imm))
+            _asm.EmitLdi(rLdi, imm);
         else
             _asm.EmitLdi(rLdi, operand);
     }
@@ -161,8 +161,8 @@ public partial class AssemblerParser
         RequireOperands(tokens, 2, baseMnemonic);
         string target = tokens[1];
 
-        if (IsNumber(target))
-            _asm.EmitInstJAbsolute(opCode, ParseNumber(target));
+        if (TryParseNumberOperand(target, out ulong addr))
+            _asm.EmitInstJAbsolute(opCode, addr);
         else
             _asm.EmitInstJ(opCode, target);
     }
@@ -171,8 +171,12 @@ public partial class AssemblerParser
     {
         RequireOperands(tokens, 3, baseMnemonic);
         RegType rMem = ParseReg(tokens[1]);
-        ulong addr = ParseNumber(tokens[2]);
-        _asm.EmitInstWithData(opCode, rMem, size, addr);
+        string operand = tokens[2];
+
+        if (TryParseNumberOperand(operand, out ulong addr))
+            _asm.EmitInstWithData(opCode, rMem, size, addr);
+        else
+            _asm.EmitInstWithLabel(opCode, rMem, size, operand);
     }
 
     private void FormatLOAD_IND_STORE_IND(string[] tokens, OpCodeSize size, string baseMnemonic, OpCode opCode)

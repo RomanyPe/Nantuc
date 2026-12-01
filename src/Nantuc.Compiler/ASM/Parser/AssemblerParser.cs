@@ -1,18 +1,21 @@
 ﻿using Nantuc.Common;
 using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Utils;
 using Nantuc.Diagnostics;
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 
 namespace Nantuc.Compiler.ASM.Parser;
 
+/// <remarks>
+/// Экземпляры класса не являются потокобезопасными (not thread-safe) и хранят состояние текущего разбора.
+/// Создавайте отдельный экземпляр <see cref="AssemblerParser"/> на каждый блок или поток.
+/// </remarks>
 public partial class AssemblerParser
 {
-    private static readonly FrozenDictionary<string, RegType> _regMap = AsmLanguageDefinition.RegisterMap;
-    private static readonly FrozenDictionary<string, OpCode> _opMap = AsmLanguageDefinition.MnemonicMap;
-
-    private sealed record PendingData(string? Label, byte[] Data);
+    private sealed record PendingData(
+        string? Label,
+        byte[] Data,
+        IReadOnlyList<DataRelocation> Relocations);
 
     private readonly List<PendingData> _pendingData = [];
     private bool _inDataSection = false;
@@ -46,7 +49,7 @@ public partial class AssemblerParser
         FlushPendingData();
     }
 
-    // GeneratedRegex требует partial на методе и на классе — класс уже partial.
+    // GeneratedRegex требует partial на методе и на классе - класс уже partial.
     [GeneratedRegex(@"(\w)\s*\.\s*(\w)")]
     private static partial Regex GetRexExtensionAsm();
 }

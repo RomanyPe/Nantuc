@@ -91,7 +91,7 @@ public static class AsyncDeviceExtension
             ctx.CopyRamToCore(destination, start);
         }
 
-        // Явная длина — полезно, когда destination больше, чем нужно скопировать
+        // Явная длина - полезно, когда destination больше, чем нужно скопировать
         public void CopyRamTo(Span<byte> destination, nuint start, nuint length)
         {
             ctx.ThrowIfRunning("Cannot copy the RAM of a running device");
@@ -143,7 +143,7 @@ public static class AsyncDeviceExtension
             ctx.CopyRamToCore(MemoryMarshal.AsBytes(destination), byteOffset);
         }
 
-        // ===== Поток — для больших объёмов без аллокации одного огромного массива =====
+        // ===== Поток - для больших объёмов без аллокации одного огромного массива =====
 
         public void CopyRamTo(Stream stream, nuint start, nuint length, int bufferSize = 81920)
         {

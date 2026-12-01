@@ -15,7 +15,7 @@ namespace Nantuc.Kernel.BiosSystem;
 /// <para>
 /// Устройство не является потокобезопасным: одновременно выполнять <see cref="Run"/>,
 /// <see cref="DebugRun"/> или пошаговые методы из разных потоков нельзя. <see cref="Stop"/>
-/// и <see cref="WakeProcessor"/> можно вызывать из другого потока — они сигналят
+/// и <see cref="WakeProcessor"/> можно вызывать из другого потока - они сигналят
 /// внутренний <see cref="ManualResetEventSlim"/> и очередь команд процессора.
 /// </para>
 /// </remarks>
@@ -160,7 +160,7 @@ public sealed class Device : IPortController
     /// Запускает программу в блокирующем режиме до её завершения или сбоя.
     /// </summary>
     /// <param name="start">Адрес первой инструкции.</param>
-    /// <param name="limit">Лимит шагов; <see langword="null"/> — без ограничения. При превышении генерируется <see cref="BiosStatus.InfinityLoop"/>.</param>
+    /// <param name="limit">Лимит шагов; <see langword="null"/> - без ограничения. При превышении генерируется <see cref="BiosStatus.InfinityLoop"/>.</param>
     /// <param name="showTimer"><see langword="true"/>, чтобы замерить время выполнения через <see cref="Stopwatch"/>.</param>
     /// <param name="onLaunch">Необязательный колбэк, вызываемый перед запуском.</param>
     /// <param name="onEnd">Необязательный колбэк, получающий результат замера времени (или <see langword="null"/>, если таймер не включён).</param>
@@ -173,29 +173,21 @@ public sealed class Device : IPortController
     {
         GlobalInit(onLaunch, startIndex);
 
-        Stopwatch? sw = showTimer ? Stopwatch.StartNew() : null;
+        long? startTimestamp = showTimer ? Stopwatch.GetTimestamp() : null;
         if (limit.HasValue) RunSimulationLoopWithLimit(limit.Value);
         else RunSimulationLoop();
 
-        TimeSimulationResult timeSpan = CreateTimeSimulationResult(sw);
+        TimeSimulationResult timeSpan = CreateTimeSimulationResult(startTimestamp);
 
         onEnd?.Invoke(timeSpan);
         return _scope.Processor.GetDiagnosticData();
     }
 
-    private TimeSimulationResult CreateTimeSimulationResult(Stopwatch? sw)
+    private TimeSimulationResult CreateTimeSimulationResult(long? startTimestamp)
     {
-        TimeSimulationResult timeSpan;
-        if (sw != null)
-        {
-            sw.Stop();
-            timeSpan = new(sw.Elapsed, Interlocked.Read(ref _stepCounter));
-        }
-        else
-        {
-            timeSpan = new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
-        }
-
+        TimeSimulationResult timeSpan = startTimestamp != null
+            ? new(Stopwatch.GetElapsedTime(startTimestamp.Value), Interlocked.Read(ref _stepCounter))
+            : new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
         return timeSpan;
     }
     /// <summary>
@@ -203,7 +195,7 @@ public sealed class Device : IPortController
     /// </summary>
     /// <param name="start">Адрес первой инструкции.</param>
     /// <param name="stepLimit">Максимальное число шагов; по достижении генерируется <see cref="BiosStatus.InfinityLoop"/>.</param>
-    /// <param name="delay">Задержка между шагами в миллисекундах; <c>0</c> — без задержки.</param>
+    /// <param name="delay">Задержка между шагами в миллисекундах; <c>0</c> - без задержки.</param>
     /// <param name="onLaunch">Необязательный колбэк, вызываемый перед запуском.</param>
     /// <param name="onStep">Необязательный колбэк, получающий снимок состояния процессора после каждого шага.</param>
     /// <param name="onEnd">Необязательный колбэк, вызываемый после остановки.</param>
@@ -225,10 +217,10 @@ public sealed class Device : IPortController
 
 
     /// <summary>
-    /// Инициализирует процессор на указанный адрес без запуска цикла исполнения —
+    /// Инициализирует процессор на указанный адрес без запуска цикла исполнения -
     /// удобно для ручного пошагового выполнения.
     /// </summary>
-    /// <param name="start">Адрес первой инструкции; <see langword="null"/> — старт с конца ОЗУ.</param>
+    /// <param name="start">Адрес первой инструкции; <see langword="null"/> - старт с конца ОЗУ.</param>
     /// <param name="onLaunch">Необязательный колбэк, вызываемый перед инициализацией.</param>
     public void BreakPointerLaunchDevice(ulong? start, Action? onLaunch)
     {

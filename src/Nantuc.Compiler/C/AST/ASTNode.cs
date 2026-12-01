@@ -1,7 +1,39 @@
 ﻿namespace Nantuc.Compiler.C.AST;
 
 // ============================================================
-// БАЗОВЫЙ КЛАСС И РЕАЛИЗАЦИИ УЗЛОВ
+// ASTNode - базовый класс узла AST (свойство NameNode).
+//
+// Реализации узлов по отдельным файлам (в этом же namespace):
+//   - ASTNode.cs                - базовый класс (этот файл)
+//   - ProgramNode.cs            - корень дерева, список топ-левел конструкций
+//   - StructDeclNode.cs         - объявление структуры и её полей
+//   - FunctionNode.cs           - объявление/определение функции
+//   - ParameterNode.cs          - параметр в сигнатуре функции
+//   - VariableNode.cs           - объявление локальной или глобальной переменной
+//   - BlockNode.cs              - составной оператор { ... }
+//   - IfNode.cs                 - условное ветвление if / else
+//   - WhileNode.cs              - цикл с предусловием while
+//   - DoWhileNode.cs            - цикл с постусловием do-while
+//   - ForNode.cs                - цикл со счётчиком for
+//   - BreakNode.cs              - прерывание цикла break
+//   - ContinueNode.cs           - переход к следующей итерации continue
+//   - ReturnNode.cs             - возврат из функции return
+//   - InlineAsmNode.cs          - inline-ассемблерная вставка
+//   - AssignmentNode.cs         - присваивание (=, +=, -= и др.)
+//   - BinaryOpNode.cs           - бинарные операции (+, -, *, ==, && и др.)
+//   - UnaryOpNode.cs            - унарные операции (-, !, ~ и др.)
+//   - IncrementNode.cs          - префиксный и постфиксный инкремент/декремент (++, --)
+//   - CastNode.cs               - явное приведение типов (type)expr
+//   - SizeofExprNode.cs         - оператор sizeof(выражение)
+//   - SizeofTypeNode.cs         - оператор sizeof(тип)
+//   - AddressOfNode.cs          - взятие адреса (&)
+//   - DereferenceNode.cs        - разыменование указателя (*)
+//   - ArrayAccessNode.cs        - индексация массива []
+//   - MemberAccessNode.cs       - доступ к полю структуры (. и ->)
+//   - FunctionCallNode.cs       - прямой вызов функции по имени
+//   - IndirectCallNode.cs       - косвенный вызов через указатель на функцию
+//   - IdentifierNode.cs         - идентификатор (имя переменной или функции)
+//   - NumberNode.cs             - числовой литерал
 // ============================================================
 
 public abstract class ASTNode

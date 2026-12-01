@@ -19,7 +19,7 @@ public sealed class OptimizationResultLog
     /// <param name="log">Лог оптимизации</param>
     public void Upsert(IReadOnlyLogOptimization log)
     {
-        // если лог уже есть — мерджим записи; иначе кладём снимок
+        // если лог уже есть - мерджим записи; иначе кладём снимок
         _logs[log.Id] = log;
     }
     /// <summary>

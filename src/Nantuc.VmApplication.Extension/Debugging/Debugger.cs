@@ -98,7 +98,7 @@ public sealed class Debugger : IDisposable
     }
 
     /// <summary>
-    /// Выполняет одну инструкцию. Если текущая — <c>CALL</c>/<c>CALL_IND</c>,
+    /// Выполняет одну инструкцию. Если текущая - <c>CALL</c>/<c>CALL_IND</c>,
     /// исполняет её целиком, до возврата в вызывающую функцию.
     /// </summary>
     public DebugStop StepOver()
@@ -164,7 +164,7 @@ public sealed class Debugger : IDisposable
     /// Запускает программу, пока не сработает breakpoint, пока не завершится/упадёт
     /// или пока не будет достигнут <paramref name="stepLimit"/>.
     /// </summary>
-    /// <param name="stepLimit">Максимум шагов; <c>null</c> — без ограничения.</param>
+    /// <param name="stepLimit">Максимум шагов; <c>null</c> - без ограничения.</param>
     public DebugStop Continue(long? stepLimit = null)
     {
         EnsureActive();
@@ -239,7 +239,7 @@ public sealed class Debugger : IDisposable
 
     /// <summary>
     /// Асинхронно просит отладчик остановиться на следующей итерации цикла
-    /// (безопасно из другого потока — например, по кнопке "Stop").
+    /// (безопасно из другого потока - например, по кнопке "Stop").
     /// </summary>
     public void RequestStop() => _stopRequested = true;
 

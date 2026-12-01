@@ -1,4 +1,4 @@
-﻿# Nantuc.VmApplication — README
+﻿# Nantuc.VmApplication - README
 
 > Основной API платформы: компиляция проекта в байткод, запуск VM, управление устройствами и пошаговое исполнение.  
 > Единственный модуль, предназначенный для встраивания Nantuc в приложение (IDE, REPL, CI, игровой хост).  
@@ -17,25 +17,25 @@
 
 ## Об этом модуле
 
-`Nantuc.VmApplication` — фасад над двумя подсистемами: компилятором (`Nantuc.Compiler`) и рантаймом (`Nantuc.Kernel`). Все типы ядра, которые пользователю "не положено" видеть (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `Assembler`), спрятаны за тонким слоем обёрток. Пользователь работает с пятью основными абстракциями:
+`Nantuc.VmApplication` - фасад над двумя подсистемами: компилятором (`Nantuc.Compiler`) и рантаймом (`Nantuc.Kernel`). Все типы ядра, которые пользователю "не положено" видеть (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `Assembler`), спрятаны за тонким слоем обёрток. Пользователь работает с пятью основными абстракциями:
 
-- `VmHost` — "всё в одном": проект (`VmHostProject`) + эмулятор (`VmEmulator`). Создаётся через `VmHostFactory.CreateDefault()`.
-- `VmHostProject` — компиляция: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Конфигурируется через `CompilerContext` (строится `VmHostProjectBuilder`).
-- `CompilerContext` — неизменяемый снимок конфигурации компилятора: `Optimizator` + `Paths` + `FileService` + `ErrorReporter`.
-- `VmEmulator` — исполнение: регистрация устройств, включая VM (`DeviceSpec`), выдача `DeviceContext`, доступ к `IPortBus`. Настраивается через `VmEmulatorBuilder`.
-- `DeviceContext` — управление конкретной VM: `LoadProgram`, `Run`, `RunStepMode`/`StepDebug`, `Stop`, `Pause`/`Resume`, `ReadPort`, `GetRegistersSnapshot`, `GetLastFault`, режимы (Step/Continuous/None).
+- `VmHost` - "всё в одном": проект (`VmHostProject`) + эмулятор (`VmEmulator`). Создаётся через `VmHostFactory.CreateDefault()`.
+- `VmHostProject` - компиляция: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Конфигурируется через `CompilerContext` (строится `VmHostProjectBuilder`).
+- `CompilerContext` - неизменяемый снимок конфигурации компилятора: `Optimizator` + `Paths` + `FileService` + `ErrorReporter`.
+- `VmEmulator` - исполнение: регистрация устройств, включая VM (`DeviceSpec`), выдача `DeviceContext`, доступ к `IPortBus`. Настраивается через `VmEmulatorBuilder`.
+- `DeviceContext` - управление конкретной VM: `LoadProgram`, `Run`, `RunStepMode`/`StepDebug`, `Stop`, `Pause`/`Resume`, `ReadPort`, `GetRegistersSnapshot`, `GetLastFault`, режимы (Step/Continuous/None).
 
-Ключевая архитектурная особенность: VM — это тоже устройство на port-шине. `VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `Device` из ядра и регистрирует его как `IPortController`. Один эмулятор может держать несколько VM, и они общаются через порты, как обычные устройства (композиция VM внутри VM). `DeviceContext` — удобное окно к конкретному `Device` без прямого доступа к `Nantuc.Kernel`.
+Ключевая архитектурная особенность: VM - это тоже устройство на port-шине. `VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `Device` из ядра и регистрирует его как `IPortController`. Один эмулятор может держать несколько VM, и они общаются через порты, как обычные устройства (композиция VM внутри VM). `DeviceContext` - удобное окно к конкретному `Device` без прямого доступа к `Nantuc.Kernel`.
 
 Модуль таргетит `net10.0`
 
 API следует паттерну "Try + IdState + ProcessorFault":
-- `TryRegisterDevice` / `TryGetDeviceContext` — без `!` и магических `-1..-4`.
-- `IdState` — классификация возвратов `TryRegisterDevice`.
-- `Run` / `DebugRun` -> `ProcessorFault` — статус завершения вместо ручного `IProcessorPolicy`.
-- `TryLoadProgram` — безопасная загрузка без исключений.
-- `GetLastFault` — доступ к последнему `ProcessorFault` без `AsRawDevice`.
-- `ErrorReporter` (в `CompilerContext`) — единая политика исключений компилятора через `IErrorMessageProvider`.
+- `TryRegisterDevice` / `TryGetDeviceContext` - без `!` и магических `-1..-4`.
+- `IdState` - классификация возвратов `TryRegisterDevice`.
+- `Run` / `DebugRun` -> `ProcessorFault` - статус завершения вместо ручного `IProcessorPolicy`.
+- `TryLoadProgram` - безопасная загрузка без исключений.
+- `GetLastFault` - доступ к последнему `ProcessorFault` без `AsRawDevice`.
+- `ErrorReporter` (в `CompilerContext`) - единая политика исключений компилятора через `IErrorMessageProvider`.
 
 ## Дерево локального проекта
 
@@ -77,11 +77,11 @@ Nantuc.VmApplication/
     ├── DeviceContextUnsafeExtensions.cs     # AsRawDevice()
     ├── VmEmulatorUnsafeExtension.cs         # GetRawPortBus() GetRawManagerDevices
     ├── VmCompilerOptimizatorExtension.cs
-    └── VmProjectUnsafeExtension.cs          # CustomCompile<TAssembler,TResult>(...) — обёртка над CompileInternal
+    └── VmProjectUnsafeExtension.cs          # CustomCompile<TAssembler,TResult>(...) - обёртка над CompileInternal
 ```
 ## API
 
-### VmHost и VmHostFactory — точка входа
+### VmHost и VmHostFactory - точка входа
 
 ```csharp
 public sealed record VmHost(VmHostProject Project, VmEmulator Emulator) : IDisposable;
@@ -98,22 +98,22 @@ public static class VmHostFactory
 }
 ```
 
-`CreateDefault` — самая простая точка входа:
+`CreateDefault` - самая простая точка входа:
 
 ```csharp
 using var host = VmHostFactory.CreateDefault();
 ```
 
 Опциональные параметры:
-- `projectConfig` — пути и расширения (`IProjectFilesConfig.Default`).
-- `fileService` — `RamFileService` по умолчанию (in-memory, эмулирует семантику путей реальной ФС: оба разделителя, `.`/`..`, регистронезависимость по умолчанию); `DefaultFileService` — для реальной ФС.- `optimizator` — готовый `VmCompilerOptimizator` с правилами. Если `null` — `VmHostProjectBuilder.Build()` создаст новый `VmCompilerOptimizator()` (`?? new()`).
-- `provider` — `IErrorMessageProvider?`, оборачивается в `ErrorReporter` внутри `VmHostProjectBuilder`.
-- `portBusSize` — размер порт-пространства (`PortSize.KB64`).
-- `portsPerDevice` — размер блока портов на устройство (`DevicePortSize.B16`).
+- `projectConfig` - пути и расширения (`IProjectFilesConfig.Default`).
+- `fileService` - `RamFileService` по умолчанию (in-memory, эмулирует семантику путей реальной ФС: оба разделителя, `.`/`..`, регистронезависимость по умолчанию); `DefaultFileService` - для реальной ФС.- `optimizator` - готовый `VmCompilerOptimizator` с правилами. Если `null` - `VmHostProjectBuilder.Build()` создаст новый `VmCompilerOptimizator()` (`?? new()`).
+- `provider` - `IErrorMessageProvider?`, оборачивается в `ErrorReporter` внутри `VmHostProjectBuilder`.
+- `portBusSize` - размер порт-пространства (`PortSize.KB64`).
+- `portsPerDevice` - размер блока портов на устройство (`DevicePortSize.B16`).
 
-`VmHost.Dispose()` освобождает только `ManagerDevices` (внутри — `Utilities.ManagerDevices.Dispose`), но не `Project` — `VmHostProject` не `IDisposable`.
+`VmHost.Dispose()` освобождает только `ManagerDevices` (внутри - `Utilities.ManagerDevices.Dispose`), но не `Project` - `VmHostProject` не `IDisposable`.
 
-### VmEmulator и VmEmulatorBuilder — исполнение
+### VmEmulator и VmEmulatorBuilder - исполнение
 
 ```csharp
 public sealed class VmEmulator(Utilities.ManagerDevices emulator) : IDisposable
@@ -154,12 +154,12 @@ public class VmEmulatorBuilder
 ```
 
 Два способа регистрации:
-- `RegisterDevice` — возвращает `int` (ID при успехе, `-1..-4` при ошибке). Для кода, который уже работает с `int`.
-- `TryRegisterDevice` — возвращает `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) и `out int id`. **Рекомендуемый способ** для нового кода.
+- `RegisterDevice` - возвращает `int` (ID при успехе, `-1..-4` при ошибке). Для кода, который уже работает с `int`.
+- `TryRegisterDevice` - возвращает `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) и `out int id`. **Рекомендуемый способ** для нового кода.
 
-`TryGetDeviceContext` — безопасный вариант `GetDeviceContext` без `!`: возвращает `bool` и `[NotNullWhen(true)] out DeviceContext?`.
+`TryGetDeviceContext` - безопасный вариант `GetDeviceContext` без `!`: возвращает `bool` и `[NotNullWhen(true)] out DeviceContext?`.
 
-### VmHostProject, CompilerContext и VmHostProjectBuilder — компиляция
+### VmHostProject, CompilerContext и VmHostProjectBuilder - компиляция
 
 ```csharp
 public sealed record class CompilerContext(
@@ -196,16 +196,16 @@ public class VmHostProjectBuilder
 }
 ```
 
-- `CompilerContext` — единственный аргумент конструктора `VmHostProject`. Собирается `VmHostProjectBuilder.Build()`.
-- `Compile` — одностадийная сборка: `Assembler` (прямой эмит) -> `byte[]`.
-- `CompileToIR` — двухстадийная: `IRAssembler` (список `AsmItem`) -> `CompilationToIRResult`, затем `OptimizationIR(result, maxPasses)` прогоняет IR и `result.Build()` собирает байты.
-- `optimize: true` — включает AST-оптимизации из `Optimizator.VmAstOptimizer`. Логи собираются в `OptimizationResultLog`.
-- `GetSourceFiles` — читает все `.c`/`.minic`/`.asm`/`.nanasm` из `FileService.GetNameFiles(Paths)`.
-- `WithThrowProvider` — опциональная политика исключений (`IErrorMessageProvider?`), оборачивается в `ErrorReporter`.
+- `CompilerContext` - единственный аргумент конструктора `VmHostProject`. Собирается `VmHostProjectBuilder.Build()`.
+- `Compile` - одностадийная сборка: `Assembler` (прямой эмит) -> `byte[]`.
+- `CompileToIR` - двухстадийная: `IRAssembler` (список `AsmItem`) -> `CompilationToIRResult`, затем `OptimizationIR(result, maxPasses)` прогоняет IR и `result.Build()` собирает байты.
+- `optimize: true` - включает AST-оптимизации из `Optimizator.VmAstOptimizer`. Логи собираются в `OptimizationResultLog`.
+- `GetSourceFiles` - читает все `.c`/`.minic`/`.asm`/`.nanasm` из `FileService.GetNameFiles(Paths)`.
+- `WithThrowProvider` - опциональная политика исключений (`IErrorMessageProvider?`), оборачивается в `ErrorReporter`.
 
 `VmHostProject` отдаёт статические regex'ы для подсветки синтаксиса: `AsmMnemonics`, `AsmRegisters`, `MiniCMnemonics`.
 
-### DeviceContext — управление VM
+### DeviceContext - управление VM
 
 ```csharp
 public class DeviceContext
@@ -258,21 +258,21 @@ public record class LaunchOptionsDebug(
 
 Возможности:
 - `LoadProgram` принимает `ReadOnlySpan<byte>` (без аллокаций) и вызывает нативный `_device.LoadProgram`.
-- `TryLoadProgram` — безопасная форма загрузки без исключений.
-- `Pause()` / `Resume()` — ставят в очередь внешние команды `OpCode.HALT` / `OpCode.WAKE`; могут вызываться из другого потока (queue-based).
-- `GetLastFault()` — публичный доступ к последнему `ProcessorFault` без `AsRawDevice`.
+- `TryLoadProgram` - безопасная форма загрузки без исключений.
+- `Pause()` / `Resume()` - ставят в очередь внешние команды `OpCode.HALT` / `OpCode.WAKE`; могут вызываться из другого потока (queue-based).
+- `GetLastFault()` - публичный доступ к последнему `ProcessorFault` без `AsRawDevice`.
 
-`Run` и `DebugRun` возвращают `ProcessorFault` — на успехе `BiosStatus.EndProgram`, на падении — статус с `InstructionPointer`/`OpCode`.
+`Run` и `DebugRun` возвращают `ProcessorFault` - на успехе `BiosStatus.EndProgram`, на падении - статус с `InstructionPointer`/`OpCode`.
 
-Режимы (`DeviceContext.Mode` — private enum):
+Режимы (`DeviceContext.Mode` - private enum):
 
 | Режим | Как войти | Как выйти | Что делает |
 |---|---|---|---|
 | `Continuous` | `Run` / `DebugRun` | автоматически после завершения | блокирующий цикл `Step()` |
 | `Step` | `RunStepMode` | `EndStepMode` | ручной `StepDebug`/`BatchStepDebug`/`Step`/`BatchStep` (для `Step` и `BatchStep` режим не проверяется, вызывать только если уверены в режиме работы)|
-| `None` | `Stop()` или завершение | — | ничего не запущено |
+| `None` | `Stop()` или завершение | - | ничего не запущено |
 
-**`SnapshotRegisters`** — в отдельном файле, `readonly struct` с `[InlineArray(32)]`:
+**`SnapshotRegisters`** - в отдельном файле, `readonly struct` с `[InlineArray(32)]`:
 
 ```csharp
 public readonly struct SnapshotRegisters : IEquatable<SnapshotRegisters>
@@ -312,7 +312,7 @@ public readonly struct CompilationResult
 }
 ```
 
-`Success` требует `Program != null` — иначе `CompilationResult(new List<string>())` давал бы `Success == true` при `Program == null` и NRE в `TryLoadProgram`.
+`Success` требует `Program != null` - иначе `CompilationResult(new List<string>())` давал бы `Success == true` при `Program == null` и NRE в `TryLoadProgram`.
 
 ```csharp
 public readonly record struct CompilationToIRResult
@@ -342,15 +342,15 @@ public interface IFileService
 }
 ```
 
-- `DefaultFileService` — реальная ФС.
-- `RamFileService` — in-memory, эмулирующий поведение реальной ФС **в рамках контракта `IFileService`** (операций записи/удаления/создания директорий нет — их нет и в интерфейсе).
+- `DefaultFileService` - реальная ФС.
+- `RamFileService` - in-memory, эмулирующий поведение реальной ФС **в рамках контракта `IFileService`** (операций записи/удаления/создания директорий нет - их нет и в интерфейсе).
   - `Combine` = `Path.Combine` + канонизация: оба разделителя (`\` и `/`) сводятся к одному, разрешаются `.` и `..`, убираются повторные и хвостовые разделители; признак абсолютности (`/`, `C:`) сохраняется.
-  - `Exist` / `ReadFile` / `SaveFile` работают по каноническому пути: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` — один и тот же файл. Абсолютный и относительный пути (`/file.c` vs `file.c`) — **разные** файлы.
-  - Сравнение путей регистронезависимо по умолчанию (как Windows). Конструктор: `new RamFileService(caseSensitive: true)` — для регистрозависимого режима; `separator` — для выбора символа-разделителя в канонических путях.
-  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsAsm` / `ExtensionsMiniC`) сравниваются через `StringComparison.Ordinal` (как в оригинале — `main.MINIC` не считается `.minic`).
-  - Каталоги существуют неявно: `SaveFile("a/b/c.c", ...)` подразумевает `a/` и `a/b/`. Отдельного `CreateDirectory` нет — контракт этого не требует.
+  - `Exist` / `ReadFile` / `SaveFile` работают по каноническому пути: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` - один и тот же файл. Абсолютный и относительный пути (`/file.c` vs `file.c`) - **разные** файлы.
+  - Сравнение путей регистронезависимо по умолчанию (как Windows). Конструктор: `new RamFileService(caseSensitive: true)` - для регистрозависимого режима; `separator` - для выбора символа-разделителя в канонических путях.
+  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsAsm` / `ExtensionsMiniC`) сравниваются через `StringComparison.Ordinal` (как в оригинале - `main.MINIC` не считается `.minic`).
+  - Каталоги существуют неявно: `SaveFile("a/b/c.c", ...)` подразумевает `a/` и `a/b/`. Отдельного `CreateDirectory` нет - контракт этого не требует.
 
-`IProjectFilesConfig` — `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsMiniC`, `static Default`.
+`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsMiniC`, `static Default`.
 ### Оптимизаторы
 
 ```csharp
@@ -380,7 +380,7 @@ public sealed class VmIROptimizer
 }
 ```
 
-`VmCompilerOptimizator` — контейнер, создаётся в `VmHostFactory.CreateDefault` (если не передан) и доступен через `host.Project.Optimizator`. Оба списка правил пустые по умолчанию.
+`VmCompilerOptimizator` - контейнер, создаётся в `VmHostFactory.CreateDefault` (если не передан) и доступен через `host.Project.Optimizator`. Оба списка правил пустые по умолчанию.
 
 ### Unsafe extensions
 
@@ -497,7 +497,7 @@ using var host = VmHostFactory.CreateDefault();
 
 var runner = Task.Run(() => vm.Run());
 Thread.Sleep(200);
-vm.Pause();     // OpCode.HALT — очередь внешних команд
+vm.Pause();     // OpCode.HALT - очередь внешних команд
 Thread.Sleep(100);
 vm.Resume();    // OpCode.WAKE
 runner.Wait();
@@ -527,11 +527,11 @@ if (result.OptimizationResultLog is { } logs)
 using Nantuc.VmApplication.Default;
 
 // Регистрозависимость по умолчанию false (как на Windows);
-// separator — символ, который будет использоваться в канонических путях.
+// separator - символ, который будет использоваться в канонических путях.
 var fs = new RamFileService();
 fs.SaveFile(@"src\main.c", "int main() { int x = 21; return x * 2; }");
 
-// Тот же файл по другому пути — благодаря канонизации:
+// Тот же файл по другому пути - благодаря канонизации:
 fs.Exist("src/main.c");        // true
 fs.Exist("./src//main.c");     // true
 fs.Exist("src/sub/../main.c"); // true
@@ -544,7 +544,7 @@ var result = host.Project.Compile(host.Project.GetSourceFiles(), 0, optimize: fa
 
 ```csharp
 if (!host.Emulator.TryGetDeviceContext(deviceId, out var vm)) return;
-vm.LoadProgram(compilation.Program!);   // ReadOnlySpan<byte> — работает и с byte[]
+vm.LoadProgram(compilation.Program!);   // ReadOnlySpan<byte> - работает и с byte[]
 vm.RunStepMode(startAddress: 0);
 
 for (int i = 0; i < 20 && vm.IsRunning; i++)
@@ -629,71 +629,71 @@ var project = new VmHostProjectBuilder()
 Максимальная. Это основной API платформы. Пользователь MiniC/NANASM после компиляции работает именно с `DeviceContext`/`VmHost`, а не с ядром напрямую.
 
 **Кто и что использует:**
-- Конечный пользователь языка — запускает готовый `.nbin` через `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
-- Автор IDE/REPL/CI — `VmHostProject.Compile`/`CompileToIR`, `GetSourceFiles`, `OptimizationResultLog`, `SnapshotRegisters`, `Pause`/`Resume`.
-- Автор игры/приложения — `VmHostFactory.CreateDefault`, `DeviceContext`, `PortControlBase`, `LaunchOptions`.
-- Автор расширений к компилятору — `VmAstOptimizer.Add`/`VmIROptimizer.Add`, `VmCompilerOptimizator`.
-- Автор собственной политики исключений — `IErrorMessageProvider` + `WithThrowProvider`/`CreateDefault(provider:)`.
+- Конечный пользователь языка - запускает готовый `.nbin` через `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
+- Автор IDE/REPL/CI - `VmHostProject.Compile`/`CompileToIR`, `GetSourceFiles`, `OptimizationResultLog`, `SnapshotRegisters`, `Pause`/`Resume`.
+- Автор игры/приложения - `VmHostFactory.CreateDefault`, `DeviceContext`, `PortControlBase`, `LaunchOptions`.
+- Автор расширений к компилятору - `VmAstOptimizer.Add`/`VmIROptimizer.Add`, `VmCompilerOptimizator`.
+- Автор собственной политики исключений - `IErrorMessageProvider` + `WithThrowProvider`/`CreateDefault(provider:)`.
 
 **Что стоит делать:**
-- Всегда `using var host = VmHostFactory.CreateDefault(...)` — `Dispose` освобождает нативные буферы всех VM.
-- Проверять `compilation.Success` перед `TryLoadProgram` — `Success` также требует `Program != null`.
-- Использовать `TryRegisterDevice` (возвращает `IdState` + `out int id`) вместо `RegisterDevice` — единая диагностика.
+- Всегда `using var host = VmHostFactory.CreateDefault(...)` - `Dispose` освобождает нативные буферы всех VM.
+- Проверять `compilation.Success` перед `TryLoadProgram` - `Success` также требует `Program != null`.
+- Использовать `TryRegisterDevice` (возвращает `IdState` + `out int id`) вместо `RegisterDevice` - единая диагностика.
 - Использовать `TryGetDeviceContext` вместо `GetDeviceContext(id)!`.
-- Для безопасной загрузки — `TryLoadProgram` (без исключений).
-- Читать `ProcessorFault` из `Run`/`DebugRun` или через `GetLastFault()` — это правильный способ узнать статус завершения.
-- Для WASM/браузера — `RamFileService` (или `DefaultFileService`, но он медленнее) + `CompileToIR` + `Build`.
-- Для остановки длинного прогона из другого потока — `Pause()`/`Resume()`.
+- Для безопасной загрузки - `TryLoadProgram` (без исключений).
+- Читать `ProcessorFault` из `Run`/`DebugRun` или через `GetLastFault()` - это правильный способ узнать статус завершения.
+- Для WASM/браузера - `RamFileService` (или `DefaultFileService`, но он медленнее) + `CompileToIR` + `Build`.
+- Для остановки длинного прогона из другого потока - `Pause()`/`Resume()`.
 
 **Что не стоит делать:**
-- Создавать несколько `VmHost` в одном процессе без необходимости — каждый держит свой `PortBus` и `ManagerDevices`.
-- Держать `DeviceContext` после `host.Dispose()` — внутри лежит `Device`, который уже освобождён.
-- Вызывать `Run` без остановки предыдущего прогона — `ThrowByMode` бросит `InvalidOperationException`.
+- Создавать несколько `VmHost` в одном процессе без необходимости - каждый держит свой `PortBus` и `ManagerDevices`.
+- Держать `DeviceContext` после `host.Dispose()` - внутри лежит `Device`, который уже освобождён.
+- Вызывать `Run` без остановки предыдущего прогона - `ThrowByMode` бросит `InvalidOperationException`.
 - Использовать `DeviceContextUnsafeExtensions.AsRawDevice()` без острой необходимости.
-- Полагаться на `GetLastFault()` как "результат последнего шага" — `_faultData` не обновляется каждую итерацию (для оптимизации) и не сбрасывается в `LaunchProgramm`. См. [Особенная информация](#особенная-информация).
-- Передавать `null` в `WithOptimizator` — это допустимо (создастся новый `VmCompilerOptimizator`), но лучше контролировать явно.
+- Полагаться на `GetLastFault()` как "результат последнего шага" - `_faultData` не обновляется каждую итерацию (для оптимизации) и не сбрасывается в `LaunchProgramm`. См. [Особенная информация](#особенная-информация).
+- Передавать `null` в `WithOptimizator` - это допустимо (создастся новый `VmCompilerOptimizator`), но лучше контролировать явно.
 
 ## Особенная информация
 
-### Почему VM — это устройство
+### Почему VM - это устройство
 
-`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `BiosSystem.Device` и регистрирует его как `IPortController` в `PortBus`. `Device` реализует `IPortController` (для внешней port-шины) и держит собственный `PortBus` (внутренняя шина VM). Внешняя VM может слать `OUT`/`IN` по сектору внутренней VM — и наоборот. `DeviceContext.ReadPort(offset)` читает собственные порты VM.
+`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `BiosSystem.Device` и регистрирует его как `IPortController` в `PortBus`. `Device` реализует `IPortController` (для внешней port-шины) и держит собственный `PortBus` (внутренняя шина VM). Внешняя VM может слать `OUT`/`IN` по сектору внутренней VM - и наоборот. `DeviceContext.ReadPort(offset)` читает собственные порты VM.
 
 ### Режимы `DeviceContext`
 
-Внутри `DeviceContext` — `private enum Mode { Step, Continuous, None }` и `volatile Mode _mode`:
+Внутри `DeviceContext` - `private enum Mode { Step, Continuous, None }` и `volatile Mode _mode`:
 - `Run`/`DebugRun` -> `ThrowByMode(Continuous)` -> блокирующий цикл -> `SetNoneMode()`.
 - `RunStepMode` -> `ThrowByMode(Step)` -> `BreakPointerLaunchDevice`.
 - `StepDebug`/`BatchStepDebug` -> `ThrowIfNotStepMode` -> `Device.StepDebug`/`BatchStepDebug`.
 - `Step`/`BatchStep` -> `Device.Step`/`Device.BatchStep` (хорошо подходит для корутин)
 - `EndStepMode` -> `ThrowIfNotStepMode` -> `Device.Stop()` + один `StepDebug(null)` + `SetNoneMode()`.
-- `Stop` -> `Device.Stop()` + `SetNoneMode()` — можно вызвать из любого режима.
+- `Stop` -> `Device.Stop()` + `SetNoneMode()` - можно вызвать из любого режима.
 
-`Stop`, `Pause`, `Resume` можно вызывать из другого потока (`Pause`/`Resume` кладут команду в очередь `EnqueueExternalCommand`). `Run`/`Step` — однопоточные.
+`Stop`, `Pause`, `Resume` можно вызывать из другого потока (`Pause`/`Resume` кладут команду в очередь `EnqueueExternalCommand`). `Run`/`Step` - однопоточные.
 
 ### Байткод: `baseAddress` и `StartAdress`
 
-`CompilationResult.StartAdress` — это `baseAddress`, переданный в `Compile`/`CompileToIR`. По умолчанию `ProjectBuilder.BaseAddressProgram = 0x00`. `Compile` не выставляет `StartAdress` в `LoadProgram` автоматически — `LoadProgram` копирует байты по `loadAddress`, а `LaunchOptions.StartAddress` — откуда начать исполнение.
+`CompilationResult.StartAdress` - это `baseAddress`, переданный в `Compile`/`CompileToIR`. По умолчанию `ProjectBuilder.BaseAddressProgram = 0x00`. `Compile` не выставляет `StartAdress` в `LoadProgram` автоматически - `LoadProgram` копирует байты по `loadAddress`, а `LaunchOptions.StartAddress` - откуда начать исполнение.
 
 ### Include resolution
 
-`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там — `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.minic` парсятся в AST, `.asm`/`.nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
+`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.minic` парсятся в AST, `.asm`/`.nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
 
 ### Thread-safety
 
-`DeviceContext` не потокобезопасен, кроме `Stop`, `Pause`, `Resume`. `SnapshotRegisters` — `readonly struct` с копией регистров. `VmHostProject.Compile`/`CompileToIR` — не потокобезопасны (общий `_optimizator.AstOptimizer`). `VmEmulator.GetDeviceContext`/`RegisterDevice`/`UnregisterDevice` — не потокобезопасны.
+`DeviceContext` не потокобезопасен, кроме `Stop`, `Pause`, `Resume`. `SnapshotRegisters` - `readonly struct` с копией регистров. `VmHostProject.Compile`/`CompileToIR` - не потокобезопасны (общий `_optimizator.AstOptimizer`). `VmEmulator.GetDeviceContext`/`RegisterDevice`/`UnregisterDevice` - не потокобезопасны.
 
 ### `ProcessorFault` из `Run`/`DebugRun`/`GetLastFault`
 
-`Run` и `DebugRun` возвращают `ProcessorFault` из `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` — публичный доступ к `_faultData` в `Processor`. Важно: `_faultData` не сбрасывается в `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.ru.md)`, [Что исправить, п.2](../../src/Nantuc.Kernel/README.ru.md#что-исправить)) — второй `Run` может вернуть fault от первого. XML-doc на `GetLastFault` это отражает: "Не обновляется каждую итерацию ради оптимизаций".
+`Run` и `DebugRun` возвращают `ProcessorFault` из `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` - публичный доступ к `_faultData` в `Processor`. Важно: `_faultData` не сбрасывается в `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.ru.md)`, [Что исправить, п.2](../../src/Nantuc.Kernel/README.ru.md#что-исправить)) - второй `Run` может вернуть fault от первого. XML-doc на `GetLastFault` это отражает: "Не обновляется каждую итерацию ради оптимизаций".
 
-### `RamFileService` — мок, а не полноценная ФС
+### `RamFileService` - мок, а не полноценная ФС
 
-`RamFileService` реализует **только** контракт `IFileService`. Операций `Delete`/`CreateDirectory`/`Move`/`Copy` нет ни в интерфейсе, ни в классе — их добавление без соответствующего расширения контракта нарушило бы принцип "реализация не делает больше, чем обещает интерфейс", а тесты на "мёртвые" методы не валидировали бы продакшн-сценарии. Если в будущем понадобится запись/удаление — сначала расширьте `IFileService` (или добавьте `IWritableFileService : IFileService`), затем реализуйте в обоих классах.
+`RamFileService` реализует **только** контракт `IFileService`. Операций `Delete`/`CreateDirectory`/`Move`/`Copy` нет ни в интерфейсе, ни в классе - их добавление без соответствующего расширения контракта нарушило бы принцип "реализация не делает больше, чем обещает интерфейс", а тесты на "мёртвые" методы не валидировали бы продакшн-сценарии. Если в будущем понадобится запись/удаление - сначала расширьте `IFileService` (или добавьте `IWritableFileService : IFileService`), затем реализуйте в обоих классах.
 
-Известное ограничение `GetNameFiles`: `IncludePath` сравнивается через `StartsWith` **без проверки границы пути**, поэтому `IncludePath = /base/include` ошибочно исключает `/base/include2/file.c`. Исправление — проверка следующего символа после префикса (`/` или `\`).
+Известное ограничение `GetNameFiles`: `IncludePath` сравнивается через `StartsWith` **без проверки границы пути**, поэтому `IncludePath = /base/include` ошибочно исключает `/base/include2/file.c`. Исправление - проверка следующего символа после префикса (`/` или `\`).
 
 ### Ограничения платформ
 
-- `[InlineArray]` в `SnapshotRegisters` — C# 12+, работает в AOT/WASM.
-- `DefaultFileService` использует `Directory.EnumerateFiles`/`File.ReadAllText` — в WASM работает, но медленно. Для WASM — `RamFileService` (in-memory, без I/O, с теми же правилами путей: унификация разделителей, `.`/`..`, регистронезависимость по умолчанию).
+- `[InlineArray]` в `SnapshotRegisters` - C# 12+, работает в AOT/WASM.
+- `DefaultFileService` использует `Directory.EnumerateFiles`/`File.ReadAllText` - в WASM работает, но медленно. Для WASM - `RamFileService` (in-memory, без I/O, с теми же правилами путей: унификация разделителей, `.`/`..`, регистронезависимость по умолчанию).

@@ -10,17 +10,17 @@ public class StructLayout
     public int Size { get; }
     private readonly Dictionary<string,FieldInfo> _fields = [];
 
-    public StructLayout(string name, List<(string type, string fieldName)> fieldDecls,
+    public StructLayout(string name, List<(string type, string fieldName, bool isConst)> fieldDecls,
                         Dictionary<string, StructLayout> structTable, ErrorReporter ErrorReporter)
     {
         Name = name;
         int offset = 0;
-        foreach (var (type, fieldName) in fieldDecls)
+        foreach (var (type, fieldName, isConst) in fieldDecls)
         {
             int align = CodeGenUtils.GetAlignment(type, structTable);
             int size = CodeGenUtils.GetTypeSize(type, structTable, ErrorReporter);
             offset = (offset + align - 1) & ~(align - 1);
-            _fields.Add(fieldName, new FieldInfo(fieldName, type, offset, size));
+            _fields.Add(fieldName, new FieldInfo(fieldName, type, offset, size, isConst, IsPointedConst: false));
             offset += size;
         }
         Size = (offset + 7) & ~7;
@@ -40,7 +40,7 @@ public class StructLayout
                 var decl = remaining.Dequeue();
                 // Проверяем, все ли вложенные структурные типы уже разрешены
                 bool canResolve = true;
-                foreach (var (type, _) in decl.Fields)
+                foreach (var (type, _, _) in decl.Fields)
                 {
                     if (!CodeGenUtils.IsPrimitiveType(type) && !layouts.ContainsKey(type))
                     {
@@ -72,4 +72,4 @@ public class StructLayout
     }
 }
 
-public record FieldInfo(string Name, string Type, int Offset, int Size);
+public record FieldInfo(string Name, string Type, int Offset, int Size, bool IsConst, bool IsPointedConst);

@@ -106,7 +106,7 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         if (args.IsEmpty)
             return template;
 
-        // string[] ковариантен object[] — string.Format получит тот же массив без копии.
+        // string[] ковариантен object[] - string.Format получит тот же массив без копии.
         // Боксинг отсутствует: элементы уже строки.
         string[] parts = new string[args.Length];
         for (int i = 0; i < args.Length; i++)

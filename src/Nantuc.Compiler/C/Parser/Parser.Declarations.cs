@@ -181,7 +181,7 @@ public partial class Parser
             ArraySize = size < 0 ? 0 : size,
             IsPointer = isPointer,
             PointedType = pointedType,
-            IsConst = ptrConst,             // int * const arr[] — экзотика
+            IsConst = ptrConst,             // int * const arr[] - экзотика
             IsPointedConst = prefixConst,   // const int arr[] -> элементы неизменяемы
         };
 
@@ -192,7 +192,7 @@ public partial class Parser
         }
         else if (size < 0)
         {
-            // int arr[]; без инициализатора — размер неизвестен
+            // int arr[]; без инициализатора - размер неизвестен
             _erRep.Throw(ErrorCode.Parser_ArraySizeNotConstant, DiagnosticData.Of(name));
         }
 
@@ -201,7 +201,7 @@ public partial class Parser
 
     private void ParseArrayInitializer(VariableNode varNode, string type, string name, int size)
     {
-        // char s[] = "..." — строковый литерал
+        // char s[] = "..." - строковый литерал
         if (type == "char" && Current.Type == TokenType.String)
         {
             var initList = ParseStringToNodes(Current.Value);

@@ -38,7 +38,7 @@ public class DiagnosticDataTests
     {
         string? s = null;
         DiagnosticData data = DiagnosticData.Of(s);
-        Assert.Equal(string.Empty, data.Text);
+        Assert.Equal("null", data.Text);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class DiagnosticDataTests
 
     [Fact]
     public void OfGeneric_NullReference_BecomesEmpty()
-        => Assert.Equal(string.Empty, DiagnosticData.Of(null).Text);
+        => Assert.Equal("null", DiagnosticData.Of(null).Text);
 
     // ── культура не влияет ─────────────────────────────────────────
     [Fact]

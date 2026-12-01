@@ -9,12 +9,8 @@ public partial class AssemblerParser
     // ============================================================
     private void ProcessLines(string code)
     {
-        var lines = code.Split(['\n', ';'], StringSplitOptions.RemoveEmptyEntries);
-        foreach (var rawLine in lines)
+        foreach (string line in SplitStatements(code))
         {
-            string line = StripComments(rawLine);
-            if (string.IsNullOrEmpty(line)) continue;
-
             if (line.StartsWith('.'))
             {
                 if (ProcessSectionDirective(line)) continue;
@@ -22,7 +18,7 @@ public partial class AssemblerParser
                 if (_inDataSection && TryProcessDataDirective(line, out string? err))
                 {
                     if (err != null)
-                        _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, 
+                        _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
                             DiagnosticData.Of(err));
                     continue;
                 }
@@ -38,20 +34,78 @@ public partial class AssemblerParser
                 DiagnosticData.Of($"Label '{_pendingLabel}' has no data"));
     }
 
-    private static string StripComments(string rawLine)
+    private static IEnumerable<string> SplitStatements(string code)
     {
-        string line = rawLine.Trim();
-        if (string.IsNullOrEmpty(line)) return line;
+        int start = 0;
+        char quoteChar = '\0'; // '\0' - вне кавычек, '"' или '\'' - внутри литерала
 
-        int idx = line.IndexOf("//", StringComparison.Ordinal);
-        if (idx >= 0) line = line[..idx].Trim();
-        return line;
+        for (int i = 0; i < code.Length; i++)
+        {
+            char c = code[i];
+
+            if (quoteChar != '\0')
+            {
+                // Пропускаем экранированный символ (например, \" или \\)
+                if (c == '\\' && i + 1 < code.Length)
+                {
+                    i++;
+                    continue;
+                }
+                // Закрытие кавычки
+                if (c == quoteChar)
+                {
+                    quoteChar = '\0';
+                }
+                // Если внутри кавычек встретился перевод строки - сбрасываем состояние,
+                // чтобы незакрытая кавычка не сломала парсинг следующих строк
+                else if (c == '\n')
+                {
+                    string brokenLine = code[start..i].Trim();
+                    if (brokenLine.Length > 0) yield return brokenLine;
+                    start = i + 1;
+                    quoteChar = '\0';
+                }
+                continue;
+            }
+
+            // Вход в строковый или символьный литерал
+            if (c == '"' || c == '\'')
+            {
+                quoteChar = c;
+                continue;
+            }
+
+            // Однострочный комментарий '//' вне кавычек
+            if (c == '/' && i + 1 < code.Length && code[i + 1] == '/')
+            {
+                string beforeComment = code[start..i].Trim();
+                if (beforeComment.Length > 0) yield return beforeComment;
+
+                // Пропускаем всё до конца физической строки
+                int nl = code.IndexOf('\n', i + 2);
+                if (nl < 0) yield break; // Комментарий до самого конца файла
+
+                i = nl;
+                start = nl + 1;
+                continue;
+            }
+
+            // Разделитель инструкций вне кавычек
+            if (c == '\n' || c == ';')
+            {
+                string stmt = code[start..i].Trim();
+                if (stmt.Length > 0) yield return stmt;
+                start = i + 1;
+            }
+        }
+
+        if (start < code.Length)
+        {
+            string lastStmt = code[start..].Trim();
+            if (lastStmt.Length > 0) yield return lastStmt;
+        }
     }
 
-    /// <summary>
-    /// Обрабатывает .data / .text / .section. Возвращает true, если строка —
-    /// директива секции (и её не надо передавать дальше).
-    /// </summary>
     private bool ProcessSectionDirective(string line)
     {
         string? section = GetSectionDirective(line);
@@ -106,8 +160,14 @@ public partial class AssemblerParser
             return;
         }
 
-        if (TryProcessDataDirective(line, out _)) return;
-        _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, 
+        if (TryProcessDataDirective(line, out string? err))
+        {
+            if (err != null)
+                _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
+                    DiagnosticData.Of(err));
+            return;
+        }
+        _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
             DiagnosticData.Of(line));
     }
 
@@ -156,7 +216,7 @@ public partial class AssemblerParser
     {
         if (_pendingData.Count == 0) return;
         foreach (var item in _pendingData)
-            _asm.EmitData(item.Label ?? "", item.Data);
+            _asm.EmitData(item.Label ?? "", item.Data, item.Relocations);
         _pendingData.Clear();
     }
 }

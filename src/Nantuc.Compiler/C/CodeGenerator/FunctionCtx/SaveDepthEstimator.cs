@@ -66,10 +66,10 @@ public static class SaveDepthEstimator
                 ? 2 + Max(Depth(a.LValue), Depth(a.Value))
                 : Max(Depth(a.Value), SaveSlot + Depth(a.LValue));
 
-        // x op= v — slow path держит 1 слот при вычислении rvalue
+        // x op= v - slow path держит 1 слот при вычислении rvalue
         if (compound) return SaveSlot + Depth(a.Value);
 
-        // x = v — без слотов
+        // x = v - без слотов
         return Depth(a.Value);
     }
 

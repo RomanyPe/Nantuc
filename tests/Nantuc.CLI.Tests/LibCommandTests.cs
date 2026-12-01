@@ -48,7 +48,7 @@ public class LibCommandTests
     public void Add_FromPath_InvalidPath_ReturnsError()
     {
         var ctx = new CliTestContext();
-        // Символ '\0' запрещён в путях на всех ОС — GetFullPath должен бросить
+        // Символ '\0' запрещён в путях на всех ОС - GetFullPath должен бросить
         var r = ctx.RunLib("add", "-p", "bad\0name.inc");
 
         Assert.NotEqual(0, r.ExitCode);

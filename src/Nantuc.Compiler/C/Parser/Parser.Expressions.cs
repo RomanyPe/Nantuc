@@ -204,7 +204,7 @@ public partial class Parser
             return new SizeofExprNode(ParseUnary());
         }
 
-        // (type) без sizeof — сохранено как есть (см. примечание в ответе)
+        // (type) без sizeof - сохранено как есть (см. примечание в ответе)
         if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
             return ParseCast();
 
@@ -233,7 +233,7 @@ public partial class Parser
         return ParsePrimary();
     }
 
-    /// <summary>Разбор (тип) после '('. Поведение — как в исходной версии.</summary>
+    /// <summary>Разбор (тип) после '('. Поведение - как в исходной версии.</summary>
     private SizeofTypeNode ParseSizeofTypeInParens()
     {
         Expect(TokenType.Punctuation, "(");

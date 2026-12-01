@@ -178,7 +178,7 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
     {
         value = null;
 
-        // Флаг не указан — это нормально, дамп не нужен.
+        // Флаг не указан - это нормально, дамп не нужен.
         if (!CLIHelper.HaveFlag(flags, args))
             return true;
 
@@ -197,7 +197,7 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
             return false;
         }
 
-        // Уже существует и это директория — не наша цель.
+        // Уже существует и это директория - не наша цель.
         if (fs.Directory.Exists(value))
         {
             error.WriteLine($"run: {flagName} points to an existing directory, expected a file: '{value}'");

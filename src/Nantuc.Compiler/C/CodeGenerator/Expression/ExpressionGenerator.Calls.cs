@@ -9,7 +9,7 @@ public partial class ExpressionGenerator
 {
     // ============================================================
     // Вызовы функций: прямые и косвенные (через указатель).
-    // Соглашение: args 0..3 -> r0..r3, args 4+ — через pseudo-globals
+    // Соглашение: args 0..3 -> r0..r3, args 4+ - через pseudo-globals
     // (только для прямых вызовов).
     // ============================================================
 
@@ -40,7 +40,7 @@ public partial class ExpressionGenerator
             _asm.EmitStore(RegType.r0, opSize, GlobalMemoryManager.GetLabel(globalName));
         }
 
-        // 2) args 0..3 — генерируем и сохраняем
+        // 2) args 0..3 - генерируем и сохраняем
         int regCount = Math.Min(call.Arguments.Count, 4);
         var slots = new int[regCount];
 
@@ -69,7 +69,7 @@ public partial class ExpressionGenerator
     }
 
     /// <summary>
-    /// Косвенный вызов, где callee — произвольное выражение (arr[i], p->fp и т.п.).
+    /// Косвенный вызов, где callee - произвольное выражение (arr[i], p->fp и т.п.).
     /// </summary>
     private void GenerateIndirectCall(IndirectCallNode ic, RegType targetReg)
     {
@@ -87,7 +87,7 @@ public partial class ExpressionGenerator
             argSlots[i] = SaveRegToStack((RegType)i);
         }
 
-        // 2) Callee -> r0 (r0..r3 сейчас свободны — args на стеке)
+        // 2) Callee -> r0 (r0..r3 сейчас свободны - args на стеке)
         GenerateExpression(ic.Callee, RegType.r0);
         int calleeSlot = SaveRegToStack(RegType.r0);
 

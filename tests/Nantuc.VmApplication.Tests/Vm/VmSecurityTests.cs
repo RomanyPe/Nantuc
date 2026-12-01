@@ -216,7 +216,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
 
         var fault = ctx.Run();
 
-        // Важно: если реализация просто вернёт мусор — это уязвимость.
+        // Важно: если реализация просто вернёт мусор - это уязвимость.
         // В текущей реализации ReadInt64LE(0x4000) должен фолтнуться.
         Assert.NotEqual(BiosStatus.EndProgram, fault.Status);
     }
@@ -291,7 +291,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        // Попытка "внешне" подсунуть небезопасный опкод — таких
+        // Попытка "внешне" подсунуть небезопасный опкод - таких
         // в ExecuteExternalCommand вообще нет, но проверим что запуск
         // штатно завершится END-ом без доступа к unsafe-пути.
         var fault = ctx.Run();

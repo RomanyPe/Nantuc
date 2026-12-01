@@ -11,7 +11,7 @@ public partial class ExpressionGenerator
     // ============================================================
     internal bool IsExpressionSigned(ASTNode expr) => expr switch
     {
-        NumberNode => true,                // литералы — long
+        NumberNode => true,                // литералы - long
         IdentifierNode id => IsIdentifierSigned(id.Name),
         ArrayAccessNode arr => IsArrayElemSigned(arr.ArrayName),
         DereferenceNode deref => IsPointedSigned(deref.Operand),

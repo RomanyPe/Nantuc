@@ -51,7 +51,7 @@ public partial class StatementGenerator
             EmitStoreToLocalArrayElement(loc.StackOffset + i * elemBytes, elemSize);
         }
 
-        // 2) Хвост — нули (C-семантика: int y[10] = {5} ⇒ y[1..9] == 0)
+        // 2) Хвост - нули (C-семантика: int y[10] = {5} ⇒ y[1..9] == 0)
         if (var.ArraySize > providedCount)
         {
             _asm.EmitLdi(RegType.r0, 0);

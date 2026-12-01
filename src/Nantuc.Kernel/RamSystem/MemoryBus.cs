@@ -15,7 +15,7 @@ namespace Nantuc.Kernel.RamSystem;
 /// следующем чтении статуса.
 /// </para>
 /// <para>
-/// UnSafe-варианты не выполняют проверок границ и выравнивания — используются
+/// UnSafe-варианты не выполняют проверок границ и выравнивания - используются
 /// на горячих путях процессора; корректность адреса целиком на совести вызывающего.
 /// </para>
 /// </remarks>
@@ -90,7 +90,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
-    /// <remarks>Требует выравнивания по 2 байта; иначе — <see cref="BiosStatus.AlignmentFault"/>.</remarks>
+    /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
     public ushort ReadInt16LE(ulong address)
     {
         if ((address & 0x01) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
@@ -150,7 +150,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
-    /// <remarks>Требует выравнивания по 2 байта; иначе — <see cref="BiosStatus.AlignmentFault"/>.</remarks>
+    /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
     public void WriteInt16LE(ulong address, ushort value)
     {
         if ((address & 0x01) != 0)

@@ -107,7 +107,7 @@ public class SyncVmReuseTests
                 if (reader.IsSleeping) sleepDetected.TrySetResult();
             });
 
-        // DebugRun блокирующий — уводим в Task.Run
+        // DebugRun блокирующий - уводим в Task.Run
         var runTask1 = Task.Run(() => deviceCtx.DebugRun(options1));
         await sleepDetected.Task.WaitAsync(TimeSpan.FromSeconds(5));
         deviceCtx.Stop();

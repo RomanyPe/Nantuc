@@ -1,4 +1,4 @@
-# Nantuc.VmApplication — README
+# Nantuc.VmApplication - README
 
 > The platform's primary API: compiling a project to bytecode, running the VM, managing devices, and step-by-step execution.  
 > The only module intended for embedding Nantuc into an application (IDE, REPL, CI, game host).  
@@ -19,23 +19,23 @@
 
 `Nantuc.VmApplication` is a facade over two subsystems: the compiler (`Nantuc.Compiler`) and the runtime (`Nantuc.Kernel`). All core types that the user is "not supposed" to see (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `Assembler`) are hidden behind a thin layer of wrappers. The user works with five main abstractions:
 
-- `VmHost` — "all in one": project (`VmHostProject`) + emulator (`VmEmulator`). Created via `VmHostFactory.CreateDefault()`.
-- `VmHostProject` — compilation: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Configured via `CompilerContext` (built by `VmHostProjectBuilder`).
-- `CompilerContext` — an immutable snapshot of the compiler configuration: `Optimizator` + `Paths` + `FileService` + `ErrorReporter`.
-- `VmEmulator` — execution: device registration, including the VM (`DeviceSpec`), issuing `DeviceContext`, access to `IPortBus`. Configured via `VmEmulatorBuilder`.
-- `DeviceContext` — managing a specific VM: `LoadProgram`, `Run`, `RunStepMode`/`StepDebug`, `Stop`, `Pause`/`Resume`, `ReadPort`, `GetRegistersSnapshot`, `GetLastFault`, modes (Step/Continuous/None).
+- `VmHost` - "all in one": project (`VmHostProject`) + emulator (`VmEmulator`). Created via `VmHostFactory.CreateDefault()`.
+- `VmHostProject` - compilation: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Configured via `CompilerContext` (built by `VmHostProjectBuilder`).
+- `CompilerContext` - an immutable snapshot of the compiler configuration: `Optimizator` + `Paths` + `FileService` + `ErrorReporter`.
+- `VmEmulator` - execution: device registration, including the VM (`DeviceSpec`), issuing `DeviceContext`, access to `IPortBus`. Configured via `VmEmulatorBuilder`.
+- `DeviceContext` - managing a specific VM: `LoadProgram`, `Run`, `RunStepMode`/`StepDebug`, `Stop`, `Pause`/`Resume`, `ReadPort`, `GetRegistersSnapshot`, `GetLastFault`, modes (Step/Continuous/None).
 
 Key architectural feature: the VM is also a device on the port bus. `VmEmulator.TryRegisterDevice(DeviceSpec, sector)` creates a `Device` from the core and registers it as an `IPortController`. One emulator can hold multiple VMs, and they communicate through ports like ordinary devices (VM composition inside a VM). `DeviceContext` is a convenient window into a specific `Device` without direct access to `Nantuc.Kernel`.
 
 The module targets `net10.0`
 
 The API follows the "Try + IdState + ProcessorFault" pattern:
-- `TryRegisterDevice` / `TryGetDeviceContext` — without `!` and magic `-1..-4`.
-- `IdState` — classification of `TryRegisterDevice` return values.
-- `Run` / `DebugRun` -> `ProcessorFault` — completion status instead of a manual `IProcessorPolicy`.
-- `TryLoadProgram` — safe loading without exceptions.
-- `GetLastFault` — access to the last `ProcessorFault` without `AsRawDevice`.
-- `ErrorReporter` (in `CompilerContext`) — a unified compiler exception policy via `IErrorMessageProvider`.
+- `TryRegisterDevice` / `TryGetDeviceContext` - without `!` and magic `-1..-4`.
+- `IdState` - classification of `TryRegisterDevice` return values.
+- `Run` / `DebugRun` -> `ProcessorFault` - completion status instead of a manual `IProcessorPolicy`.
+- `TryLoadProgram` - safe loading without exceptions.
+- `GetLastFault` - access to the last `ProcessorFault` without `AsRawDevice`.
+- `ErrorReporter` (in `CompilerContext`) - a unified compiler exception policy via `IErrorMessageProvider`.
 
 ## Local project tree
 
@@ -77,11 +77,11 @@ Nantuc.VmApplication/
     ├── DeviceContextUnsafeExtensions.cs     # AsRawDevice()
     ├── VmEmulatorUnsafeExtension.cs         # GetRawPortBus() GetRawManagerDevices
     ├── VmCompilerOptimizatorExtension.cs
-    └── VmProjectUnsafeExtension.cs          # CustomCompile<TAssembler,TResult>(...) — wrapper over CompileInternal
+    └── VmProjectUnsafeExtension.cs          # CustomCompile<TAssembler,TResult>(...) - wrapper over CompileInternal
 ```
 ## API
 
-### VmHost and VmHostFactory — the entry point
+### VmHost and VmHostFactory - the entry point
 
 ```csharp
 public sealed record VmHost(VmHostProject Project, VmEmulator Emulator) : IDisposable;
@@ -98,23 +98,23 @@ public static class VmHostFactory
 }
 ```
 
-`CreateDefault` — the simplest entry point:
+`CreateDefault` - the simplest entry point:
 
 ```csharp
 using var host = VmHostFactory.CreateDefault();
 ```
 
 Optional parameters:
-- `projectConfig` — paths and extensions (`IProjectFilesConfig.Default`).
-- `fileService` — `RamFileService` by default (in-memory, emulates the path semantics of a real FS: both separators, `.`/`..`, case-insensitive by default); `DefaultFileService` — for the real FS.
-- `optimizator` — a ready-made `VmCompilerOptimizator` with rules. If `null`, `VmHostProjectBuilder.Build()` creates a new `VmCompilerOptimizator()` (`?? new()`).
-- `provider` — `IErrorMessageProvider?`, wrapped in `ErrorReporter` inside `VmHostProjectBuilder`.
-- `portBusSize` — port-space size (`PortSize.KB64`).
-- `portsPerDevice` — size of the port block per device (`DevicePortSize.B16`).
+- `projectConfig` - paths and extensions (`IProjectFilesConfig.Default`).
+- `fileService` - `RamFileService` by default (in-memory, emulates the path semantics of a real FS: both separators, `.`/`..`, case-insensitive by default); `DefaultFileService` - for the real FS.
+- `optimizator` - a ready-made `VmCompilerOptimizator` with rules. If `null`, `VmHostProjectBuilder.Build()` creates a new `VmCompilerOptimizator()` (`?? new()`).
+- `provider` - `IErrorMessageProvider?`, wrapped in `ErrorReporter` inside `VmHostProjectBuilder`.
+- `portBusSize` - port-space size (`PortSize.KB64`).
+- `portsPerDevice` - size of the port block per device (`DevicePortSize.B16`).
 
-`VmHost.Dispose()` disposes only the `ManagerDevices` (inside — `Utilities.ManagerDevices.Dispose`), but not the `Project` — `VmHostProject` is not `IDisposable`.
+`VmHost.Dispose()` disposes only the `ManagerDevices` (inside - `Utilities.ManagerDevices.Dispose`), but not the `Project` - `VmHostProject` is not `IDisposable`.
 
-### VmEmulator and VmEmulatorBuilder — execution
+### VmEmulator and VmEmulatorBuilder - execution
 
 ```csharp
 public sealed class VmEmulator(Utilities.ManagerDevices emulator) : IDisposable
@@ -155,12 +155,12 @@ public class VmEmulatorBuilder
 ```
 
 Two registration methods:
-- `RegisterDevice` — returns `int` (ID on success, `-1..-4` on error). For code that already works with `int`.
-- `TryRegisterDevice` — returns `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) and `out int id`. **The recommended method** for new code.
+- `RegisterDevice` - returns `int` (ID on success, `-1..-4` on error). For code that already works with `int`.
+- `TryRegisterDevice` - returns `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) and `out int id`. **The recommended method** for new code.
 
-`TryGetDeviceContext` — a safe variant of `GetDeviceContext` without `!`: returns `bool` and `[NotNullWhen(true)] out DeviceContext?`.
+`TryGetDeviceContext` - a safe variant of `GetDeviceContext` without `!`: returns `bool` and `[NotNullWhen(true)] out DeviceContext?`.
 
-### VmHostProject, CompilerContext, and VmHostProjectBuilder — compilation
+### VmHostProject, CompilerContext, and VmHostProjectBuilder - compilation
 
 ```csharp
 public sealed record class CompilerContext(
@@ -197,16 +197,16 @@ public class VmHostProjectBuilder
 }
 ```
 
-- `CompilerContext` — the only constructor argument of `VmHostProject`. Assembled by `VmHostProjectBuilder.Build()`.
-- `Compile` — single-stage assembly: `Assembler` (direct emit) -> `byte[]`.
-- `CompileToIR` — two-stage: `IRAssembler` (list of `AsmItem`) -> `CompilationToIRResult`, then `OptimizationIR(result, maxPasses)` runs the IR and `result.Build()` assembles the bytes.
-- `optimize: true` — enables AST optimizations from `Optimizator.VmAstOptimizer`. Logs are collected in `OptimizationResultLog`.
-- `GetSourceFiles` — reads all `.c`/`.minic`/`.asm`/`.nanasm` from `FileService.GetNameFiles(Paths)`.
-- `WithThrowProvider` — optional exception policy (`IErrorMessageProvider?`), wrapped in `ErrorReporter`.
+- `CompilerContext` - the only constructor argument of `VmHostProject`. Assembled by `VmHostProjectBuilder.Build()`.
+- `Compile` - single-stage assembly: `Assembler` (direct emit) -> `byte[]`.
+- `CompileToIR` - two-stage: `IRAssembler` (list of `AsmItem`) -> `CompilationToIRResult`, then `OptimizationIR(result, maxPasses)` runs the IR and `result.Build()` assembles the bytes.
+- `optimize: true` - enables AST optimizations from `Optimizator.VmAstOptimizer`. Logs are collected in `OptimizationResultLog`.
+- `GetSourceFiles` - reads all `.c`/`.minic`/`.asm`/`.nanasm` from `FileService.GetNameFiles(Paths)`.
+- `WithThrowProvider` - optional exception policy (`IErrorMessageProvider?`), wrapped in `ErrorReporter`.
 
 `VmHostProject` exposes static regexes for syntax highlighting: `AsmMnemonics`, `AsmRegisters`, `MiniCMnemonics`.
 
-### DeviceContext — managing the VM
+### DeviceContext - managing the VM
 
 ```csharp
 public class DeviceContext
@@ -259,21 +259,21 @@ public record class LaunchOptionsDebug(
 
 Capabilities:
 - `LoadProgram` accepts `ReadOnlySpan<byte>` (no allocations) and calls the native `_device.LoadProgram`.
-- `TryLoadProgram` — a safe form of loading without exceptions.
-- `Pause()` / `Resume()` — enqueue external commands `OpCode.HALT` / `OpCode.WAKE`; can be called from another thread (queue-based).
-- `GetLastFault()` — public access to the last `ProcessorFault` without `AsRawDevice`.
+- `TryLoadProgram` - a safe form of loading without exceptions.
+- `Pause()` / `Resume()` - enqueue external commands `OpCode.HALT` / `OpCode.WAKE`; can be called from another thread (queue-based).
+- `GetLastFault()` - public access to the last `ProcessorFault` without `AsRawDevice`.
 
-`Run` and `DebugRun` return `ProcessorFault` — on success `BiosStatus.EndProgram`, on failure — a status with `InstructionPointer`/`OpCode`.
+`Run` and `DebugRun` return `ProcessorFault` - on success `BiosStatus.EndProgram`, on failure - a status with `InstructionPointer`/`OpCode`.
 
-Modes (`DeviceContext.Mode` — private enum):
+Modes (`DeviceContext.Mode` - private enum):
 
 | Mode | How to enter | How to exit | What it does |
 |---|---|---|---|
 | `Continuous` | `Run` / `DebugRun` | automatically after completion | blocking `Step()` loop |
 | `Step` | `RunStepMode` | `EndStepMode` | manual `StepDebug`/`BatchStepDebug`/`Step`/`BatchStep` (mode check is skipped for `Step` and `BatchStep`; invoke only when the operating mode is guaranteed) |
-| `None` | `Stop()` or completion | — | nothing is running |
+| `None` | `Stop()` or completion | - | nothing is running |
 
-**`SnapshotRegisters`** — in a separate file, `readonly struct` with `[InlineArray(32)]`:
+**`SnapshotRegisters`** - in a separate file, `readonly struct` with `[InlineArray(32)]`:
 
 ```csharp
 public readonly struct SnapshotRegisters : IEquatable<SnapshotRegisters>
@@ -313,7 +313,7 @@ public readonly struct CompilationResult
 }
 ```
 
-`Success` requires `Program != null` — otherwise `CompilationResult(new List<string>())` would give `Success == true` with `Program == null` and an NRE in `TryLoadProgram`.
+`Success` requires `Program != null` - otherwise `CompilationResult(new List<string>())` would give `Success == true` with `Program == null` and an NRE in `TryLoadProgram`.
 
 ```csharp
 public readonly record struct CompilationToIRResult
@@ -343,15 +343,15 @@ public interface IFileService
 }
 ```
 
-- `DefaultFileService` — the real FS.
-- `RamFileService` — in-memory, emulating the behavior of a real FS **within the `IFileService` contract** (there are no write/delete/create-directory operations — they are not in the interface either).
+- `DefaultFileService` - the real FS.
+- `RamFileService` - in-memory, emulating the behavior of a real FS **within the `IFileService` contract** (there are no write/delete/create-directory operations - they are not in the interface either).
   - `Combine` = `Path.Combine` + canonicalization: both separators (`\` and `/`) are reduced to one, `.` and `..` are resolved, repeated and trailing separators are removed; the absoluteness flag (`/`, `C:`) is preserved.
-  - `Exist` / `ReadFile` / `SaveFile` operate on the canonical path: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` — the same file. Absolute and relative paths (`/file.c` vs `file.c`) are **different** files.
-  - Path comparison is case-insensitive by default (like Windows). Constructor: `new RamFileService(caseSensitive: true)` — for case-sensitive mode; `separator` — to choose the separator character in canonical paths.
-  - `GetNameFiles`: `IncludePath` from the configuration is canonicalized before comparison, `StartsWith` uses the same `StringComparison` as the dictionary. Extensions (`ExtensionsAsm` / `ExtensionsMiniC`) are compared via `StringComparison.Ordinal` (as in the original — `main.MINIC` is not considered `.minic`).
-  - Directories exist implicitly: `SaveFile("a/b/c.c", ...)` implies `a/` and `a/b/`. There is no separate `CreateDirectory` — the contract does not require it.
+  - `Exist` / `ReadFile` / `SaveFile` operate on the canonical path: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` - the same file. Absolute and relative paths (`/file.c` vs `file.c`) are **different** files.
+  - Path comparison is case-insensitive by default (like Windows). Constructor: `new RamFileService(caseSensitive: true)` - for case-sensitive mode; `separator` - to choose the separator character in canonical paths.
+  - `GetNameFiles`: `IncludePath` from the configuration is canonicalized before comparison, `StartsWith` uses the same `StringComparison` as the dictionary. Extensions (`ExtensionsAsm` / `ExtensionsMiniC`) are compared via `StringComparison.Ordinal` (as in the original - `main.MINIC` is not considered `.minic`).
+  - Directories exist implicitly: `SaveFile("a/b/c.c", ...)` implies `a/` and `a/b/`. There is no separate `CreateDirectory` - the contract does not require it.
 
-`IProjectFilesConfig` — `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsMiniC`, `static Default`.
+`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsMiniC`, `static Default`.
 ### Optimizers
 
 ```csharp
@@ -381,7 +381,7 @@ public sealed class VmIROptimizer
 }
 ```
 
-`VmCompilerOptimizator` — a container, created in `VmHostFactory.CreateDefault` (if not passed in) and available via `host.Project.Optimizator`. Both rule lists are empty by default.
+`VmCompilerOptimizator` - a container, created in `VmHostFactory.CreateDefault` (if not passed in) and available via `host.Project.Optimizator`. Both rule lists are empty by default.
 
 ### Unsafe extensions
 
@@ -498,7 +498,7 @@ using var host = VmHostFactory.CreateDefault();
 
 var runner = Task.Run(() => vm.Run());
 Thread.Sleep(200);
-vm.Pause();     // OpCode.HALT — queue of external commands
+vm.Pause();     // OpCode.HALT - queue of external commands
 Thread.Sleep(100);
 vm.Resume();    // OpCode.WAKE
 runner.Wait();
@@ -528,11 +528,11 @@ if (result.OptimizationResultLog is { } logs)
 using Nantuc.VmApplication.Default;
 
 // Case sensitivity by default false (like on Windows);
-// separator — the character used in canonical paths.
+// separator - the character used in canonical paths.
 var fs = new RamFileService();
 fs.SaveFile(@"src\main.c", "int main() { int x = 21; return x * 2; }");
 
-// The same file via another path — thanks to canonicalization:
+// The same file via another path - thanks to canonicalization:
 fs.Exist("src/main.c");        // true
 fs.Exist("./src//main.c");     // true
 fs.Exist("src/sub/../main.c"); // true
@@ -545,7 +545,7 @@ var result = host.Project.Compile(host.Project.GetSourceFiles(), 0, optimize: fa
 
 ```csharp
 if (!host.Emulator.TryGetDeviceContext(deviceId, out var vm)) return;
-vm.LoadProgram(compilation.Program!);   // ReadOnlySpan<byte> — also works with byte[]
+vm.LoadProgram(compilation.Program!);   // ReadOnlySpan<byte> - also works with byte[]
 vm.RunStepMode(startAddress: 0);
 
 for (int i = 0; i < 20 && vm.IsRunning; i++)
@@ -630,71 +630,71 @@ var project = new VmHostProjectBuilder()
 Maximum. This is the platform's primary API. After compilation, the MiniC/NANASM user works with `DeviceContext`/`VmHost`, not with the core directly.
 
 **Who uses what:**
-- The end user of the language — runs a ready-made `.nbin` via `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
-- The IDE/REPL/CI author — `VmHostProject.Compile`/`CompileToIR`, `GetSourceFiles`, `OptimizationResultLog`, `SnapshotRegisters`, `Pause`/`Resume`.
-- The game/application author — `VmHostFactory.CreateDefault`, `DeviceContext`, `PortControlBase`, `LaunchOptions`.
-- The compiler extension author — `VmAstOptimizer.Add`/`VmIROptimizer.Add`, `VmCompilerOptimizator`.
-- The author of a custom exception policy — `IErrorMessageProvider` + `WithThrowProvider`/`CreateDefault(provider:)`.
+- The end user of the language - runs a ready-made `.nbin` via `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
+- The IDE/REPL/CI author - `VmHostProject.Compile`/`CompileToIR`, `GetSourceFiles`, `OptimizationResultLog`, `SnapshotRegisters`, `Pause`/`Resume`.
+- The game/application author - `VmHostFactory.CreateDefault`, `DeviceContext`, `PortControlBase`, `LaunchOptions`.
+- The compiler extension author - `VmAstOptimizer.Add`/`VmIROptimizer.Add`, `VmCompilerOptimizator`.
+- The author of a custom exception policy - `IErrorMessageProvider` + `WithThrowProvider`/`CreateDefault(provider:)`.
 
 **What you should do:**
-- Always use `using var host = VmHostFactory.CreateDefault(...)` — `Dispose` frees the native buffers of all VMs.
-- Check `compilation.Success` before `TryLoadProgram` — `Success` also requires `Program != null`.
-- Use `TryRegisterDevice` (returns `IdState` + `out int id`) instead of `RegisterDevice` — unified diagnostics.
+- Always use `using var host = VmHostFactory.CreateDefault(...)` - `Dispose` frees the native buffers of all VMs.
+- Check `compilation.Success` before `TryLoadProgram` - `Success` also requires `Program != null`.
+- Use `TryRegisterDevice` (returns `IdState` + `out int id`) instead of `RegisterDevice` - unified diagnostics.
 - Use `TryGetDeviceContext` instead of `GetDeviceContext(id)!`.
-- For safe loading — `TryLoadProgram` (no exceptions).
-- Read `ProcessorFault` from `Run`/`DebugRun` or via `GetLastFault()` — this is the correct way to find out the completion status.
-- For WASM/browser — `RamFileService` (or `DefaultFileService`, but it is slower) + `CompileToIR` + `Build`.
-- To stop a long run from another thread — `Pause()`/`Resume()`.
+- For safe loading - `TryLoadProgram` (no exceptions).
+- Read `ProcessorFault` from `Run`/`DebugRun` or via `GetLastFault()` - this is the correct way to find out the completion status.
+- For WASM/browser - `RamFileService` (or `DefaultFileService`, but it is slower) + `CompileToIR` + `Build`.
+- To stop a long run from another thread - `Pause()`/`Resume()`.
 
 **What you should not do:**
-- Create multiple `VmHost` instances in one process without necessity — each holds its own `PortBus` and `ManagerDevices`.
-- Keep a `DeviceContext` after `host.Dispose()` — inside lies a `Device` that has already been freed.
-- Call `Run` without stopping the previous run — `ThrowByMode` will throw `InvalidOperationException`.
+- Create multiple `VmHost` instances in one process without necessity - each holds its own `PortBus` and `ManagerDevices`.
+- Keep a `DeviceContext` after `host.Dispose()` - inside lies a `Device` that has already been freed.
+- Call `Run` without stopping the previous run - `ThrowByMode` will throw `InvalidOperationException`.
 - Use `DeviceContextUnsafeExtensions.AsRawDevice()` without an urgent need.
-- Rely on `GetLastFault()` as the "result of the last step" — `_faultData` is not updated on every iteration (for optimization) and is not reset in `LaunchProgramm`. See [Special information](#special-information).
-- Pass `null` to `WithOptimizator` — this is acceptable (a new `VmCompilerOptimizator` will be created), but it is better to control it explicitly.
+- Rely on `GetLastFault()` as the "result of the last step" - `_faultData` is not updated on every iteration (for optimization) and is not reset in `LaunchProgramm`. See [Special information](#special-information).
+- Pass `null` to `WithOptimizator` - this is acceptable (a new `VmCompilerOptimizator` will be created), but it is better to control it explicitly.
 
 ## Special information
 
 ### Why the VM is a device
 
-`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` creates `BiosSystem.Device` and registers it as an `IPortController` in `PortBus`. `Device` implements `IPortController` (for the external port bus) and holds its own `PortBus` (the VM's internal bus). An external VM can send `OUT`/`IN` to the sector of an internal VM — and vice versa. `DeviceContext.ReadPort(offset)` reads the VM's own ports.
+`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` creates `BiosSystem.Device` and registers it as an `IPortController` in `PortBus`. `Device` implements `IPortController` (for the external port bus) and holds its own `PortBus` (the VM's internal bus). An external VM can send `OUT`/`IN` to the sector of an internal VM - and vice versa. `DeviceContext.ReadPort(offset)` reads the VM's own ports.
 
 ### `DeviceContext` modes
 
-Inside `DeviceContext` — `private enum Mode { Step, Continuous, None }` and `volatile Mode _mode`:
+Inside `DeviceContext` - `private enum Mode { Step, Continuous, None }` and `volatile Mode _mode`:
 - `Run`/`DebugRun` -> `ThrowByMode(Continuous)` -> blocking loop -> `SetNoneMode()`.
 - `RunStepMode` -> `ThrowByMode(Step)` -> `BreakPointerLaunchDevice`.
 - `StepDebug`/`BatchStepDebug` -> `ThrowIfNotStepMode` -> `Device.StepDebug`/`BatchStepDebug`.
 - `Step`/`BatchStep` -> `Device.Step`/`Device.BatchStep` (a good fit for coroutines)
 - `EndStepMode` -> `ThrowIfNotStepMode` -> `Device.Stop()` + one `StepDebug(null)` + `SetNoneMode()`.
-- `Stop` -> `Device.Stop()` + `SetNoneMode()` — can be called from any mode.
+- `Stop` -> `Device.Stop()` + `SetNoneMode()` - can be called from any mode.
 
-`Stop`, `Pause`, `Resume` can be called from another thread (`Pause`/`Resume` put the command into the `EnqueueExternalCommand` queue). `Run`/`Step` — single-threaded.
+`Stop`, `Pause`, `Resume` can be called from another thread (`Pause`/`Resume` put the command into the `EnqueueExternalCommand` queue). `Run`/`Step` - single-threaded.
 
 ### Bytecode: `baseAddress` and `StartAdress`
 
-`CompilationResult.StartAdress` is the `baseAddress` passed to `Compile`/`CompileToIR`. By default `ProjectBuilder.BaseAddressProgram = 0x00`. `Compile` does not set `StartAdress` in `LoadProgram` automatically — `LoadProgram` copies the bytes at `loadAddress`, and `LaunchOptions.StartAddress` is where to start execution.
+`CompilationResult.StartAdress` is the `baseAddress` passed to `Compile`/`CompileToIR`. By default `ProjectBuilder.BaseAddressProgram = 0x00`. `Compile` does not set `StartAdress` in `LoadProgram` automatically - `LoadProgram` copies the bytes at `loadAddress`, and `LaunchOptions.StartAddress` is where to start execution.
 
 ### Include resolution
 
-`ProjectBuilder.Build` resolves `#include "file"` from two places: `Paths.ProjectPath` and `Paths.IncludePath`. If the file exists in both — `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException` if the file is not found anywhere. Included `.c`/`.minic` are parsed into the AST, `.asm`/`.nanasm` are assembled directly (with a `processed` check against cycles).
+`ProjectBuilder.Build` resolves `#include "file"` from two places: `Paths.ProjectPath` and `Paths.IncludePath`. If the file exists in both - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException` if the file is not found anywhere. Included `.c`/`.minic` are parsed into the AST, `.asm`/`.nanasm` are assembled directly (with a `processed` check against cycles).
 
 ### Thread-safety
 
-`DeviceContext` is not thread-safe, except for `Stop`, `Pause`, `Resume`. `SnapshotRegisters` — a `readonly struct` with a copy of the registers. `VmHostProject.Compile`/`CompileToIR` — not thread-safe (shared `_optimizator.AstOptimizer`). `VmEmulator.GetDeviceContext`/`RegisterDevice`/`UnregisterDevice` — not thread-safe.
+`DeviceContext` is not thread-safe, except for `Stop`, `Pause`, `Resume`. `SnapshotRegisters` - a `readonly struct` with a copy of the registers. `VmHostProject.Compile`/`CompileToIR` - not thread-safe (shared `_optimizator.AstOptimizer`). `VmEmulator.GetDeviceContext`/`RegisterDevice`/`UnregisterDevice` - not thread-safe.
 
 ### `ProcessorFault` from `Run`/`DebugRun`/`GetLastFault`
 
-`Run` and `DebugRun` return `ProcessorFault` from `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` — public access to `_faultData` in `Processor`. Important: `_faultData` is not reset in `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.md)`, [What to fix, item 2](../../src/Nantuc.Kernel/README.md#что-исправить)) — a second `Run` may return the fault from the first. The XML doc on `GetLastFault` reflects this: "Not updated on every iteration for the sake of optimizations."
+`Run` and `DebugRun` return `ProcessorFault` from `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` - public access to `_faultData` in `Processor`. Important: `_faultData` is not reset in `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.md)`, [What to fix, item 2](../../src/Nantuc.Kernel/README.md#что-исправить)) - a second `Run` may return the fault from the first. The XML doc on `GetLastFault` reflects this: "Not updated on every iteration for the sake of optimizations."
 
-### `RamFileService` — a mock, not a full FS
+### `RamFileService` - a mock, not a full FS
 
-`RamFileService` implements **only** the `IFileService` contract. There are no `Delete`/`CreateDirectory`/`Move`/`Copy` operations either in the interface or in the class — adding them without a corresponding contract extension would violate the principle "the implementation does no more than the interface promises", and tests for "dead" methods would not validate production scenarios. If writing/deleting is needed in the future — first extend `IFileService` (or add `IWritableFileService : IFileService`), then implement it in both classes.
+`RamFileService` implements **only** the `IFileService` contract. There are no `Delete`/`CreateDirectory`/`Move`/`Copy` operations either in the interface or in the class - adding them without a corresponding contract extension would violate the principle "the implementation does no more than the interface promises", and tests for "dead" methods would not validate production scenarios. If writing/deleting is needed in the future - first extend `IFileService` (or add `IWritableFileService : IFileService`), then implement it in both classes.
 
 Known limitation of `GetNameFiles`: `IncludePath` is compared via `StartsWith` **without checking the path boundary**, so `IncludePath = /base/include` incorrectly excludes `/base/include2/file.c`. The fix is to check the character after the prefix (`/` or `\`).
 
 ### Platform limitations
 
-- `[InlineArray]` in `SnapshotRegisters` — C# 12+, works in AOT/WASM.
-- `DefaultFileService` uses `Directory.EnumerateFiles`/`File.ReadAllText` — works in WASM, but slowly. For WASM — `RamFileService` (in-memory, no I/O, with the same path rules: separator unification, `.`/`..`, case-insensitive by default).
+- `[InlineArray]` in `SnapshotRegisters` - C# 12+, works in AOT/WASM.
+- `DefaultFileService` uses `Directory.EnumerateFiles`/`File.ReadAllText` - works in WASM, but slowly. For WASM - `RamFileService` (in-memory, no I/O, with the same path rules: separator unification, `.`/`..`, case-insensitive by default).

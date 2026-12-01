@@ -10,6 +10,7 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
     private CancellationTokenRegistration _ctr;
     private bool _signaled;
     private bool _waiting;
+    private bool _completed; // Новый флаг: результат уже записан в _core
     private bool _disposed;
 
     public ReusableWakeSignal()
@@ -37,6 +38,7 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
 
             _core.Reset();
             _waiting = true;
+            _completed = false;
 
             if (cancellationToken.CanBeCanceled)
             {
@@ -59,13 +61,15 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
             if (_disposed)
                 return;
 
-            if (!_waiting)
+            // Если никто не ждёт ИЛИ текущий цикл ожидания уже завершён (ждёт GetResult)
+            if (!_waiting || _completed)
             {
                 if (isSignaled)
                     _signaled = true;
                 return;
             }
 
+            _completed = true;
             ctrToDispose = _ctr;
             _ctr = default;
 
@@ -87,6 +91,7 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
             finally
             {
                 _waiting = false;
+                _completed = false;
             }
         }
     }
@@ -115,8 +120,10 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
             _disposed = true;
             _timer.Dispose();
 
-            if (_waiting)
+            // Вызываем SetResult только если ожидание активно и ещё не завершено
+            if (_waiting && !_completed)
             {
+                _completed = true;
                 ctrToDispose = _ctr;
                 _ctr = default;
                 _core.SetResult(false);

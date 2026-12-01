@@ -221,7 +221,7 @@ public class AsyncVmReuseTests
         Assert.True(ctxA.TryLoadProgram(compA.Program!, 0, out var eA), eA);
         Assert.True(ctxB.TryLoadProgram(compB.Program!, 0, out var eB), eB);
 
-        // Запуск в произвольном порядке — состояния не должны пересекаться.
+        // Запуск в произвольном порядке - состояния не должны пересекаться.
         await ctxA.Run();
         await ctxB.Run();
 
@@ -280,9 +280,9 @@ public class AsyncVmReuseTests
         var snap2 = deviceCtx.GetRegistersSnapshot()!;
         Assert.Equal(0xFFUL, snap2[RegType.r0]); // новое значение
         // r1: проверяем, сбросился ли он. Это важный тест семантики перезапуска.
-        // Если ВМ полностью сбрасывает CPU при перезагрузке — r1 == 0.
-        // Если сохраняет состояние — r1 == 0x22.
-        // Ниже — ожидаемое поведение (сброс), поправьте при необходимости.
+        // Если ВМ полностью сбрасывает CPU при перезагрузке - r1 == 0.
+        // Если сохраняет состояние - r1 == 0x22.
+        // Ниже - ожидаемое поведение (сброс), поправьте при необходимости.
         Assert.Equal(0UL, snap2[RegType.r1]);
     }
 

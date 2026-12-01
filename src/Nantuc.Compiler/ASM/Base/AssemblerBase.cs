@@ -17,6 +17,6 @@ public abstract class AssemblerBase(ulong baseAddress, ErrorReporter ErrorReport
     public abstract void EmitJump(uint jmpOpcode, string label);
     public abstract void EmitJumpToAbsolute(uint jmpOpcode, ulong absoluteTarget);
     public abstract void MarkLabel(string name);
-    public abstract void EmitData(string nameData, byte[] data);
-    
+    public abstract void EmitData(string nameData, byte[] data, IReadOnlyList<DataRelocation> relocations);
+    public void EmitData(string nameData, byte[] data) => EmitData(nameData, data, []);
 }

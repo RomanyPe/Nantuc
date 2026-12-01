@@ -15,12 +15,12 @@ namespace Nantuc.Kernel.ProcessorSystem;
 /// <remarks>
 /// <para>
 /// Состояние: 32 регистра по 64 бита (см. <see cref="RegType"/>), флаги в <see cref="RegType.rFL"/>,
-/// очереди внешних команд и статусов BIOS. Основной цикл исполнения — <see cref="Step"/>.
+/// очереди внешних команд и статусов BIOS. Основной цикл исполнения - <see cref="Step"/>.
 /// </para>
 /// <para>
 /// <see cref="Step"/> и метод <see cref="LaunchProgramm"/> не являются потокобезопасными
 /// относительно друг друга; <see cref="EnqueueExternalCommand"/> и <see cref="EnqueueBiosStatus"/>
-/// можно вызывать из другого потока — они используют lock-free очередь и <c>Volatile</c>-запись флагов.
+/// можно вызывать из другого потока - они используют lock-free очередь и <c>Volatile</c>-запись флагов.
 /// </para>
 /// </remarks>
 /// <param name="ram">Шина ОЗУ.</param>

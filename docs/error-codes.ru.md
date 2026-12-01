@@ -1,8 +1,8 @@
 # Коды ошибок компилятора
 
 > Справочник по `ErrorCode` (`Nantuc.Kernel.Diagnostics`).
-> Числовые значения — **стабильный контракт**: попадают в логи, телеметрию,
-> JSON и тесты. Существующие значения менять нельзя, новые — только
+> Числовые значения - **стабильный контракт**: попадают в логи, телеметрию,
+> JSON и тесты. Существующие значения менять нельзя, новые - только
 > в конец своей сотни.
 >
 > `[← Корень](../README.md), [Kernel.Diagnostics](../../src/Nantuc.Kernel.Diagnostics/README.md)`
@@ -22,18 +22,18 @@
 
 ## Соглашения
 
-1. **Числа стабильны.** `NumericCode` из `CodeException` — часть контракта.
+1. **Числа стабильны.** `NumericCode` из `CodeException` - часть контракта.
    Если код попал в релиз, его число менять нельзя никогда.
-2. **Один код — один шаблон.** Каждый `ErrorCode` обязан иметь запись
+2. **Один код - один шаблон.** Каждый `ErrorCode` обязан иметь запись
    в `DefaultErrorMessageProvider.templates`. Инвариант проверяется тестом
    `DefaultTemplates_HasEntryForEveryDefinedCode`.
-3. **Плейсхолдеры — `string.Format`.** Шаблон получает `{0}`, `{1}`, … из
+3. **Плейсхолдеры - `string.Format`.** Шаблон получает `{0}`, `{1}`, ... из
    `DiagnosticData`. Число плейсхолдеров должно совпадать с числом аргументов
    на месте вызова; компилятор этого не проверяет.
-4. **Никакой рефлексии.** Тексты — константы в `FrozenDictionary`. Это
+4. **Никакой рефлексии.** Тексты - константы в `FrozenDictionary`. Это
    AOT/trimming-совместимо и работает в WASM.
-5. **Локализация** — через `IErrorMessageProvider` (см.
-   [Как переопределить текст](#как-переопределить-текст)). Встроенный набор —
+5. **Локализация** - через `IErrorMessageProvider` (см.
+   [Как переопределить текст](#как-переопределить-текст)). Встроенный набор -
    только английский.
 
 ## Диапазоны
@@ -45,7 +45,7 @@
 | 1200–1299 | Парсер | 9 | стабильно |
 | 1300–1399 | Генератор кода (CodeGen) | 18 | стабильно |
 | 1400–1499 | Ассемблер | 5 | стабильно |
-| 1500+ | — | 0 | свободно |
+| 1500+ | - | 0 | свободно |
 
 Всего определено **37** кодов.
 
@@ -55,8 +55,8 @@
 
 | Код | Значение | Шаблон | Когда возникает |
 |---|---:|---|---|
-| `NotSupported` | 1000 | `Not supported: {0}` | Операция/функция недоступна в текущей конфигурации. Используется редко — в основном для фич, отключённых флагом сборки. |
-| `NotImplemented` | 1001 | `Feature not implemented: {0}` | Функциональность ещё не реализована. Обычно — заглушки в незаконченных ветках. |
+| `NotSupported` | 1000 | `Not supported: {0}` | Операция/функция недоступна в текущей конфигурации. Используется редко - в основном для фич, отключённых флагом сборки. |
+| `NotImplemented` | 1001 | `Feature not implemented: {0}` | Функциональность ещё не реализована. Обычно - заглушки в незаконченных ветках. |
 
 ---
 
@@ -77,7 +77,7 @@
 | `Parser_UnknownType` | 1200 | `Unknown type '{0}'` | Неизвестный тип в объявлении или выражении. |
 | `Parser_ExpectedToken` | 1201 | `Expected {0}, got {1} at {2}:{3}` | Ожидался конкретный токен, получен другой. Плейсхолдеры: ожидаемый, полученный, строка, столбец. |
 | `Parser_UnexpectedToken` | 1202 | `Unexpected token {0} ('{1}') at column {2}` | Токен неожиданен в данной грамматической позиции. Плейсхолдеры: тип токена, значение токена, строка, столбец. |
-| `Parser_InvalidAssignment` | 1203 | `Invalid assignment target` | LHS присваивания — не lvalue, либо типы несовместимы. |
+| `Parser_InvalidAssignment` | 1203 | `Invalid assignment target` | LHS присваивания - не lvalue, либо типы несовместимы. |
 | `Parser_ArraySizeNotConstant` | 1204 | `Array size must be constant` | Размер массива не сводится к константному выражению. |
 | `Parser_UnknownDirective` | 1205 | `Unknown preprocessor directive: #{0}` | Директива препроцессора/ассемблера не распознана. |
 | `Parser_StructNotDefined` | 1206 | `Struct '{0}' is not defined` | Использована необъявленная структура. |
@@ -111,7 +111,7 @@
 | `CodeGen_IncrementOfConst` | 1317 | `Cannot increment/decrement const '{0}'` | `++`/`--` у `const` (префикс и постфикс, `*p`, `arr[i]`). |
 
 > **Группа `const`-correctness** (1316–1317) добавлена в 0.7.2. Если
-> добавляете новый `const`-код — только `1318+`, не переиспользуйте 1316/1317.
+> добавляете новый `const`-код - только `1318+`, не переиспользуйте 1316/1317.
 
 ---
 
@@ -127,7 +127,7 @@
 
 > **Замечание по `Asm_UndefinedLabel`:** шаблон оборачивает `{1}` в кавычки
 > (`at position '{1}'`), в отличие от `Asm_DuplicateLabel` (`at position {1}`).
-> Скорее всего, опечатка. Пока не исправлено — тест
+> Скорее всего, опечатка. Пока не исправлено - тест
 > `NumericContract_IsStable` фиксирует число, но **не** текст; если будете
 > править шаблон, добавьте регресс-тест на точную строку.
 
@@ -136,21 +136,21 @@
 ## Как добавить новый код
 
 1. **Выберите число** в конце соответствующей сотни. Никогда не переиспользуйте
-   удалённые числа — они могли попасть в чьи-то логи.
+   удалённые числа - они могли попасть в чьи-то логи.
 2. **Добавьте в `ErrorCode.cs`** в конец своей группы, с `///`-описанием
    и `<remarks>`, если семантика неочевидна.
 3. **Добавьте в `DefaultErrorMessageProvider.templates`** запись
    `{ ErrorCode.YourCode, "Your template with {0}" }`.
-4. **Добавьте `[InlineData]` в `NumericContract_IsStable`** — фиксирует число.
-5. **Добавьте `[InlineData]` в `GetMessage_*`-тест** — фиксирует текст
+4. **Добавьте `[InlineData]` в `NumericContract_IsStable`** - фиксирует число.
+5. **Добавьте `[InlineData]` в `GetMessage_*`-тест** - фиксирует текст
    (иначе случайная правка шаблона проскочит).
 6. **Обновите эту таблицу** и `docs/METRICS.md`, если там считается число кодов.
 
 Инварианты, которые проверяются тестами автоматически:
 
-- `DefaultTemplates_HasEntryForEveryDefinedCode` — каждый `ErrorCode` есть в словаре.
-- `GetMessage_EveryDefinedCode_DoesNotThrow` — ни один код не падает без аргументов.
-- `NumericContract_IsStable` — захардкоженные числа не поехали.
+- `DefaultTemplates_HasEntryForEveryDefinedCode` - каждый `ErrorCode` есть в словаре.
+- `GetMessage_EveryDefinedCode_DoesNotThrow` - ни один код не падает без аргументов.
+- `NumericContract_IsStable` - захардкоженные числа не поехали.
 
 ## Как переопределить текст
 
@@ -167,18 +167,18 @@ var overrides = new Dictionary<ErrorCode, string>
 var provider = new DefaultErrorMessageProvider(overrides);
 var thrower = new ErrorReporter(provider);
 
-// Дальше — как обычно:
+// Дальше - как обычно:
 thrower.Throw(ErrorCode.Parser_UnknownType, (DiagnosticData)"Foo");
 // -> CodeException: "Неизвестный тип "Foo""
 ```
 
-Семантика — **мерж поверх дефолтов**, не замена: коды, которых нет в
+Семантика - **мерж поверх дефолтов**, не замена: коды, которых нет в
 `overrides`, продолжают работать из стандартного набора. Это регресс-тест
 `Overrides_MergeWithDefaults_Regression`.
 
-`IErrorMessageProvider.Default` — синглтон со стандартным набором. Для
+`IErrorMessageProvider.Default` - синглтон со стандартным набором. Для
 глобальной локализации подмените провайдер на уровне `ErrorReporter`
-(создайте новый экземпляр) — `Default` не мутируется.
+(создайте новый экземпляр) - `Default` не мутируется.
 
 ## Примеры
 
@@ -225,14 +225,14 @@ catch (CodeException ex)
 
 **Culture-invariance:** числа в `DiagnosticData` форматируются через
 `CultureInfo.InvariantCulture`. Это проверяется тестом
-`ImplicitConversions_AreCultureIndependent` — сообщения в логах/JSON не
+`ImplicitConversions_AreCultureIndependent` - сообщения в логах/JSON не
 зависят от текущей культуры потока.
 
 ## Ссылки
 
-- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) — определения.
-- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) — шаблоны.
-- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) — аргументы.
-- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) — фасад.
-- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) — исключение.
-- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) — обзор модуля.
+- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) - определения.
+- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) - шаблоны.
+- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) - аргументы.
+- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) - фасад.
+- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) - исключение.
+- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) - обзор модуля.

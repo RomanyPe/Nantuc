@@ -6,7 +6,7 @@ namespace Nantuc.Compiler.C;
 /// <summary>
 /// Централизованное описание языка C, используемое компилятором и инструментами.
 ///
-/// Паттерн регекса строится из <see cref="Keywords"/> — единый source of truth.
+/// Паттерн регекса строится из <see cref="Keywords"/> - единый source of truth.
 /// Попытка захардкодить паттерн через [GeneratedRegex] уже приводила к drift'у:
 /// "new" присутствовал в паттерне, но отсутствовал в Keywords.
 /// </summary>

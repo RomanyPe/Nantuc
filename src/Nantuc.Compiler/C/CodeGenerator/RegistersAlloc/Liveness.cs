@@ -2,6 +2,12 @@
 
 internal static class Liveness
 {
+    /// <summary>
+    /// Liveness analysis по CFG (fixpoint по RPO).
+    /// Обрабатывает циклы и несводимые переходы через итерацию LiveIn/LiveOut.
+    /// Ограничения - только на уровне входного множества tracked:
+    /// address-taken и агрегаты отфильтрованы до вызова (см. RegisterAllocator).
+    /// </summary>
     public static void Run(List<BasicBlock> rpo, HashSet<string> tracked)
     {
         foreach (var b in rpo)

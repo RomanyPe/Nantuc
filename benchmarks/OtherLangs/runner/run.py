@@ -117,7 +117,7 @@ def main() -> int:
         print(f"    cwd: {cwd}")
 
         if not shutil.which(exe):
-            print(f"    WARNING: '{exe}' not found in PATH — skipping",
+            print(f"    WARNING: '{exe}' not found in PATH - skipping",
                   file=sys.stderr)
             continue
 
@@ -132,7 +132,7 @@ def main() -> int:
             res = run_once(cmd, cwd, args.timeout)
             if res is None:
                 print(f"    WARNING: timed out after {args.timeout}s or exe "
-                      f"disappeared — skipping", file=sys.stderr)
+                      f"disappeared - skipping", file=sys.stderr)
                 best = {}
                 break
             r, wall = res

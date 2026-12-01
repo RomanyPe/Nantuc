@@ -63,7 +63,7 @@ public static class Stats
         return sum / (end - start);
     }
 
-    /// <summary>Среднее геометрическое. Для MIPS осмысленно, если значения — "скорости".</summary>
+    /// <summary>Среднее геометрическое. Для MIPS осмысленно, если значения - "скорости".</summary>
     public static double GeometricMean(IReadOnlyList<double> v)
     {
         if (v.Count == 0) return 0;
@@ -78,7 +78,7 @@ public static class Stats
         return n == 0 ? 0 : Math.Exp(logSum / n);
     }
 
-    /// <summary>Асимметрия. >0 — хвост вправо (выбросы вверх), <0 — хвост влево.</summary>
+    /// <summary>Асимметрия. >0 - хвост вправо (выбросы вверх), <0 - хвост влево.</summary>
     public static double Skewness(IReadOnlyList<double> v)
     {
         int n = v.Count;

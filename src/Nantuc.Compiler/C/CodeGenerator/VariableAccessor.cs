@@ -26,7 +26,7 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
             _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
             _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
             _asm.EmitLoadInd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN, loc.TypeSize);
-            // NEW: LOAD.S8/S16/S32 zero-extends — для signed нужен CASTS
+            // NEW: LOAD.S8/S16/S32 zero-extends - для signed нужен CASTS
             _asm.EmitCastToType(targetReg, loc.TypeSize, loc.IsSigned);
             return;
         }

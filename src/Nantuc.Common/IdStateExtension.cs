@@ -61,7 +61,7 @@ public static class IdStateExtension
     /// </summary>
     /// <value>
     /// <see cref="IdState.Valid"/>, если <c>id</c> неотрицателен;
-    /// иначе — одна из причин отказа (<see cref="IdState.NotAssigned"/>,
+    /// иначе - одна из причин отказа (<see cref="IdState.NotAssigned"/>,
     /// <see cref="IdState.OutOfRange"/>, <see cref="IdState.NoFreeSlot"/>,
     /// <see cref="IdState.Rejected"/>) либо <see cref="IdState.Unknown"/>
     /// для нераспознанных значений.

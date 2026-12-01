@@ -70,15 +70,15 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
         steps.Add(res.Steps);
     }
 
-    public void RunOnce() => Launch(_mipsLogs, _elapsedSecondsLogs, _stepsLogs, _host.Emulator.GetDeviceContext(_deviceId));
-    public void Warmup() => Launch([], [], [], _host.Emulator.GetDeviceContext(_deviceId));
+    public void RunOnce() => Launch(_mipsLogs, _elapsedSecondsLogs, _stepsLogs, _host.Emulator.GetDeviceContext(_deviceId)!);
+    public void Warmup() => Launch([], [], [], _host.Emulator.GetDeviceContext(_deviceId)!);
 
     public static void Launch(
-        List<double> log, List<double> logTime, List<long> logSteps, DeviceContext? launchMode)
+        List<double> log, List<double> logTime, List<long> logSteps, DeviceContext launchMode)
     {
         var opt = new LaunchOptions(ShowTimer: true,
-            OnEnd: (res) => Metric(res!, logTime, log, logSteps));
-        launchMode?.Run(opt);
+            OnEnd: (res) => Metric(res, logTime, log, logSteps));
+        launchMode.Run(opt);
     }
 }
 

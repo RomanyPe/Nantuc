@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Nantuc.Compiler.ASM.Base;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -54,17 +55,30 @@ public partial class AssemblerParser
 
         var parts = args.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
         var bytes = new byte[parts.Length * width];
+        var relocations = new List<DataRelocation>();
 
         for (int i = 0; i < parts.Length; i++)
         {
-            if (!TryParseLong(parts[i], out long value))
-            { errorMsg = $"invalid numeric value: {parts[i]}"; return true; }
-
-            for (int b = 0; b < width; b++)
-                bytes[i * width + b] = (byte)((ulong)value >> (b * 8));
+            if (TryParseLong(parts[i], out long value))
+            {
+                for (int b = 0; b < width; b++)
+                    bytes[i * width + b] = (byte)((ulong)value >> (b * 8));
+            }
+            else if (width == 8)
+            {
+                // Не число - трактуем как метку. Абсолютный адрес
+                // займёт ровно 8 байт и будет подставлен в Build().
+                relocations.Add(new DataRelocation(i * width, parts[i]));
+                // bytes[i*width ..] остаются нулями (placeholder)
+            }
+            else
+            {
+                errorMsg = $"invalid numeric value: {parts[i]} (labels allowed only for 8-byte values)";
+                return true;
+            }
         }
 
-        AddPendingData(bytes);
+        AddPendingData(bytes, relocations);
         return true;
     }
 
@@ -73,7 +87,10 @@ public partial class AssemblerParser
         errorMsg = null;
         args = args.Trim();
         if (args.Length < 2 || (args[0] != '"' && args[0] != '\'') || args[^1] != args[0])
-        { errorMsg = "string literal expected"; return true; }
+        {
+            errorMsg = "string literal expected";
+            return true;
+        }
 
         string inner = args[1..^1];
         var bytes = new List<byte>(inner.Length + 1);
@@ -81,22 +98,48 @@ public partial class AssemblerParser
         for (int i = 0; i < inner.Length; i++)
         {
             char c = inner[i];
-            if (c == '\\' && i + 1 < inner.Length)
+            if (c == '\\')
             {
-                i++;
-                bytes.Add(inner[i] switch
+                if (i + 1 >= inner.Length)
                 {
-                    'n' => (byte)'\n',
-                    't' => (byte)'\t',
-                    'r' => (byte)'\r',
-                    '0' => 0,
-                    '\\' => (byte)'\\',
-                    '"' => (byte)'"',
-                    '\'' => (byte)'\'',
-                    _ => (byte)inner[i],
-                });
+                    errorMsg = "incomplete escape sequence at end of string";
+                    return true;
+                }
+
+                i++;
+                char esc = inner[i];
+                switch (esc)
+                {
+                    case 'n': bytes.Add((byte)'\n'); break;
+                    case 't': bytes.Add((byte)'\t'); break;
+                    case 'r': bytes.Add((byte)'\r'); break;
+                    case '0': bytes.Add(0); break;
+                    case '\\': bytes.Add((byte)'\\'); break;
+                    case '"': bytes.Add((byte)'"'); break;
+                    case '\'': bytes.Add((byte)'\''); break;
+                    case 'a': bytes.Add((byte)'\a'); break; // опционально, для полной совместимости с C
+                    case 'b': bytes.Add((byte)'\b'); break;
+                    case 'f': bytes.Add((byte)'\f'); break;
+                    case 'v': bytes.Add((byte)'\v'); break;
+                    case 'x':
+                        if (i + 2 >= inner.Length
+                            || !TryParseHexByte(inner[i + 1], inner[i + 2], out byte hexVal))
+                        {
+                            errorMsg = "invalid hex escape sequence '\\x'";
+                            return true;
+                        }
+                        bytes.Add(hexVal);
+                        i += 2;
+                        break;
+                    default:
+                        errorMsg = $"unknown escape sequence '\\{esc}'";
+                        return true;
+                }
             }
-            else bytes.Add((byte)c);
+            else
+            {
+                bytes.Add((byte)c);
+            }
         }
 
         if (nullTerminated) bytes.Add(0);
@@ -104,9 +147,21 @@ public partial class AssemblerParser
         return true;
     }
 
-    private void AddPendingData(byte[] bytes)
+    private static bool TryParseHexByte(char high, char low, out byte result)
     {
-        _pendingData.Add(new PendingData(_pendingLabel, bytes));
+        result = 0;
+        if (!Uri.IsHexDigit(high) || !Uri.IsHexDigit(low))
+            return false;
+
+        int hi = high <= '9' ? high - '0' : (char.ToUpperInvariant(high) - 'A' + 10);
+        int lo = low <= '9' ? low - '0' : (char.ToUpperInvariant(low) - 'A' + 10);
+        result = (byte)((hi << 4) | lo);
+        return true;
+    }
+
+    private void AddPendingData(byte[] bytes, IReadOnlyList<DataRelocation>? relocations = null)
+    {
+        _pendingData.Add(new PendingData(_pendingLabel, bytes, relocations ?? []));
         _pendingLabel = null;
     }
 }

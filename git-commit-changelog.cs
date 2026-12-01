@@ -114,7 +114,7 @@ static class Program
         {
             if (Capture("git", "config", "user.signingKey").Code != 0)
             {
-                Console.Error.WriteLine("warning: user.signingKey не настроен — git попытается использовать ключ по умолчанию");
+                Console.Error.WriteLine("warning: user.signingKey не настроен - git попытается использовать ключ по умолчанию");
                 Console.Error.WriteLine("         для SSH-подписи: git config --global user.signingKey ~/.ssh/id_ed25519.pub");
                 Console.Error.WriteLine("                         git config --global gpg.format ssh");
             }
@@ -232,7 +232,7 @@ static class Program
         var match = Regex.Match(header, @"[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?");
         if (!match.Success)
         {
-            Console.Error.WriteLine($"warning: не удалось извлечь версию из '{header}' — тег не создан");
+            Console.Error.WriteLine($"warning: не удалось извлечь версию из '{header}' - тег не создан");
             return 0;
         }
         string tag = "v" + match.Value;
@@ -247,7 +247,7 @@ static class Program
 
             if (localExists || remoteExists)
             {
-                Console.WriteLine($"tag {tag} уже существует — перезаписываем (--tag)");
+                Console.WriteLine($"tag {tag} уже существует - перезаписываем (--tag)");
                 if (localExists)
                 {
                     int d = RunVisible("git", "tag", "-d", tag);
@@ -273,7 +273,7 @@ static class Program
         // ---------- ветка "обычное поведение" ----------
         if (Capture("git", "rev-parse", tag).Code == 0)
         {
-            Console.WriteLine($"tag {tag} уже существует — пропускаем создание (workflow не запустится)");
+            Console.WriteLine($"tag {tag} уже существует - пропускаем создание (workflow не запустится)");
             Console.WriteLine("  чтобы перезаписать: запустите с --tag");
             Console.WriteLine($"  или вручную: git tag -d {tag} && git push {Remote} :{tag} \\");
             Console.WriteLine($"               && git tag -a {tag} -F <файл-с-сообщением> && git push {Remote} {tag}");
@@ -444,7 +444,7 @@ Options:
 
 Environment:
   CHANGELOG            Путь к changelog-файлу (по умолчанию: CHANGELOG.md)
-  INCLUDE_UNRELEASED   Если 1 — предпочесть секцию [Unreleased] (по умолчанию: 0)
+  INCLUDE_UNRELEASED   Если 1 - предпочесть секцию [Unreleased] (по умолчанию: 0)
   REMOTE, BRANCH       То же, что -r и -b");
     }
 

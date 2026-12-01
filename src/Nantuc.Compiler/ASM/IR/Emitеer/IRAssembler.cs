@@ -60,20 +60,24 @@ public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter)
 
     public override void EmitJumpToAbsolute(uint jmpOpcode, ulong absoluteTarget)
     {
-        _items.Add(new AsmInstruction(jmpOpcode, absoluteTarget, true));
+        _items.Add(new AsmInstruction(jmpOpcode, absoluteTarget));
     }
 
     // Для поддержки LDI с меткой (если используется)
     public override void EmitInstruction64WithLabel(uint instruction, string label)
     {
-        _items.Add(new AsmInstruction(instruction, targetLabel: label));
+        var op = InstructionDecoder.GetOpCode(instruction);
+        if (InstructionDecoder.HasNeed64IntData(op))
+            _items.Add(new AsmInstruction(instruction, targetLabel: label));
+        else
+            ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, DiagnosticData.Of($"{op.AsText} does not support labels"));
     }
-    public override void EmitData(string label, byte[] data)
+    public override void EmitData(string label, byte[] data, IReadOnlyList<DataRelocation> relocations)
     {
         _items.Add(new AsmData([], alignment: 8));
         if (!string.IsNullOrEmpty(label))
             MarkLabel(label);
-        _items.Add(new AsmData(data, alignment: 1));
+        _items.Add(new AsmData(data, alignment: 1, relocations));
     }
     public List<AsmItem> GetItems() => _items;
     public override byte[] Build()
@@ -82,11 +86,10 @@ public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter)
 
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
-        Span<byte> padding = stackalloc byte[7];
 
         ulong offset = 0;
         foreach (var item in _items)
-            offset = EmitItem(writer, item, offset, labelAddresses, padding);
+            offset = EmitItem(writer, item, offset, labelAddresses);
 
         return ms.ToArray();
     }

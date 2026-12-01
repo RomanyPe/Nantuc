@@ -43,7 +43,7 @@ OtherLangs/
 
 ## Output contract
 
-Each program must print results **to stderr** (the runner reads both stdout and stderr — in case the language writes to the wrong place) in the format:
+Each program must print results **to stderr** (the runner reads both stdout and stderr - in case the language writes to the wrong place) in the format:
 
 ```
 <Name>  <seconds> s  (result=<N>)
@@ -58,9 +58,9 @@ Math          0.5678 s  (result=4500001500000)
 
 Requirements:
 
-- `<Name>` — the case name from `SourceCasesMiniC` (`Call`, `Math`, `AluTput1`, `AluTput4`, `AluTputMixed`, `Memory`, `BitOps`, `Mul`, `Branch`, `DivMod`, `Recursion`, `Pointer`, `Struct`, `Sort`).
-- `<seconds>` — a real number, with a **dot** as the separator (not a comma).
-- `<N>` — an integer (the computation result; needed by the runner to verify correctness and to prevent JIT compilers from eliminating the loop entirely).
+- `<Name>` - the case name from `SourceCasesMiniC` (`Call`, `Math`, `AluTput1`, `AluTput4`, `AluTputMixed`, `Memory`, `BitOps`, `Mul`, `Branch`, `DivMod`, `Recursion`, `Pointer`, `Struct`, `Sort`).
+- `<seconds>` - a real number, with a **dot** as the separator (not a comma).
+- `<N>` - an integer (the computation result; needed by the runner to verify correctness and to prevent JIT compilers from eliminating the loop entirely).
 
 This exact format is already implemented in the scripts for all languages. If you add a new language, preserve the format; otherwise the `runner` will not parse it.
 
@@ -78,7 +78,7 @@ These languages are run **directly by the interpreter**, without a separate buil
 | Ruby (MRI) | `ruby` | `ruby --version` |
 | JavaScript | `node` | `node --version` |
 
-If the interpreter has a different name (`python3.12`, `lua54`, `lua53`), adjust the `run` field in `langs.json` — it defines the exact launch command. The runner does not guess names; it executes exactly what is written in the manifest.
+If the interpreter has a different name (`python3.12`, `lua54`, `lua53`), adjust the `run` field in `langs.json` - it defines the exact launch command. The runner does not guess names; it executes exactly what is written in the manifest.
 
 ### Running
 
@@ -121,8 +121,8 @@ python run.py --langs python lua --cases Call Math --repeat 3
 
 ### Output
 
-- `results.json` — an array of records `{lang, language, category, case, seconds, result}`.
-- `results.csv` — the same in CSV.
+- `results.json` - an array of records `{lang, language, category, case, seconds, result}`.
+- `results.csv` - the same in CSV.
 - A summary table is printed to the console: rows are cases, columns are languages, values are seconds (minimum if `-Repeat` was used).
 
 ## Compiled languages (C, C++, C#, Java, Rust)
@@ -151,8 +151,8 @@ gcc -O2 -fwrapv benchmarks.c -o benchmarks
 ```
 
 - `-fwrapv` **is mandatory**: in C, signed `int` overflow is UB, and without the flag the compiler is free to eliminate loops or fold them into a constant (the arithmetic in the cases intentionally overflows in the same way as in Nantuc and the original `SourceCasesMiniC`).
-- `-O2` is the standard level; `-O3` and `-march=native` will give different numbers, but that is already a different baseline — record it in the report.
-- `sum_fn` is marked `__attribute__((noinline))` — real call overhead is measured, as in C++ and Rust.
+- `-O2` is the standard level; `-O3` and `-march=native` will give different numbers, but that is already a different baseline - record it in the report.
+- `sum_fn` is marked `__attribute__((noinline))` - real call overhead is measured, as in C++ and Rust.
 
 ### C++
 
@@ -179,7 +179,7 @@ dotnet ./out/BenchmarksProject.dll
 ```
 
 - The target framework is `net10.0` (see `BenchmarksProject.csproj`). It **unconditionally** has `<Optimize>true</Optimize>`, so `-c Release` mainly affects output paths, not codegen. Nevertheless, `-c Release` is a convention that most readers expect, and it is worth following.
-- `Sum` is marked `[MethodImpl(MethodImplOptions.NoInlining)]` — intentionally, to measure call overhead. The other benchmark methods are invoked via `Func<long>[]`, which also inhibits inlining.
+- `Sum` is marked `[MethodImpl(MethodImplOptions.NoInlining)]` - intentionally, to measure call overhead. The other benchmark methods are invoked via `Func<long>[]`, which also inhibits inlining.
 - !!️ **Warmup: one call is not enough.** RyuJIT compiles a method on first call, and tiers (tiering) take seconds to warm up. For fair numbers, use **BenchmarkDotNet** (`[Benchmark]`, `[WarmupCount]`, `[IterationCount]`, `[MemoryDiagnoser]`): it warms up itself, isolates the JIT phase, and provides statistics. The numbers from the current one-off measurement are a guide, not the truth.
 
 ### Java
@@ -196,7 +196,7 @@ java Benchmarks
 
 ### Rust
 
-**Via Cargo (recommended — `Cargo.toml` is already configured):**
+**Via Cargo (recommended - `Cargo.toml` is already configured):**
 
 ```bash
 cd OtherLangs/rust
@@ -204,7 +204,7 @@ cargo build --release
 ./target/release/benchmarks
 ```
 
-`Cargo.toml` already has fair release profiling configured: `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `overflow-checks = false`. One binary — `[[bin]] name = "benchmarks"`, `path = "main.rs"`.
+`Cargo.toml` already has fair release profiling configured: `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `overflow-checks = false`. One binary - `[[bin]] name = "benchmarks"`, `path = "main.rs"`.
 
 **Directly with `rustc` (if the file is named `benchmarks.rs`):**
 
@@ -213,9 +213,9 @@ rustc -O benchmarks.rs -o benchmarks
 ./benchmarks
 ```
 
-- `-O` enables `opt-level=2` and **disables** `debug-assertions`, and therefore overflow checks — which is what we want: the code intentionally uses `wrapping_add` / `wrapping_sub` / `wrapping_mul` to match C/C++ with `-fwrapv` and Nantuc.
-- `sum_fn` is marked `#[inline(never)]` — real call overhead is measured.
-- `bench_pointer` uses `*mut i32` and `add` — real pointer arithmetic (unlike the emulation in scripting languages).
+- `-O` enables `opt-level=2` and **disables** `debug-assertions`, and therefore overflow checks - which is what we want: the code intentionally uses `wrapping_add` / `wrapping_sub` / `wrapping_mul` to match C/C++ with `-fwrapv` and Nantuc.
+- `sum_fn` is marked `#[inline(never)]` - real call overhead is measured.
+- `bench_pointer` uses `*mut i32` and `add` - real pointer arithmetic (unlike the emulation in scripting languages).
 
 ### What to keep in mind when comparing numbers
 
@@ -224,10 +224,10 @@ rustc -O benchmarks.rs -o benchmarks
 2. **`Pointer` in C/C++/Rust is real pointer arithmetic.** In Python/Ruby/JS/Lua it is emulation via array/table indices. Compare this case **within a group** (whose emulation is more efficient), not between groups.
 
 3. **`Struct` in the three groups is three different memory models:**
-   - C/C++/Rust — a flat array of structs/`Vec<Point>`, fields packed;
-   - C# — an array of `readonly struct Point` (value type, no boxing);
-   - Java — an array of `Point` objects (each a separate object on the heap, references);
-   - scripting — an array of dictionaries/objects.
+   - C/C++/Rust - a flat array of structs/`Vec<Point>`, fields packed;
+   - C# - an array of `readonly struct Point` (value type, no boxing);
+   - Java - an array of `Point` objects (each a separate object on the heap, references);
+   - scripting - an array of dictionaries/objects.
 
    The numbers reflect these models specifically, not "language speed in general."
 
@@ -236,7 +236,7 @@ rustc -O benchmarks.rs -o benchmarks
 5. **A single run is not the truth.**
    - C/C++/Rust: restart the binary 5–10 times, take the median (noise from ASLR, CPU governor, turbo boost).
    - C#/Java: **only** BenchmarkDotNet / JMH. Without them, variance easily reaches 2–3× due to JIT tiers and deoptimizations.
-   - `-Repeat` in the runner averages noise between process launches, but not within a process — this is not enough for JIT.
+   - `-Repeat` in the runner averages noise between process launches, but not within a process - this is not enough for JIT.
 
 6. **Build time is not included in the measurement.** `gcc`/`g++`/`javac`/`dotnet build`/`cargo build` are a separate step; the runner does not launch them. If you run the benchmark "with one command" (`cargo run --release`, `dotnet run`), the build will also not be included in the measurement, but the runtime behavior itself may differ (for example, `dotnet run` may start slightly differently than `dotnet ./out/*.dll`).
 
@@ -265,11 +265,11 @@ No changes to `runner/` are needed.
 ## What to keep in mind when reading the results
 
 1. **A single run is a guide, not the truth.** For stable numbers:
-   - C/C++/Rust — restart the binary 5–10 times, take the median;
-   - C#/Java — use BenchmarkDotNet / JMH (see the compiled languages section);
-   - Python/Lua/Ruby — the `-Repeat` flag reduces noise, but a 5–15% spread remains due to the OS; for serious conclusions, run on an isolated machine.
+   - C/C++/Rust - restart the binary 5–10 times, take the median;
+   - C#/Java - use BenchmarkDotNet / JMH (see the compiled languages section);
+   - Python/Lua/Ruby - the `-Repeat` flag reduces noise, but a 5–15% spread remains due to the OS; for serious conclusions, run on an isolated machine.
 
-2. **`Call` is not semantically uniform.** In C/C++/Rust the function is marked `noinline` — real call overhead is measured. In C#/Java inlining is left to the JIT — what the JIT decides is measured. In Python/Lua/Ruby the call is interpreted. Directly comparing these numbers between groups is comparing different things.
+2. **`Call` is not semantically uniform.** In C/C++/Rust the function is marked `noinline` - real call overhead is measured. In C#/Java inlining is left to the JIT - what the JIT decides is measured. In Python/Lua/Ruby the call is interpreted. Directly comparing these numbers between groups is comparing different things.
 
 3. **`Pointer` and `Struct` in scripting languages are emulation.** In Python it is work with a list, in Ruby with an array, in JS with `Int32Array`. In C/C++/Rust it is real pointer arithmetic. Compare these cases **within a group** (whose emulation is more efficient), not between groups.
 
@@ -277,7 +277,7 @@ No changes to `runner/` are needed.
 
 5. **`Sort` (bubble sort)** is the only case where cache locality and branch prediction matter. It is the longest in absolute time; make sure it does not consume 90% of the run.
 
-6. **Different interpreter versions produce different numbers.** Specify versions (`python --version`, `lua -v`, `node --version`, `ruby --version`) in reports — otherwise comparisons between runs are meaningless.
+6. **Different interpreter versions produce different numbers.** Specify versions (`python --version`, `lua -v`, `node --version`, `ruby --version`) in reports - otherwise comparisons between runs are meaningless.
 
 ## License and contributions
 

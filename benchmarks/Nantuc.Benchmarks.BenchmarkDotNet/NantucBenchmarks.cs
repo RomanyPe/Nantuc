@@ -36,7 +36,7 @@ public class NantucBenchmarks
 
         _case = Case;
 
-        // Компиляция и загрузка — вне замера
+        // Компиляция и загрузка - вне замера
         var res = _host.Project
             .CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, SourceLanguage.MiniC)
             .Build();

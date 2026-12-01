@@ -6,15 +6,15 @@ using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
 namespace Nantuc.Compiler.C.CodeGenerator.Statement;
 
 // ============================================================
-// StatementGenerator — генерация инструкций.
+// StatementGenerator - генерация инструкций.
 //
 // Partial-файлы по зонам ответственности:
-//   - StatementGenerator.cs               — диспетчеризация (этот файл)
-//   - StatementGenerator.Declarations.cs  — объявления переменных, инициализация массивов
-//   - StatementGenerator.Assignments.cs   — простые присваивания
-//   - StatementGenerator.CompoundAssignments.cs — op= формы
-//   - StatementGenerator.ControlFlow.cs   — if/while/for/do/return/break/continue
-//   - StatementGenerator.InlineAsm.cs     — inline asm
+//   - StatementGenerator.cs               - диспетчеризация (этот файл)
+//   - StatementGenerator.Declarations.cs  - объявления переменных, инициализация массивов
+//   - StatementGenerator.Assignments.cs   - простые присваивания
+//   - StatementGenerator.CompoundAssignments.cs - op= формы
+//   - StatementGenerator.ControlFlow.cs   - if/while/for/do/return/break/continue
+//   - StatementGenerator.InlineAsm.cs     - inline asm
 //
 // Type resolution вынесен в StatementTypeResolver (см. отдельный файл).
 // ============================================================

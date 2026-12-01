@@ -1,4 +1,4 @@
-﻿# Nantuc.Benchmarks.BenchmarkDotNet — README
+﻿# Nantuc.Benchmarks.BenchmarkDotNet - README
 
 > A benchmark for the Nantuc virtual machine based on **BenchmarkDotNet**: measures MIPS, stability, and allocations across 14 typical MiniC programs (calls, ALU, memory, bitwise operations, multiplication, branching, division, recursion, pointers, structures, sorting).  
 > Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively on `VmApplication`, `Compiler`, `Kernel`).  
@@ -20,20 +20,20 @@
 The module:
 
 1. Creates a `VmHost` via `VmHostFactory.CreateDefault` and registers one `Device` (64 MiB RAM) on `sector 0`.
-2. Compiles and loads a MiniC program in `GlobalSetup` — **outside the measurement**.
+2. Compiles and loads a MiniC program in `GlobalSetup` - **outside the measurement**.
 3. For each of the 14 cases (`SourceCasesMiniC.AllCases`), executes the `[Benchmark]` method `RunVm`, which runs the VM once (`ctx.Run`) and returns the number of executed steps.
 4. Outputs the standard BenchmarkDotNet report (time, allocations, statistics) and saves artifacts to `BenchmarkDotNet.Artifacts/`.
 
 Key roles:
-- **`NantucBenchmarks.cs`** — the benchmark class with `[ShortRunJob]`, `[MemoryDiagnoser]`, `[ParamsSource]`, `GlobalSetup`/`GlobalCleanup`, and `[Benchmark] RunVm`. Also defines the `record BenchCase`.
-- **`SourceCasesMiniC.cs`** — texts of 14 MiniC programs and the static property `AllCases`, returning `IEnumerable<BenchCase>`.
-- **`Program.cs`** — entry point: `BenchmarkRunner.Run<NantucBenchmarks>()`.
+- **`NantucBenchmarks.cs`** - the benchmark class with `[ShortRunJob]`, `[MemoryDiagnoser]`, `[ParamsSource]`, `GlobalSetup`/`GlobalCleanup`, and `[Benchmark] RunVm`. Also defines the `record BenchCase`.
+- **`SourceCasesMiniC.cs`** - texts of 14 MiniC programs and the static property `AllCases`, returning `IEnumerable<BenchCase>`.
+- **`Program.cs`** - entry point: `BenchmarkRunner.Run<NantucBenchmarks>()`.
 
 This module serves as an example of **how to use `VmApplication` together with BenchmarkDotNet**: it does not touch `Kernel` directly, only through `VmHost`/`DeviceContext`, and demonstrates that the public API is sufficient for benchmarking without hacks.
 
 ## Local project tree
 
-Namespace — `Nantuc.Benchmarks.BenchmarkDotNet`:
+Namespace - `Nantuc.Benchmarks.BenchmarkDotNet`:
 
 ```
 Nantuc.Benchmarks.BenchmarkDotNet/
@@ -46,7 +46,7 @@ Nantuc.Benchmarks.BenchmarkDotNet/
 Organization notes:
 - `BenchCase` is defined in `NantucBenchmarks.cs`, although it would be more logical to move it to a separate file (as in the manual benchmark `Nantuc.Benchmarks`).
 - `SourceCasesMiniC.AllCases` creates a new list on every access; for BenchmarkDotNet this is not critical (it is called once during parameter construction), but it could be cached.
-- The `Runs` and `WarmupRuns` fields in `BenchCase` are not used by BenchmarkDotNet — this is legacy from the manual benchmark (see [What to fix, item 1](#what-to-fix)).
+- The `Runs` and `WarmupRuns` fields in `BenchCase` are not used by BenchmarkDotNet - this is legacy from the manual benchmark (see [What to fix, item 1](#what-to-fix)).
 
 ## API
 
@@ -82,16 +82,16 @@ public class NantucBenchmarks
 }
 ```
 
-- `[ShortRunJob]` — fast mode (few iterations). For precise numbers, replace with `[MediumRunJob]` or `[LongRunJob]`.
-- `[MemoryDiagnoser]` — shows managed memory allocations.
-- `[ParamsSource]` — BenchmarkDotNet will iterate through all cases from `SourceCasesMiniC.AllCases`.
+- `[ShortRunJob]` - fast mode (few iterations). For precise numbers, replace with `[MediumRunJob]` or `[LongRunJob]`.
+- `[MemoryDiagnoser]` - shows managed memory allocations.
+- `[ParamsSource]` - BenchmarkDotNet will iterate through all cases from `SourceCasesMiniC.AllCases`.
 - `GlobalSetup`:
   - creates a `VmHost` and registers a device;
   - compiles `Case.ProgramText` via `CompileToIR(..., optimize: true, SourceLanguage.MiniC)`;
   - throws an `InvalidOperationException` with a list of errors if compilation fails;
   - loads the program via `ctx.TryLoadProgram(res.Program, 0, out error)`;
   - calls `GC.Collect(2, GCCollectionMode.Forced, true)` and `GC.WaitForPendingFinalizers()`.
-- `GlobalCleanup` — disposes the `VmHost`.
+- `GlobalCleanup` - disposes the `VmHost`.
 - `RunVm`:
   - gets the `DeviceContext`;
   - creates `LaunchOptions(ShowTimer: true, OnEnd: res => steps = res.Steps)`;
@@ -111,7 +111,7 @@ public record BenchCase(
 }
 ```
 
-`Runs` and `WarmupRuns` are **not used** by BenchmarkDotNet (it manages iterations itself). They are kept for compatibility with the manual benchmark. `ToString()` returns `Name` — this is what BenchmarkDotNet will display in the report as the parameter name.
+`Runs` and `WarmupRuns` are **not used** by BenchmarkDotNet (it manages iterations itself). They are kept for compatibility with the manual benchmark. `ToString()` returns `Name` - this is what BenchmarkDotNet will display in the report as the parameter name.
 
 ### `SourceCasesMiniC`
 
@@ -153,7 +153,7 @@ internal static class SourceCasesMiniC
 | `Memory` | Filling an `int[25000]` array and summing, 20 repeats |
 | `BitOps` | `SHR`/`AND`/`OR`/`XOR` (3M iterations) |
 | `Mul` | `MULT_INT` (3M iterations) |
-| `Branch` | `if ((r6 & 1) != 0)` — even/odd check (500K iterations) |
+| `Branch` | `if ((r6 & 1) != 0)` - even/odd check (500K iterations) |
 | `DivMod` | `DIV` + `MOD` (500K iterations) |
 | `Recursion` | Recursive `down(500)` × 500 calls |
 | `Pointer` | Pointer arithmetic `*(p + i)` (2000 repeats) |
@@ -217,15 +217,15 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 **What you should do:**
 - Run in **Release** configuration: `dotnet run -c Release`.
-- For precise numbers, replace `[ShortRunJob]` with `[MediumRunJob]` or `[LongRunJob]` — `ShortRunJob` gives noisy results.
+- For precise numbers, replace `[ShortRunJob]` with `[MediumRunJob]` or `[LongRunJob]` - `ShortRunJob` gives noisy results.
 - Use `--filter` to select specific cases so you don't have to run all 14.
 - Check artifacts in `BenchmarkDotNet.Artifacts/` (HTML report, CSV, log).
 - Remember that `GlobalSetup` is executed **once** per case, while `RunVm` is executed many times; device state is preserved between iterations (see [Special information](#special-information)).
 
 **What you should not do:**
-- Compare MIPS between machines — BenchmarkDotNet warns about instability, but core affinity, frequency, JIT, GC, and thermal throttling still affect results.
-- Expect `Runs`/`WarmupRuns` from `BenchCase` to change anything — BenchmarkDotNet ignores them.
-- Run in CI without `--filter` and without time limits — a full run of 14 cases with `MediumRunJob` can take tens of minutes.
+- Compare MIPS between machines - BenchmarkDotNet warns about instability, but core affinity, frequency, JIT, GC, and thermal throttling still affect results.
+- Expect `Runs`/`WarmupRuns` from `BenchCase` to change anything - BenchmarkDotNet ignores them.
+- Run in CI without `--filter` and without time limits - a full run of 14 cases with `MediumRunJob` can take tens of minutes.
 
 ## Special information
 
@@ -252,10 +252,10 @@ The call to `GC.Collect(2, GCCollectionMode.Forced, true)` and `GC.WaitForPendin
 ### Artifacts
 
 BenchmarkDotNet saves results to `BenchmarkDotNet.Artifacts/`:
-- `results/*.md` — Markdown report;
-- `results/*.csv` — CSV with metrics;
-- `log/*.log` — execution log;
-- `*.html` — HTML report (if exporter is enabled).
+- `results/*.md` - Markdown report;
+- `results/*.csv` - CSV with metrics;
+- `log/*.log` - execution log;
+- `*.html` - HTML report (if exporter is enabled).
 
 ### Package `Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers`
 
@@ -263,10 +263,10 @@ Adds diagnostics for Visual Studio. Not required for CI and regular runs; can be
 
 ### What this module does not do
 
-- It is not a library — it is an `Exe`.
+- It is not a library - it is an `Exe`.
 - It does not publish baseline results to external storage.
-- It does not compare Nantuc versions — it only measures the current one.
-- It does not test multithreading — all cases are single-threaded, using one `Device` for everything.
+- It does not compare Nantuc versions - it only measures the current one.
+- It does not test multithreading - all cases are single-threaded, using one `Device` for everything.
 
 ## What to fix
 
@@ -279,7 +279,7 @@ In descending order of severity.
 
 2. **`_case = Case;` is redundant assignment.**  
    File: `NantucBenchmarks.cs`, `GlobalSetup`: the field `_case` is initialized with the value of the property `Case`, which is accessible anyway.  
-   Fix: use `Case` directly in `GlobalSetup` and `RunVm` (or keep the field, but remove the assignment — it adds nothing).
+   Fix: use `Case` directly in `GlobalSetup` and `RunVm` (or keep the field, but remove the assignment - it adds nothing).
 
 3. **`using Microsoft.VSDiagnostics;` is unused.**  
    File: `NantucBenchmarks.cs`.  
@@ -295,7 +295,7 @@ In descending order of severity.
    BenchmarkDotNet calls `ParamsSource` once, but if someone uses `AllCases` in a loop, it causes extra allocations.  
    Fix: cache it in `static readonly IReadOnlyList<BenchCase>`.
 
-6. **`Program.cs` — top-level statements without `using System;`.**  
+6. **`Program.cs` - top-level statements without `using System;`.**  
    File: `Program.cs`.  
    It works due to implicit usings (if enabled). The csproj does not specify `<ImplicitUsings>enable</ImplicitUsings>`, but the SDK for net10.0 might enable it by default. If disabled, `using System;` will be needed.  
    Fix: explicitly enable `<ImplicitUsings>enable</ImplicitUsings>` in csproj or add `using System;`.

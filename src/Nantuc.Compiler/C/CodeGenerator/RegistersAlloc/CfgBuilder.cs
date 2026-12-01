@@ -109,7 +109,7 @@ internal sealed class CfgBuilder
                         }
                         else if (a.Value is IdentifierNode src && !ins.HasCall && ins.Defs.Count == 1)
                         {
-                            // чистая копия x = y — кандидат на coalescing
+                            // чистая копия x = y - кандидат на coalescing
                             ins.IsCopy = true;
                             ins.CopyDst = a.Name;
                             ins.CopySrc = src.Name;

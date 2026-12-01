@@ -10,9 +10,9 @@ public static class OutputPortLayout
     /// <summary>Запись байта на вывод. Чтение возвращает 0.</summary>
     public const ulong Data = 0;
 
-    /// <summary>Статус: 0 — готово, 1 — есть необработанные данные в очереди.</summary>
+    /// <summary>Статус: 0 - готово, 1 - есть необработанные данные в очереди.</summary>
     public const ulong Status = 1;
 
-    /// <summary>Запись 1 — сбросить буфер вывода (для Queued — дождаться опустошения очереди).</summary>
+    /// <summary>Запись 1 - сбросить буфер вывода (для Queued - дождаться опустошения очереди).</summary>
     public const ulong Flush = 2;
 }

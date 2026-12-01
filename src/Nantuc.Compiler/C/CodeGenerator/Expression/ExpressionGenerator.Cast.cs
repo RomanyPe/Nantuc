@@ -13,7 +13,7 @@ public partial class ExpressionGenerator
     {        
         GenerateExpression(cast.Operand, targetReg);
         if (cast.IsPointer || cast.TypeName == "void") return;
-        // адрес уже 64-битный; (void) — вычислить и выбросить
+        // адрес уже 64-битный; (void) - вычислить и выбросить
 
         if (_structTable.ContainsKey(cast.TypeName))
         {

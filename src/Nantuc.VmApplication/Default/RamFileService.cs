@@ -13,7 +13,7 @@ namespace Nantuc.VmApplication.Default;
 /// <item>по умолчанию сравнение путей регистронезависимое (как на Windows);</item>
 /// <item><see cref="Combine"/> ведёт себя как <see cref="Path.Combine"/> (с последующей канонизацией);</item>
 /// <item>каталоги "создаются" неявно при сохранении файла по вложенному пути;</item>
-/// <item><see cref="ReadFile"/> бросает исключение для несуществующего файла — как настоящий ФС.</item>
+/// <item><see cref="ReadFile"/> бросает исключение для несуществующего файла - как настоящий ФС.</item>
 /// </list>
 /// </summary>
 public class RamFileService : IFileService
@@ -50,7 +50,7 @@ public class RamFileService : IFileService
         var includePath = Normalize(path.IncludePath);
 
         // Фильтрация сохранена из исходной реализации: файлы, путь которых
-        // начинается с IncludePath, исключаются, остальные — проверяются по расширениям.
+        // начинается с IncludePath, исключаются, остальные - проверяются по расширениям.
         return _files.Keys.Where(file =>
             !IsUnderPath(file, includePath, _pathComparison)
             && HasAllowedExtension(file, path));

@@ -8,7 +8,7 @@ public partial class IRAssembler
     // ============================================================
     // Первый проход: вычисление адресов меток и размеров секций.
     // Offset-логика (выравнивание инструкций/данных) вынесена в
-    // Align/AdvanceInstructionOffset — общие с EmitItem.
+    // Align/AdvanceInstructionOffset - общие с EmitItem.
     // ============================================================
     private Dictionary<string, ulong> ComputeLabelAddresses()
     {

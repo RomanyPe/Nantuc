@@ -123,7 +123,7 @@ public class AsyncDeviceContext
     /// Запускает цикл устройства в непрерывном режиме; метод оптимизирован для скорости выполнения (Release).
     /// </summary>
     /// <param name="opt">Настройки запуска; при <see langword="null"/> используются <see cref="LaunchOptions.Default"/>.</param>
-    /// <returns>Результат работы устройства — причина остановки <see cref="ProcessorFault"/>.</returns>
+    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorFault"/>.</returns>
     /// <exception cref="InvalidOperationException">Устройство уже запущено или установлен другой режим работы.</exception>
     public async ValueTask<ProcessorFault> Run(LaunchOptions? opt = null, CancellationToken ctx = default)
     {
@@ -151,7 +151,7 @@ public class AsyncDeviceContext
     /// Запускает цикл устройства в отладочном режиме; метод рассчитан на отладку (Debug).
     /// </summary>
     /// <param name="opt">Настройки отладочного запуска; при <see langword="null"/> используются <see cref="LaunchOptionsDebug.Default"/>.</param>
-    /// <returns>Результат работы устройства — причина остановки <see cref="ProcessorFault"/>.</returns>
+    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorFault"/>.</returns>
     /// <exception cref="InvalidOperationException">Устройство уже запущено или установлен другой режим работы.</exception>
     public async ValueTask<ProcessorFault> DebugRun(LaunchOptionsDebug? opt = null, CancellationToken ctx = default)
     {

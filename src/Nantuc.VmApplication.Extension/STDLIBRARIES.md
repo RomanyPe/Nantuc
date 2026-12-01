@@ -67,7 +67,7 @@ Register convention: arguments are `r0`, `r1`; return value is `r0`. `RET` in ea
 
 ## alloc.minic
 
-First-fit allocator with split and coalescing. Public API — two functions:
+First-fit allocator with split and coalescing. Public API - two functions:
 
 | Function | Signature | What it does |
 |---|---|---|
@@ -77,23 +77,23 @@ First-fit allocator with split and coalescing. Public API — two functions:
 ### Block layout
 
 ```
-+0..7    : size | FREE_BIT(bit0)        — header
-+8..15   : next_free (only for free)   — or the start of the payload
++0..7    : size | FREE_BIT(bit0)        - header
++8..15   : next_free (only for free)   - or the start of the payload
 +16..sz-8: payload continuation / unused
-+sz-8..sz: size | FREE_BIT(bit0)       — footer (for merging left)
++sz-8..sz: size | FREE_BIT(bit0)       - footer (for merging left)
 ```
 
 - `size` is always a multiple of 8.
 - The user `payload` starts at `+8`.
-- `MIN_BLOCK = 24` bytes (8 hdr + 8 payload + 8 ftr) — the minimum block that can exist in the heap. `split` creates a remainder only if `csz - need >= MIN_BLOCK`.
+- `MIN_BLOCK = 24` bytes (8 hdr + 8 payload + 8 ftr) - the minimum block that can exist in the heap. `split` creates a remainder only if `csz - need >= MIN_BLOCK`.
 - `FREE_BIT` (bit 0) is the free-block marker. `size` in the header/footer is always `size & ~FREE_BIT`.
-- `HDR_FTR = 16` — total overhead of the header and footer, added to the aligned payload in `alloc`.
+- `HDR_FTR = 16` - total overhead of the header and footer, added to the aligned payload in `alloc`.
 
 ### State
 
 ```c
-ulong heapFreeList = 0;   // head of the free-list (0 — empty)
-ulong heapCur;            // top of the bump (== rHP), 0 — not initialized
+ulong heapFreeList = 0;   // head of the free-list (0 - empty)
+ulong heapCur;            // top of the bump (== rHP), 0 - not initialized
 ulong heapStart;          // first block (to stop coalescing left)
 
 const ulong FREE_BIT  = 1;
@@ -107,25 +107,25 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 
 1. `size = max(size, 1)`.
 2. `need = ((size + 7) & ~7) + HDR_FTR` (hdr + payload + ftr, aligned to 8), but not less than `MIN_BLOCK`.
-3. `heapInit()` — if `heapCur == 0`, then `heapCur = align8(rHP or 0x100000)`, `heapStart = heapCur`.
+3. `heapInit()` - if `heapCur == 0`, then `heapCur = align8(rHP or 0x100000)`, `heapStart = heapCur`.
 4. **First-fit over `heapFreeList`.** If `csz >= need`:
    - cut `curr` from the free-list;
-   - if `csz - need >= MIN_BLOCK` — `blkMark(rest, csz - need, 1)` + `blkPush(rest)` + `blkMark(curr, need, 0)`; otherwise — `blkMark(curr, csz, 0)`;
+   - if `csz - need >= MIN_BLOCK` - `blkMark(rest, csz - need, 1)` + `blkPush(rest)` + `blkMark(curr, need, 0)`; otherwise - `blkMark(curr, csz, 0)`;
    - return `curr + 8`.
-5. **Bump.** If `heapCur + need > rSP` — return `0` (OOM). Otherwise `blkMark(heapCur, need, 0)`, `heapCur += need`, `HeapSet(heapCur)`, return `old_heapCur + 8`.
+5. **Bump.** If `heapCur + need > rSP` - return `0` (OOM). Otherwise `blkMark(heapCur, need, 0)`, `heapCur += need`, `HeapSet(heapCur)`, return `old_heapCur + 8`.
 
 ### Flow of `free(ptr)`
 
 1. `if (ptr == 0) return;`
 2. `b = ptr - 8` (header).
-3. `blkMark(b, blkSize(b), 1)` — mark as free.
-4. `b = mergeRight(b)` — if the right neighbor is free, merge.
-5. `b = mergeLeft(b)` — if the left neighbor is free, merge.
-6. `blkPush(b)` — to the head of the free-list.
+3. `blkMark(b, blkSize(b), 1)` - mark as free.
+4. `b = mergeRight(b)` - if the right neighbor is free, merge.
+5. `b = mergeLeft(b)` - if the left neighbor is free, merge.
+6. `blkPush(b)` - to the head of the free-list.
 
 `mergeRight` stops at `heapCur` (the bump has not advanced further). `mergeLeft` stops at `heapStart` (there is no left neighbor).
 
-> !!️ In the current string constant `alloc_minic`, at the beginning of `free` there is the line `if (blkFree(b)) return;` **before** the declaration of `b` — this is a bug (reference to an undeclared variable) that needs to be removed; the target behavior is described above.
+> !!️ In the current string constant `alloc_minic`, at the beginning of `free` there is the line `if (blkFree(b)) return;` **before** the declaration of `b` - this is a bug (reference to an undeclared variable) that needs to be removed; the target behavior is described above.
 
 ## io.nanasm
 
@@ -134,11 +134,11 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 | `func_In` | `byte func_In(int port)` | `IN r1, r0; MOV r0, r1; RET` |
 | `func_Out` | `void func_Out(byte value, int port)` | `OUT r0, r1; RET` |
 
-Register convention: `func_In` — `r0 = port`, return in `r0`; `func_Out` — `r0 = value`, `r1 = port`.
+Register convention: `func_In` - `r0 = port`, return in `r0`; `func_Out` - `r0 = value`, `r1 = port`.
 
 ## print.minic
 
-Output functions via `io.nanasm`. Ports — `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
+Output functions via `io.nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
 
 | Function | Signature | What it does |
 |---|---|---|
@@ -199,7 +199,7 @@ Bit operations on 64-bit words. No `#include`, independent.
 | `rotl64` | `ulong rotl64(ulong x, int n)` | Circular left shift (`n & 63`; `n == 0` -> unchanged) |
 | `rotr64` | `ulong rotr64(ulong x, int n)` | Circular right shift (`n & 63`; `n == 0` -> unchanged) |
 | `urev64` | `ulong urev64(ulong x)` | Bit reversal |
-| `unext_pow2` | `ulong unext_pow2(ulong x)` | Nearest power of two `>= x`; `0` — overflow (for `x > 2^63`) |
+| `unext_pow2` | `ulong unext_pow2(ulong x)` | Nearest power of two `>= x`; `0` - overflow (for `x > 2^63`) |
 
 ## ovf.minic
 
@@ -210,8 +210,8 @@ Integer overflow checks. No `#include`, independent. Return `1` on overflow and 
 | `add_ovf_i32` | `int add_ovf_i32(int a, int b, int* out)` | `a + b`; on overflow `*out` is not touched |
 | `sub_ovf_i32` | `int sub_ovf_i32(int a, int b, int* out)` | `a - b`; on overflow `*out` is not touched |
 | `mul_ovf_i32` | `int mul_ovf_i32(int a, int b, int* out)` | `a * b`; catches `INT_MIN * -1` before multiplication; on overflow `*out` is not touched |
-| `add_ovf_u64` | `int add_ovf_u64(ulong a, ulong b, ulong* out)` | `a + b`; writes the truncated result to `*out` in any case, `1` — on carry |
-| `sub_ovf_u64` | `int sub_ovf_u64(ulong a, ulong b, ulong* out)` | `a - b`; writes the truncated result to `*out` in any case, `1` — on borrow |
+| `add_ovf_u64` | `int add_ovf_u64(ulong a, ulong b, ulong* out)` | `a + b`; writes the truncated result to `*out` in any case, `1` - on carry |
+| `sub_ovf_u64` | `int sub_ovf_u64(ulong a, ulong b, ulong* out)` | `a - b`; writes the truncated result to `*out` in any case, `1` - on borrow |
 | `mul_ovf_u64` | `int mul_ovf_u64(ulong a, ulong b, ulong* out)` | `a * b`; on overflow `*out` is not touched |
 
 > `INT_MAX` = `2147483647`, `INT_MIN` = `-2147483647 - 1`.

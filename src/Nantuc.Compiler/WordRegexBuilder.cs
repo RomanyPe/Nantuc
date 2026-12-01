@@ -8,7 +8,7 @@ namespace Nantuc.Compiler;
 // Единая точка для AsmLanguageDefinition и MiniCLanguageDefinition,
 // чтобы формы не разъезжались.
 //
-// ВАЖНО: не заменять на [GeneratedRegex] — придётся хардкодить
+// ВАЖНО: не заменять на [GeneratedRegex] - придётся хардкодить
 // паттерн, что уже один раз привело к drift'у (см. историю
 // MiniCLanguageDefinition: "new" был в паттерне, но не в Keywords).
 // ============================================================
@@ -20,7 +20,7 @@ internal static class WordRegexBuilder
     ///
     /// Порядок альтернатив неважен: \b с обеих сторон гарантирует,
     /// что \b(r1|r10)\b не матчит "r10" как "r1" (после "1" идёт "0"
-    /// — тоже word char, \b не срабатывает).
+    /// - тоже word char, \b не срабатывает).
     /// </summary>
     public static Regex Build(FrozenSet<string> words, RegexOptions options = RegexOptions.None)
         => new($@"\b({string.Join("|", words)})\b", options);

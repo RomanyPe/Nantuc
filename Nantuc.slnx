@@ -78,6 +78,7 @@
     <File Path="docs/Metrics/METRICS-Nantuc.Contracts.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Diagnostics.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Kernel.md" />
+    <File Path="docs/Metrics/METRICS-Nantuc.Samples.InWeb.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Samples.Minimal.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Samples.Scratch.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Tests.md" />

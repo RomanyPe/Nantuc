@@ -182,7 +182,7 @@ public partial class ExpressionGenerator
     // ---------- Адрес ----------
     /// <summary>
     /// Вычисляет адрес arr[index] (или p[index] для указателя) и кладёт в addrReg.
-    /// addrReg не должен быть r0 — r0 используется как scratch для индекса.
+    /// addrReg не должен быть r0 - r0 используется как scratch для индекса.
     /// </summary>
     internal void ComputeArrayElementAddress(string arrayName, ASTNode indexExpr, RegType addrReg)
     {

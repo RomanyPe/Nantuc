@@ -9,7 +9,7 @@ public partial class FunctionGenerator
 {
     // ============================================================
     // Эпилог функции: восстановление стека, callee-saved регистров, ret.
-    // Для main — просто END.
+    // Для main - просто END.
     // ============================================================
     private void EmitEpilogue(FunctionContext funcCtx, FunctionNode func)
     {

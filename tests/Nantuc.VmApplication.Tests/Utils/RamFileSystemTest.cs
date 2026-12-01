@@ -148,7 +148,7 @@ public class RamFileServiceTests
     }
 
     // ================================================================
-    // GetNameFiles — реальные расширения (.asm/.nanasm/.c/.minic)
+    // GetNameFiles - реальные расширения (.asm/.nanasm/.c/.minic)
     // ================================================================
 
     [Theory]
@@ -276,7 +276,7 @@ public class RamFileServiceTests
         var result = fs.GetNameFiles(config).ToList();
 
         // Ожидается: файл должен остаться в выборке.
-        // Текущая реализация исключает его — это баг.
+        // Текущая реализация исключает его - это баг.
         Assert.Contains("/base/include2/main.minic", result);
     }
 }

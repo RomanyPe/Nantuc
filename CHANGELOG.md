@@ -8,7 +8,41 @@ Order of sections within a version:
 **Added -> Changed -> Deprecated -> Removed -> Fixed -> Documentation**.
 
 Short labels:
-- **BREAKING** — a backward-incompatible change; may break user code when upgrading.
+- **BREAKING** - a backward-incompatible change; may break user code when upgrading.
+
+## [0.29.0] - 2026-12-01
+
+### Added
+- `AssemblerParser.TryAddStringData`: support for `\xNN` escape sequences.
+- `AssemblerParser.TryAddIntegerData`: support for the `.quad <label>` directive.
+- `CheckConstTarget`: added validation support for `MemberAccessNode`.
+- Added struct `public readonly record struct DataRelocation(int Offset, string Label);` in `Nantuc.Compiler.ASM.Base`.
+
+### Changed
+- Replaced `Stopwatch.StartNew` with `Stopwatch.GetTimestamp` in `Device.Run` and `AsyncDevice.Run`, eliminating `Stopwatch` object allocations.
+- Resolved TODO tasks for `Compiler`:
+	- `&&` and `||` comparisons no longer generate a redundant `MOV`.
+	- `MiniC` structs now include `bool IsConst` and `bool IsPointedConst`.
+	- Added a roadmap for `AST` nodes in `ASTNode.cs` (describes only what nodes exist and their responsibilities without exposing internal implementation details).
+	- Removed dead code.
+	- `AssemblerParser` now recognizes labels for `Load`/`Store` instructions.
+- **BREAKING:**
+	- Changed contract:
+	```csharp
+	public abstract void EmitData(string nameData, byte[] data, IReadOnlyList<DataRelocation> relocations);
+	public void EmitData(string nameData, byte[] data) => EmitData(nameData, data, []);
+	```
+	- `public void EmitData(string nameData, byte[] data)` is no longer abstract.
+- `IRAssembler`: replaced the padding buffer with a dynamic one with a maximum size of `64`.
+- `DiagnosticData Of(string? value)` now returns the string `"null"` when `value = null`.
+- `public static DiagnosticData Of<T>(T? value) where T : struct, IBinaryNumber<T>` now returns the string `"null"` when `value = null`.
+- `CompileTestBase` now verifies for every test that IR and Direct compilation produce identical bytecode.
+
+### Fixed
+- `const` qualifier: fixed parsing in `extern` declarations.
+- `AssemblerParser`: `;` characters inside string literals are no longer stripped as comments.
+- `AssemblerParser`: resolved contract desynchronization when parsing numeric operands and labels (switched to unified `TryParseNumber` / `TryParseNumberOperand` in `FormatLDI`, `FormatJumpType`, and `FormatLOAD_STORE` instead of the `IsNumber`/`ParseNumber` pair; parsing errors now properly result in `Asm_InvalidInstruction` without throwing `FormatException`/`OverflowException`).
+- `IRAssembler.EmitInstruction64WithLabel`: added a missing `HasNeed64IntData` check.
 
 ## [0.28.0] - 2026-11-30
 
@@ -46,7 +80,7 @@ Short labels:
 - `ExpressionGenerator.Conditions.cs`: added `isUnsigned` parameter to `GenerateComparisonJump`; `<`, `>`, `<=`, and `>=` branches now switch between `JB`/`JA` and `JL`/`JG`
 - `ExpressionGenerator.Binary.cs`: `GenerateComparisonAsValue` now determines operand signedness and passes the flag to `GenerateComparisonJump`
 - `>`, `<=`, and `>=` comparisons now emit a **single** conditional branch + `JMP` (`JA`/`JG` instead of a `JL` + `JZ` pair): reduces size by 4–8 bytes and improves branch predictor performance (aligned with bitwise `&` comments in `Processor.ControlFlow.cs`)
-- `==`/`!=` remain unchanged — they still use `JZ`/`JNZ` as signedness does not affect equality checks
+- `==`/`!=` remain unchanged - they still use `JZ`/`JNZ` as signedness does not affect equality checks
 
 ### Fixed
 - C code with unsigned types (`uint`, `ulong`, `ushort`, `byte`) and pointers now compares properly across all contexts (`if`, `while`, `for`, and value expressions)
@@ -223,25 +257,25 @@ Short labels:
 ## [0.16.0] - 2026-11-15
 
 ### Changed
-- `Processor` was split into 12 partial files by subsystem (flags, memory, arithmetic, control flow, stack, ports, interrupts, snapshot, faults). Method bodies were not changed — the refactoring is purely structural. `MaskOf`/`SignExtend` were moved into `InstructionHelpers`. Dead code `SetStatusNotSupportedOpCode` was removed.
-- **BREAKING:** moved to `IR/Emitter`. `IRAssembler` was split into 3 partial files: `.cs` (public API + `MarkLabel` / `Emit*` / `GetItems`), `.Layout.cs` (first pass — computing label addresses and section sizes), `.Emit.cs` (second pass — byte emission).
+- `Processor` was split into 12 partial files by subsystem (flags, memory, arithmetic, control flow, stack, ports, interrupts, snapshot, faults). Method bodies were not changed - the refactoring is purely structural. `MaskOf`/`SignExtend` were moved into `InstructionHelpers`. Dead code `SetStatusNotSupportedOpCode` was removed.
+- **BREAKING:** moved to `IR/Emitter`. `IRAssembler` was split into 3 partial files: `.cs` (public API + `MarkLabel` / `Emit*` / `GetItems`), `.Layout.cs` (first pass - computing label addresses and section sizes), `.Emit.cs` (second pass - byte emission).
   - `Build()` (~90 lines, two nested `switch` statements with manual offset/alignment) was decomposed into `ComputeLabelAddresses()` (pass 1) + `EmitItem(...)` (pass 2). `Build()` itself is 15 lines with a clear "layout -> emit" structure.
-  - Duplicated alignment logic was extracted into shared helpers `Align(offset, alignment)` and `AdvanceInstructionOffset(instr, offset)` — a single point for both passes. Changing alignment (e.g., a 16-byte boundary for SSE-like instructions in the future) becomes one edit instead of two.
-  - `EmitItem` was decomposed by item type: `EmitInstructionItem` (flat, with an early `return` when `!HasImmediate && !IsJump` instead of two nested `if`s), `EmitDataItem`, `PadTo`. Jump label resolution — `ResolveJumpTarget`.
-  - Padding buffer `new byte[7]` (heap allocation on every `Build()`) -> `stackalloc byte[7]` (zero-alloc). The size 7 is calculated for alignment ≤ 8 — all current `EmitData` calls use 1 or 8. The latent limitation is preserved (see "Known Limitations").
-- **BREAKING:** moved to `ASM/Parser`. **`AssemblerParser`** was split into 5 partial files: `.cs` (API + fields), `.Lexing.cs` (strings, comments, sections), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (data directives), `.Numbers.cs` (numeric and register helpers). `_regMap` / `_opMap` (85 lines of manually maintained dictionaries) were moved to `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` — a single source of truth with `FrozenSet` for regexes. `ProcessLines` (70 lines) was decomposed into `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*` methods use a shared `RequireOperands` instead of 3× repetition of `if (tokens.Length < N) Throw`. The dead line `line.IndexOf(';')` was removed (the `;` delimiter is already consumed by `Split`). The typo `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND` was fixed.
+  - Duplicated alignment logic was extracted into shared helpers `Align(offset, alignment)` and `AdvanceInstructionOffset(instr, offset)` - a single point for both passes. Changing alignment (e.g., a 16-byte boundary for SSE-like instructions in the future) becomes one edit instead of two.
+  - `EmitItem` was decomposed by item type: `EmitInstructionItem` (flat, with an early `return` when `!HasImmediate && !IsJump` instead of two nested `if`s), `EmitDataItem`, `PadTo`. Jump label resolution - `ResolveJumpTarget`.
+  - Padding buffer `new byte[7]` (heap allocation on every `Build()`) -> `stackalloc byte[7]` (zero-alloc). The size 7 is calculated for alignment ≤ 8 - all current `EmitData` calls use 1 or 8. The latent limitation is preserved (see "Known Limitations").
+- **BREAKING:** moved to `ASM/Parser`. **`AssemblerParser`** was split into 5 partial files: `.cs` (API + fields), `.Lexing.cs` (strings, comments, sections), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (data directives), `.Numbers.cs` (numeric and register helpers). `_regMap` / `_opMap` (85 lines of manually maintained dictionaries) were moved to `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - a single source of truth with `FrozenSet` for regexes. `ProcessLines` (70 lines) was decomposed into `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*` methods use a shared `RequireOperands` instead of 3× repetition of `if (tokens.Length < N) Throw`. The dead line `line.IndexOf(';')` was removed (the `;` delimiter is already consumed by `Split`). The typo `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND` was fixed.
 
 ## [0.15.0] - 2026-11-15
 
 ### Added
-- `SaveDepthEstimator` — max-depth estimation for `ExpressionSaveDepth` moved out of `FunctionContext` into a separate static class (`Estimate(ASTNode?)`).
-- `VariableLayoutBuilder` — variable layout (size, register/stack, signedness) moved out of `FunctionContext`.
-- `LocalVarCollector` — collection of local variables over the function body moved out of `FunctionGenerator` (`Collect(BlockNode)`).
-- `ConstantEvaluator` — constant folding in initializers moved out of `FunctionGenerator`.
-- `VariableAccessAnalyzer` — both AST walkers from `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
-- `GreedyGraphColorer` — greedy interference graph coloring moved out of `RegisterAllocator` (`Color(graph, availableRegs)`).
-- `WordRegexBuilder` — shared builder of the `\b(...)\b` pattern from `FrozenSet<string>`; used by `MiniCLanguageDefinition` and `AsmLanguageDefinition`.
-- `LanguageDefinitionDriftTests` — regression tests for consistency between `Regex` and `FrozenSet` in language definitions, including for the historical bug with `"new"`.
+- `SaveDepthEstimator` - max-depth estimation for `ExpressionSaveDepth` moved out of `FunctionContext` into a separate static class (`Estimate(ASTNode?)`).
+- `VariableLayoutBuilder` - variable layout (size, register/stack, signedness) moved out of `FunctionContext`.
+- `LocalVarCollector` - collection of local variables over the function body moved out of `FunctionGenerator` (`Collect(BlockNode)`).
+- `ConstantEvaluator` - constant folding in initializers moved out of `FunctionGenerator`.
+- `VariableAccessAnalyzer` - both AST walkers from `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
+- `GreedyGraphColorer` - greedy interference graph coloring moved out of `RegisterAllocator` (`Color(graph, availableRegs)`).
+- `WordRegexBuilder` - shared builder of the `\b(...)\b` pattern from `FrozenSet<string>`; used by `MiniCLanguageDefinition` and `AsmLanguageDefinition`.
+- `LanguageDefinitionDriftTests` - regression tests for consistency between `Regex` and `FrozenSet` in language definitions, including for the historical bug with `"new"`.
 - Automated code metrics collection for all modules.
 
 ### Changed
@@ -252,20 +286,20 @@ Short labels:
 - **BREAKING:** `MiniCLanguageDefinition.GetKeywordRegex()` replaced with the `KeywordRegex` property.
 - **BREAKING:** in `AsmLanguageDefinition`, `GetMnemonicRegex()` / `GetRegisterRegex()` replaced with the `MnemonicRegex` / `RegisterRegex` properties; `Mnemonics` / `Registers` are now `FrozenSet<string>` properties instead of `public static readonly` fields.
 - `Lexer` split into 4 partial files: `.cs`, `.Trivia.cs`, `.Literals.cs`, `.Operators.cs`; `ReadOperator` converted to table-driven parsing (`Operators` is an array, order = precedence); 13 repetitions of `_position++; _column++;` eliminated via `Advance()` / `AdvanceTrackingLine()`.
-- `FunctionContext.ComputeMaxBinaryDepth` — magic `+1`s replaced with the named constant `SaveSlot`; nested `Math.Max(a, Math.Max(b, c))` replaced with `Max(a, b, c)`; complex cases (`Assignment`, `FunctionCall`, `IndirectCall`) moved into named methods with comments.
+- `FunctionContext.ComputeMaxBinaryDepth` - magic `+1`s replaced with the named constant `SaveSlot`; nested `Math.Max(a, Math.Max(b, c))` replaced with `Max(a, b, c)`; complex cases (`Assignment`, `FunctionCall`, `IndirectCall`) moved into named methods with comments.
 - `FunctionContext.Create` split into 5 phases: `CollectVariables` -> `BuildVarNodeMap` -> `AllocateRegisters` -> `BuildVarMap` -> `ConfigureReturnInfo`; duplicates of `IsSigned` and `ContainsKey(type)` moved into `ComputeIsSigned` / `CanUseRegister`.
-- `FunctionGenerator` split into 4 partial files: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` decomposed into `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; parameter marshalling — `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` changed to the `_erRep` field.
+- `FunctionGenerator` split into 4 partial files: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` decomposed into `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; parameter marshalling - `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` changed to the `_erRep` field.
 - `RegisterAllocator` split into 2 partial files: `.cs`, `.Interference.cs`; `BuildInterferenceGraph` decomposed into `ComputeLiveRanges` + `Overlaps`; `AddDef` + `AddUse` merged into `AddEvent`.
-- `MiniCLanguageDefinition` — `KeywordRegex` is built from `Keywords` via `WordRegexBuilder`; `[GeneratedRegex]` and the hardcoded `KeywordPattern` removed.
-- `AsmLanguageDefinition` — aligned with the form of `MiniCLanguageDefinition`: property getters, `XxxRegex` naming, `WordRegexBuilder`; static constructor removed.
+- `MiniCLanguageDefinition` - `KeywordRegex` is built from `Keywords` via `WordRegexBuilder`; `[GeneratedRegex]` and the hardcoded `KeywordPattern` removed.
+- `AsmLanguageDefinition` - aligned with the form of `MiniCLanguageDefinition`: property getters, `XxxRegex` naming, `WordRegexBuilder`; static constructor removed.
 
 ### Removed
-- `FunctionGenerator.EvaluateConstant(ASTNode)` — overload without `structTable`, no calls (dead code).
-- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` — source of the drift bug.
+- `FunctionGenerator.EvaluateConstant(ASTNode)` - overload without `structTable`, no calls (dead code).
+- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - source of the drift bug.
 - Duplication of `allVars` ↔ `allVarNodes` in `FunctionContext.Create`.
 
 ### Fixed
-- `MiniCLanguageDefinition`: `"new"` was present in `KeywordPattern` but absent from `Keywords`; this caused a discrepancy between `Lexer` (which uses `Keywords`) and external tooling (which used `GetKeywordRegex()`). Now `KeywordRegex` is built from `Keywords` — drift is impossible as a class of error.
+- `MiniCLanguageDefinition`: `"new"` was present in `KeywordPattern` but absent from `Keywords`; this caused a discrepancy between `Lexer` (which uses `Keywords`) and external tooling (which used `GetKeywordRegex()`). Now `KeywordRegex` is built from `Keywords` - drift is impossible as a class of error.
 - `FunctionGenerator.GenerateGlobalInit`: `dummyCtx.VarMap` was `null!`; a global initializer of the form `int x = y;` would cause a `NullReferenceException` in `VariableAccessor.LoadToRegister`. Now `VarMap = []`.
 
 ### Known limitations
@@ -280,7 +314,7 @@ Short labels:
 ## [0.14.0] - 2026-11-14
 
 ### Added
-- new opcodes added to the end of the `enum` — `CASTS` and `CASTZ`
+- new opcodes added to the end of the `enum` - `CASTS` and `CASTZ`
 - new opcodes added to the assembler parser
 - the compiler now uses casts to simulate overflow of `Int8`, `Int16`, `Int32` and their `UInt*` versions
 - new tests for the compiler
@@ -306,13 +340,13 @@ Short labels:
 ## [0.13.0] - 2026-11-12
 
 ### Added
-- a new method in the `IProcessorPolicy` interface — `bool AllowUnsafeOpCodes { get; }` — permission for the processor to use unsafe opcodes due to security issues
+- a new method in the `IProcessorPolicy` interface - `bool AllowUnsafeOpCodes { get; }` - permission for the processor to use unsafe opcodes due to security issues
 - the condition blocks themselves for `*_UNSAFE` instructions
 - a new structure `readonly record struct DiagnosticResult(string Message, ErrorCode ErrorCode)` for error diagnostics
 
 ### Changed
 - **BREAKING:** name `IProcessorFaultPolicy` => `IProcessorPolicy`
-- **BREAKING:** the `Errors` properties for compilation results have been changed; they now return not only the finished string but also, where possible, an `ErrorCode` — if they cannot return a specific one, they return `ErrorCode.NotImplemented`
+- **BREAKING:** the `Errors` properties for compilation results have been changed; they now return not only the finished string but also, where possible, an `ErrorCode` - if they cannot return a specific one, they return `ErrorCode.NotImplemented`
 - fixed a bug that caused the `LOAD_UNSAFE` and `STORE_UNSAFE` instructions to be replaced with their safe variants
 
 ### Documentation
@@ -326,7 +360,7 @@ Short labels:
 - refactored the `RamFileService` class; it now better emulates a real file system but is still considered a Mock class
 
 ### Added
-- `VmCompilerOptimizatorExtension` class — allows extracting IR and AST optimizers from `VmCompilerOptimizator` from the `Nantuc.Compiler` layer
+- `VmCompilerOptimizatorExtension` class - allows extracting IR and AST optimizers from `VmCompilerOptimizator` from the `Nantuc.Compiler` layer
 - added RAM and register dump flags for the CLI `run` command
 - `try - finally` block for `DeviceContext.Run` and `DeviceContext.DebugRun` to correctly return from the running state to the non-running state
 
@@ -390,12 +424,12 @@ Short labels:
 ## [0.8.0] - 2026-11-04
 
 ### Added
-- new `ErrorCode` — `Parser_IncludeNotFound = 1209`,
+- new `ErrorCode` - `Parser_IncludeNotFound = 1209`,
 - added corresponding entries in `error-codes.md`
 - added a corresponding entry in `DefaultErrorMessageProvider`
 - added new cases in [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
 - source files for the benchmarks are located in a separate file [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
-- added a new project [`Nantuc.Benchmarks.BenchmarkDotNet`](Nantuc.Benchmarks.BenchmarkDotNet) — a project using the `BenchmarkDotNet` framework
+- added a new project [`Nantuc.Benchmarks.BenchmarkDotNet`](Nantuc.Benchmarks.BenchmarkDotNet) - a project using the `BenchmarkDotNet` framework
 
 ### Changed
 - **BREAKING:** all namespaces of the form `Nantuc.Kernel.*` and the corresponding projects have been changed; the `*.Kernel.*` insertions have been removed. For all except `Nantuc.Kernel`
@@ -404,36 +438,36 @@ Short labels:
 
 ### Added
 - **Debugger** in `Nantuc.VmApplication.Extensions.Debugging`:
-	- `Debugger` — step-by-step execution on top of `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, breakpoints (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (the only thread-safe method — `volatile bool`), `Wake()` from `HALT` (via `ctx.Resume()`), RAM reads (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), disassembly (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` via `StringDisassembler`), best-effort call stack (`GetCallStack`), `Stopped` event. Does not use `AsRawDevice`/`unsafe` — only the public `DeviceContext` API (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
-	- `DebugStop` (`readonly record struct`) — `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; property `IsTerminal` (`Completed || Faulted || Error`).
-	- `DebugStopReason` (`enum`) — `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
-	- `CallStackFrame` (`readonly record struct`) — `Index` + `ReturnAddress` + `StackAddress` (best-effort: scanning `[rSP, RamSize)` for 8-byte values within the code range; the VM does not store a frame pointer).
+	- `Debugger` - step-by-step execution on top of `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, breakpoints (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (the only thread-safe method - `volatile bool`), `Wake()` from `HALT` (via `ctx.Resume()`), RAM reads (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), disassembly (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` via `StringDisassembler`), best-effort call stack (`GetCallStack`), `Stopped` event. Does not use `AsRawDevice`/`unsafe` - only the public `DeviceContext` API (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
+	- `DebugStop` (`readonly record struct`) - `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; property `IsTerminal` (`Completed || Faulted || Error`).
+	- `DebugStopReason` (`enum`) - `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
+	- `CallStackFrame` (`readonly record struct`) - `Index` + `ReturnAddress` + `StackAddress` (best-effort: scanning `[rSP, RamSize)` for 8-byte values within the code range; the VM does not store a frame pointer).
 - New properties on `ProcessorSnapshot` (needed by the debugger for `DebugStop.Snapshot` and `CurrentInstruction`):
-	- `uint RawInstruction { get; }` — raw instruction word at the current `rIP`
-	- `ulong DataByInstruction { get; }` — 64-bit immediate that came with the instruction
-	- `BiosStatus CurrentBiosStatus { get; }` — status at the time of the snapshot
-	- `ulong DataFault { get; }` — `DataByInstruction` if `CurrentBiosStatus != Success`, otherwise `0`
-	- `OpCode OpCode { get; }` — decoded opcode from `RawInstruction`
-	- `RegType FirstRegister { get; }` — decoded `Reg1`
-	- `RegType SecondRegister { get; }` — decoded `Reg2`
-	- `OpCodeSize DataSizeCode { get; }` — decoded `OpCodeSize` (meaningful for `LOAD`/`STORE`/`*_IND`)
+	- `uint RawInstruction { get; }` - raw instruction word at the current `rIP`
+	- `ulong DataByInstruction { get; }` - 64-bit immediate that came with the instruction
+	- `BiosStatus CurrentBiosStatus { get; }` - status at the time of the snapshot
+	- `ulong DataFault { get; }` - `DataByInstruction` if `CurrentBiosStatus != Success`, otherwise `0`
+	- `OpCode OpCode { get; }` - decoded opcode from `RawInstruction`
+	- `RegType FirstRegister { get; }` - decoded `Reg1`
+	- `RegType SecondRegister { get; }` - decoded `Reg2`
+	- `OpCodeSize DataSizeCode { get; }` - decoded `OpCodeSize` (meaningful for `LOAD`/`STORE`/`*_IND`)
 - added file [`docs/error-code.md`](docs/error-code.md) with a table "code -> arguments -> template"
-- added an approximate translation for the documentation; the Russian documentation remains — just add `*.ru.*` before `*.md`
+- added an approximate translation for the documentation; the Russian documentation remains - just add `*.ru.*` before `*.md`
 
 
 ### Changed
 - **BREAKING:** `ProcessorReader` class renamed to `ProcessorSnapshot`
 - **BREAKING:** `INativeReadOnlyBuffer` interface renamed to `IReadOnlyNativeBuffer`
-- Obtaining `ProcessorSnapshot` from `Processor` has been changed internally in accordance with the new properties (`RawInstruction` is read from `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` — via `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` — from `_lastFaultData`/immediate, `DataFault` — only when `CurrentBiosStatus != Success`)
+- Obtaining `ProcessorSnapshot` from `Processor` has been changed internally in accordance with the new properties (`RawInstruction` is read from `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - via `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - from `_lastFaultData`/immediate, `DataFault` - only when `CurrentBiosStatus != Success`)
 - Caching and `IsDirty` marking for `ManagerDevices`; the `Count` value is cached, and if changes occur the system recalculates everything again
 
 
 ### Fixed
 - closed all TODOs in module READMEs:
-	- `Kernel.Common` — broken `</summary` in `DevicePortSize.B64/B128/B256`, outdated `<remarks>` on `InstructionDecoder.HasNeed64IntData`
-	- `Kernel.Contracts` — `ProcessorSnapshot.GetArr` throws `ArgumentException` when `span.Length != 32` (previously `IndexOutOfRangeException`/silent zeros), XML on `IReadOnlyLogOptimization.GetLogs`
-	- `Kernel.Diagnostics` — XML on `IErrorMessageProvider.GetMessage`/`TryGetTemplate`
-	- `Kernel` — `Device.Dispose` frees `_wakeSignal` (previously a leak)
+	- `Kernel.Common` - broken `</summary` in `DevicePortSize.B64/B128/B256`, outdated `<remarks>` on `InstructionDecoder.HasNeed64IntData`
+	- `Kernel.Contracts` - `ProcessorSnapshot.GetArr` throws `ArgumentException` when `span.Length != 32` (previously `IndexOutOfRangeException`/silent zeros), XML on `IReadOnlyLogOptimization.GetLogs`
+	- `Kernel.Diagnostics` - XML on `IErrorMessageProvider.GetMessage`/`TryGetTemplate`
+	- `Kernel` - `Device.Dispose` frees `_wakeSignal` (previously a leak)
 - `Device.Dispose` now frees `_wakeSignal`
 - desynchronization in README files
 
@@ -444,14 +478,14 @@ Short labels:
 ## [0.7.3] - 2026-10-31
 
 ### Added
-- Methods `Pause()` and `Resume()` for `DeviceContext` — they simply make the processor sleep.
-- File [`docs/bytecode.md`](docs/bytecode.md) — bytecode specification.
-- File [`docs/METRICS.md`](docs/METRICS.md) — code metrics.
+- Methods `Pause()` and `Resume()` for `DeviceContext` - they simply make the processor sleep.
+- File [`docs/bytecode.md`](docs/bytecode.md) - bytecode specification.
+- File [`docs/METRICS.md`](docs/METRICS.md) - code metrics.
 - The compiler distinguishes taking a function pointer from calling it; pointer arrays have been fixed.
 
 ### Changed
-- **BREAKING:** `ProcessorSnapshot` is now a `readonly struct` (previously: `IProcessorSnapshot` — `interface`).
-- `onStep` from `DebugRun` is called before `_processor.Step()` — thanks to this we get the current `ProcessorSnapshot`, not the state of the next instruction.
+- **BREAKING:** `ProcessorSnapshot` is now a `readonly struct` (previously: `IProcessorSnapshot` - `interface`).
+- `onStep` from `DebugRun` is called before `_processor.Step()` - thanks to this we get the current `ProcessorSnapshot`, not the state of the next instruction.
 - Minor code edits.
 - Compiler tests have been split into smaller files.
 
@@ -465,13 +499,13 @@ Short labels:
 ### Added
 - The compiler recognizes `const` (see the "Constness" section in the compiler README).
 - New `ErrorCode`: `CodeGen_AssignmentToConst = 1316`, `CodeGen_IncrementOfConst = 1317`.
-- `TokenTypeExtension.AsText` — no reflection (AOT-safe).
-- `DiagnosticData` (`Nantuc.Kernel.Diagnostics`) — typed diagnostic argument.
+- `TokenTypeExtension.AsText` - no reflection (AOT-safe).
+- `DiagnosticData` (`Nantuc.Kernel.Diagnostics`) - typed diagnostic argument.
 - New fields in `VariableNode`, `ParameterNode`, `GlobalInfo`, `VarLocation` (`IsConst`/`IsPointedConst`).
-- Tests for `const` (positive + negative — `RunCompile_ConstViolation`).
+- Tests for `const` (positive + negative - `RunCompile_ConstViolation`).
 
 ### Changed
-- **BREAKING:** `ErrorReporter` — instance class (previously `static`).
+- **BREAKING:** `ErrorReporter` - instance class (previously `static`).
 - **BREAKING:** `IErrorMessageProvider.GetMessage` and `ErrorReporter.Throw` accept `ReadOnlySpan<DiagnosticData>` (previously `object`).
 - `DefaultErrorMessageProvider` merges `overrides` on top of the standard templates (previously replacement).
 - AST nodes have been split into separate files in `C/AST/`.
@@ -488,15 +522,15 @@ Short labels:
 ## [0.7.1] - 2026-10-30
 
 ### Added
-- `IdStateExtension` — extension class for converting `int` to `IdState`.
-- New `HostStopped` member in `BiosStatus` — sent to the processor when `Stop()` is called on `Device` or `DeviceContext`.
+- `IdStateExtension` - extension class for converting `int` to `IdState`.
+- New `HostStopped` member in `BiosStatus` - sent to the processor when `Stop()` is called on `Device` or `DeviceContext`.
 
 ### Changed
-- **Sandbox:** the sandbox policy on the host is partially implemented; out of the box, the Nantuc VM runs only in a fully isolated sandbox — it can only send data and receive it on request via `IN`/`OUT`. The definition of "sandbox" in the root README has been corrected.
-- `ResetMemoryRam` now passes the message `"Cannot clear RAM while device is running. Call Stop() first."` to `ThrowIfRunning()` instead of the default "Cannot launch program while device is running…".
+- **Sandbox:** the sandbox policy on the host is partially implemented; out of the box, the Nantuc VM runs only in a fully isolated sandbox - it can only send data and receive it on request via `IN`/`OUT`. The definition of "sandbox" in the root README has been corrected.
+- `ResetMemoryRam` now passes the message `"Cannot clear RAM while device is running. Call Stop() first."` to `ThrowIfRunning()` instead of the default "Cannot launch program while device is running...".
 
 ### Fixed
-- `InstructionDecode.HasNeed64IntData(Opcode opcode)` previously ignored `LOAD_UNSAFE` and `STORE_UNSAFE` — they are now included in the table.
+- `InstructionDecode.HasNeed64IntData(Opcode opcode)` previously ignored `LOAD_UNSAFE` and `STORE_UNSAFE` - they are now included in the table.
 - XML documentation for the `VmHostProject` class has been fixed and supplemented.
 
 ### Documentation
@@ -507,7 +541,7 @@ Short labels:
 
 ### Added
 - The NANASM compiler distinguishes `.data` and `.code` segments.
-- `Nantuc.VmApplication.Unsafe` — new classes for obtaining `Kernel` objects.
+- `Nantuc.VmApplication.Unsafe` - new classes for obtaining `Kernel` objects.
 - Full support for WASM and Native AOT.
 - New tests:
   - check that the ID returned with invalid data is invalid;

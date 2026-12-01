@@ -7,7 +7,7 @@ namespace Nantuc.Common;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Публичного конструктора с произвольным <c>Log2</c> нет — используйте
+/// Публичного конструктора с произвольным <c>Log2</c> нет - используйте
 /// фабричные свойства (<see cref="B64"/>, <see cref="KB1"/>, <see cref="KB4"/>
 /// и т.д.).
 /// </para>
@@ -50,7 +50,7 @@ public readonly struct PortSize : IEquatable<PortSize>, IComparable<PortSize>
 
     /// <summary>
     /// Показывает, попадает ли <see cref="Log2"/> в диапазон
-    /// <see cref="MinLog2"/>…<see cref="MaxLog2"/>.
+    /// <see cref="MinLog2"/>...<see cref="MaxLog2"/>.
     /// Для <see langword="default"/> возвращает <see langword="false"/>.
     /// </summary>
     public bool IsValid => Log2 is >= MinLog2 and <= MaxLog2;
@@ -109,7 +109,7 @@ public readonly struct PortSize : IEquatable<PortSize>, IComparable<PortSize>
 
     /// <summary>
     /// Сравнивает с другим объектом; возвращает <see langword="true"/>,
-    /// если <paramref name="obj"/> — <see cref="PortSize"/> с тем же
+    /// если <paramref name="obj"/> - <see cref="PortSize"/> с тем же
     /// <see cref="Log2"/>.
     /// </summary>
     public override bool Equals(object? obj) => obj is PortSize p && Equals(p);

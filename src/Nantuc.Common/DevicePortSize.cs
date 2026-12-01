@@ -31,10 +31,10 @@ public readonly struct DevicePortSize : IEquatable<DevicePortSize>, IComparable<
     /// </summary>
     public ulong Bytes => 1UL << Log2;
 
-    /// <summary>Показывает, попадает ли <see cref="Log2"/> в диапазон 3…8.</summary>
+    /// <summary>Показывает, попадает ли <see cref="Log2"/> в диапазон 3...8.</summary>
     public bool IsValid => Log2 is >= MinLog2 and <= MaxLog2;
 
-    // Приватный конструктор — деталь реализации, XML не нужен.
+    // Приватный конструктор - деталь реализации, XML не нужен.
     // Достаточно обычного комментария для сопровождающих.
     private DevicePortSize(byte log2) => Log2 = log2;
 
@@ -107,8 +107,8 @@ public readonly struct DevicePortSize : IEquatable<DevicePortSize>, IComparable<
     /// Возвращает строковое представление размера порта.
     /// </summary>
     /// <returns>
-    /// Для валидного значения — строка вида <c>"128 B (2^7)"</c>;
-    /// для невалидного — <c>"DevicePortSize(invalid)"</c>.
+    /// Для валидного значения - строка вида <c>"128 B (2^7)"</c>;
+    /// для невалидного - <c>"DevicePortSize(invalid)"</c>.
     /// </returns>
     public override string ToString() => IsValid ? $"{Bytes} B (2^{Log2})" : "DevicePortSize(invalid)";
 

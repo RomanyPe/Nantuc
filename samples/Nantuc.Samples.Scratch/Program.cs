@@ -73,7 +73,7 @@ var outcome = host.RunAndKeep(
     encoding: PortCharEncoding.Utf8
 );
 
-// Если устройство не создалось — значит, упала компиляция или регистрация
+// Если устройство не создалось - значит, упала компиляция или регистрация
 if (outcome.Device is null)
 {
     foreach (var diag in outcome.Diagnostics)

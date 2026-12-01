@@ -14,11 +14,11 @@ public readonly record struct DiagnosticData
 
     public static DiagnosticData Of(bool value) => new(value ? "true" : "false");
 
-    public static DiagnosticData Of(string? value) => new(value);
+    public static DiagnosticData Of(string? value) => new(value ?? "null");
 
     public static DiagnosticData Of<T>(T value) where T : IBinaryNumber<T>
         => new(value.ToString(null, CultureInfo.InvariantCulture));
 
     public static DiagnosticData Of<T>(T? value) where T : struct, IBinaryNumber<T>
-        => new(value?.ToString(null, CultureInfo.InvariantCulture));
+        => new(value?.ToString(null, CultureInfo.InvariantCulture) ?? "null");
 }

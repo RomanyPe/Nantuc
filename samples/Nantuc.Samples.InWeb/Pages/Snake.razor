@@ -9,7 +9,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<PageTitle>Snake — Nantuc (WASM)</PageTitle>
+<PageTitle>Snake - Nantuc (WASM)</PageTitle>
 
 <style>
     .snake-wrap {
@@ -149,7 +149,7 @@
             Перейти назад
         </a>
     </div>
-    <h3>Snake — Nantuc VM</h3>
+    <h3>Snake - Nantuc VM</h3>
 
     <div class="snake-stage">
         <canvas class="snake-canvas" @ref="_canvas"
@@ -292,7 +292,7 @@
             _cts = new CancellationTokenSource();
             _loopTask = GameLoopAsync(_cts.Token);
 
-            _status = "Running — стрелки/кнопки, Q — стоп";
+            _status = "Running - стрелки/кнопки, Q - стоп";
             StateHasChanged();
 
             await _focusHost.FocusAsync();

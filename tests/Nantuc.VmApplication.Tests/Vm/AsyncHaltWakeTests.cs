@@ -91,7 +91,7 @@ public class AsyncHaltWakeTests
 
         await sleepDetected.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        // Принудительно останавливаем устройство — это разбудит DebugRun.
+        // Принудительно останавливаем устройство - это разбудит DebugRun.
         await deviceCtx.Stop();
 
         // Ожидаем завершения асинхронного цикла
@@ -160,7 +160,7 @@ public class AsyncHaltWakeTests
             sector: 0);
         var deviceCtx = host.Emulator.GetAsyncDeviceContext(deviceId)!;
 
-        // Сектор 5 — устройства с таким адресом нет.
+        // Сектор 5 - устройства с таким адресом нет.
         string program = """
             LDI      r1, 0x50
             WAKE_INT r1

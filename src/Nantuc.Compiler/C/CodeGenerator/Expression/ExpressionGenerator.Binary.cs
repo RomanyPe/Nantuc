@@ -25,10 +25,10 @@ public partial class ExpressionGenerator
         }
         if (binop.Operator == "&&" || binop.Operator == "||")
         {
-            GenerateLogicalAndOr(binop);
-            if (targetReg != RegType.r0) _asm.EmitMov(targetReg, RegType.r0);
+            GenerateLogicalAndOr(binop, targetReg);
             return;
         }
+
         if (binop.Left is NumberNode l && binop.Right is NumberNode r)
         {
             long folded = ComputeConstant(l.Value, r.Value, binop.Operator, _asm.ErrorReporter);
@@ -66,7 +66,7 @@ public partial class ExpressionGenerator
         RegType lReg = MayAliasWithExpr(targetReg, binop.Right) ? RegType.r0 : targetReg;
         RegType rReg = (lReg != RegType.r1) ? RegType.r1 : RegType.r2;
 
-        // Если левый операнд — переменная, которая мертва после чтения, вычисляем прямо в её home-регистре
+        // Если левый операнд - переменная, которая мертва после чтения, вычисляем прямо в её home-регистре
         bool leftDeadAfterUse = binop.Left is IdentifierNode leftIdn
             && _funcCtx.Allocation.DeadAfterUse.Contains(leftIdn);
 
@@ -212,33 +212,32 @@ public partial class ExpressionGenerator
         }
     }
 
-    private void GenerateLogicalAndOr(BinaryOpNode binop)
+    private void GenerateLogicalAndOr(BinaryOpNode binop, RegType targetReg)
     {
         string endLabel = _getLabel();
         string trueLabel = _getLabel();
         string falseLabel = _getLabel();
 
-        GenerateExpression(binop.Left);
-        _asm.EmitInstR(OpCode.TEST, RegType.r0, RegType.r0);
+        GenerateExpression(binop.Left, targetReg);
+        _asm.EmitInstR(OpCode.TEST, targetReg, targetReg);
         if (binop.Operator == "&&") _asm.EmitJz(falseLabel); else _asm.EmitJnz(trueLabel);
 
-        GenerateExpression(binop.Right);
-        _asm.EmitInstR(OpCode.TEST, RegType.r0, RegType.r0);
+        GenerateExpression(binop.Right, targetReg);
+        _asm.EmitInstR(OpCode.TEST, targetReg, targetReg);
         if (binop.Operator == "&&") _asm.EmitJz(falseLabel); else _asm.EmitJnz(trueLabel);
 
-        _asm.EmitLdi(RegType.r0, binop.Operator == "&&" ? 1UL : 0UL);
+        _asm.EmitLdi(targetReg, binop.Operator == "&&" ? 1UL : 0UL);
         _asm.EmitJmp(endLabel);
 
         _asm.MarkLabel(trueLabel);
-        _asm.EmitLdi(RegType.r0, 1);
+        _asm.EmitLdi(targetReg, 1);
         _asm.EmitJmp(endLabel);
 
         _asm.MarkLabel(falseLabel);
-        _asm.EmitLdi(RegType.r0, 0);
+        _asm.EmitLdi(targetReg, 0);
 
         _asm.MarkLabel(endLabel);
     }
-
     public static long ComputeConstant(long value1, long value2, string op, ErrorReporter errorReporter)
     {
         return op switch

@@ -24,15 +24,15 @@
 
 1. **Numbers are stable.** `NumericCode` from `CodeException` is part of the contract.
    Once a code has shipped in a release, its number must never be changed.
-2. **One code — one template.** Every `ErrorCode` must have an entry
+2. **One code - one template.** Every `ErrorCode` must have an entry
    in `DefaultErrorMessageProvider.templates`. This invariant is checked by the test
    `DefaultTemplates_HasEntryForEveryDefinedCode`.
-3. **Placeholders — `string.Format`.** The template receives `{0}`, `{1}`, … from
+3. **Placeholders - `string.Format`.** The template receives `{0}`, `{1}`, ... from
    `DiagnosticData`. The number of placeholders must match the number of arguments
    at the call site; the compiler does not check this.
 4. **No reflection.** Texts are constants in a `FrozenDictionary`. This is
    AOT/trimming-compatible and works in WASM.
-5. **Localization** — via `IErrorMessageProvider` (see
+5. **Localization** - via `IErrorMessageProvider` (see
    [How to override text](#how-to-override-text)). The built-in set is
    English only.
 
@@ -45,7 +45,7 @@
 | 1200–1299 | Parser | 9 | stable |
 | 1300–1399 | Code generator (CodeGen) | 18 | stable |
 | 1400–1499 | Assembler | 5 | stable |
-| 1500+ | — | 0 | free |
+| 1500+ | - | 0 | free |
 
 **38** codes are defined in total.
 
@@ -55,8 +55,8 @@
 
 | Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `NotSupported` | 1000 | `Not supported: {0}` | The operation/function is unavailable in the current configuration. Used rarely — mainly for features disabled by a build flag. |
-| `NotImplemented` | 1001 | `Feature not implemented: {0}` | The functionality is not implemented yet. Usually — stubs in unfinished branches. |
+| `NotSupported` | 1000 | `Not supported: {0}` | The operation/function is unavailable in the current configuration. Used rarely - mainly for features disabled by a build flag. |
+| `NotImplemented` | 1001 | `Feature not implemented: {0}` | The functionality is not implemented yet. Usually - stubs in unfinished branches. |
 
 ---
 
@@ -127,7 +127,7 @@
 
 > **Note on `Asm_UndefinedLabel`:** the template wraps `{1}` in quotes
 > (`at position '{1}'`), unlike `Asm_DuplicateLabel` (`at position {1}`).
-> This is most likely a typo. It has not been fixed yet — the test
+> This is most likely a typo. It has not been fixed yet - the test
 > `NumericContract_IsStable` pins the number but **not** the text; if you
 > change the template, add a regression test for the exact string.
 
@@ -136,21 +136,21 @@
 ## How to add a new code
 
 1. **Choose a number** at the end of the corresponding hundred. Never reuse
-   deleted numbers — they may have made it into someone's logs.
+   deleted numbers - they may have made it into someone's logs.
 2. **Add it to `ErrorCode.cs`** at the end of its group, with a `///` description
    and `<remarks>` if the semantics are non-obvious.
 3. **Add an entry to `DefaultErrorMessageProvider.templates`**:
    `{ ErrorCode.YourCode, "Your template with {0}" }`.
-4. **Add `[InlineData]` to `NumericContract_IsStable`** — this pins the number.
-5. **Add `[InlineData]` to the `GetMessage_*` test** — this pins the text
+4. **Add `[InlineData]` to `NumericContract_IsStable`** - this pins the number.
+5. **Add `[InlineData]` to the `GetMessage_*` test** - this pins the text
    (otherwise an accidental template edit will slip through).
 6. **Update this table** and `docs/METRICS.md` if it counts the number of codes.
 
 Invariants checked automatically by tests:
 
-- `DefaultTemplates_HasEntryForEveryDefinedCode` — every `ErrorCode` is in the dictionary.
-- `GetMessage_EveryDefinedCode_DoesNotThrow` — no code throws without arguments.
-- `NumericContract_IsStable` — the hardcoded numbers have not moved.
+- `DefaultTemplates_HasEntryForEveryDefinedCode` - every `ErrorCode` is in the dictionary.
+- `GetMessage_EveryDefinedCode_DoesNotThrow` - no code throws without arguments.
+- `NumericContract_IsStable` - the hardcoded numbers have not moved.
 
 ## How to override text
 
@@ -167,7 +167,7 @@ var overrides = new Dictionary<ErrorCode, string>
 var provider = new DefaultErrorMessageProvider(overrides);
 var thrower = new ErrorReporter(provider);
 
-// Then — as usual:
+// Then - as usual:
 thrower.Throw(ErrorCode.Parser_UnknownType, (DiagnosticData)"Foo");
 // -> CodeException: "Unknown type "Foo""
 ```
@@ -178,7 +178,7 @@ The semantics are a **merge over the defaults**, not a replacement: codes that a
 
 `IErrorMessageProvider.Default` is a singleton with the standard set. For
 global localization, replace the provider at the `ErrorReporter` level
-(create a new instance) — `Default` is not mutated.
+(create a new instance) - `Default` is not mutated.
 
 ## Examples
 
@@ -225,14 +225,14 @@ catch (CodeException ex)
 
 **Culture-invariance:** numbers in `DiagnosticData` are formatted via
 `CultureInfo.InvariantCulture`. This is checked by the test
-`ImplicitConversions_AreCultureIndependent` — messages in logs/JSON do not
+`ImplicitConversions_AreCultureIndependent` - messages in logs/JSON do not
 depend on the current thread culture.
 
 ## Links
 
-- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) — definitions.
-- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) — templates.
-- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) — arguments.
-- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) — facade.
-- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) — exception.
-- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) — module overview.
+- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) - definitions.
+- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) - templates.
+- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) - arguments.
+- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) - facade.
+- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) - exception.
+- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) - module overview.

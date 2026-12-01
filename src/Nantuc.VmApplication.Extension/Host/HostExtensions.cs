@@ -28,7 +28,7 @@ public static class VMHostRunExtensions
 {
     extension(VmHost host)
     {
-        /// Запускает и оставляет device живым — можно читать память, регистры, порты.
+        /// Запускает и оставляет device живым - можно читать память, регистры, порты.
         public RunOutcome RunAndKeep(
             string source,
             SourceLanguage lang,
@@ -46,7 +46,7 @@ public static class VMHostRunExtensions
             if (!comp.Success)
                 return new(null, null, comp, 0, false, [.. (comp.Errors ?? []).Select(e => e.Message)], default);
 
-            // 2) Регистрация VM — безопасно, через TryRegisterDevice
+            // 2) Регистрация VM - безопасно, через TryRegisterDevice
             var spec = DeviceSpec.Create(ram, name: deviceName);
             var vmState = host.Emulator.TryRegisterDevice(spec, sector, out int vmId);
             if (vmState != IdState.Valid)
@@ -69,7 +69,7 @@ public static class VMHostRunExtensions
                 uartId = uart;
             }
 
-            // 4) Контекст — без '!'
+            // 4) Контекст - без '!'
             if (!host.Emulator.TryGetDeviceContext(vmId, out var ctx))
             {
                 host.Emulator.UnregisterDevice(vmId);
@@ -85,7 +85,7 @@ public static class VMHostRunExtensions
                 return new(null, null, comp, 0, false, [err], default);
             }
 
-            // 6) Запуск — Success считается по fault.Status, а не по факту запуска
+            // 6) Запуск - Success считается по fault.Status, а не по факту запуска
             var fault = ctx.Run(new LaunchOptions(StartAddress: 0));
             bool ok = fault.Status == BiosStatus.EndProgram;
             IReadOnlyList<string> diags = ok
@@ -144,7 +144,7 @@ public static class VMHostRunExtensions
             if (!comp.Success)
                 return new(null, null, comp, 0, false, [.. (comp.Errors ?? []).Select(e => e.Message)], default);
 
-            // 2) Регистрация VM — безопасно, через TryRegisterDevice
+            // 2) Регистрация VM - безопасно, через TryRegisterDevice
             var spec = DeviceSpec.Create(ram, name: deviceName);
             var vmState = host.Emulator.TryRegisterAsyncDevice(spec, sector, out int vmId);
             if (vmState != IdState.Valid)
@@ -167,7 +167,7 @@ public static class VMHostRunExtensions
                 uartId = uart;
             }
 
-            // 4) Контекст — без '!'
+            // 4) Контекст - без '!'
             if (!host.Emulator.TryGetAsyncDeviceContext(vmId, out var ctx))
             {
                 host.Emulator.UnregisterDevice(vmId);
@@ -183,7 +183,7 @@ public static class VMHostRunExtensions
                 return new(null, null, comp, 0, false, [err], default);
             }
 
-            // 6) Запуск — Success считается по fault.Status, а не по факту запуска
+            // 6) Запуск - Success считается по fault.Status, а не по факту запуска
             var fault = await ctx.Run(new LaunchOptions(StartAddress: 0), token);
             bool ok = fault.Status == BiosStatus.EndProgram;
             IReadOnlyList<string> diags = ok

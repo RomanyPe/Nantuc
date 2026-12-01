@@ -55,12 +55,27 @@ public partial class Parser
         _structNames.Add(name);
 
         Expect(TokenType.Punctuation, "{");
-        var fields = new List<(string, string)>();
+        var fields = new List<(string type, string fieldName, bool isConst)>();
         while (Current.Value != "}")
         {
+            bool isConst = false;
+            if (Current.Type == TokenType.Keyword && Current.Value == "const")
+            {
+                isConst = true;
+                Advance();
+            }
+
             string ftype = ParseType();
+
+            // int const x  ≡  const int x
+            if (Current.Type == TokenType.Keyword && Current.Value == "const")
+            {
+                isConst = true;
+                Advance();
+            }
+
             string fname = Expect(TokenType.Identifier).Value;
-            fields.Add((ftype, fname));
+            fields.Add((ftype, fname, isConst));
             Expect(TokenType.Punctuation, ";");
         }
         Expect(TokenType.Punctuation, "}");
@@ -70,7 +85,6 @@ public partial class Parser
 
         return new StructDeclNode(name, fields);
     }
-
     private void ParseIncludeDirective(ProgramNode program)
     {
         Expect(TokenType.Operator, "#");
@@ -85,24 +99,25 @@ public partial class Parser
     private void ParseExternDeclaration(ProgramNode program)
     {
         Advance();                                            // "extern"
-        string type = ParseType();
 
-        if (Current.Value == "*") Advance();
+        var (type, isPointer, _, _, _) = ParseDeclSpec();
 
         string name = Expect(TokenType.Identifier).Value;
 
         if (Current.Value == "(")
         {
-            program.FunctionNodes.Add(ParseExternFunction(name, type));
+            program.FunctionNodes.Add(ParseExternFunction(name, type, isPointer));
             return;
         }
 
-        // extern-переменная: пропускаем до ';'
+        // extern-переменная: пока пропускаем до ';'.
+        // TODO: зарегистрировать как VariableNode с (prefixConst, ptrConst, isPointer),
+        //       когда решим, что extern-переменные должны попадать в GlobalMemoryManager.
         while (Current.Value != ";") Advance();
         Advance();
     }
 
-    private FunctionNode ParseExternFunction(string name, string returnType)
+    private FunctionNode ParseExternFunction(string name, string returnType, bool returnIsPointer)
     {
         Expect(TokenType.Punctuation, "(");
         var parameters = new List<ParameterNode>();
@@ -111,15 +126,15 @@ public partial class Parser
         {
             while (true)
             {
-                string paramType = ParseType();
-                bool paramIsPtr = false;
-                if (Current.Value == "*") { paramIsPtr = true; Advance(); }
-
+                var (paramType, paramIsPtr, paramPointed, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
                 string paramName = Expect(TokenType.Identifier).Value;
+
                 parameters.Add(new ParameterNode(paramType, paramName)
                 {
                     IsPointer = paramIsPtr,
-                    PointedType = paramType,
+                    PointedType = paramPointed,
+                    IsConst = paramIsPtr ? paramPtrConst : paramPrefixConst,
+                    IsPointedConst = paramIsPtr && paramPrefixConst,
                 });
 
                 if (Current.Value != ",") break;
@@ -134,9 +149,9 @@ public partial class Parser
         {
             IsExternal = true,
             Parameters = parameters,
+            ReturnIsPointer = returnIsPointer,
         };
     }
-
     private void ParseGlobalOrFunctionDeclaration(ProgramNode program)
     {
         var (type, isPointer, pointedType, prefixConst, ptrConst) = ParseDeclSpec();

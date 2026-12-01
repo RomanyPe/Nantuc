@@ -7,7 +7,7 @@ namespace Nantuc.Compiler.ASM;
 /// <summary>
 /// Централизованное описание ассемблерного языка (ISA Nantuc).
 ///
-/// Единственный source of truth — <see cref="MnemonicMap"/> и <see cref="RegisterMap"/>.
+/// Единственный source of truth - <see cref="MnemonicMap"/> и <see cref="RegisterMap"/>.
 /// Множества <see cref="Mnemonics"/> / <see cref="Registers"/> и регексы
 /// строятся из ключей этих словарей, поэтому drift невозможен.
 ///
@@ -46,7 +46,7 @@ public static class AsmLanguageDefinition
     public static FrozenDictionary<string, RegType> RegisterMap { get; } = BuildRegisterMap();
 
     // ------------------------------------------------------------------
-    // Производные множества и регексы — из ключей карт (никакого drift'а).
+    // Производные множества и регексы - из ключей карт (никакого drift'а).
     // ------------------------------------------------------------------
 
     /// <summary>Мнемоники инструкций (ключи <see cref="MnemonicMap"/>).</summary>

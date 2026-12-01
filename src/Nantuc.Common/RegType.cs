@@ -6,7 +6,7 @@
 /// </summary>
 /// <remarks>
 /// <para>
-/// Процессор содержит 32 регистра по 64 бита (<c>ArrayRegisters</c> — <c>[InlineArray(32)]</c>
+/// Процессор содержит 32 регистра по 64 бита (<c>ArrayRegisters</c> - <c>[InlineArray(32)]</c>
 /// из <c>ulong</c>). Значения перечисления обязаны быть непрерывными в диапазоне
 /// <c>0..31</c>: они напрямую индексируют массив без дополнительной проверки
 /// (кроме <c>ProcessorSnapshot.GetRegister</c>, который проверяет границу).
@@ -18,7 +18,7 @@
 /// только в конец, до <see cref="rFL"/>, и синхронно правьте <c>CountReg</c>.
 /// </para>
 /// <para>
-/// Регистры <c>r0..r27</c> — регистры общего назначения. В отличие от MIPS/RISC-V,
+/// Регистры <c>r0..r27</c> - регистры общего назначения. В отличие от MIPS/RISC-V,
 /// <b>нет</b> аппаратно-занулённого регистра: для обнуления используйте <c>XOR rN, rN</c>.
 /// </para>
 /// <para>
@@ -91,13 +91,13 @@ public enum RegType : byte
     /// <remarks>
     /// Битовое поле:
     /// <list type="bullet">
-    ///   <item><description>бит 0 — Zero (Z): результат последней <see cref="OpCode.CMP"/> / <see cref="OpCode.TEST"/> равен нулю;</description></item>
-    ///   <item><description>бит 1 — Negative (N): старший бит результата установлен.</description></item>
+    ///   <item><description>бит 0 - Zero (Z): результат последней <see cref="OpCode.CMP"/> / <see cref="OpCode.TEST"/> равен нулю;</description></item>
+    ///   <item><description>бит 1 - Negative (N): старший бит результата установлен.</description></item>
     /// </list>
     /// Остальные биты зарезервированы и должны читаться как 0. Флаги обновляются
     /// только инструкциями <see cref="OpCode.CMP"/> и <see cref="OpCode.TEST"/>;
     /// арифметические и логические инструкции флаги не изменяют.
-    /// Начальное значение — <c>0</c> (флаги сброшены).
+    /// Начальное значение - <c>0</c> (флаги сброшены).
     /// </remarks>
     rFL,
 

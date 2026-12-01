@@ -16,14 +16,14 @@ namespace Nantuc.Common;
 /// </para>
 /// <para>
 /// <see cref="AlignUp"/> и <see cref="AlignDown"/> требуют, чтобы
-/// <c>alignment</c> был степенью двойки (1, 2, 4, 8, …).
+/// <c>alignment</c> был степенью двойки (1, 2, 4, 8, ...).
 /// Это условие проверяется <b>только в DEBUG-сборках</b>
 /// (у метода проверки стоит <see cref="ConditionalAttribute"/> с
 /// аргументом <c>"DEBUG"</c>). В Release-сборках передача неверного
 /// <c>alignment</c> не выбросит исключение и даст некорректный результат.
 /// </para>
 /// <para>
-/// <see cref="AlignUpArithmetic"/> не требует степени двойки — достаточно
+/// <see cref="AlignUpArithmetic"/> не требует степени двойки - достаточно
 /// положительного <c>alignment</c>; эта проверка выполняется всегда
 /// (см. <see cref="ArgumentOutOfRangeException.ThrowIfLessThanOrEqual{T}(T, T, string?)"/>).
 /// </para>
@@ -37,7 +37,7 @@ public static class AlignmentExtensions
         /// <paramref name="alignment"/>.
         /// </summary>
         /// <param name="alignment">
-        /// Шаг выравнивания. Должен быть степенью двойки (1, 2, 4, 8, …).
+        /// Шаг выравнивания. Должен быть степенью двойки (1, 2, 4, 8, ...).
         /// В DEBUG-сборках неверное значение приводит к
         /// <see cref="ArgumentOutOfRangeException"/>.
         /// </param>
@@ -55,8 +55,8 @@ public static class AlignmentExtensions
         /// <b>Переполнение:</b> для значений, близких к
         /// <c>T.MaxValue</c>, сложение <c>value + (alignment - 1)</c> может
         /// переполниться. Поведение в этом случае соответствует переполнению
-        /// соответствующего типа (для типов без checked-контекста —
-        /// беззнаковое обрезание; для signed — переполнение по умолчанию
+        /// соответствующего типа (для типов без checked-контекста -
+        /// беззнаковое обрезание; для signed - переполнение по умолчанию
         /// непроверяемое).
         /// </para>
         /// <para>
@@ -69,7 +69,7 @@ public static class AlignmentExtensions
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">
-        /// В DEBUG-сборках — если <paramref name="alignment"/> не является
+        /// В DEBUG-сборках - если <paramref name="alignment"/> не является
         /// степенью двойки или не больше нуля.
         /// </exception>
         public T AlignUp(T alignment)
@@ -84,7 +84,7 @@ public static class AlignmentExtensions
         /// <paramref name="alignment"/>.
         /// </summary>
         /// <param name="alignment">
-        /// Шаг выравнивания. Должен быть степенью двойки (1, 2, 4, 8, …).
+        /// Шаг выравнивания. Должен быть степенью двойки (1, 2, 4, 8, ...).
         /// В DEBUG-сборках неверное значение приводит к
         /// <see cref="ArgumentOutOfRangeException"/>.
         /// </param>
@@ -105,7 +105,7 @@ public static class AlignmentExtensions
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">
-        /// В DEBUG-сборках — если <paramref name="alignment"/> не является
+        /// В DEBUG-сборках - если <paramref name="alignment"/> не является
         /// степенью двойки или не больше нуля.
         /// </exception>
         public T AlignDown(T alignment)
@@ -127,7 +127,7 @@ public static class AlignmentExtensions
     /// <para>
     /// Метод помечен <see cref="ConditionalAttribute"/> с аргументом
     /// <c>"DEBUG"</c>: в Release-сборках вызов полностью удаляется
-    /// компилятором, а вместе с ним — и проверка.
+    /// компилятором, а вместе с ним - и проверка.
     /// </para>
     /// <para>
     /// <b>Именование:</b> имя <c>ThrowIfInvalidAlignment</c> читается как

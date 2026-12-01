@@ -20,10 +20,15 @@ public partial class StatementGenerator
         }
 
         // Порядок важен: сначала специализированные LValue-формы,
-        // потом — оптимизации для простого имени.
+        // потом - оптимизации для простого имени.
         if (assign.IndexExpr != null) { GenerateArrayAssignment(assign); return; }
-        if (assign.LValue is DereferenceNode d) { GenerateDerefAssignment(assign, d); return; }
-        if (assign.LValue is MemberAccessNode m) { GenerateMemberAssignment(assign, m); return; }
+        switch (assign.LValue)
+        {
+            case DereferenceNode d:
+                GenerateDerefAssignment(assign, d); return;
+            case MemberAccessNode m:
+                GenerateMemberAssignment(assign, m); return;
+        }
         if (TryGenerateRegisterFastPath(assign)) return;
         if (TryGenerateRegisterBinaryFastPath(assign)) return;
 
@@ -60,10 +65,10 @@ public partial class StatementGenerator
         _asm.EmitStoreInd(RegType.r1, RegType.r0, size);
     }
 
-    /// <summary>x = <простое значение> где x — в регистре. Пропускаем коалесцированные копии.</summary>
+    /// <summary>x = <простое значение> где x - в регистре. Пропускаем коалесцированные копии.</summary>
     private bool TryGenerateRegisterFastPath(AssignmentNode assign)
     {
-        if (assign.LValue != null) return false;
+        if (assign.LValue is IdentifierNode) return false;
         if (!_funcCtx.VarMap.TryGetValue(assign.Name, out var regLoc) || !regLoc.IsRegister) return false;
 
         // Coalescing: x = y где оба в одном регистре -> ничего не эмитим
@@ -74,12 +79,12 @@ public partial class StatementGenerator
         _asm.EmitCastToType(regLoc.Register, regLoc.TypeSize, regLoc.IsSigned);
         return true;
     }
-    /// <summary>x = x <op> expr где x — в регистре.</summary>
+    /// <summary>x = x <op> expr где x - в регистре.</summary>
     private bool TryGenerateRegisterBinaryFastPath(AssignmentNode assign)
     {
         if (!_funcCtx.VarMap.TryGetValue(assign.Name, out var loc) || !loc.IsRegister) return false;
 
-        // Только x = x op expr — читаем x до записи, безопасно
+        // Только x = x op expr - читаем x до записи, безопасно
         if (assign.Value is BinaryOpNode binop
             && binop.Left is IdentifierNode id
             && id.Name == assign.Name

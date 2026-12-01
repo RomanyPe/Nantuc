@@ -17,7 +17,7 @@ public static class Disassembler
             ulong baseAddress = res.StartAdress;
             int size = program.Length;
 
-            // Если codeSize не задан — весь поток считается кодом (обратная совместимость)
+            // Если codeSize не задан - весь поток считается кодом (обратная совместимость)
             int actualCodeSize = codeSize ?? size;
             if (actualCodeSize < 0 || actualCodeSize > size)
                 throw new ArgumentOutOfRangeException(nameof(codeSize),
@@ -57,7 +57,7 @@ public static class Disassembler
                     }
                     else
                     {
-                        // Данные обрезаны — фиксируем инструкцию как есть и выходим
+                        // Данные обрезаны - фиксируем инструкцию как есть и выходим
                         instrBuilder.Add(new DecodedInstruction(
                             currentIp, raw,
                             decoded.OpCode, decoded.Reg1, decoded.Reg2, decoded.DataSizeCode,
@@ -79,7 +79,7 @@ public static class Disassembler
 
             // ---------- Секция данных ----------
             // Входим, только если реально дошли до codeSize (или прошли его из-за data64).
-            // Если код оборвался на "неполной" инструкции — оставшиеся байты не трактуем как данные
+            // Если код оборвался на "неполной" инструкции - оставшиеся байты не трактуем как данные
             // (полное соответствие строковой версии).
             if (pos >= actualCodeSize)
             {

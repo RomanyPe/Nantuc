@@ -142,7 +142,7 @@ public class DisassembleCommandTests(ITestOutputHelper log)
         Assert.Contains("result saved", stdout.ToString());
         Assert.True(
             ctx.FileSystem.File.Exists(ctx.ProjectPath(ctx.FileSystem.Path.Combine("out", "result-decompile.txt"))),
-            "ожидалось out/result-decompile.txt — если false, -s проигнорирован");
+            "ожидалось out/result-decompile.txt - если false, -s проигнорирован");
         Assert.False(
             ctx.FileSystem.File.Exists(ctx.FileSystem.Path.Combine(path, "result-decompile.txt")),
             "не должно создавать result-decompile.txt внутри пути к файлу");

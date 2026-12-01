@@ -8,11 +8,11 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | --- | ---: |
 | Members analysed | 183 |
 | C# files | 18 |
-| Total lines | 2551 |
+| Total lines | 2543 |
 | C# classes | 20 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 890 |
+| Analysed LOC | 887 |
 | Cognitive avg | 1.2 |
 | Cognitive median | 1 |
 | Cognitive p90 | 3 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | Cyclomatic median | 2 |
 | Cyclomatic p90 | 4 |
 | Cyclomatic max | 55 |
-| MI avg | 76.4 |
+| MI avg | 76.5 |
 | MI minimum | 27.4 |
 
 Highest risk member: `Processor.Step` (cognitive 12, cyclomatic 55) — `Processor.Step.cs:10`
@@ -47,8 +47,8 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 183 me
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Memory.cs | 137 | Processor | InstructionBodySTORE | 9 | 9 | 29 | 2 | 3 | 46.6 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.cs | 35 | Device.DeviceScope | Dispose | 6 | 8 | 13 | 2 | 0 | 57.2 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Utilities\ManagerDevices.cs | 171 | ManagerDevices | TryAddDevice | 6 | 7 | 32 | 1 | 4 | 46.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.cs | 297 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.9 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.cs | 405 | Device | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.4 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.cs | 289 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.9 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.cs | 397 | Device | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.4 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Utilities\ManagerDevices.cs | 88 | ManagerDevices | FindEntry | 5 | 5 | 5 | 2 | 1 | 68.1 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.ControlFlow.cs | 139 | Processor | InstructionBodyCALL | 4 | 5 | 15 | 1 | 1 | 54.5 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Interrupts.cs | 25 | Processor | ProcessSimulationStatusSlow | 4 | 4 | 6 | 2 | 0 | 65.9 |

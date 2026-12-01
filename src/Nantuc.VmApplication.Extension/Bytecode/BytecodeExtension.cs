@@ -68,8 +68,8 @@ public static class BytecodeExtension
 
         /// <summary>
         /// Возвращает все небезопасные OpCode и их местоположение.
-        /// Offset — смещение относительно начала Program.
-        /// Ip — виртуальный адрес инструкции.
+        /// Offset - смещение относительно начала Program.
+        /// Ip - виртуальный адрес инструкции.
         /// </summary>
         public IReadOnlyList<UnsafeOpCodeLocation> GetUnsafeOpCodes()
         {

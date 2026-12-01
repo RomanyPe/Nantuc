@@ -37,7 +37,7 @@ public sealed class QueuedIOStream : PortControlBase
 
     public override byte ReadPort(ulong offset) => offset switch
     {
-        // 0 — очередь пуста, 1 — есть необработанные байты
+        // 0 - очередь пуста, 1 - есть необработанные байты
         OutputPortLayout.Status => (byte)(Volatile.Read(ref _pendingCount) > 0 ? 1 : 0),
         _ => 0
     };
@@ -92,7 +92,7 @@ public sealed class QueuedIOStream : PortControlBase
                     case PortCharEncoding.Utf16:
                         if (pendingLowByte is null)
                         {
-                            // Ждём второй байт — но счётчик уже уменьшаем:
+                            // Ждём второй байт - но счётчик уже уменьшаем:
                             // первый байт фактически "поглощён" буфером драйвера.
                             pendingLowByte = b;
                             Interlocked.Decrement(ref _pendingCount);

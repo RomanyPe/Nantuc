@@ -107,5 +107,7 @@ public static class AsmExtensions
 
         public void EmitInstWithData(OpCode op, RegType reg, OpCodeSize s, ulong data)
             => asm.EmitInstruction64(InstructionEncoder.EncodeI(op.ToUint(), reg.ToUint(), s.ToUint()), data);
+        public void EmitInstWithLabel(OpCode op, RegType reg, OpCodeSize s, string data)
+            => asm.EmitInstruction64WithLabel(InstructionEncoder.EncodeI(op.ToUint(), reg.ToUint(), s.ToUint()), data);
     }
 }

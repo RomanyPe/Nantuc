@@ -8,7 +8,41 @@
 **Добавлено -> Изменено -> Устарело -> Удалено -> Исправлено -> Документация**.
 
 Краткие метки:
-- **BREAKING** — обратно несовместимое изменение; может сломать пользовательский код при обновлении.
+- **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
+
+## [0.29.0] - 2026-12-01
+
+### Добавлено
+- `AssemblerParser.TryAddStringData`: поддержка `\xNN` escape-последовательностей.
+- `AssemblerParser.TryAddIntegerData`: поддержка директивы `.quad <label>`.
+- `CheckConstTarget`: поддержка проверки для `MemberAccessNode`.
+- структура: `public readonly record struct DataRelocation(int Offset, string Label);` в `Nantuc.Compiler.ASM.Base`
+
+### Изменено
+- замена `Stopwatch.StartNew` на `Stopwatch.GetTimestamp` в `Device.Run` и `AsyncDevice.Run`, убрана аллокация объекта `Stopwatch`
+- закрытие задач TODO для `Compiler`:
+	- сравнения `&&` и `||` не генерируют лишний `MOV`
+	- структуры `MiniC` обзавелись `bool IsConst` и `bool IsPointedConst`
+	- добавлена маршрутная карта для `Ast` узлов в файл `ASTNode.cs` (описывает только что есть и за что отвечают - не показывают как устроены внутри)
+	- удален dead-code
+	- `AssemblerParser` распознает метки для `Load`/`Store` 
+- **BREAKING:**     
+	- изменен контракт: 
+	```csharp
+		public abstract void EmitData(string nameData, byte[] data, IReadOnlyList<DataRelocation> relocations);
+		public void EmitData(string nameData, byte[] data) => EmitData(nameData, data, []);
+	```
+	- метод `public void EmitData(string nameData, byte[] data)` теперь не абстрактный
+- `IRAssembler` - padding-буфер заменен на динамический с максимальным размером `64`
+- `DiagnosticData Of(string? value)` при `value = null` возвращает строку `"null"`
+- `public static DiagnosticData Of<T>(T? value) where T : struct, IBinaryNumber<T>` при `value = null` возвращает строку `"null"`
+- `CompileTestBase` теперь на каждый тест проверяет что IR и Direct выдает одинаковый байт кода
+
+### Исправлено
+- `const`-квалификатор: корректный парсинг в `extern`-объявлениях.
+- `AssemblerParser`: символ `;` внутри строковых литералов больше не обрезается как комментарий.
+- `AssemblerParser`: устранена рассинхронизация контракта при разборе числовых операндов и меток (переход на единый `TryParseNumber` / `TryParseNumberOperand` в `FormatLDI`, `FormatJumpType` и `FormatLOAD_STORE` вместо связки `IsNumber`/`ParseNumber`, ошибки парсинга теперь корректно приводят к `Asm_InvalidInstruction` без выброса `FormatException`/`OverflowException`).
+- `IRAssembler.EmitInstruction64WithLabel`: добавлена пропущенная проверка `HasNeed64IntData`.
 
 ## [0.28.0] - 2026-11-30
 
@@ -38,7 +72,7 @@
 ### Добавлено
 - новые `OpCode`: `JA`, `JB` для беззнакового сравнения и последующего перехода (добавлены в конец `enum` ничего не должно ломаться)
 - `Processor`: новые инструкции `InstructionJA` и `InstructionJB`
-- Файл `ExpressionGenerator.Signedness.cs`: метод `IsExpressionSigned` — определение знаковости значения выражения для литералов, идентификаторов, индексации массива, разыменования, доступа к полю, `sizeof`, `&`, вызовов функций, унарных/бинарных операторов, `++/--`, присваиваний и приведений типов (с учётом usual arithmetic conversions: результат бинарной арифметики беззнаковый, если хотя бы один операнд беззнаковый)
+- Файл `ExpressionGenerator.Signedness.cs`: метод `IsExpressionSigned` - определение знаковости значения выражения для литералов, идентификаторов, индексации массива, разыменования, доступа к полю, `sizeof`, `&`, вызовов функций, унарных/бинарных операторов, `++/--`, присваиваний и приведений типов (с учётом usual arithmetic conversions: результат бинарной арифметики беззнаковый, если хотя бы один операнд беззнаковый)
 - В генератор C добавлена обработка беззнаковых сравнений: `<`, `>`, `<=`, `>=` теперь эмитят `JB`/`JA` вместо `JL`/`JG`, когда операнды беззнаковые (или указатели)
 
 ### Изменено
@@ -46,7 +80,7 @@
 - `ExpressionGenerator.Conditions.cs`: `GenerateComparisonJump` получил параметр `isUnsigned`; ветки `<`, `>`, `<=`, `>=` переключаются между `JB`/`JA` и `JL`/`JG`
 - `ExpressionGenerator.Binary.cs`: `GenerateComparisonAsValue` определяет знаковость операндов и передаёт флаг в `GenerateComparisonJump`
 - Сравнения `>`, `<=`, `>=` теперь эмитят **одну** условную ветку + `JMP` (`JA`/`JG` вместо пары `JL`+`JZ`): компактнее на 4–8 байт и лучше для предсказателя переходов (соответствует комментариям в `Processor.ControlFlow.cs` про битовые `&`)
-- `==`/`!=` без изменений — работают через `JZ`/`JNZ`, знаковость не влияет
+- `==`/`!=` без изменений - работают через `JZ`/`JNZ`, знаковость не влияет
 
 ### Исправлено
 - C-код с беззнаковыми типами (`uint`, `ulong`, `ushort`, `byte`) и указателями теперь корректно сравнивается во всех контекстах (`if`, `while`, `for`, значение-выражение)
@@ -222,25 +256,25 @@
 ## [0.16.0] - 2026-11-15
 
 ### Изменено
-- `Processor` разбит на 12 partial-файлов по подсистемам (флаги, память, арифметика, control flow, стек, порты, прерывания, snapshot, faults). Тела методов не изменены — рефакторинг чисто структурный. `MaskOf`/`SignExtend` вынесены в `InstructionHelpers`. Удалён dead code `SetStatusNotSupportedOpCode`.
-- **BREAKING:** перемещен в `IR/Emitter`. `IRAssembler` разбит на 3 partial-файла: `.cs` (public API + `MarkLabel` / `Emit*` / `GetItems`), `.Layout.cs` (первый проход — вычисление адресов меток и размеров секций), `.Emit.cs` (второй проход — эмиссия байтов).
-  - `Build()` (~90 строк, два вложенных `switch` с ручным offset/alignment) разложен на `ComputeLabelAddresses()` (проход 1) + `EmitItem(...)` (проход 2). Сам `Build()` — 15 строк с ясной структурой "layout -> emit".
-  - Дублированная логика выравнивания вынесена в общие хелперы `Align(offset, alignment)` и `AdvanceInstructionOffset(instr, offset)` — единая точка для обоих проходов. Изменение выравнивания (например, 16-байтовая граница для SSE-подобных инструкций в будущем) — одна правка вместо двух.
-  - `EmitItem` разложен по типу item'а: `EmitInstructionItem` (плоский, с ранним `return` при `!HasImmediate && !IsJump` вместо двух вложенных `if`), `EmitDataItem`, `PadTo`. Разрешение метки перехода — `ResolveJumpTarget`.
-  - Padding-буфер `new byte[7]` (heap-аллокация на каждый `Build()`) -> `stackalloc byte[7]` (zero-alloc). Размер 7 рассчитан на alignment ≤ 8 — все текущие вызовы `EmitData` используют 1 или 8. Латентное ограничение сохранено (см. "Известные ограничения").
-- **BREAKING:** перемещен в `ASM/Parser`.**`AssemblerParser`** разбит на 5 partial-файлов: `.cs` (API + поля), `.Lexing.cs` (строки, комментарии, секции), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (директивы данных), `.Numbers.cs` (числовые и регистровые хелперы). `_regMap` / `_opMap` (85 строк ручных словарей) перенесены в `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` — единый source of truth с `FrozenSet` для регексов. `ProcessLines` (70 строк) разложен на `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*`-методы используют общий `RequireOperands` вместо 3×повтора `if (tokens.Length < N) Throw`. Удалена мёртвая строка `line.IndexOf(';')` (разделитель `;` уже съеден `Split`). Исправлена опечатка `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND`.
+- `Processor` разбит на 12 partial-файлов по подсистемам (флаги, память, арифметика, control flow, стек, порты, прерывания, snapshot, faults). Тела методов не изменены - рефакторинг чисто структурный. `MaskOf`/`SignExtend` вынесены в `InstructionHelpers`. Удалён dead code `SetStatusNotSupportedOpCode`.
+- **BREAKING:** перемещен в `IR/Emitter`. `IRAssembler` разбит на 3 partial-файла: `.cs` (public API + `MarkLabel` / `Emit*` / `GetItems`), `.Layout.cs` (первый проход - вычисление адресов меток и размеров секций), `.Emit.cs` (второй проход - эмиссия байтов).
+  - `Build()` (~90 строк, два вложенных `switch` с ручным offset/alignment) разложен на `ComputeLabelAddresses()` (проход 1) + `EmitItem(...)` (проход 2). Сам `Build()` - 15 строк с ясной структурой "layout -> emit".
+  - Дублированная логика выравнивания вынесена в общие хелперы `Align(offset, alignment)` и `AdvanceInstructionOffset(instr, offset)` - единая точка для обоих проходов. Изменение выравнивания (например, 16-байтовая граница для SSE-подобных инструкций в будущем) - одна правка вместо двух.
+  - `EmitItem` разложен по типу item'а: `EmitInstructionItem` (плоский, с ранним `return` при `!HasImmediate && !IsJump` вместо двух вложенных `if`), `EmitDataItem`, `PadTo`. Разрешение метки перехода - `ResolveJumpTarget`.
+  - Padding-буфер `new byte[7]` (heap-аллокация на каждый `Build()`) -> `stackalloc byte[7]` (zero-alloc). Размер 7 рассчитан на alignment ≤ 8 - все текущие вызовы `EmitData` используют 1 или 8. Латентное ограничение сохранено (см. "Известные ограничения").
+- **BREAKING:** перемещен в `ASM/Parser`.**`AssemblerParser`** разбит на 5 partial-файлов: `.cs` (API + поля), `.Lexing.cs` (строки, комментарии, секции), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (директивы данных), `.Numbers.cs` (числовые и регистровые хелперы). `_regMap` / `_opMap` (85 строк ручных словарей) перенесены в `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - единый source of truth с `FrozenSet` для регексов. `ProcessLines` (70 строк) разложен на `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*`-методы используют общий `RequireOperands` вместо 3×повтора `if (tokens.Length < N) Throw`. Удалена мёртвая строка `line.IndexOf(';')` (разделитель `;` уже съеден `Split`). Исправлена опечатка `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND`.
 
 ## [0.15.0] - 2026-11-15
 
 ### Добавлено
-- `SaveDepthEstimator` — оценка максимальной глубины `ExpressionSaveDepth` вынесена из `FunctionContext` в отдельный static-класс (`Estimate(ASTNode?)`).
-- `VariableLayoutBuilder` — раскладка переменной (размер, регистр/стек, signedness) вынесена из `FunctionContext`.
-- `LocalVarCollector` — сбор локальных переменных по телу функции вынесен из `FunctionGenerator` (`Collect(BlockNode)`).
-- `ConstantEvaluator` — свёртка констант в инициализаторах вынесена из `FunctionGenerator`.
-- `VariableAccessAnalyzer` — оба AST-walker'а из `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
-- `GreedyGraphColorer` — жадная раскраска графа интерференции вынесена из `RegisterAllocator` (`Color(graph, availableRegs)`).
-- `WordRegexBuilder` — общий builder `\b(...)\b`-паттерна из `FrozenSet<string>`; используется `MiniCLanguageDefinition` и `AsmLanguageDefinition`.
-- `LanguageDefinitionDriftTests` — regression-тесты на согласованность `Regex` и `FrozenSet` в языковых определениях, в т.ч. на исторический баг с `"new"`.
+- `SaveDepthEstimator` - оценка максимальной глубины `ExpressionSaveDepth` вынесена из `FunctionContext` в отдельный static-класс (`Estimate(ASTNode?)`).
+- `VariableLayoutBuilder` - раскладка переменной (размер, регистр/стек, signedness) вынесена из `FunctionContext`.
+- `LocalVarCollector` - сбор локальных переменных по телу функции вынесен из `FunctionGenerator` (`Collect(BlockNode)`).
+- `ConstantEvaluator` - свёртка констант в инициализаторах вынесена из `FunctionGenerator`.
+- `VariableAccessAnalyzer` - оба AST-walker'а из `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
+- `GreedyGraphColorer` - жадная раскраска графа интерференции вынесена из `RegisterAllocator` (`Color(graph, availableRegs)`).
+- `WordRegexBuilder` - общий builder `\b(...)\b`-паттерна из `FrozenSet<string>`; используется `MiniCLanguageDefinition` и `AsmLanguageDefinition`.
+- `LanguageDefinitionDriftTests` - regression-тесты на согласованность `Regex` и `FrozenSet` в языковых определениях, в т.ч. на исторический баг с `"new"`.
 - автоматизировано снятие метрик кода для всех модулей
 
 ### Изменено
@@ -250,21 +284,21 @@
 - **BREAKING:** `RegisterAllocator`, `VariableAccessAnalyzer`, `GreedyGraphColorer`, `RegisterAllocationResult` перемещены в `Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`.
 - **BREAKING:** `MiniCLanguageDefinition.GetKeywordRegex()` заменён свойством `KeywordRegex`.
 - **BREAKING:** в `AsmLanguageDefinition` `GetMnemonicRegex()` / `GetRegisterRegex()` заменены свойствами `MnemonicRegex` / `RegisterRegex`; `Mnemonics` / `Registers` теперь `FrozenSet<string>` properties вместо `public static readonly` полей.
-- `Lexer` разбит на 4 partial-файла: `.cs`, `.Trivia.cs`, `.Literals.cs`, `.Operators.cs`; `ReadOperator` переведён на табличный разбор (`Operators` — массив, порядок = приоритет); устранены 13 повторов `_position++; _column++;` через `Advance()` / `AdvanceTrackingLine()`.
-- `FunctionContext.ComputeMaxBinaryDepth` — магические `+1` заменены именованной константой `SaveSlot`; вложенные `Math.Max(a, Math.Max(b, c))` заменены на `Max(a, b, c)`; сложные кейсы (`Assignment`, `FunctionCall`, `IndirectCall`) вынесены в именованные методы с комментариями.
+- `Lexer` разбит на 4 partial-файла: `.cs`, `.Trivia.cs`, `.Literals.cs`, `.Operators.cs`; `ReadOperator` переведён на табличный разбор (`Operators` - массив, порядок = приоритет); устранены 13 повторов `_position++; _column++;` через `Advance()` / `AdvanceTrackingLine()`.
+- `FunctionContext.ComputeMaxBinaryDepth` - магические `+1` заменены именованной константой `SaveSlot`; вложенные `Math.Max(a, Math.Max(b, c))` заменены на `Max(a, b, c)`; сложные кейсы (`Assignment`, `FunctionCall`, `IndirectCall`) вынесены в именованные методы с комментариями.
 - `FunctionContext.Create` разбит на 5 фаз: `CollectVariables` -> `BuildVarNodeMap` -> `AllocateRegisters` -> `BuildVarMap` -> `ConfigureReturnInfo`; дубли `IsSigned` и `ContainsKey(type)` вынесены в `ComputeIsSigned` / `CanUseRegister`.
-- `FunctionGenerator` разбит на 4 partial-файла: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` разложен на `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; маршалинг параметров — `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` приведён к полю `_erRep`.
+- `FunctionGenerator` разбит на 4 partial-файла: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` разложен на `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; маршалинг параметров - `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` приведён к полю `_erRep`.
 - `RegisterAllocator` разбит на 2 partial-файла: `.cs`, `.Interference.cs`; `BuildInterferenceGraph` разложен на `ComputeLiveRanges` + `Overlaps`; `AddDef` + `AddUse` объединены в `AddEvent`.
-- `MiniCLanguageDefinition` — `KeywordRegex` строится из `Keywords` через `WordRegexBuilder`; удалён `[GeneratedRegex]` и хардкоженный `KeywordPattern`.
-- `AsmLanguageDefinition` — приведён к форме `MiniCLanguageDefinition`: property getters, `XxxRegex`-нейминг, `WordRegexBuilder`; удалён статический конструктор.
+- `MiniCLanguageDefinition` - `KeywordRegex` строится из `Keywords` через `WordRegexBuilder`; удалён `[GeneratedRegex]` и хардкоженный `KeywordPattern`.
+- `AsmLanguageDefinition` - приведён к форме `MiniCLanguageDefinition`: property getters, `XxxRegex`-нейминг, `WordRegexBuilder`; удалён статический конструктор.
 
 ### Удалено
-- `FunctionGenerator.EvaluateConstant(ASTNode)` — перегрузка без `structTable`, ни одного вызова (dead-code).
-- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` — источник drift-бага.
+- `FunctionGenerator.EvaluateConstant(ASTNode)` - перегрузка без `structTable`, ни одного вызова (dead-code).
+- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - источник drift-бага.
 - Дублирование `allVars` ↔ `allVarNodes` в `FunctionContext.Create`.
 
 ### Исправлено
-- `MiniCLanguageDefinition`: `"new"` присутствовал в `KeywordPattern`, но отсутствовал в `Keywords`; вызывало расхождение между `Lexer` (использует `Keywords`) и внешним tooling'ом (использовал `GetKeywordRegex()`). Теперь `KeywordRegex` строится из `Keywords` — drift невозможен как класс ошибки.
+- `MiniCLanguageDefinition`: `"new"` присутствовал в `KeywordPattern`, но отсутствовал в `Keywords`; вызывало расхождение между `Lexer` (использует `Keywords`) и внешним tooling'ом (использовал `GetKeywordRegex()`). Теперь `KeywordRegex` строится из `Keywords` - drift невозможен как класс ошибки.
 - `FunctionGenerator.GenerateGlobalInit`: `dummyCtx.VarMap` был `null!`; глобальный инициализатор вида `int x = y;` привёл бы к `NullReferenceException` в `VariableAccessor.LoadToRegister`. Теперь `VarMap = []`.
 
 ### Известные ограничения
@@ -403,19 +437,19 @@
 
 ### Добавлено
 - **Отладчик** в `Nantuc.VmApplication.Extensions.Debugging`:
-	- `Debugger` — пошаговое исполнение поверх `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, точки останова (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (единственный потокобезопасный метод — `volatile bool`), `Wake()` из `HALT` (через `ctx.Resume()`), чтение RAM (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), дизассемблирование (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` через `StringDisassembler`), best-effort стек вызовов (`GetCallStack`), событие `Stopped`. Не использует `AsRawDevice`/`unsafe` — только публичный API `DeviceContext` (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
-	- `DebugStop` (`readonly record struct`) — `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; свойство `IsTerminal` (`Completed || Faulted || Error`).
-	- `DebugStopReason` (`enum`) — `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
-	- `CallStackFrame` (`readonly record struct`) — `Index` + `ReturnAddress` + `StackAddress` (best-effort: сканирование `[rSP, RamSize)` на 8-байтные значения в диапазоне кода; VM не хранит frame pointer).
+	- `Debugger` - пошаговое исполнение поверх `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, точки останова (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (единственный потокобезопасный метод - `volatile bool`), `Wake()` из `HALT` (через `ctx.Resume()`), чтение RAM (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), дизассемблирование (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` через `StringDisassembler`), best-effort стек вызовов (`GetCallStack`), событие `Stopped`. Не использует `AsRawDevice`/`unsafe` - только публичный API `DeviceContext` (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
+	- `DebugStop` (`readonly record struct`) - `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; свойство `IsTerminal` (`Completed || Faulted || Error`).
+	- `DebugStopReason` (`enum`) - `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
+	- `CallStackFrame` (`readonly record struct`) - `Index` + `ReturnAddress` + `StackAddress` (best-effort: сканирование `[rSP, RamSize)` на 8-байтные значения в диапазоне кода; VM не хранит frame pointer).
 - Новые свойства у `ProcessorSnapshot` (нужны отладчику для `DebugStop.Snapshot` и `CurrentInstruction`):
-	- `uint RawInstruction { get; }` — сырое слово инструкции по текущему `rIP`
-	- `ulong DataByInstruction { get; }` — 64-битный immediate, пришедший с инструкцией
-	- `BiosStatus CurrentBiosStatus { get; }` — статус на момент снимка
-	- `ulong DataFault { get; }` — `DataByInstruction`, если `CurrentBiosStatus != Success`, иначе `0`
-	- `OpCode OpCode { get; }` — декодированный опкод из `RawInstruction`
-	- `RegType FirstRegister { get; }` — декодированный `Reg1`
-	- `RegType SecondRegister { get; }` — декодированный `Reg2`
-	- `OpCodeSize DataSizeCode { get; }` — декодированный `OpCodeSize` (имеет смысл для `LOAD`/`STORE`/`*_IND`)
+	- `uint RawInstruction { get; }` - сырое слово инструкции по текущему `rIP`
+	- `ulong DataByInstruction { get; }` - 64-битный immediate, пришедший с инструкцией
+	- `BiosStatus CurrentBiosStatus { get; }` - статус на момент снимка
+	- `ulong DataFault { get; }` - `DataByInstruction`, если `CurrentBiosStatus != Success`, иначе `0`
+	- `OpCode OpCode { get; }` - декодированный опкод из `RawInstruction`
+	- `RegType FirstRegister { get; }` - декодированный `Reg1`
+	- `RegType SecondRegister { get; }` - декодированный `Reg2`
+	- `OpCodeSize DataSizeCode { get; }` - декодированный `OpCodeSize` (имеет смысл для `LOAD`/`STORE`/`*_IND`)
 - добавлен файл [`docs/error-code.md`](docs/error-code.md) с таблицей "код -> аргументы -> шаблон"
 - добавлен не точный перевод для документации, русская документация остается просто добавляется `*.ru.*` перед `*.md`
 
@@ -423,16 +457,16 @@
 ### Изменено
 - **BREAKING:** `ProcessorReader` изменено название класса на `ProcessorSnapshot`
 - **BREAKING:** `INativeReadOnlyBuffer` изменено название интерфейса на `IReadOnlyNativeBuffer`
-- Получение `ProcessorSnapshot` из `Processor`, изменено внутреннее получение в соответствии с новыми свойствами (`RawInstruction` читается из `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` — через `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` — из `_lastFaultData`/immediate, `DataFault` — только при `CurrentBiosStatus != Success`)
+- Получение `ProcessorSnapshot` из `Processor`, изменено внутреннее получение в соответствии с новыми свойствами (`RawInstruction` читается из `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - через `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - из `_lastFaultData`/immediate, `DataFault` - только при `CurrentBiosStatus != Success`)
 - Кеширование и пометка `IsDirty` для `ManagerDevices`, значение `Count` кешируется, если произошли изменения то система пересчитывает все снова
 
 
 ### Исправлено
 - закрыты все TODO в README модулей:
-	- `Kernel.Common` — сломанные `</summary` в `DevicePortSize.B64/B128/B256`, устаревший `<remarks>` на `InstructionDecoder.HasNeed64IntData`
-	- `Kernel.Contracts` — `ProcessorSnapshot.GetArr` бросает `ArgumentException` при `span.Length != 32` (было — `IndexOutOfRangeException`/молчаливые нули), XML на `IReadOnlyLogOptimization.GetLogs`
-	- `Kernel.Diagnostics` — XML на `IErrorMessageProvider.GetMessage`/`TryGetTemplate`
-	- `Kernel` — `Device.Dispose` освобождает `_wakeSignal` (было — утечка)
+	- `Kernel.Common` - сломанные `</summary` в `DevicePortSize.B64/B128/B256`, устаревший `<remarks>` на `InstructionDecoder.HasNeed64IntData`
+	- `Kernel.Contracts` - `ProcessorSnapshot.GetArr` бросает `ArgumentException` при `span.Length != 32` (было - `IndexOutOfRangeException`/молчаливые нули), XML на `IReadOnlyLogOptimization.GetLogs`
+	- `Kernel.Diagnostics` - XML на `IErrorMessageProvider.GetMessage`/`TryGetTemplate`
+	- `Kernel` - `Device.Dispose` освобождает `_wakeSignal` (было - утечка)
 - `Device.Dispose` теперь освобождает `_wakeSignal`
 - рассинхронизация в README файлах
 
@@ -443,14 +477,14 @@
 ## [0.7.3] - 2026-10-31
 
 ### Добавлено
-- Методы `Pause()` и `Resume()` для `DeviceContext` — просто заставляют процессор уснуть.
-- Файл [`docs/bytecode.md`](docs/bytecode.md) — спецификация байткода.
-- Файл [`docs/METRICS.md`](docs/METRICS.md) — метрики кода.
+- Методы `Pause()` и `Resume()` для `DeviceContext` - просто заставляют процессор уснуть.
+- Файл [`docs/bytecode.md`](docs/bytecode.md) - спецификация байткода.
+- Файл [`docs/METRICS.md`](docs/METRICS.md) - метрики кода.
 - Компилятор различает получение указателя на функцию и её вызов; поправлены массивы указателей.
 
 ### Изменено
-- **BREAKING:** `ProcessorSnapshot` теперь `readonly struct` (было: `IProcessorSnapshot` — `interface`).
-- `onStep` из `DebugRun` вызывается до `_processor.Step()` — благодаря этому мы получаем текущий `ProcessorSnapshot`, а не состояние следующей инструкции.
+- **BREAKING:** `ProcessorSnapshot` теперь `readonly struct` (было: `IProcessorSnapshot` - `interface`).
+- `onStep` из `DebugRun` вызывается до `_processor.Step()` - благодаря этому мы получаем текущий `ProcessorSnapshot`, а не состояние следующей инструкции.
 - Мелкие правки по коду.
 - Тесты на работу компилятора разделены на более мелкие файлы.
 
@@ -464,13 +498,13 @@
 ### Добавлено
 - Компилятор распознаёт `const` (см. раздел "Константность" в README компилятора).
 - Новые `ErrorCode`: `CodeGen_AssignmentToConst = 1316`, `CodeGen_IncrementOfConst = 1317`.
-- `TokenTypeExtension.AsText` — без рефлексии (AOT-safe).
-- `DiagnosticData` (`Nantuc.Kernel.Diagnostics`) — типизированный аргумент диагностики.
+- `TokenTypeExtension.AsText` - без рефлексии (AOT-safe).
+- `DiagnosticData` (`Nantuc.Kernel.Diagnostics`) - типизированный аргумент диагностики.
 - Новые поля в `VariableNode`, `ParameterNode`, `GlobalInfo`, `VarLocation` (`IsConst`/`IsPointedConst`).
-- Тесты на `const` (позитив + негатив — `RunCompile_ConstViolation`).
+- Тесты на `const` (позитив + негатив - `RunCompile_ConstViolation`).
 
 ### Изменено
-- **BREAKING:** `ThrowCompiler` — instance-класс (было: `static`).
+- **BREAKING:** `ThrowCompiler` - instance-класс (было: `static`).
 - **BREAKING:** `IErrorMessageProvider.GetMessage` и `ThrowCompiler.Throw` принимают `ReadOnlySpan<DiagnosticData>` (было: `object`).
 - `DefaultErrorMessageProvider` мержит `overrides` поверх стандартных шаблонов (было: замена).
 - AST-узлы разнесены по отдельным файлам в `C/AST/`.
@@ -487,15 +521,15 @@
 ## [0.7.1] - 2026-10-30
 
 ### Добавлено
-- `IdStateExtension` — класс расширения для конвертации `int` в `IdState`.
-- Новый элемент `HostStopped` в `BiosStatus` — отправляется процессору при вызове `Stop()` у `Device` или `DeviceContext`.
+- `IdStateExtension` - класс расширения для конвертации `int` в `IdState`.
+- Новый элемент `HostStopped` в `BiosStatus` - отправляется процессору при вызове `Stop()` у `Device` или `DeviceContext`.
 
 ### Изменено
-- **Песочница:** частично реализована политика песочницы на хосте; Nantuc VM из коробки работает только в полностью изолированной песочнице — может только отправлять данные и получать их по запросу `IN`/`OUT`. Определение "песочница" в корневом README скорректировано.
-- `ResetMemoryRam` теперь передаёт в `ThrowIfRunning()` сообщение `"Cannot clear RAM while device is running. Call Stop() first."` вместо дефолтного "Cannot launch program while device is running…".
+- **Песочница:** частично реализована политика песочницы на хосте; Nantuc VM из коробки работает только в полностью изолированной песочнице - может только отправлять данные и получать их по запросу `IN`/`OUT`. Определение "песочница" в корневом README скорректировано.
+- `ResetMemoryRam` теперь передаёт в `ThrowIfRunning()` сообщение `"Cannot clear RAM while device is running. Call Stop() first."` вместо дефолтного "Cannot launch program while device is running...".
 
 ### Исправлено
-- `InstructionDecode.HasNeed64IntData(Opcode opcode)` ранее игнорировал `LOAD_UNSAFE` и `STORE_UNSAFE` — теперь они занесены в таблицу.
+- `InstructionDecode.HasNeed64IntData(Opcode opcode)` ранее игнорировал `LOAD_UNSAFE` и `STORE_UNSAFE` - теперь они занесены в таблицу.
 - Исправлена и дополнена XML-документация для класса `VmHostProject`.
 
 ### Документация
@@ -506,7 +540,7 @@
 
 ### Добавлено
 - Компилятор NANASM различает сегменты `.data` и `.code`.
-- `Nantuc.VmApplication.Unsafe` — новые классы для получения объектов `Kernel`.
+- `Nantuc.VmApplication.Unsafe` - новые классы для получения объектов `Kernel`.
 - Полная поддержка WASM и AOT Native.
 - Новые тесты:
   - проверка, что ID, приходящий при неверных данных, невалиден;

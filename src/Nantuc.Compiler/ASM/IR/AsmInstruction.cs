@@ -24,15 +24,6 @@ public sealed class AsmInstruction(uint rawInstruction) : AsmItem
         TargetLabel = targetLabel;
     }
 
-    public AsmInstruction(uint rawInstruction, ulong absoluteTarget, bool isAbsolute)
-        : this(rawInstruction)
-    {
-        if (isAbsolute)
-            Immediate = absoluteTarget;
-        else
-            TargetLabel = absoluteTarget.ToString(); // некрасиво, но как fallback
-    }
-
     public bool HasImmediate => Immediate.HasValue;
     public bool IsJump => TargetLabel != null;
 }

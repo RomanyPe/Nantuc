@@ -56,7 +56,7 @@ public sealed class NumericIOStream : PortControlBase
                 if (_pendingLowByte is null)
                 {
                     _pendingLowByte = value;
-                    return;                    // ждём старший байт — как в оригинале
+                    return;                    // ждём старший байт - как в оригинале
                 }
                 EmitNumber(_pendingLowByte.Value | (value << 8));   // UTF-16 code unit
                 _pendingLowByte = null;

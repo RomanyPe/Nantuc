@@ -77,7 +77,7 @@ public class DefaultErrorMessageProviderTests
         Assert.Equal("custom: Foo",
             provider.GetMessage(ErrorCode.Parser_UnknownType, DiagnosticData.Of("Foo")));
 
-        // Код, которого нет в overrides — должен по-прежнему работать.
+        // Код, которого нет в overrides - должен по-прежнему работать.
         Assert.Equal("Invalid assignment target",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
     }
@@ -118,7 +118,7 @@ public class DefaultErrorMessageProviderTests
         var provider = new MarkerProvider();
         Assert.Equal("marker",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
-        // Все прочие коды — из базового словаря.
+        // Все прочие коды - из базового словаря.
         Assert.Equal("Not supported: x",
             provider.GetMessage(ErrorCode.NotSupported, DiagnosticData.Of("x")));
     }

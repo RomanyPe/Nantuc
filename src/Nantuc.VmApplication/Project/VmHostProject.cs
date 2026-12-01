@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace Nantuc.VmApplication.Project;
 
 /// <summary>
-/// Дочерний хост — менеджер проекта компилятора.
+/// Дочерний хост - менеджер проекта компилятора.
 /// </summary>
 /// <remarks>
 /// Инкапсулирует доступ к <see cref="IProjectFilesConfig"/>,
@@ -82,9 +82,9 @@ public sealed class VmHostProject(CompilerContext ctx)
     /// <param name="files">Исходные файлы проекта.</param>
     /// <param name="createAssembler">Фабрика ассемблера по стартовому адресу.</param>
     /// <param name="createResult">
-    /// Фабрика результата. Первый аргумент — ассемблер
-    /// (<see langword="null"/> при ошибке), второй — лог оптимизаций,
-    /// третий — массив текстов ошибок либо <see langword="null"/> при успехе.
+    /// Фабрика результата. Первый аргумент - ассемблер
+    /// (<see langword="null"/> при ошибке), второй - лог оптимизаций,
+    /// третий - массив текстов ошибок либо <see langword="null"/> при успехе.
     /// </param>
     /// <returns>Результат, созданный <paramref name="createResult"/>.</returns>
     /// <remarks>
@@ -189,7 +189,7 @@ public sealed class VmHostProject(CompilerContext ctx)
     /// <param name="baseAddress">Стартовый адрес.</param>
     /// <param name="optimize">Нужны ли оптимизации AST.</param>
     /// <returns>
-    /// <see cref="CompilationToIRResult"/>. При ошибке компиляции —
+    /// <see cref="CompilationToIRResult"/>. При ошибке компиляции -
     /// с <see langword="null"/> вместо ассемблера и текстом исключения
     /// в <see cref="CompilationToIRResult.Errors"/>.
     /// </returns>
@@ -216,7 +216,7 @@ public sealed class VmHostProject(CompilerContext ctx)
     /// <param name="baseAddress">Стартовый адрес.</param>
     /// <param name="optimize">Нужны ли оптимизации AST.</param>
     /// <returns>
-    /// <see cref="CompilationResult"/>. При ошибке — содержит только ошибки
+    /// <see cref="CompilationResult"/>. При ошибке - содержит только ошибки
     /// (лог оптимизаций не передаётся).
     /// </returns>
     /// <remarks>

@@ -27,7 +27,13 @@ public partial class ExpressionGenerator
             return;
         }
 
-        if (assign.LValue is MemberAccessNode) return;   // TODO: const-поля
+        if (assign.LValue is MemberAccessNode member)
+        {
+            var (_, field, _) = ResolveMemberAccessType(member);
+            if (field.IsConst)
+                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(member.FieldName));
+            return;
+        }
 
         if (_varAccessor.IsConst(assign.Name))
             _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(assign.Name));

@@ -34,7 +34,7 @@ public static class VmProjectUnsafeExtension
         /// <param name="baseAddress">Базовый адрес, по которому будет размещён скомпилированный код.</param>
         /// <param name="optimize">
         /// Признак необходимости применять оптимизации в процессе компиляции
-        /// (<see langword="true"/> — включить, <see langword="false"/> — отключить).
+        /// (<see langword="true"/> - включить, <see langword="false"/> - отключить).
         /// </param>
         /// <param name="files">
         /// Набор исходных файлов для компиляции. Не может быть <see langword="null"/>.

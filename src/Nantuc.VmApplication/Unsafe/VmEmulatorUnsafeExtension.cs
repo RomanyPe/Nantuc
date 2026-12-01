@@ -10,7 +10,7 @@ namespace Nantuc.VmApplication.Unsafe;
 /// </summary>
 /// <remarks>
 /// Использование этого класса нарушает инкапсуляцию <see cref="VmEmulator"/>.
-/// <see cref="PortBus"/> практически не имеет ограничений — его некорректное использование
+/// <see cref="PortBus"/> практически не имеет ограничений - его некорректное использование
 /// может привести к повреждению шины портов и неопределённому поведению эмулятора.
 /// </remarks>
 public static class VmEmulatorUnsafeExtension

@@ -33,7 +33,7 @@ namespace Nantuc.Diagnostics;
 public sealed class ErrorReporter(IErrorMessageProvider? provider)
 {
     /// <summary>
-    /// Текущая политика ошибок компилятора — провайдер, из которого берутся
+    /// Текущая политика ошибок компилятора - провайдер, из которого берутся
     /// тексты сообщений для <see cref="ErrorCode"/>.
     /// </summary>
     /// <remarks>
@@ -63,13 +63,13 @@ public sealed class ErrorReporter(IErrorMessageProvider? provider)
 
     /// <summary>
     /// Формирует сообщение по коду ошибки и выбрасывает <see cref="CodeException"/>,
-    /// возвращая тип <typeparamref name="T"/> в сигнатуре — чтобы вызов можно было
+    /// возвращая тип <typeparamref name="T"/> в сигнатуре - чтобы вызов можно было
     /// использовать в выражении, где ожидается значение (например,
     /// <c>return thrower.Throw&lt;Node&gt;(ErrorCode.UnexpectedToken);</c>),
     /// не заводя отдельную ветку с <see langword="throw"/>.
     /// </summary>
     /// <typeparam name="T">
-    /// Тип, который "якобы" возвращается методом. Фактически управление не возвращается —
+    /// Тип, который "якобы" возвращается методом. Фактически управление не возвращается -
     /// тип нужен только для того, чтобы вызов подходил по типу в контексте выражения.
     /// </typeparam>
     /// <param name="code">Код ошибки компилятора.</param>

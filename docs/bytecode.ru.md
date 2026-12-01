@@ -8,11 +8,11 @@
 
 ## 1. Терминология и соглашения
 
-- **Байт-код** — последовательность 32-битных слов инструкций и 64-битных непосредственных операндов (immediate), размещённая в ОЗУ.
-- **Слово инструкции** — 32-битное `uint`, читается из памяти как **little-endian** (`MemoryBus.ReadInt32LE*`).
-- **Immediate** — 64-битное значение, читается из памяти как **little-endian unaligned** (`ReadInt64LEUnSafe`).
-- **VM** — виртуальный процессор, реализованный в `Processor`.
-- **Загрузчик** — `Device.LoadProgram` (копирует байты программы в ОЗУ и инициализирует `rHP`).
+- **Байт-код** - последовательность 32-битных слов инструкций и 64-битных непосредственных операндов (immediate), размещённая в ОЗУ.
+- **Слово инструкции** - 32-битное `uint`, читается из памяти как **little-endian** (`MemoryBus.ReadInt32LE*`).
+- **Immediate** - 64-битное значение, читается из памяти как **little-endian unaligned** (`ReadInt64LEUnSafe`).
+- **VM** - виртуальный процессор, реализованный в `Processor`.
+- **Загрузчик** - `Device.LoadProgram` (копирует байты программы в ОЗУ и инициализирует `rHP`).
 
 Ключевое требование: **базовый адрес загрузки программы должен быть кратен 8** для корректного чтения immediate.
 
@@ -22,37 +22,37 @@
 
 ### 2.1. Регистры
 
-32 регистра по 64 бита (`[InlineArray(32)]` в `Processor`). Индексация — по `RegType` (0..31).
+32 регистра по 64 бита (`[InlineArray(32)]` в `Processor`). Индексация - по `RegType` (0..31).
 
 | Индекс | Имя   | Назначение |
 |-------:|-------|------------|
 | 0–27   | `r0..r27` | Регистры общего назначения |
 | 28     | `rFL` | Flags: бит 0 = Zero, бит 1 = Negative, бит 2 = Carry |
-| 29     | `rSP` | Stack Pointer — указатель стека (растёт вниз) |
-| 30     | `rHP` | Heap Pointer — указатель кучи |
-| 31     | `rIP` | Instruction Pointer — адрес следующей инструкции |
+| 29     | `rSP` | Stack Pointer - указатель стека (растёт вниз) |
+| 30     | `rHP` | Heap Pointer - указатель кучи |
+| 31     | `rIP` | Instruction Pointer - адрес следующей инструкции |
 
 **Флаги `rFL` обновляются только `CMP` и `TEST`.** Арифметические и логические инструкции флаги не изменяют.
 
 ### 2.2. Состояние процессора
 
-- `IsRunning` — исполняется ли программа.
-- `IsSleeping` — процессор в режиме `HALT` (ожидает пробуждения).
+- `IsRunning` - исполняется ли программа.
+- `IsSleeping` - процессор в режиме `HALT` (ожидает пробуждения).
 
 ### 2.3. Начальная инициализация (`LaunchProgramm`)
 
 | Поле  | Значение |
 |-------|----------|
 | `rIP` | аргумент `startAddress` (адрес первой инструкции) |
-| `rSP` | `AlignDown(RAM.Length, 8)` — вершина ОЗУ |
+| `rSP` | `AlignDown(RAM.Length, 8)` - вершина ОЗУ |
 | `rFL` | `0` |
 | `IsRunning` | `true`, `IsSleeping = false` |
 | `rHP` | устанавливается `Device.LoadProgram` / `InitRegHP` равным `AlignUp(loadAddress + programLength, 8)` |
 
 ### 2.4. Формат адресов
 
-- ОЗУ адресуется по байтам, длина — `RAM.Length` (степень двойки, ≥ 64 байт).
-- Порты — отдельное байтовое пространство, разбитое на сектора по `PortsOnDevice` портов.
+- ОЗУ адресуется по байтам, длина - `RAM.Length` (степень двойки, ≥ 64 байт).
+- Порты - отдельное байтовое пространство, разбитое на сектора по `PortsOnDevice` портов.
 
 ---
 
@@ -61,16 +61,16 @@
 ### 3.1. 32-битное слово (little-endian)
 
 ```
-биты:  31 … 20  |  19 … 18   |  17 … 13   |  12 … 8   |  7 … 0
+биты:  31 ... 20  |  19 ... 18   |  17 ... 13   |  12 ... 8   |  7 ... 0
        spare    | DataSize   |   Reg2     |   Reg1    | OpCode
        (12 бит) | (2 бита)   |  (5 бит)   |  (5 бит)  | (8 бит)
 ```
 
-- **OpCode** (8 бит) — код операции (`OpCode`).
-- **Reg1** (5 бит) — первый регистр-операнд, обычно приёмник.
-- **Reg2** (5 бит) — второй регистр-операнд, обычно источник.
-- **DataSize** (2 бита) — размер данных (`OpCodeSize`): для группы LOAD/STORE **и для CASTZ/CASTS**.
-- **Биты 20–31** — зарезервированы, должны быть нулевыми.
+- **OpCode** (8 бит) - код операции (`OpCode`).
+- **Reg1** (5 бит) - первый регистр-операнд, обычно приёмник.
+- **Reg2** (5 бит) - второй регистр-операнд, обычно источник.
+- **DataSize** (2 бита) - размер данных (`OpCodeSize`): для группы LOAD/STORE **и для CASTZ/CASTS**.
+- **Биты 20–31** - зарезервированы, должны быть нулевыми.
 
 Декодер (эталон): `InstructionDecoder.GetOpCode/GetReg1/GetReg2/GetDataSizeCode`.
 
@@ -83,7 +83,7 @@
 
 **Immediate** читается по адресу `AlignUp(rIP_after_instr, 8)`. Паддинг между инструкцией и immediate игнорируется (может быть любым, обычно 0). После чтения `rIP = immediate_addr + 8`.
 
-**CASTZ/CASTS — 4-байтные инструкции** без immediate (используют DataSize как параметр).
+**CASTZ/CASTS - 4-байтные инструкции** без immediate (используют DataSize как параметр).
 
 ### 3.3. Операнды-регистры по опкодам
 
@@ -98,7 +98,7 @@
 
 | Код (`b2b1`) | Значение | Размер | Требование к выравниванию адреса |
 |:------------:|----------|-------:|-------------------------------|
-| `00` | `S8`  | 1 байт  | — |
+| `00` | `S8`  | 1 байт  | - |
 | `01` | `S16` | 2 байта | 2 (`addr & 1 == 0`) |
 | `10` | `S32` | 4 байта | 4 (`addr & 3 == 0`) |
 | `11` | `S64` | 8 байт  | 8 (`addr & 7 == 0`) |
@@ -109,59 +109,59 @@
 
 ## 4. Опкоды (реестр)
 
-Все значения — от 0 до **46**; исходное перечисление `OpCode : byte`. Значения зафиксированы порядком объявления и не могут быть переставлены без обновления декодера и сохранённых образов.
+Все значения - от 0 до **46**; исходное перечисление `OpCode : byte`. Значения зафиксированы порядком объявления и не могут быть переставлены без обновления декодера и сохранённых образов.
 
 | # | Мнемоника | Reg1 | Reg2 | Size | Immediate | Краткий смысл |
 |--:|-----------|------|------|:----:|:---------:|---------------|
-| 0  | `NOP`            | — | — | — | — | нет операции |
-| 1  | `END`            | — | — | — | — | штатное завершение программы |
-| 2  | `MOV`            | dst | src | — | — | `dst = src` |
-| 3  | `LOAD`           | dst | — | + | + | `dst = [addr]` (checked) |
-| 4  | `STORE`          | src | — | + | + | `[addr] = src` (checked) |
-| 5  | `LDI`            | dst | — | — | + | `dst = imm` |
-| 6  | `LOAD_IND`       | dst | addr | + | — | `dst = [Reg2]` (checked) |
-| 7  | `STORE_IND`      | src | addr | + | — | `[Reg2] = Reg1` (checked) |
-| 8  | `ADD`            | dst | src | — | — | `dst += src` |
-| 9  | `SUB`            | dst | src | — | — | `dst -= src` |
-| 10 | `MULT_INT`       | dst | src | — | — | `dst *= src` (wrap-around, unsigned) |
-| 11 | `SHR`            | dst | shift | — | — | `dst >>= (byte)shift` |
-| 12 | `SHL`            | dst | shift | — | — | `dst <<= (byte)shift` |
-| 13 | `INC`            | reg | — | — | — | `reg += 1` |
-| 14 | `DEC`            | reg | — | — | — | `reg -= 1` |
-| 15 | `DIV`            | dst | src | — | — | `dst /= src` (unsigned), `DivOnZero` при 0 |
-| 16 | `AND`            | dst | src | — | — | `dst &= src` |
-| 17 | `OR`             | dst | src | — | — | `dst \|= src` |
-| 18 | `XOR`            | dst | src | — | — | `dst ^= src` |
-| 19 | `NOT`            | reg | — | — | — | `reg = ~reg` |
-| 20 | `JMP`            | — | — | — | + | `rIP = target` |
-| 21 | `JZ`             | — | — | — | + | if Z: `rIP = target` |
-| 22 | `JNZ`            | — | — | — | + | if !Z: `rIP = target` |
-| 23 | `JG`             | — | — | — | + | if !N && !Z: `rIP = target` |
-| 24 | `JL`             | — | — | — | + | if N: `rIP = target` |
-| 25 | `PUSH`           | src | — | — | — | push 8 байт |
-| 26 | `POP`            | dst | — | — | — | pop 8 байт |
-| 27 | `CALL`           | — | — | — | + | push rIP; `rIP = target` |
-| 28 | `RET`            | — | — | — | — | `rIP = pop` |
-| 29 | `IN`             | dst | port | — | — | `dst = порт[port]` |
-| 30 | `OUT`            | src | port | — | — | `порт[port] = (byte)src` |
-| 31 | `CALL_IND`       | addr | — | — | — | `CALL [Reg1]` (checked) |
-| 32 | `JMP_IND`        | addr | — | — | — | `JMP [Reg1]` (checked) |
-| 33 | `HALT`           | — | — | — | — | `IsSleeping = true` |
-| 34 | `WAKE`           | — | — | — | — | no-op в потоке; как внешняя команда — пробуждение |
-| 35 | `WAKE_INT`       | port | — | — | — | пробудить устройство по `порт[Reg1]` |
-| 36 | `LOAD_UNSAFE`    | dst | — | + | + | `dst = [addr]` (unchecked) |
-| 37 | `STORE_UNSAFE`   | src | — | + | + | `[addr] = src` (unchecked) |
-| 38 | `STORE_IND_UNSAFE` | src | addr | + | — | `[Reg2] = Reg1` (unchecked) |
-| 39 | `LOAD_IND_UNSAFE`  | dst | addr | + | — | `dst = [Reg2]` (unchecked) |
-| 40 | `CMP`            | left | right | — | — | обновляет `rFL` по `left - right` |
-| 41 | `TEST`           | left | right | — | — | обновляет `rFL` по `left & right` |
-| 42 | `MOD`            | dst | src | — | — | `dst %= src` (unsigned), `DivOnZero` при 0 |
-| 43 | `CASTZ`          | reg | — | + | — | `reg = zero-extend(reg, size)` — маска младших `size` байт |
-| 44 | `CASTS`          | reg | — | + | — | `reg = sign-extend(reg, size)` — знаковое расширение |
-| 45 | `JA`             | — | — | — | + | if !C && !Z: `rIP = target` |
-| 46 | `JB`             | — | — | — | + | if C: `rIP = target` |
+| 0  | `NOP`            | - | - | - | - | нет операции |
+| 1  | `END`            | - | - | - | - | штатное завершение программы |
+| 2  | `MOV`            | dst | src | - | - | `dst = src` |
+| 3  | `LOAD`           | dst | - | + | + | `dst = [addr]` (checked) |
+| 4  | `STORE`          | src | - | + | + | `[addr] = src` (checked) |
+| 5  | `LDI`            | dst | - | - | + | `dst = imm` |
+| 6  | `LOAD_IND`       | dst | addr | + | - | `dst = [Reg2]` (checked) |
+| 7  | `STORE_IND`      | src | addr | + | - | `[Reg2] = Reg1` (checked) |
+| 8  | `ADD`            | dst | src | - | - | `dst += src` |
+| 9  | `SUB`            | dst | src | - | - | `dst -= src` |
+| 10 | `MULT_INT`       | dst | src | - | - | `dst *= src` (wrap-around, unsigned) |
+| 11 | `SHR`            | dst | shift | - | - | `dst >>= (byte)shift` |
+| 12 | `SHL`            | dst | shift | - | - | `dst <<= (byte)shift` |
+| 13 | `INC`            | reg | - | - | - | `reg += 1` |
+| 14 | `DEC`            | reg | - | - | - | `reg -= 1` |
+| 15 | `DIV`            | dst | src | - | - | `dst /= src` (unsigned), `DivOnZero` при 0 |
+| 16 | `AND`            | dst | src | - | - | `dst &= src` |
+| 17 | `OR`             | dst | src | - | - | `dst \|= src` |
+| 18 | `XOR`            | dst | src | - | - | `dst ^= src` |
+| 19 | `NOT`            | reg | - | - | - | `reg = ~reg` |
+| 20 | `JMP`            | - | - | - | + | `rIP = target` |
+| 21 | `JZ`             | - | - | - | + | if Z: `rIP = target` |
+| 22 | `JNZ`            | - | - | - | + | if !Z: `rIP = target` |
+| 23 | `JG`             | - | - | - | + | if !N && !Z: `rIP = target` |
+| 24 | `JL`             | - | - | - | + | if N: `rIP = target` |
+| 25 | `PUSH`           | src | - | - | - | push 8 байт |
+| 26 | `POP`            | dst | - | - | - | pop 8 байт |
+| 27 | `CALL`           | - | - | - | + | push rIP; `rIP = target` |
+| 28 | `RET`            | - | - | - | - | `rIP = pop` |
+| 29 | `IN`             | dst | port | - | - | `dst = порт[port]` |
+| 30 | `OUT`            | src | port | - | - | `порт[port] = (byte)src` |
+| 31 | `CALL_IND`       | addr | - | - | - | `CALL [Reg1]` (checked) |
+| 32 | `JMP_IND`        | addr | - | - | - | `JMP [Reg1]` (checked) |
+| 33 | `HALT`           | - | - | - | - | `IsSleeping = true` |
+| 34 | `WAKE`           | - | - | - | - | no-op в потоке; как внешняя команда - пробуждение |
+| 35 | `WAKE_INT`       | port | - | - | - | пробудить устройство по `порт[Reg1]` |
+| 36 | `LOAD_UNSAFE`    | dst | - | + | + | `dst = [addr]` (unchecked) |
+| 37 | `STORE_UNSAFE`   | src | - | + | + | `[addr] = src` (unchecked) |
+| 38 | `STORE_IND_UNSAFE` | src | addr | + | - | `[Reg2] = Reg1` (unchecked) |
+| 39 | `LOAD_IND_UNSAFE`  | dst | addr | + | - | `dst = [Reg2]` (unchecked) |
+| 40 | `CMP`            | left | right | - | - | обновляет `rFL` по `left - right` |
+| 41 | `TEST`           | left | right | - | - | обновляет `rFL` по `left & right` |
+| 42 | `MOD`            | dst | src | - | - | `dst %= src` (unsigned), `DivOnZero` при 0 |
+| 43 | `CASTZ`          | reg | - | + | - | `reg = zero-extend(reg, size)` - маска младших `size` байт |
+| 44 | `CASTS`          | reg | - | + | - | `reg = sign-extend(reg, size)` - знаковое расширение |
+| 45 | `JA`             | - | - | - | + | if !C && !Z: `rIP = target` |
+| 46 | `JB`             | - | - | - | + | if C: `rIP = target` |
 
-> **Важно:** опкод `NOP = 0` и `END = 1` — семантически несовместимы с обычным "нет операции" в контексте `ProcessorFault`; см. § 12 п. 3.
+> **Важно:** опкод `NOP = 0` и `END = 1` - семантически несовместимы с обычным "нет операции" в контексте `ProcessorFault`; см. § 12 п. 3.
 
 Непосредственный операнд присутствует **только** у опкодов, отмеченных `HasNeed64IntData = true`. В эталоне:
 
@@ -172,7 +172,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 > **Исправление:** в прежней версии спецификации в этот список ошибочно попадали `LOAD_IND`/`STORE_IND` и их `_UNSAFE`-варианты. Эти опкоды берут адрес из `Reg2` и **immediate не читают**. Таблица `_has` в `InstructionDecoder.CreateNeedsUlongOperandTable()` содержит ровно 11 записей, перечисленных выше.
 
-> **Проверка границ `HasNeed64IntData`:** реализована по `_has.Length` (256), а не по `OpCode.MOD` (42) — иначе `CASTZ`/`CASTS`/`CMP`/`TEST`/`WAKE_INT`/`JMP_IND`/`CALL_IND`/`HALT`/`WAKE` (все выше `MOD`) приводили бы к `ArgumentOutOfRangeException` в дизассемблере.
+> **Проверка границ `HasNeed64IntData`:** реализована по `_has.Length` (256), а не по `OpCode.MOD` (42) - иначе `CASTZ`/`CASTS`/`CMP`/`TEST`/`WAKE_INT`/`JMP_IND`/`CALL_IND`/`HALT`/`WAKE` (все выше `MOD`) приводили бы к `ArgumentOutOfRangeException` в дизассемблере.
 
 ---
 
@@ -183,7 +183,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 | Опкод | Действие |
 |-------|----------|
 | `NOP` | пустая операция, `rIP` уже сдвинут на 4 |
-| `END` | `IsRunning = false`; возвращается `BiosStatus.EndProgram`; далее — `IProcessorPolicy.ShouldContinue`, её ответ перезаписывает `IsRunning` |
+| `END` | `IsRunning = false`; возвращается `BiosStatus.EndProgram`; далее - `IProcessorPolicy.ShouldContinue`, её ответ перезаписывает `IsRunning` |
 
 ### 5.2. Пересылки и загрузка-сохранение
 
@@ -191,7 +191,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 **`LDI Reg1, imm`** -> `Reg1 = imm` (64-битный immediate из потока).
 
-**`LOAD[.size] Reg1, [imm]`** — проверяемое чтение:
+**`LOAD[.size] Reg1, [imm]`** - проверяемое чтение:
 1. `addr = imm`
 2. проверка выравнивания по `size` (`addr & (N-1) == 0`)
 3. проверка `addr + N <= RAM.Length`
@@ -200,28 +200,28 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 Ошибки: `AlignmentFault` (с `FaultData = addr`), `SegmentationFault` (с `FaultData = addr`).
 
-**`STORE[.size] [imm], Reg1`** — проверяемая запись:
+**`STORE[.size] [imm], Reg1`** - проверяемая запись:
 1. `addr = imm`
 2. проверки те же
 3. запись младших `N` байт `Reg1` little-endian в `[addr]`
 
-**`LOAD_IND[.size] Reg1, Reg2`** — то же, что `LOAD`, но `addr = Reg2`.
+**`LOAD_IND[.size] Reg1, Reg2`** - то же, что `LOAD`, но `addr = Reg2`.
 
-**`STORE_IND[.size] Reg1, Reg2`** — то же, что `STORE`, но `addr = Reg2`.
+**`STORE_IND[.size] Reg1, Reg2`** - то же, что `STORE`, но `addr = Reg2`.
 
-**`*_UNSAFE`-варианты** — без проверок. Поведение при выходе за границы или нарушении выравнивания — **неопределённое** (`Unsafe.ReadUnaligned`/`WriteUnaligned` по указателю за пределами буфера).
+**`*_UNSAFE`-варианты** - без проверок. Поведение при выходе за границы или нарушении выравнивания - **неопределённое** (`Unsafe.ReadUnaligned`/`WriteUnaligned` по указателю за пределами буфера).
 
 ### 5.2.1. Приведение размера
 
-**`CASTZ[.size] Reg1`** — zero-extend (маска):
-1. `mask = MaskOf(size)` — младшие `size` байт (для `S8` — `0xFF`, `S16` — `0xFFFF`, `S32` — `0xFFFFFFFF`, `S64` — `0xFFFFFFFFFFFFFFFF`)
+**`CASTZ[.size] Reg1`** - zero-extend (маска):
+1. `mask = MaskOf(size)` - младшие `size` байт (для `S8` - `0xFF`, `S16` - `0xFFFF`, `S32` - `0xFFFFFFFF`, `S64` - `0xFFFFFFFFFFFFFFFF`)
 2. `Reg1 = Reg1 & mask`
 
 Результат: значение в диапазоне `[0, 2^(8·size) − 1]`.
 
-**`CASTS[.size] Reg1`** — sign-extend (знаковое расширение):
-1. `Reg1 = (signed)(Reg1 & mask)` — старшие биты регистра заполняются знаковым битом `size`-разрядного значения
-2. Для `S64` — тождественная операция
+**`CASTS[.size] Reg1`** - sign-extend (знаковое расширение):
+1. `Reg1 = (signed)(Reg1 & mask)` - старшие биты регистра заполняются знаковым битом `size`-разрядного значения
+2. Для `S64` - тождественная операция
 3. Результат: значение в диапазоне `[−2^(8·size−1), 2^(8·size−1) − 1]` для signed-интерпретации
 
 Обе инструкции:
@@ -257,16 +257,16 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 ### 5.5. Сравнения (обновляют `rFL`)
 
-`rFL` (28): бит 0 — **Zero (Z)**, бит 1 — **Negative (N)**, бит 2 - **Carry (C)**. Остальные биты — 0.
+`rFL` (28): бит 0 - **Zero (Z)**, бит 1 - **Negative (N)**, бит 2 - **Carry (C)**. Остальные биты - 0.
 
-**`CMP Reg1, Reg2`** — вычисляется `res = Reg1 - Reg2` (64-бит, беззнаковое):
+**`CMP Reg1, Reg2`** - вычисляется `res = Reg1 - Reg2` (64-бит, беззнаковое):
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
 - `c = (v1 < v2) ? 1UL : 0UL`
 
 `Reg1`/`Reg2` не изменяются.
 
-**`TEST Reg1, Reg2`** — вычисляется `res = Reg1 & Reg2`:
+**`TEST Reg1, Reg2`** - вычисляется `res = Reg1 & Reg2`:
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
 - `c = (v1 < v2) ? 1UL : 0UL`
@@ -275,39 +275,39 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 ### 5.6. Управление потоком
 
-> проверка `target < RAM.Length`; при провале — `SegmentationFault`; иначе `rIP = target`
+> проверка `target < RAM.Length`; при провале - `SegmentationFault`; иначе `rIP = target`
 
 **`JMP target`** -> `rIP = target`.
 
-**`JZ target`** — если `Z=1`, `rIP = target`.
+**`JZ target`** - если `Z=1`, `rIP = target`.
 
-**`JNZ target`** — если `Z=0`, `rIP = target`.
+**`JNZ target`** - если `Z=0`, `rIP = target`.
 
-**`JG target`** — если `Z=0` и `N=0`, `rIP = target` (знаковое "больше").
+**`JG target`** - если `Z=0` и `N=0`, `rIP = target` (знаковое "больше").
 
-**`JL target`** — если `N=1`, `rIP = target` (знаковое "меньше").
+**`JL target`** - если `N=1`, `rIP = target` (знаковое "меньше").
 
-**`JA target`** — если `C=0` и `Z=0`, `rIP = target` (беззнаковое "больше").
+**`JA target`** - если `C=0` и `Z=0`, `rIP = target` (беззнаковое "больше").
 
-**`JB target`** — если `C=1`, `rIP = target` (беззнаковое "меньше").
+**`JB target`** - если `C=1`, `rIP = target` (беззнаковое "меньше").
 
-**`JMP_IND Reg1`** — `target = Reg1`.
+**`JMP_IND Reg1`** - `target = Reg1`.
 
-**`CALL target`** — вызов подпрограммы:
+**`CALL target`** - вызов подпрограммы:
 1. `if rSP < 8 -> SegmentationFault`
 2. `sp = rSP - 8`
 3. `if rHP >= sp -> SegmentationFault` (коллизия стека с кучей)
 4. `RAM[sp] = rIP` (unchecked write, little-endian)
 5. `rSP = sp; rIP = target`
 
-**`CALL_IND Reg1`** — `target = Reg1`; проверка `target < RAM.Length`; при провале — `SegmentationFault`; иначе — эквивалент `CALL target`.
+**`CALL_IND Reg1`** - `target = Reg1`; проверка `target < RAM.Length`; при провале - `SegmentationFault`; иначе - эквивалент `CALL target`.
 
-**`RET`** — возврат:
+**`RET`** - возврат:
 1. `if rSP >= stackBase -> StackUnderflow`
 2. `rIP = RAM[rSP]` (unchecked read, 8 байт LE)
 3. `rSP += 8`
 
-`stackBase` — значение `rSP` сразу после `LaunchProgramm` (вершина ОЗУ, выровненная вниз по 8).
+`stackBase` - значение `rSP` сразу после `LaunchProgramm` (вершина ОЗУ, выровненная вниз по 8).
 
 ### 5.7. Стек
 
@@ -327,19 +327,19 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 Порт-пространство: `PortBus.TotalPorts = 2^ports.Log2`, размер сектора `2^portsOnDev.Log2`. Адрес = `(sector << shift) | offset`, где `shift = portsOnDev.Log2`.
 
-**`IN Reg1, Reg2`** — `addr = Reg2`; `Reg1 = PortBus.ReadPort(addr)`. Если устройство по адресу не зарегистрировано -> `NullDeviceInput`, `FaultData = addr`. Устройство возвращает **1 байт**, расширенный до 64 бит нулями.
+**`IN Reg1, Reg2`** - `addr = Reg2`; `Reg1 = PortBus.ReadPort(addr)`. Если устройство по адресу не зарегистрировано -> `NullDeviceInput`, `FaultData = addr`. Устройство возвращает **1 байт**, расширенный до 64 бит нулями.
 
-**`OUT Reg1, Reg2`** — `addr = Reg2`; `PortBus.WritePort(addr, (byte)Reg1)`. При отсутствии устройства -> `NullDeviceOutput`. Передаётся только младший байт `Reg1`.
+**`OUT Reg1, Reg2`** - `addr = Reg2`; `PortBus.WritePort(addr, (byte)Reg1)`. При отсутствии устройства -> `NullDeviceOutput`. Передаётся только младший байт `Reg1`.
 
-**`WAKE_INT Reg1`** — `addr = Reg1`; `PortBus.WakeProcessor(addr)`. Если устройство не найдено -> `NullDeviceOutput`. Устройство получает сигнал `WakeProcessor()`, снимающий `IsSleeping` на следующем шаге.
+**`WAKE_INT Reg1`** - `addr = Reg1`; `PortBus.WakeProcessor(addr)`. Если устройство не найдено -> `NullDeviceOutput`. Устройство получает сигнал `WakeProcessor()`, снимающий `IsSleeping` на следующем шаге.
 
 ### 5.9. Сон
 
-**`HALT`** — `IsSleeping = true`. Обработка внешних команд продолжается, но шаги тела программы не выполняются.
+**`HALT`** - `IsSleeping = true`. Обработка внешних команд продолжается, но шаги тела программы не выполняются.
 
-**`WAKE`** — как инструкция в теле программы: no-op (`Success`). Как **внешняя команда** через `EnqueueExternalCommand` или `PortBus.WakeProcessor` — снимает `IsSleeping`.
+**`WAKE`** - как инструкция в теле программы: no-op (`Success`). Как **внешняя команда** через `EnqueueExternalCommand` или `PortBus.WakeProcessor` - снимает `IsSleeping`.
 
-**`WAKE_INT Reg1`** — см. 5.8. Порты ввода-вывода
+**`WAKE_INT Reg1`** - см. 5.8. Порты ввода-вывода
 
 ---
 
@@ -349,7 +349,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 - Единое байтовое адресное пространство `[0, RAM.Length)`.
 - Порядок байтов: **little-endian** (endianness фиксируется `NativeMemoryBuffer` на всех платформах).
-- Размер: `RamSize` (степень двойки, 64 B … 2 GiB). По умолчанию выделяется через `NativeMemory.AllocZeroed`.
+- Размер: `RamSize` (степень двойки, 64 B ... 2 GiB). По умолчанию выделяется через `NativeMemory.AllocZeroed`.
 
 ### 6.2. Проверяемые vs непроверяемые обращения
 
@@ -375,7 +375,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 - Разбито на `SectorCount = TotalPorts / PortsOnDevice` секторов.
 - Один сектор = одно устройство (`IPortController`).
 - Адрес: `sector = addr >> shift`, `offset = addr & (PortsOnDevice - 1)`, `shift = log2(PortsOnDevice)`.
-- Сектор 0..`SectorCount-1`. Если сектор не зарегистрирован — ошибка (`NullDeviceInput`/`NullDeviceOutput`).
+- Сектор 0..`SectorCount-1`. Если сектор не зарегистрирован - ошибка (`NullDeviceInput`/`NullDeviceOutput`).
 
 Устройство реализует `ReadPort(offset) -> byte` и `WritePort(offset, value)`.
 
@@ -412,9 +412,9 @@ ProcessorFault(BiosStatus Status,
                OpCode OpCode);
 ```
 
-- `InstructionPointer` — `rIP` сразу после чтения 4-байтного слова инструкции.
-- `OpCode` — реальный опкод; значение `OpCode.NOP` (0) зарезервировано под "неизвестно/нет опкода" (спорное решение, но зафиксировано).
-- `FaultData` — контекст: адрес памяти, номер порта, опкод и т.п.
+- `InstructionPointer` - `rIP` сразу после чтения 4-байтного слова инструкции.
+- `OpCode` - реальный опкод; значение `OpCode.NOP` (0) зарезервировано под "неизвестно/нет опкода" (спорное решение, но зафиксировано).
+- `FaultData` - контекст: адрес памяти, номер порта, опкод и т.п.
 
 Далее вызывается `IProcessorPolicy.ShouldContinue(fault)`; её ответ записывается в `IsRunning`. Политика **обязана** различать "настоящие ошибки" и "штатные" `EndProgram`/`HostStopped`/`InfinityLoop`.
 
@@ -428,7 +428,7 @@ ProcessorFault(BiosStatus Status,
 1. Если _hasCommand:
      a. Обработать все внешние команды (_externalCommands).
      b. Обработать все внешние статусы (_statusFromSimulation):
-        - при ненулевом статусе — сформировать ProcessorFault и опросить политику.
+        - при ненулевом статусе - сформировать ProcessorFault и опросить политику.
      c. _hasCommand = false.
 2. Если !IsRunning || IsSleeping -> выход.
 3. rIP_cur = rIP
@@ -459,36 +459,36 @@ ProcessorFault(BiosStatus Status,
 - Один регистр: `INC`, `DEC`, `NOT`, `PUSH`, `POP`, `JMP_IND`, `CALL_IND`, `WAKE_INT`.
 - **Один регистр + size: `CASTZ[.size] reg`, `CASTS[.size] reg`**.
 - Два регистра: `MOV`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `MOD`, `CMP`, `TEST`.
-- `LDI reg, imm`: `imm` — число (`0x…` или десятичное) или метка.
-- `LOAD[.size] reg, addr`, `STORE[.size] addr, reg`: `addr` — число или метка.
-- `LOAD_IND[.size] reg, reg`, `STORE_IND[.size] reg, reg` — аналогично.
-- `LOAD_UNSAFE[.size]`, `STORE_UNSAFE[.size]`, `LOAD_IND_UNSAFE[.size]`, `STORE_IND_UNSAFE[.size]` — аналогично без проверок.
-- Переходы: `JMP`, `JZ`, `JNZ`, `JG`, `JL`, `JA`, `JB`, `CALL` — метка или абсолютный адрес.
+- `LDI reg, imm`: `imm` - число (`0x...` или десятичное) или метка.
+- `LOAD[.size] reg, addr`, `STORE[.size] addr, reg`: `addr` - число или метка.
+- `LOAD_IND[.size] reg, reg`, `STORE_IND[.size] reg, reg` - аналогично.
+- `LOAD_UNSAFE[.size]`, `STORE_UNSAFE[.size]`, `LOAD_IND_UNSAFE[.size]`, `STORE_IND_UNSAFE[.size]` - аналогично без проверок.
+- Переходы: `JMP`, `JZ`, `JNZ`, `JG`, `JL`, `JA`, `JB`, `CALL` - метка или абсолютный адрес.
 
 **Пример (CASTZ/CASTS):**
 ```asm
 CASTZ.S8 r0     ; маска 8 бит: r0 &= 0xFF
 CASTS.S32 r1    ; знаковое расширение 32->64: r1 = (int)(r1 & 0xFFFFFFFF)
-CASTZ r2        ; эквивалент CASTZ.S64 — no-op (size по умолчанию S64)
+CASTZ r2        ; эквивалент CASTZ.S64 - no-op (size по умолчанию S64)
 ```
 
 ### 10.3. Суффиксы размера
 
-`.S8`, `.S16`, `.S32`, `.S64` (или `.8`, `.16`, `.32`, `.64`). По умолчанию — `.S64`. Разрешены пробелы вокруг точки: `LOAD . S8` нормализуется в `LOAD.S8`.
+`.S8`, `.S16`, `.S32`, `.S64` (или `.8`, `.16`, `.32`, `.64`). По умолчанию - `.S64`. Разрешены пробелы вокруг точки: `LOAD . S8` нормализуется в `LOAD.S8`.
 
 ### 10.4. Метки и патчи
 
-- `label:` — метка на текущую позицию.
-- `label: <инструкция>` — метка + инструкция.
+- `label:` - метка на текущую позицию.
+- `label: <инструкция>` - метка + инструкция.
 - Патчи для immediate-полей разрешаются при `Build()`: `targetAddr = baseAddress + offset(label)`.
 - `baseAddress` должен быть кратен 8 (иначе immediate прочитается по другому адресу, чем записан).
 
 ### 10.5. Секции и данные
 
-- Директивы: `.data`/`.bss`/`.section .data`/`.section .bss` — секция данных; `.text`/`.code`/`.section .text`/`.section .code` — секция кода.
+- Директивы: `.data`/`.bss`/`.section .data`/`.section .bss` - секция данных; `.text`/`.code`/`.section .text`/`.section .code` - секция кода.
 - Директивы данных (только внутри `.data`): `.byte`/`db`, `.word`/`dw` (2), `.dword`/`dd` (4), `.quad`/`dq` (8), `.ascii`, `.asciz`/`.string`, `.zero`/`.space N`.
 - Строки: `.byte "..."` допускает escape-последовательности `\n \t \r \0 \\ \" \'`.
-- Выравнивание секции данных — по 8 байт.
+- Выравнивание секции данных - по 8 байт.
 
 ---
 
@@ -554,17 +554,17 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 Байты: 2C 05 04 00
 ```
 
-Дизассемблер: `CASTS.S16 r5` (раньше — `UNKNOWN 0x2C`).
+Дизассемблер: `CASTS.S16 r5` (раньше - `UNKNOWN 0x2C`).
 
 ---
 
 ## 12. Ограничения и известные особенности реализации
 
 1. **`NOP` (0) как маркер "неизвестного опкода** в `ProcessorFault` (`ProcessSimulationStatusSlow`). Спорное соглашение; при появлении реального NOP-сбоя отличить его от "пустого" значения будет невозможно.
-2. **`WAKE` как инструкция в теле — no-op.** Пробуждение из `HALT` возможно только через `EnqueueExternalCommand(OpCode.WAKE)` или `PortBus.WakeProcessor`.
-3. **`InstructionLOAD`/`InstructionSTORE` не возвращают `AlignmentFault` для невалидного `OpCodeSize`** (там `default` -> `SegmentationFault` у LOAD и `AlignmentFault` у STORE); на практике `OpCodeSize` имеет ровно 4 значения — `default` недостижим.
+2. **`WAKE` как инструкция в теле - no-op.** Пробуждение из `HALT` возможно только через `EnqueueExternalCommand(OpCode.WAKE)` или `PortBus.WakeProcessor`.
+3. **`InstructionLOAD`/`InstructionSTORE` не возвращают `AlignmentFault` для невалидного `OpCodeSize`** (там `default` -> `SegmentationFault` у LOAD и `AlignmentFault` у STORE); на практике `OpCodeSize` имеет ровно 4 значения - `default` недостижим.
 4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `_has.Length` (256), а не по `OpCode.MOD`.** Раньше bound-check был `opCode > OpCode.MOD`, из-за чего любой опкод выше 42 (`CASTZ`, `CASTS`, `CMP`, `TEST`, `HALT`, `WAKE`, `WAKE_INT`, `JMP_IND`, `CALL_IND`) вызывал `ArgumentOutOfRangeException` при дизассемблировании. Исправлено.
-5. **`AssemblerParser` не потокобезопасен.** Поля `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` — instance-level. `StatementGenerator.GenerateInlineAsm` создаёт `new AssemblerParser()` на каждый `asm`-блок, но контракт не задокументирован.
+5. **`AssemblerParser` не потокобезопасен.** Поля `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` - instance-level. `StatementGenerator.GenerateInlineAsm` создаёт `new AssemblerParser()` на каждый `asm`-блок, но контракт не задокументирован.
 6. **`IRAssembler.EmitInstruction64WithLabel` не валидирует `HasNeed64IntData`** (в отличие от `EmitInstruction64`). При добавлении label-aware опкодов с 64-битным операндом проверку придётся добавить вручную.
 
 ---
@@ -577,11 +577,11 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 | Формат слова | `[7:0]=op, [12:8]=reg1, [17:13]=reg2, [19:18]=size, [31:20]=0` |
 | Immediate | всегда 64 бита, 8-байтное выравнивание после инструкции |
 | Длина инструкции | 4 байта (без immediate) или 12 байт (с immediate) |
-| Регистры | 32 × 64 бита, `rIP` — адрес следующей инструкции |
+| Регистры | 32 × 64 бита, `rIP` - адрес следующей инструкции |
 | Флаги | обновляются только `CMP` и `TEST` |
-| Стек | 8-байтные слоты, `rSP` растёт вниз, `rHP` — верхняя граница кучи |
+| Стек | 8-байтные слоты, `rSP` растёт вниз, `rHP` - верхняя граница кучи |
 | Ошибка доступа | `AlignmentFault` / `SegmentationFault`, не исключения |
-| Политика | `IProcessorPolicy.ShouldContinue` — последняя инстанция, `IProcessorPolicy.AllowUnsafeOpCodes` — разрешение использовать небезопасные опкоды |
+| Политика | `IProcessorPolicy.ShouldContinue` - последняя инстанция, `IProcessorPolicy.AllowUnsafeOpCodes` - разрешение использовать небезопасные опкоды |
 | CASTZ/CASTS | 4-байтные, размер в DataSize, без immediate, не меняют `rFL` |
 
 ---
@@ -603,7 +603,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 | `long` | S64 | да | `−2^63 .. 2^63−1` |
 | `ulong` | S64 | нет | `0 .. 2^64−1` |
 
-> **`char` в MiniC — 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия:
+> **`char` в MiniC - 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия:
 > - `sizeof(char) == 2`
 > - `char c = 120; c += 100;` -> `c == 220` (обёртки нет, влезает в `int16`)
 > - `char c = 32767; c += 1;` -> `c == −32768` (обёртка `S16`)
@@ -614,20 +614,20 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 |---------|------|
 | `LOAD[.size]` из памяти | `LOAD` zero-extends -> **`CASTS.S<size>`** для signed-типов (иначе значение знакового типа окажется "положительным") |
 | `STORE[.size]` в память | `STORE` сам усекает -> каст не нужен |
-| `x = value` (register-переменная) | после `MOV`/`ADD`/`INC` — **`CASTZ`/`CASTS`** |
-| `x op= value`, `x++` | после операции — **`CASTZ`/`CASTS`** в home-регистре |
-| `(x = value)` / `(x op= value)` в выражении | после операции — **`CASTZ`/`CASTS`** в `targetReg` |
-| `arr[i] = value`, `*p = value`, `obj.f = value` | после load — **`CASTZ`/`CASTS`**; после операции — **`CASTZ`/`CASTS`**; `STORE_IND` усекает |
-| `arr[i]++`, `(*p)++`, `(obj.f)++` | после load и после `INC`/`DEC` — **`CASTZ`/`CASTS`** |
-| Call-site: аргумент -> `r0..r3` | после генерации выражения — **`CASTZ`/`CASTS`** к типу параметра |
-| Prologue: параметр 4+ из pseudo-global | после `LOAD` — **`CASTZ`/`CASTS`** |
-| `RETURN`: значение в `r0` | перед `JMP epilogue` / `END` — **`CASTZ`/`CASTS`** к типу возврата (для non-pointer scalar) |
+| `x = value` (register-переменная) | после `MOV`/`ADD`/`INC` - **`CASTZ`/`CASTS`** |
+| `x op= value`, `x++` | после операции - **`CASTZ`/`CASTS`** в home-регистре |
+| `(x = value)` / `(x op= value)` в выражении | после операции - **`CASTZ`/`CASTS`** в `targetReg` |
+| `arr[i] = value`, `*p = value`, `obj.f = value` | после load - **`CASTZ`/`CASTS`**; после операции - **`CASTZ`/`CASTS`**; `STORE_IND` усекает |
+| `arr[i]++`, `(*p)++`, `(obj.f)++` | после load и после `INC`/`DEC` - **`CASTZ`/`CASTS`** |
+| Call-site: аргумент -> `r0..r3` | после генерации выражения - **`CASTZ`/`CASTS`** к типу параметра |
+| Prologue: параметр 4+ из pseudo-global | после `LOAD` - **`CASTZ`/`CASTS`** |
+| `RETURN`: значение в `r0` | перед `JMP epilogue` / `END` - **`CASTZ`/`CASTS`** к типу возврата (для non-pointer scalar) |
 
 ### A.3. Что **не** кастуется
 
 - **Промежуточный результат арифметики.** C-семантика: `byte + byte` даёт `int`; `int + int` даёт `int` с wrap-around `S32`; усечение происходит только на **следующей** записи.
-- **`long`/`ulong`** — `S64`, `EmitCastToType` для них no-op.
-- **Указатели и структуры** — каст не применяется (канон — 8-байтный адрес).
+- **`long`/`ulong`** - `S64`, `EmitCastToType` для них no-op.
+- **Указатели и структуры** - каст не применяется (канон - 8-байтный адрес).
 
 ### A.4. Примеры
 

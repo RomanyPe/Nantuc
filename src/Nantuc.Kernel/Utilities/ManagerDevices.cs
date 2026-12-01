@@ -55,7 +55,7 @@ public class ManagerDevices : IDisposable
     /// Количество живых (не освобождённых) устройств в реестре.
     /// </summary>
     /// <remarks>
-    /// Вычисляется перебором всех записей — O(n); не кэшируется.
+    /// Вычисляется перебором всех записей - O(n); не кэшируется.
     /// </remarks>
     public int Count
     {
@@ -157,16 +157,16 @@ public class ManagerDevices : IDisposable
     /// <param name="name">Необязательное имя для диагностики; может быть <see langword="null"/>.</param>
     /// <param name="sector">Сектор портов, который нужно закрепить за устройством.</param>
     /// <param name="id">
-    /// Присвоенный идентификатор при успехе; <c>-1…-4</c> при отказе
+    /// Присвоенный идентификатор при успехе; <c>-1...-4</c> при отказе
     /// (см. <returns>). При отказе регистрации переданный <paramref name="device"/>
     /// освобождается вызовом <c>Dispose()</c>.
     /// </param>
     /// <returns>
     /// <see cref="IdState.Valid"/> при успехе; иначе:
-    /// <see cref="IdState.NotAssigned"/> — реестр заполнен;
-    /// <see cref="IdState.OutOfRange"/> — сектор занят или вне диапазона;
-    /// <see cref="IdState.NoFreeSlot"/> — нет свободного слота и исчерпаны идентификаторы;
-    /// <see cref="IdState.Rejected"/> — <see cref="PortBus"/> отказал в регистрации.
+    /// <see cref="IdState.NotAssigned"/> - реестр заполнен;
+    /// <see cref="IdState.OutOfRange"/> - сектор занят или вне диапазона;
+    /// <see cref="IdState.NoFreeSlot"/> - нет свободного слота и исчерпаны идентификаторы;
+    /// <see cref="IdState.Rejected"/> - <see cref="PortBus"/> отказал в регистрации.
     /// </returns>
     public IdState TryAddDevice(
         IPortController device,

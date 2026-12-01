@@ -4,13 +4,13 @@ using System.Collections.Frozen;
 namespace Nantuc.Compiler.C.Lexer;
 
 // ============================================================
-// Lexer — разбор исходника на токены.
+// Lexer - разбор исходника на токены.
 //
 // Partial-файлы по зонам ответственности:
-//   - Lexer.cs             — поля, Tokenize(), позиционирование (этот файл)
-//   - Lexer.Trivia.cs      — пробелы и комментарии
-//   - Lexer.Literals.cs    — идентификаторы, числа, строки, символы
-//   - Lexer.Operators.cs   — операторы (табличный разбор)
+//   - Lexer.cs             - поля, Tokenize(), позиционирование (этот файл)
+//   - Lexer.Trivia.cs      - пробелы и комментарии
+//   - Lexer.Literals.cs    - идентификаторы, числа, строки, символы
+//   - Lexer.Operators.cs   - операторы (табличный разбор)
 // ============================================================
 public partial class Lexer(string source, ErrorReporter errorReporter)
 {

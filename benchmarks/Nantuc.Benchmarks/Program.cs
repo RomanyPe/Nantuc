@@ -13,11 +13,12 @@ internal class Program
 
     // ────────── Инфраструктура бенчмарка ──────────
 
-    private static readonly int _runs = 20;
-    private static readonly int _runsWarmup = 5;
+    private static int _runs = 20;
+    private static int _runsWarmup = 5;
 
-    private static void Main()
+    private static void Main(string[] args)
     {
+        ParseArgs(args);
         using var host = VmHostFactory.CreateDefault();
 
         DeviceSpec deviceHandle = DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM");
@@ -107,7 +108,7 @@ internal class Program
             sb.AppendLine($"\t    Stable MIPS (trim10):{mipsStats.TrimmedMean10,10:F2}   (устойчиво к JIT/GC)");
             sb.AppendLine($"\t    Median MIPS:         {mipsStats.Median,10:F2}");
             sb.AppendLine($"\t    ns / instruction:    {(elapsedStats.Min * 1e9 / Math.Max(1, totalInstr)),10:F2}");
-            sb.AppendLine($"\t    CV (MIPS):           {mipsStats.CV * 100,10:F2}%   (чем меньше — тем стабильнее)");
+            sb.AppendLine($"\t    CV (MIPS):           {mipsStats.CV * 100,10:F2}%   (чем меньше - тем стабильнее)");
             sb.AppendLine();
 
             sb.AppendLine("  Elapsed stats (s):");
@@ -257,5 +258,41 @@ internal class Program
               .Append("] ")
               .AppendLine(logs[i].ToString(format, CultureInfo.InvariantCulture));
         }
+    }
+
+    private static void ParseArgs(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "-r" when TryReadInt(args, ref i, out int runs):
+                    _runs = runs;
+                    break;
+
+                case "-w" when TryReadInt(args, ref i, out int warmup):
+                    _runsWarmup = warmup;
+                    break;
+            }
+        }
+    }
+
+    private static bool TryReadInt(string[] args, ref int index, out int value)
+    {
+        value = 0;
+        if (index + 1 >= args.Length)
+        {
+            Console.WriteLine($"Ошибка: не указано значение для флага {args[index]}.");
+            return false;
+        }
+
+        string nextArg = args[++index];
+        if (!int.TryParse(nextArg, out value))
+        {
+            Console.WriteLine($"Ошибка: неверное значение для флага {args[index - 1]} ('{nextArg}').");
+            return false;
+        }
+
+        return true;
     }
 }

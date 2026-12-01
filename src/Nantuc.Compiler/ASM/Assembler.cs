@@ -1,4 +1,5 @@
-﻿using Nantuc.Compiler.ASM.Base;
+﻿using Nantuc.Common;
+using Nantuc.Compiler.ASM.Base;
 using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.ASM;
@@ -75,14 +76,19 @@ public class Assembler : AssemblerBase
         }
     }
 
-    public override void EmitData(string label, byte[] data)
+    public override void EmitData(string label, byte[] data, IReadOnlyList<DataRelocation> relocations)
     {
-        Align8(); 
+        Align8();
         if (_dataStart < 0)
             _dataStart = (int)_stream.Position;
         if (!string.IsNullOrEmpty(label))
             MarkLabel(label);
+
+        long basePos = _stream.Position;
         _writer.Write(data);
+
+        foreach (var rel in relocations)
+            _patches.Add((basePos + rel.Offset, rel.Label));
     }
 
     /// <summary>Собрать байт-код, подставить адреса меток.</summary>
@@ -121,6 +127,10 @@ public class Assembler : AssemblerBase
     /// <summary>Записать инструкцию с последующим 64-битным операндом-меткой (адрес будет подставлен при сборке).</summary>
     public override void EmitInstruction64WithLabel(uint instruction, string label)
     {
+        var op = InstructionDecoder.GetOpCode(instruction);
+        if (!InstructionDecoder.HasNeed64IntData(op))
+            ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, DiagnosticData.Of($"{op.AsText} does not support labels"));
+
         _writer.Write(instruction);
         Align8();
         long pos = _stream.Position;

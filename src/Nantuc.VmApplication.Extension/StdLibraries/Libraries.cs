@@ -43,10 +43,10 @@ public static class Libraries
         // First-fit аллокатор с split'ом и coalescing'ом.
         //
         // Раскладка блока (всё выровнено на 8, size кратен 8):
-        //   +0..7    : size | FREE_BIT(бит0)        — заголовок
-        //   +8..15   : next_free (только для free)  — либо начало payload
+        //   +0..7    : size | FREE_BIT(бит0)        - заголовок
+        //   +8..15   : next_free (только для free)  - либо начало payload
         //   +16..sz-8: продолжение payload / unused
-        //   +sz-8..sz: size | FREE_BIT(бит0)        — футер (для слияния влево)
+        //   +sz-8..sz: size | FREE_BIT(бит0)        - футер (для слияния влево)
         //
         //   payload у пользователя начинается с +8.
         //   Минимальный блок: 24 байта (8 hdr + 8 payload + 8 ftr).
@@ -151,7 +151,7 @@ public static class Libraries
             while (curr != 0)
             {
                 ulong csz  = blkSize(curr);
-                ulong next = Load64(curr + 8);   // один раз — до возможной мутации
+                ulong next = Load64(curr + 8);   // один раз - до возможной мутации
 
                 if (csz >= need)
                 {
@@ -324,7 +324,7 @@ public static class Libraries
     }
 
     // ---- округлённое деление ----
-    // C99: '/' усекает к нулю, '%' — знак делимого.
+    // C99: '/' усекает к нулю, '%' - знак делимого.
     // floor: если знаки разные и r != 0 -> q - 1
     int idiv_floor(int a, int b) {
         int q = a / b;
@@ -416,7 +416,7 @@ public static class Libraries
         }
 
         // ---- следующая степень двойки ----
-        // если x уже степень двойки — возвращаем x; 0 означает переполнение
+        // если x уже степень двойки - возвращаем x; 0 означает переполнение
         ulong unext_pow2(ulong x) {
             if (x <= 1) return 1;
             if ((x & (x - 1)) == 0) return x;
@@ -431,7 +431,7 @@ public static class Libraries
         // INT_MAX = 2147483647, INT_MIN = -2147483647 - 1
 
         int add_ovf_i32(int a, int b, int* out) {
-            // знаки a и b совпадают, а у результата — нет
+            // знаки a и b совпадают, а у результата - нет
             int s = a + b;
             if ((a >= 0) == (b >= 0) && (a >= 0) != (s >= 0)) return 1;
             *out = s;

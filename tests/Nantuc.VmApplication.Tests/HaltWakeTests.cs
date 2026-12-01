@@ -79,12 +79,12 @@ public class HaltWakeTests
                 }
             });
 
-        // DebugRun — синхронный и блокирующий, поэтому уводим его в отдельный поток.
+        // DebugRun - синхронный и блокирующий, поэтому уводим его в отдельный поток.
         var runTask = Task.Run(() => deviceCtx.DebugRun(options));
 
         await sleepDetected.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        // Принудительно останавливаем устройство — это разбудит DebugRun.
+        // Принудительно останавливаем устройство - это разбудит DebugRun.
         deviceCtx.Stop();
 
         await runTask.WaitAsync(TimeSpan.FromSeconds(5));
@@ -149,7 +149,7 @@ public class HaltWakeTests
             sector: 0);
         var deviceCtx = host.Emulator.GetDeviceContext(deviceId)!;
 
-        // Сектор 5 — устройства с таким адресом нет.
+        // Сектор 5 - устройства с таким адресом нет.
         string program = """
             LDI      r1, 0x50
             WAKE_INT r1

@@ -132,7 +132,7 @@ foreach ($lang in $selected) {
 
     $cmdInfo = Get-Command $exe -ErrorAction SilentlyContinue
     if (-not $cmdInfo) {
-        Write-Warning "  '$exe' not found in PATH — skipping '$($lang.id)'"
+        Write-Warning "  '$exe' not found in PATH - skipping '$($lang.id)'"
         continue
     }
     $ver = Get-InterpreterVersion -Exe $exe
@@ -143,7 +143,7 @@ foreach ($lang in $selected) {
         if ($Repeat -gt 1) { Write-Host "    run $i/$Repeat ..." -ForegroundColor DarkGray }
         $r = Invoke-BenchmarkProcess -Exe $exe -ArgList $args_ -Cwd $cwd -TimeoutSec $Timeout
         if ($r.TimedOut) {
-            Write-Warning "  timed out after ${Timeout}s — skipping"
+            Write-Warning "  timed out after ${Timeout}s - skipping"
             $runs = @()
             break
         }
