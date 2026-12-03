@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.Kernel.BiosSystem;
 using Nantuc.Kernel.ControllersData;
@@ -17,7 +17,13 @@ namespace Nantuc.Kernel.Utilities;
 /// переиспользуются вместе со слотами (освобождённый слот хранит свой <c>Id</c>).
 /// </para>
 /// <para>
-/// Потокобезопасность не гарантируется; предполагается использование из одного потока-координатора.
+/// Потокобезопасность операций не гарантируется; предполагается использование из
+/// одного потока-координатора. Гарантируется лишь идемпотентность <see cref="Dispose"/>:
+/// повторный (в т.ч. конкурентный) вызов безопасен.
+/// </para>
+/// <para>
+/// Все публичные члены (кроме самого <see cref="Dispose"/>) после <see cref="Dispose"/>
+/// бросают <see cref="ObjectDisposedException"/>.
 /// </para>
 /// </remarks>
 public class ManagerDevices : IDisposable
@@ -35,63 +41,70 @@ public class ManagerDevices : IDisposable
         public bool IsValid => !IsFreed && Device != null;
     }
 
-    private readonly List<DeviceEntry> _devices;
+    private readonly Dictionary<int, DeviceEntry> _devices;
     private readonly int _count;
+    private readonly PortBus _portBus;
+    private readonly Lock _disposeLock = new();
     private int _nextId = 0;
-    private bool _disposed = false;
+    private volatile bool _disposed = false;
     private int _liveCount;
     private bool _isDirty;
-    public PortBus PortBus { get; }
+
+    /// <summary>
+    /// Шина портов только для чтения/записи портов. Регистрация устройств
+    /// выполняется исключительно через <see cref="TryAddDevice"/>/<see cref="RemoveDevice"/>.
+    /// </summary>
+    public PortBus PortBus
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _portBus;
+        }
+    }
 
     public ManagerDevices(PortSize ports, DevicePortSize portsOnDev)
     {
-        var portBus = new PortBus(ports, portsOnDev);
-        _devices = new((int)portBus.SectorCount);
-        _count = (int)portBus.SectorCount;
-        PortBus = portBus;
+        _portBus = new PortBus(ports, portsOnDev);
+        _devices = new((int)_portBus.SectorCount);
+        _count = (int)_portBus.SectorCount;
     }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
     /// <summary>
     /// Количество живых (не освобождённых) устройств в реестре.
     /// </summary>
-    /// <remarks>
-    /// Вычисляется перебором всех записей - O(n); не кэшируется.
-    /// </remarks>
     public int Count
     {
         get
         {
+            ThrowIfDisposed();
             if (!_isDirty) return _liveCount;
             int n = 0;
-            for (int i = 0; i < _devices.Count; i++)
-                if (_devices[i].IsValid) n++;
+            foreach (var e in _devices.Values)
+                if (e.IsValid) n++;
             _liveCount = n;
             _isDirty = false;
             return _liveCount;
         }
     }
 
-
     /// <summary>
     /// Создаёт новое вычислительное устройство с собственной ОЗУ и процессором.
     /// </summary>
-    /// <param name="size">Размер ОЗУ устройства.</param>
-    /// <param name="processorFaultPolicy">Политика обработки сбоев процессора.</param>
-    /// <returns>Новый экземпляр <see cref="Device"/>.</returns>
     public Device CreateDevice(
         RamSize size,
         IProcessorPolicy processorFaultPolicy)
     {
-        return new Device(PortBus, size, processorFaultPolicy);
+        ThrowIfDisposed();
+        return new Device(_portBus, size, processorFaultPolicy);
     }
 
     private DeviceEntry? FindEntry(int id)
     {
         if (id < 0 || id >= _count) return null;
-        var list = _devices;
-        for (int i = 0; i < list.Count; i++)
-            if (list[i].Id == id) return list[i];
-        return null;
+        return _devices.TryGetValue(id, out var e) ? e : null;
     }
 
     private DeviceEntry? FindValid(int id)
@@ -102,45 +115,43 @@ public class ManagerDevices : IDisposable
 
     private DeviceEntry? FindFreeSlot()
     {
-        for (int i = 0; i < _devices.Count; i++)
-            if (_devices[i].IsFreed) return _devices[i];
+        foreach (var e in _devices.Values)
+            if (e.IsFreed) return e;
         return null;
     }
 
     /// <summary>
     /// Возвращает снимок информации обо всех живых устройствах.
     /// </summary>
-    /// <returns>Новый список <see cref="DeviceInfo"/>; пустой, если устройств нет.</returns>
     public IReadOnlyList<DeviceInfo> GetAllDevices()
     {
+        ThrowIfDisposed();
         List<DeviceInfo> res = [];
-        for (int i = 0; i < _devices.Count; i++)
+        foreach (var e in _devices.Values)
         {
-            var e = _devices[i];
             if (!e.IsValid) continue;
-
             res.Add(e.CreateInfo());
         }
+        res.Sort(static (a, b) => a.Id.CompareTo(b.Id));
         return res;
     }
 
     /// <summary>
     /// Возвращает контроллер живого устройства по идентификатору.
     /// </summary>
-    /// <param name="id">Идентификатор устройства.</param>
-    /// <returns>Контроллер или <see langword="null"/>, если устройство не найдено/освобождено.</returns>
-    public IPortController? GetDevice(int id) => FindValid(id)?.Device;
+    public IPortController? GetDevice(int id)
+    {
+        ThrowIfDisposed();
+        return FindValid(id)?.Device;
+    }
 
     /// <summary>
     /// Пытается получить контроллер живого устройства, приведённый к типу <typeparamref name="T"/>.
     /// </summary>
-    /// <typeparam name="T">Ожидаемый тип контроллера.</typeparam>
-    /// <param name="id">Идентификатор устройства.</param>
-    /// <param name="device">Контроллер при успехе; иначе <see langword="null"/>.</param>
-    /// <returns><see langword="true"/>, если устройство найдено и имеет тип <typeparamref name="T"/>.</returns>
     public bool TryGetDevice<T>(int id, [NotNullWhen(true)] out T? device)
-    where T : class, IPortController
+        where T : class, IPortController
     {
+        ThrowIfDisposed();
         if (FindValid(id)?.Device is T t)
         {
             device = t;
@@ -153,34 +164,36 @@ public class ManagerDevices : IDisposable
     /// <summary>
     /// Пытается добавить устройство в реестр, закрепив за ним указанный сектор портов.
     /// </summary>
-    /// <param name="device">Контроллер портов устройства.</param>
-    /// <param name="name">Необязательное имя для диагностики; может быть <see langword="null"/>.</param>
-    /// <param name="sector">Сектор портов, который нужно закрепить за устройством.</param>
-    /// <param name="id">
-    /// Присвоенный идентификатор при успехе; <c>-1...-4</c> при отказе
-    /// (см. <returns>). При отказе регистрации переданный <paramref name="device"/>
-    /// освобождается вызовом <c>Dispose()</c>.
+    /// <exception cref="ObjectDisposedException">
+    /// Реестр уже освобождён. Переданный <paramref name="device"/> при этом освобождается.
+    /// </exception>
+    /// <param name="device">при отказе если <see cref="IdState"/> не <see cref="IdState.Valid"/> 
+    /// <paramref name="device"/> всегда вызывает очистку ресурсов
     /// </param>
-    /// <returns>
-    /// <see cref="IdState.Valid"/> при успехе; иначе:
-    /// <see cref="IdState.NotAssigned"/> - реестр заполнен;
-    /// <see cref="IdState.OutOfRange"/> - сектор занят или вне диапазона;
-    /// <see cref="IdState.NoFreeSlot"/> - нет свободного слота и исчерпаны идентификаторы;
-    /// <see cref="IdState.Rejected"/> - <see cref="PortBus"/> отказал в регистрации.
-    /// </returns>
     public IdState TryAddDevice(
         IPortController device,
         string? name,
         uint sector, out int id)
     {
+        ArgumentNullException.ThrowIfNull(device);
+        // Реестр освобождён: слот не будет выделен, поэтому устройство
+        // освобождаем сами, чтобы не оставить его в подвешенном состоянии.
+        if (_disposed)
+        {
+            device.Dispose();
+            throw new ObjectDisposedException(nameof(ManagerDevices));
+        }
+
         if (Count >= _count)
         {
+            device.Dispose();
             id = -1;
             return IdState.NotAssigned;
         }
 
-        if (!PortBus.IsFreeSector(sector))
+        if (!_portBus.IsFreeSector(sector))
         {
+            device.Dispose();
             id = -2;
             return IdState.OutOfRange;
         }
@@ -188,11 +201,12 @@ public class ManagerDevices : IDisposable
         var slot = FindFreeSlot();
         if (slot == null && _nextId >= _count)
         {
+            device.Dispose();
             id = -3;
             return IdState.NoFreeSlot;
         }
 
-        if (!PortBus.RegisterDevice(device, sector))
+        if (!_portBus.RegisterDevice(device, sector))
         {
             device.Dispose();
             id = -4;
@@ -202,7 +216,6 @@ public class ManagerDevices : IDisposable
         _isDirty = true;
         if (slot != null)
         {
-            // Переиспользуем освобождённый слот вместе с его ID.
             slot.Name = name;
             slot.Sector = sector;
             slot.Device = device;
@@ -212,14 +225,14 @@ public class ManagerDevices : IDisposable
         }
 
         int newId = _nextId++;
-        _devices.Add(new DeviceEntry
+        _devices[newId] = new DeviceEntry
         {
             Id = newId,
             Name = name,
             Sector = sector,
             Device = device,
             IsFreed = false,
-        });
+        };
         id = newId;
         return IdState.Valid;
     }
@@ -228,14 +241,13 @@ public class ManagerDevices : IDisposable
     /// Снимает устройство с регистрации: освобождает его сектор портов,
     /// освобождает контроллер и помечает слот как свободный (с сохранением <c>Id</c>).
     /// </summary>
-    /// <param name="id">Идентификатор устройства.</param>
-    /// <returns><see langword="true"/>, если устройство было найдено и снято; иначе <see langword="false"/>.</returns>
     public bool RemoveDevice(int id)
     {
+        ThrowIfDisposed();
         var e = FindValid(id);
         if (e == null) return false;
         _isDirty = true;
-        PortBus.UnregisterDevice(e.Sector);
+        _portBus.UnregisterDevice(e.Sector);
         e.Device?.Dispose();
         e.Device = null;
         e.Name = null;
@@ -246,25 +258,16 @@ public class ManagerDevices : IDisposable
     /// <summary>
     /// Переводит живое устройство на новый сектор портов.
     /// </summary>
-    /// <param name="id">Идентификатор устройства.</param>
-    /// <param name="newSector">Новый сектор портов.</param>
-    /// <returns>
-    /// <see langword="true"/> при успехе; <see langword="false"/>, если устройство не найдено,
-    /// сектор вне диапазона или уже занят.
-    /// </returns>
-    /// <remarks>
-    /// Сначала регистрирует устройство на новом секторе, затем освобождает старый.
-    /// При отказе регистрации состояние не меняется.
-    /// </remarks>
     public bool ChangeSector(int id, uint newSector)
     {
+        ThrowIfDisposed();
         var e = FindValid(id);
         if (e == null) return false;
-        if (newSector >= PortBus.SectorCount) return false;
+        if (newSector >= _portBus.SectorCount) return false;
 
-        if (!PortBus.RegisterDevice(e.Device!, newSector)) return false;
+        if (!_portBus.RegisterDevice(e.Device!, newSector)) return false;
 
-        PortBus.UnregisterDevice(e.Sector);
+        _portBus.UnregisterDevice(e.Sector);
         e.Sector = newSector;
         return true;
     }
@@ -272,24 +275,28 @@ public class ManagerDevices : IDisposable
     /// <summary>
     /// Освобождает все зарегистрированные контроллеры и очищает реестр.
     /// </summary>
-    /// <remarks>Повторный вызов безопасен.</remarks>
+    /// <remarks>Повторный и конкурентный вызовы безопасны (идемпотентно).</remarks>
     public void Dispose()
     {
-        if (Volatile.Read(ref _disposed)) return;
-        _isDirty = true;
-        for (uint i = 0; i < PortBus.SectorCount; i++)
-            PortBus.UnregisterDevice(i);
-        
-        for (int i = 0; i < _devices.Count; i++)
-        { 
-            _devices[i].Device?.Dispose();
-            _devices[i].Device = null;
-            _devices[i].Name = null;
-            _devices[i].IsFreed = true;
+        lock (_disposeLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            _isDirty = true;
+            for (uint i = 0; i < _portBus.SectorCount; i++)
+                _portBus.UnregisterDevice(i);
+
+            foreach (var e in _devices.Values)
+            {
+                e.Device?.Dispose();
+                e.Device = null;
+                e.Name = null;
+                e.IsFreed = true;
+            }
+            _devices.Clear();
+            _nextId = 0;
         }
-        _devices.Clear();
-        _nextId = 0;
-        Volatile.Write(ref _disposed, true);
         GC.SuppressFinalize(this);
     }
 }

@@ -10,6 +10,49 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.30.0] - 2026-12-03
+
+### Добавлено
+- приватный метод `BiosStatus Processor.Get64IntData(out ulong data)`
+- финализатор для `NativeMemoryBuffer`
+- аттрибут `[MethodImpl(MethodImplOptions.AggressiveInlining)]` для методов чтения памяти в `MemoryBus` и `NativeMemoryBuffer`
+
+### Изменено
+- `Processor` больше не использует `ReadIntXXLEUnSafe` в `Step`, замена на безопасный метод `ReadIntXXLE`
+- `BiosStatus Processor.CanRead64IntDataInst()` и `ulong Processor.Get64IntData()` заменены на метод `BiosStatus Processor.Get64IntData(out ulong data)`
+- `Device` разделен на 5 `partial` файлов
+- полностью выполнено:
+	-  снимок больше не бросает: `TryPeek*` + guard по `OpCodeExtension.LastValue`
+	- `LaunchProgramm` сбрасывает `_faultData`
+	- `HasNeed64IntData` включает `JA`/`JB`, 13 опкодов
+	- `FaultData` больше не протухает: `ipBefore`, `_lastFaultData = 0` после фиксации
+	-  `InstructionPointer` = адрес сбойной инструкции (`ipBefore`)
+	- гонка флагов очередей закрыта: флаг сбрасывается до опустошения и возвращается, если очередь непуста
+	- добавлен `OF`, `JG`/`JL` учитывают переполнение, `JA`/`JB` — именованные предикаты
+	- `ManagerDevices` переведён на словарь, ODE после `Dispose`, идемпотентный `Dispose` под `Lock`
+	- `TryAddDevice(null)` -> `ArgumentNullException`
+	- при любом отказе `device` освобождается (контракт стал симметричным)
+	- `_stepCounter` через `Interlocked.Increment`/`Read`
+	- `FindEntry` O(1) через словарь
+- частично выполнено:
+	- `CurrentBiosStatus` переименован в `FetchStatus`, побочные эффекты убраны; семантика "статус выборки, а не последнего сбоя" осталась (задокументирована)
+	- `NativeMemoryBuffer.LoadProgram` теперь ODE, `IsDisposed` корректен; `Read*`/`Write*`/индексатор после `Dispose` по-прежнему UB, `Clear` молча пропускает
+	- финализатор и идемпотентность есть, но `Device.Dispose` не ждёт завершения Run в другом потоке (use-after-free) — оставлено в списке п.1 нового README
+	— `Device.Dispose` проверка _scope добавлена; остальные методы после `Dispose` дают NRE (см. новый п.3)
+	— `Run`/`DebugRun`/`BatchStep` валидируют отрицательные аргументы, но после `GlobalInit` (процессор остаётся запущенным); новый п.30
+	— контракт `onStep` задокументирован как "до шага", код не менял.
+	— XML `Device.Run`/`BreakPointerLaunchDevice`/`Dispose` вычищен; `ManagerDevices.TryAddDevice` всё ещё неполный (нет param для `name`/`sector`/`id`, `returns`)
+	— `WakeProcessor` описан как "любой адрес в секторе";
+	- (`Reset`) — `_stackBase` сбрасывается; гонка `Reset` с `Enqueue*` осталась
+	— `Step` разгружен (`CommandFetch`), но dispatch всё ещё большой
+	— лишние `using` убраны; опечатки (adress) и разные статусы `default` в `LOAD`/`STORE` остались
+- в планах:
+	- единый `Volatile`/`Interlocked` для `_isRunning`/`_isSleeping`/`_faultData` (только документировано).
+
+### Удалено
+- приватные методы `BiosStatus Processor.CanRead64IntDataInst()` и `ulong Processor.Get64IntData()`
+- публичный метод `Processor.GetRegValue`
+
 ## [0.29.0] - 2026-12-01
 
 ### Добавлено
@@ -444,8 +487,8 @@
 - Новые свойства у `ProcessorSnapshot` (нужны отладчику для `DebugStop.Snapshot` и `CurrentInstruction`):
 	- `uint RawInstruction { get; }` - сырое слово инструкции по текущему `rIP`
 	- `ulong DataByInstruction { get; }` - 64-битный immediate, пришедший с инструкцией
-	- `BiosStatus CurrentBiosStatus { get; }` - статус на момент снимка
-	- `ulong DataFault { get; }` - `DataByInstruction`, если `CurrentBiosStatus != Success`, иначе `0`
+	- `BiosStatus FetchStatus { get; }` - статус на момент снимка
+	- `ulong DataFault { get; }` - `DataByInstruction`, если `FetchStatus != Success`, иначе `0`
 	- `OpCode OpCode { get; }` - декодированный опкод из `RawInstruction`
 	- `RegType FirstRegister { get; }` - декодированный `Reg1`
 	- `RegType SecondRegister { get; }` - декодированный `Reg2`
@@ -457,7 +500,7 @@
 ### Изменено
 - **BREAKING:** `ProcessorReader` изменено название класса на `ProcessorSnapshot`
 - **BREAKING:** `INativeReadOnlyBuffer` изменено название интерфейса на `IReadOnlyNativeBuffer`
-- Получение `ProcessorSnapshot` из `Processor`, изменено внутреннее получение в соответствии с новыми свойствами (`RawInstruction` читается из `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - через `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - из `_lastFaultData`/immediate, `DataFault` - только при `CurrentBiosStatus != Success`)
+- Получение `ProcessorSnapshot` из `Processor`, изменено внутреннее получение в соответствии с новыми свойствами (`RawInstruction` читается из `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - через `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - из `_lastFaultData`/immediate, `DataFault` - только при `FetchStatus != Success`)
 - Кеширование и пометка `IsDirty` для `ManagerDevices`, значение `Count` кешируется, если произошли изменения то система пересчитывает все снова
 
 

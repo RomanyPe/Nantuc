@@ -1,5 +1,6 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
+using System.Runtime.CompilerServices;
 
 namespace Nantuc.Kernel.RamSystem;
 
@@ -41,6 +42,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <remarks>Актуально только сразу после неудачной проверяемой операции.</remarks>
     public ulong FaultData => _faultData;
+    public BiosStatus LastStatus => _lastStatus;
 
     /// <summary>
     /// Возвращает статус последней проверяемой операции и сбрасывает его в <see cref="BiosStatus.Success"/>.
@@ -53,11 +55,35 @@ public class MemoryBus(RamSize size) : IDisposable
         return lastStatus;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]    
     private byte SetErrorStatus(BiosStatus status, ulong data)
     {
         _lastStatus = status;
         _faultData = data;
         return 0;
+    }
+
+    /// <summary>
+    /// Безопасное чтение для отладки/снимков без изменения _lastStatus и _faultData.
+    /// </summary>
+    public BiosStatus TryPeekInt32LE(ulong address, out uint value)
+    {
+        value = 0;
+        if ((address & 0x03) != 0) return BiosStatus.AlignmentFault;
+        if (address > _memory.Length - 4) return BiosStatus.SegmentationFault;
+
+        value = _memory.ReadUInt32(address);
+        return BiosStatus.Success;
+    }
+
+    public BiosStatus TryPeekInt64LE(ulong address, out ulong value)
+    {
+        value = 0;
+        if ((address & 0x07) != 0) return BiosStatus.AlignmentFault;
+        if (address > _memory.Length - 8) return BiosStatus.SegmentationFault;
+
+        value = _memory.ReadUInt64(address);
+        return BiosStatus.Success;
     }
 
     /// <summary>
@@ -78,6 +104,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public byte ReadInt8LE(ulong address)
     {
         return address < _memory.Length
@@ -91,6 +118,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort ReadInt16LE(ulong address)
     {
         if ((address & 0x01) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
@@ -106,6 +134,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 4 байта.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint ReadInt32LE(ulong address)
     {
         if ((address & 0x03) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
@@ -121,6 +150,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 8 байт.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadInt64LE(ulong address)
     {
         if ((address & 0x07) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
@@ -135,6 +165,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteInt8LE(ulong address, byte value)
     {
         if (address >= _memory.Length)
@@ -151,6 +182,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
     /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteInt16LE(ulong address, ushort value)
     {
         if ((address & 0x01) != 0)
@@ -175,6 +207,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
     /// <remarks>Требует выравнивания по 4 байта.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteInt32LE(ulong address, uint value)
     {
         if ((address & 0x03) != 0)
@@ -197,6 +230,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
     /// <remarks>Требует выравнивания по 8 байт.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteInt64LE(ulong address, ulong value)
     {
         if ((address & 0x07) != 0)
@@ -218,6 +252,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <param name="value">Записываемое значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] 
     public void WriteInt8LEUnSafe(ulong address, byte value) => _memory[address] = value;
 
     /// <summary>
@@ -225,6 +260,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <param name="value">Записываемое значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] 
     public void WriteInt16LEUnSafe(ulong address, ushort value) => _memory.WriteUInt16(address, value);
 
     /// <summary>
@@ -232,6 +268,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <param name="value">Записываемое значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] 
     public void WriteInt32LEUnSafe(ulong address, uint value) => _memory.WriteUInt32(address, value);
 
     /// <summary>
@@ -239,6 +276,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <param name="value">Записываемое значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] 
     public void WriteInt64LEUnSafe(ulong address, ulong value) => _memory.WriteUInt64(address, value);
 
     /// <summary>
@@ -246,6 +284,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] 
     public byte ReadInt8LEUnSafe(ulong address) => _memory[address];
 
     /// <summary>
@@ -253,6 +292,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort ReadInt16LEUnSafe(ulong address) => _memory.ReadUInt16(address);
 
     /// <summary>
@@ -260,6 +300,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint ReadInt32LEUnSafe(ulong address) => _memory.ReadUInt32(address);
 
     /// <summary>
@@ -267,6 +308,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     /// <param name="address">Адрес в ОЗУ.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadInt64LEUnSafe(ulong address) => _memory.ReadUInt64(address);
 
 
@@ -285,7 +327,10 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <summary>
     /// Освобождает нативный буфер ОЗУ.
     /// </summary>
-    /// <remarks>Повторный вызов безопасен; потокобезопасен.</remarks>
+    /// <remarks>
+    /// Повторный вызов безопасен. Метод непотокобезопасен и должен вызываться 
+    /// только после остановки цикла выполнения устройства.
+    /// </remarks>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

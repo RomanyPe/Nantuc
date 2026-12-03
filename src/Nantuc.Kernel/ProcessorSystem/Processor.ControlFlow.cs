@@ -10,10 +10,8 @@ public sealed partial class Processor
 
     private BiosStatus InstructionJMP()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -24,10 +22,8 @@ public sealed partial class Processor
 
     private BiosStatus InstructionJZ()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -38,10 +34,8 @@ public sealed partial class Processor
 
     private BiosStatus InstructionJNZ()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -52,24 +46,21 @@ public sealed partial class Processor
 
     private BiosStatus InstructionJL()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
 
-        if (NegativeFlagSet) _registers[RegType.rIP.Int()] = t;
+        // JL: SF != OF
+        if (NegativeFlagSet != OverflowFlagSet) _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
 
     private BiosStatus InstructionJG()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -77,15 +68,15 @@ public sealed partial class Processor
         // Использование битового & здесь нужно для производительности:
         // - отсутсвие короткого пути из за которого происходят проблемы с предсказателем перехода
         // - вычисление обоих флагов очень легкая операция и короткий путь здесь не сильно влияет
-        if (!NegativeFlagSet & !ZeroFlagSet) _registers[RegType.rIP.Int()] = t;
+        // JG: !ZF & (SF == OF)
+        if (!ZeroFlagSet & (NegativeFlagSet == OverflowFlagSet))
+            _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
     private BiosStatus InstructionJB()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -96,10 +87,8 @@ public sealed partial class Processor
 
     private BiosStatus InstructionJA()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-
-        ulong t = Get64IntData();
 
         if (t >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
@@ -109,7 +98,7 @@ public sealed partial class Processor
         // - вычисление обоих флагов очень легкая операция и короткий путь здесь не сильно влияет
 
         // эквевалент !CarryFlagSet & !ZeroFlagSet
-        if ((_registers[RegType.rFL.Int()] & 5UL) == 0UL) _registers[RegType.rIP.Int()] = t;
+        if (!CarryFlagSet & !ZeroFlagSet) _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
 
@@ -131,9 +120,9 @@ public sealed partial class Processor
 
     private BiosStatus InstructionCALL()
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var t);
         if (status != BiosStatus.Success) return status;
-        return InstructionBodyCALL(Get64IntData());
+        return InstructionBodyCALL(t);
     }
 
     private BiosStatus InstructionBodyCALL(ulong targetAddress)

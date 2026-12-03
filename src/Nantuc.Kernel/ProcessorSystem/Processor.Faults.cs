@@ -9,6 +9,7 @@ public sealed partial class Processor
     // Обработка сбоев.
     // ============================================================
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private BiosStatus RecordFaultContext(BiosStatus s, ulong data)
     {
         _lastFaultData = data;
@@ -18,8 +19,7 @@ public sealed partial class Processor
     [MethodImpl(MethodImplOptions.NoInlining)]
     private BiosStatus SetStatusNotImplementedOpCode(OpCode code)
     {
-        _lastFaultData = (ulong)code;
-        return BiosStatus.NotImplementedOpCode;
+        return RecordFaultContext(BiosStatus.NotImplementedOpCode,(ulong)code);
     }
 
     private static bool IsTerminal(BiosStatus s) =>

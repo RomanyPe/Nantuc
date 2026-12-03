@@ -651,7 +651,7 @@ Maximum. This is the platform's primary API. After compilation, the MiniC/NANASM
 - Keep a `DeviceContext` after `host.Dispose()` - inside lies a `Device` that has already been freed.
 - Call `Run` without stopping the previous run - `ThrowByMode` will throw `InvalidOperationException`.
 - Use `DeviceContextUnsafeExtensions.AsRawDevice()` without an urgent need.
-- Rely on `GetLastFault()` as the "result of the last step" - `_faultData` is not updated on every iteration (for optimization) and is not reset in `LaunchProgramm`. See [Special information](#special-information).
+- Rely on `GetLastFault()` as the "result of the last step" - `_faultData` is updated only on a fault/stop (not on every iteration) and is reset in `Processor.Reset`/`LaunchProgramm`. See [Special information](#special-information).
 - Pass `null` to `WithOptimizator` - this is acceptable (a new `VmCompilerOptimizator` will be created), but it is better to control it explicitly.
 
 ## Special information
@@ -664,7 +664,7 @@ Maximum. This is the platform's primary API. After compilation, the MiniC/NANASM
 
 Inside `DeviceContext` - `private enum Mode { Step, Continuous, None }` and `volatile Mode _mode`:
 - `Run`/`DebugRun` -> `ThrowByMode(Continuous)` -> blocking loop -> `SetNoneMode()`.
-- `RunStepMode` -> `ThrowByMode(Step)` -> `BreakPointerLaunchDevice`.
+- `RunStepMode` -> `ThrowByMode(Step)` -> `RunStep`.
 - `StepDebug`/`BatchStepDebug` -> `ThrowIfNotStepMode` -> `Device.StepDebug`/`BatchStepDebug`.
 - `Step`/`BatchStep` -> `Device.Step`/`Device.BatchStep` (a good fit for coroutines)
 - `EndStepMode` -> `ThrowIfNotStepMode` -> `Device.Stop()` + one `StepDebug(null)` + `SetNoneMode()`.
@@ -686,7 +686,7 @@ Inside `DeviceContext` - `private enum Mode { Step, Continuous, None }` and `vol
 
 ### `ProcessorFault` from `Run`/`DebugRun`/`GetLastFault`
 
-`Run` and `DebugRun` return `ProcessorFault` from `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` - public access to `_faultData` in `Processor`. Important: `_faultData` is not reset in `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.md)`, [What to fix, item 2](../../src/Nantuc.Kernel/README.md#что-исправить)) - a second `Run` may return the fault from the first. The XML doc on `GetLastFault` reflects this: "Not updated on every iteration for the sake of optimizations."
+`Run` and `DebugRun` return `ProcessorFault` from `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` is public access to `_faultData` in `Processor`. `_faultData` is updated only on a fault/stop (not on every iteration) and is reset in `Processor.Reset`/`LaunchProgramm`, so a new `Run` does not return the previous fault; `GetLastFault()` after `Stop()` may return `HostStopped` ([Nantuc.Kernel](../../src/Nantuc.Kernel/README.md), [What to fix](../../src/Nantuc.Kernel/README.md#what-to-fix)).
 
 ### `RamFileService` - a mock, not a full FS
 

@@ -10,7 +10,7 @@
 
 - **Bytecode** - a sequence of 32-bit instruction words and 64-bit immediate operands, placed in RAM.
 - **Instruction word** - a 32-bit `uint`, read from memory as **little-endian** (`MemoryBus.ReadInt32LE*`).
-- **Immediate** - a 64-bit value, read from memory as **little-endian unaligned** (`ReadInt64LEUnSafe`).
+- **Immediate** - a 64-bit value, read from memory as **little-endian** via the checked `ReadInt64LE` at `AlignUp(rIP_after_instr, 8)`; an out-of-bounds immediate is a `SegmentationFault`.
 - **VM** - the virtual processor implemented in `Processor`.
 - **Loader** - `Device.LoadProgram` (copies the program bytes into RAM and initializes `rHP`).
 
@@ -82,6 +82,8 @@ Decoder (reference): `InstructionDecoder.GetOpCode/GetReg1/GetReg2/GetDataSizeCo
 | Instruction + immediate | **12 bytes** (4 + 4 padding + 8) | if `InstructionDecoder.HasNeed64IntData(opCode) == true` |
 
 **The immediate** is read at address `AlignUp(rIP_after_instr, 8)`. The padding between the instruction and the immediate is ignored (may be anything, usually 0). After reading, `rIP = immediate_addr + 8`.
+
+**Instruction fetch:** `Processor.Step` reads the word through the checked `MemoryBus.ReadInt32LE`, so `rIP` must be 4-byte aligned and `rIP + 4 <= RAM.Length`. Otherwise the step returns `AlignmentFault` / `SegmentationFault` (with `FaultData` = the address) before decoding anything. Branch targets are validated only against `RAM.Length`; 4-byte alignment of a target is the program's responsibility.
 
 **CASTZ/CASTS are 4-byte instructions** without an immediate (they use DataSize as a parameter).
 
@@ -170,9 +172,9 @@ LDI, LOAD, STORE, LOAD_UNSAFE, STORE_UNSAFE,
 CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 ```
 
-> **Correction:** in a previous version of the specification, `LOAD_IND`/`STORE_IND` and their `_UNSAFE` variants were erroneously included in this list. Those opcodes take the address from `Reg2` and do **not** read an immediate. The `_has` table in `InstructionDecoder.CreateNeedsUlongOperandTable()` contains exactly the 11 entries listed above.
+> **Correction:** in a previous version of the specification, `LOAD_IND`/`STORE_IND` and their `_UNSAFE` variants were erroneously included in this list. Those opcodes take the address from `Reg2` and do **not** read an immediate. The implementation (`InstructionDecoder.HasNeed64IntData`) contains exactly the **13** opcodes listed above; `JA`/`JB` were added together with the opcodes themselves.
 
-> **`HasNeed64IntData` bounds check:** implemented using `_has.Length` (256), not `OpCode.MOD` (42) - otherwise `CASTZ`/`CASTS`/`CMP`/`TEST`/`WAKE_INT`/`JMP_IND`/`CALL_IND`/`HALT`/`WAKE` (all above `MOD`) would cause an `ArgumentOutOfRangeException` in the disassembler.
+> **`HasNeed64IntData` bounds check:** implemented against `OpCodeExtension.LastValue` (`JB`): for `(uint)opCode > LastValue` it throws `ArgumentOutOfRangeException`. Consumers that work with arbitrary 32-bit words (disassembler, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`) must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
 
 ---
 
@@ -257,19 +259,20 @@ All instructions modify only `Reg1`.
 
 ### 5.5. Comparisons (update `rFL`)
 
-`rFL` (28): bit 0 - **Zero (Z)**, bit 1 - **Negative (N)**, bit 2 - **Carry (C)**. The other bits are 0.
+`rFL` (28): bit 0 - **Zero (Z)**, bit 1 - **Negative (N)**, bit 2 - **Carry (C)**, bit 3 - **Overflow (OF)**. The other bits are 0.
 
 **`CMP Reg1, Reg2`** - computes `res = Reg1 - Reg2` (64-bit, unsigned):
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
-- `c = (v1 < v2) ? 1UL : 0UL`
+- `C = (v1 < v2) ? 1UL : 0UL` (borrow)
+- `OF = ((v1 ^ v2) & (v1 ^ res)) >> 63` (signed overflow of the difference)
 
 `Reg1`/`Reg2` are not modified.
 
 **`TEST Reg1, Reg2`** - computes `res = Reg1 & Reg2`:
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
-- `c = (v1 < v2) ? 1UL : 0UL`
+- `C = 0`, `OF = 0`
 
 `Reg1`/`Reg2` are not modified.
 
@@ -283,9 +286,9 @@ All instructions modify only `Reg1`.
 
 **`JNZ target`** - if `Z=0`, `rIP = target`.
 
-**`JG target`** - if `Z=0` and `N=0`, `rIP = target` (signed "greater").
+**`JG target`** - if `Z=0` and `N == OF`, `rIP = target` (signed "greater").
 
-**`JL target`** - if `N=1`, `rIP = target` (signed "less").
+**`JL target`** - if `N != OF`, `rIP = target` (signed "less").
 
 **`JA target`** - if `C=0` and `Z=0`, `rIP = target` (unsigned "above").
 
@@ -297,26 +300,28 @@ All instructions modify only `Reg1`.
 1. `if rSP < 8 -> SegmentationFault`
 2. `sp = rSP - 8`
 3. `if rHP >= sp -> SegmentationFault` (stack/heap collision)
-4. `RAM[sp] = rIP` (unchecked write, little-endian)
+4. `RAM[sp] = rIP` (checked 8-byte LE write; on failure its status is returned and `rSP`/`rIP` stay unchanged)
 5. `rSP = sp; rIP = target`
 
 **`CALL_IND Reg1`** - `target = Reg1`; check `target < RAM.Length`; on failure - `SegmentationFault`; otherwise - equivalent to `CALL target`.
 
 **`RET`** - return:
 1. `if rSP >= stackBase -> StackUnderflow`
-2. `rIP = RAM[rSP]` (unchecked read, 8 bytes LE)
-3. `rSP += 8`
+2. `rIP = RAM[rSP]` (checked 8-byte LE read; on failure its status is returned)
+3. `if rIP >= RAM.Length -> SegmentationFault`
+4. `rSP += 8` (only after a successful read and target check)
 
 `stackBase` - the value of `rSP` immediately after `LaunchProgramm` (top of RAM, aligned down to 8).
 
 ### 5.7. Stack
 
 **`PUSH Reg1`**:
-1. `sp = rSP - 8`
-2. `if rHP >= sp -> SegmentationFault`
-3. `RAM[sp] = Reg1` (checked write of 8 bytes)
-4. if the write fails -> return its status
-5. `rSP = sp`
+1. `if rSP < 8 -> SegmentationFault`
+2. `sp = rSP - 8`
+3. `if rHP >= sp -> SegmentationFault`
+4. `RAM[sp] = Reg1` (checked write of 8 bytes)
+5. if the write fails -> return its status
+6. `rSP = sp`
 
 **`POP Reg1`**:
 1. `value = RAM[rSP]` (checked read of 8 bytes LE)
@@ -363,9 +368,9 @@ Port space: `PortBus.TotalPorts = 2^ports.Log2`, sector size `2^portsOnDev.Log2`
 
 ### 6.3. Immediate operands
 
-- Read via `ReadInt64LEUnSafe` (unchecked, unaligned).
+- Read via the checked `MemoryBus.ReadInt64LE` **after** `AlignUp(rIP_after_instr, 8)`; if the address is out of bounds - `SegmentationFault` with `FaultData` = address, `rIP` is not advanced.
 - Address = `AlignUp(rIP_after_instr, 8)`.
-- After reading, `rIP = addr + 8`.
+- After a successful read, `rIP = addr + 8`.
 
 ---
 
@@ -412,7 +417,7 @@ ProcessorFault(BiosStatus Status,
                OpCode OpCode);
 ```
 
-- `InstructionPointer` - `rIP` immediately after reading the 4-byte instruction word.
+- `InstructionPointer` - for an instruction-handler fault: `rIP` immediately after reading the 4-byte word (i.e. the next instruction, or the address after the immediate); for a fetch fault: the address that failed to fetch (`ipBefore`, not advanced).
 - `OpCode` - the actual opcode; the value `OpCode.NOP` (0) is reserved for "unknown/no opcode" (a debatable decision, but fixed).
 - `FaultData` - context: memory address, port number, opcode, etc.
 
@@ -426,22 +431,27 @@ Pseudocode of one step:
 
 ```
 1. If _hasCommand:
-     a. Process all external commands (_externalCommands).
-     b. Process all external statuses (_statusFromSimulation):
-        - on a non-zero status - form a ProcessorFault and query the policy.
-     c. _hasCommand = false.
+     a. _hasCommand = false.
+     b. Process all external commands (_externalCommands); if the queue is still
+        non-empty afterwards - set _hasExternalCommand/_hasCommand back to true.
+     c. Process all external statuses (_statusFromSimulation):
+        - on a non-zero status - form a ProcessorFault and query the policy;
+        - if the queue is still non-empty afterwards - set the flags back.
 2. If !IsRunning || IsSleeping -> exit.
-3. rIP_cur = rIP
-4. rawInst = RAM[rIP_cur]                     // unchecked, 32 bits LE
-5. opCode = Decode(rawInst).OpCode
-6. rIP = rIP_cur + 4
-7. status = switch(opCode) { ... Instruction*(...) ... }
-8. If status != Success:
-     _faultData = new(status, _lastFaultData, rIP, opCode)
-     IsRunning = policy.ShouldContinue(_faultData)
+3. rIP_cur = rIP                                   // ipBefore for faults
+4. rawInst = RAM[rIP_cur]                          // checked ReadInt32LE: 4-byte
+                                                   // alignment + bounds
+5. If the fetch failed -> fault(status, ipBefore), policy, exit the step.
+6. opCode = Decode(rawInst).OpCode
+7. rIP = rIP_cur + 4
+8. status = switch(opCode) { ... Instruction*(...) ... }
+9. If status != Success:
+     _faultData = new(status, _lastFaultData, ipBefore, opCode)
+     _lastFaultData = 0
+     IsRunning = policy.ShouldContinue(_faultData)   // IsTerminal overrides to false
 ```
 
-Important: `_lastFaultData` is set inside the handler before returning the status (e.g., `FaultData` from `MemoryBus`, the port number, the `NotImplementedOpCode` opcode).
+Important: `_lastFaultData` is set inside the handler before returning the status (e.g. `FaultData` from `MemoryBus`, the port number, the `NotImplementedOpCode` opcode) and is cleared to `0` after the fault snapshot is formed.
 
 ---
 
@@ -563,9 +573,10 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 1. **`NOP` (0) as the "unknown opcode" marker** in `ProcessorFault` (`ProcessSimulationStatusSlow`). A debatable convention; if a real NOP fault appears, it will be impossible to distinguish it from an "empty" value.
 2. **`WAKE` as an instruction in the body - no-op.** Waking from `HALT` is possible only via `EnqueueExternalCommand(OpCode.WAKE)` or `PortBus.WakeProcessor`.
 3. **`InstructionLOAD`/`InstructionSTORE` do not return `AlignmentFault` for an invalid `OpCodeSize`** (there `default` -> `SegmentationFault` for LOAD and `AlignmentFault` for STORE); in practice `OpCodeSize` has exactly 4 values - `default` is unreachable.
-4. **`InstructionDecoder.HasNeed64IntData` validates `opCode` against `_has.Length` (256), not `OpCode.MOD`.** Previously the bound-check was `opCode > OpCode.MOD`, which caused any opcode above 42 (`CASTZ`, `CASTS`, `CMP`, `TEST`, `HALT`, `WAKE`, `WAKE_INT`, `JMP_IND`, `CALL_IND`) to throw `ArgumentOutOfRangeException` during disassembly. Fixed.
+4. **`InstructionDecoder.HasNeed64IntData` validates `opCode` against `OpCodeExtension.LastValue` (`JB`) and throws `ArgumentOutOfRangeException` for larger values.** Byte values outside the enum are therefore the consumer's concern: the disassembler, the snapshot and the bytecode scanner must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
 5. **`AssemblerParser` is not thread-safe.** The fields `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` are instance-level. `StatementGenerator.GenerateInlineAsm` creates `new AssemblerParser()` for each `asm` block, but the contract is not documented.
-6. **`IRAssembler.EmitInstruction64WithLabel` does not validate `HasNeed64IntData`** (unlike `EmitInstruction64`). When label-aware opcodes with a 64-bit operand are added, the check will have to be added manually.
+6. **`EmitInstruction64WithLabel` validates `HasNeed64IntData`** in both `Assembler` and `IRAssembler`; passing a non-immediate opcode is an `Asm_InvalidInstruction` error.
+7. **`Processor.CurrentProcessorSnapshot` is non-throwing.** It reads through `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, which do not touch `_lastStatus`/`_faultData`, and guards unknown opcodes against `OpCodeExtension.LastValue`; a read failure becomes `FetchStatus`/`DataFault` in the snapshot instead of an exception.
 
 ---
 
@@ -577,6 +588,7 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 | Word format | `[7:0]=op, [12:8]=reg1, [17:13]=reg2, [19:18]=size, [31:20]=0` |
 | Immediate | always 64 bits, 8-byte alignment after the instruction |
 | Instruction length | 4 bytes (without immediate) or 12 bytes (with immediate) |
+| Instruction fetch | checked read; `rIP` must be 4-byte aligned and `rIP + 4 <= RAM.Length` |
 | Registers | 32 × 64 bits, `rIP` - address of the next instruction |
 | Flags | updated only by `CMP` and `TEST` |
 | Stack | 8-byte slots, `rSP` grows downward, `rHP` - upper heap boundary |

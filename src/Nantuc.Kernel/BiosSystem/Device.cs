@@ -1,9 +1,8 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.Kernel.ControllersData;
 using Nantuc.Kernel.ProcessorSystem;
 using Nantuc.Kernel.RamSystem;
-using System.Diagnostics;
 
 namespace Nantuc.Kernel.BiosSystem;
 
@@ -19,11 +18,10 @@ namespace Nantuc.Kernel.BiosSystem;
 /// внутренний <see cref="ManualResetEventSlim"/> и очередь команд процессора.
 /// </para>
 /// </remarks>
-public sealed class Device : IPortController
+public sealed partial class Device : IPortController
 {
     private sealed class DeviceScope(Processor processor, MemoryBus memoryBus) : IDisposable
     {
-        private const int MaxSpinCount = 1024;
         private Processor? _processor = processor;
         private MemoryBus? _ram = memoryBus;
         private ManualResetEventSlim? _wakeSignal = new(false);
@@ -34,30 +32,15 @@ public sealed class Device : IPortController
 
         public void Dispose()
         {
-            if (_processor is { IsRunning: true })
-            {
-                _processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-                _wakeSignal?.Set();
-
-                var spin = new SpinWait();
-                for (int i = 0; i < MaxSpinCount && _processor.IsRunning; i++)
-                {
-                    spin.SpinOnce();
-                }
-
-                if (_processor.IsRunning)
-                {
-                    _processor.Step();
-                }
-            }
-
+            _processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
             _processor = null;
+
+            _wakeSignal?.Set();
+            _wakeSignal?.Dispose();
+            _wakeSignal = null;
 
             _ram?.Dispose();
             _ram = null;
-
-            _wakeSignal?.Dispose();
-            _wakeSignal = null;
         }
     }
 
@@ -67,33 +50,11 @@ public sealed class Device : IPortController
     private long _stepCounter = 0;
     private int _disposed = 0;
 
-    /// <summary>
-    /// Прямой доступ к ОЗУ устройства только для чтения (нативное представление).
-    /// </summary>
     public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _scope.Ram.NativeReadOnlyBuffer;
-
-    /// <summary>
-    /// Признак того, что процессор устройства в данный момент исполняет программу.
-    /// </summary>
     public bool IsRunning => _scope.Processor.IsRunning;
-
-    /// <summary>
-    /// Размер ОЗУ устройства в байтах.
-    /// </summary>
     public ulong MaxRamSize => _scope.Ram.Length;
+    public long StepCount => Interlocked.Read(ref _stepCounter);
 
-    /// <summary>
-    /// Количество выполненных инструкций с момента последнего запуска.
-    /// </summary>
-    public long StepCount => _stepCounter;
-
-
-    /// <summary>
-    /// Создаёт устройство с собственной ОЗУ и процессором.
-    /// </summary>
-    /// <param name="portBus">Общая шина портов ввода-вывода.</param>
-    /// <param name="size">Размер ОЗУ.</param>
-    /// <param name="processorFaultPolicy">Политика обработки сбоев процессора.</param>
     public Device(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
     {
         _processorPolicy = processorFaultPolicy;
@@ -103,321 +64,6 @@ public sealed class Device : IPortController
         _ioMemory = new byte[portBus.PortsOnDevice];
     }
 
-    /// <summary>
-    /// Копирует текущие значения регистров процессора в указанный буфер.
-    /// </summary>
-    /// <param name="destination">Буфер не менее чем из 32 элементов.</param>
-    /// <exception cref="ArgumentException">Если <paramref name="destination"/> короче 32 элементов.</exception>
-    public void CopyRegisters(Span<ulong> destination)
-    {
-        _scope.Processor.CopyRegisters(destination);
-    }
-
-    /// <summary>
-    /// Загружает программу в ОЗУ устройства и инициализирует указатель кучи.
-    /// </summary>
-    /// <param name="program">Байты программы.</param>
-    /// <param name="loadAddress">Адрес, по которому размещается программа.</param>
-    /// <exception cref="InvalidOperationException">
-    /// Если программа не помещается в ОЗУ (переполнение адресного пространства или выход за границы).
-    /// </exception>
-    public void LoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
-    {
-        ThrowIfDisposed();
-        ulong ramLength = _scope.Ram.Length;
-        ulong programLength = (ulong)program.Length;
-
-        if (loadAddress > ramLength || programLength > ramLength - loadAddress)
-            throw new InvalidOperationException(
-                $"Failed to write the program to the address 0x{loadAddress:X}");
-        
-        _scope.Ram.LoadProgram(program, loadAddress);
-        InitHeap(loadAddress, (ulong)program.Length);
-    }
-
-    /// <summary>
-    /// Пытается загрузить программу в ОЗУ устройства и инициализировать указатель кучи.
-    /// </summary>
-    /// <param name="program">Байты программы.</param>
-    /// <param name="loadAddress">Адрес, по которому размещается программа.</param>
-    /// <returns><see langword="false"/>, если программа не помещается в ОЗУ; иначе <see langword="true"/>.</returns>
-    public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
-    {
-        if (Volatile.Read(ref _disposed) != 0) return false;
-
-        ulong ramLength = _scope.Ram.Length;
-        ulong programLength = (ulong)program.Length;
-
-        if (loadAddress > ramLength || programLength > ramLength - loadAddress)
-            return false;
-        
-        _scope.Ram.LoadProgram(program, loadAddress);
-        InitHeap(loadAddress, (ulong)program.Length);
-        return true;
-    }
-
-    /// <summary>
-    /// Запускает программу в блокирующем режиме до её завершения или сбоя.
-    /// </summary>
-    /// <param name="start">Адрес первой инструкции.</param>
-    /// <param name="limit">Лимит шагов; <see langword="null"/> - без ограничения. При превышении генерируется <see cref="BiosStatus.InfinityLoop"/>.</param>
-    /// <param name="showTimer"><see langword="true"/>, чтобы замерить время выполнения через <see cref="Stopwatch"/>.</param>
-    /// <param name="onLaunch">Необязательный колбэк, вызываемый перед запуском.</param>
-    /// <param name="onEnd">Необязательный колбэк, получающий результат замера времени (или <see langword="null"/>, если таймер не включён).</param>
-    /// <returns>Диагностические данные о последнем сбое/остановке.</returns>
-    public ProcessorFault Run(ulong startIndex,
-                    long? limit,
-                    bool showTimer,
-                    Action? onLaunch,
-                    Action<TimeSimulationResult>? onEnd)
-    {
-        GlobalInit(onLaunch, startIndex);
-
-        long? startTimestamp = showTimer ? Stopwatch.GetTimestamp() : null;
-        if (limit.HasValue) RunSimulationLoopWithLimit(limit.Value);
-        else RunSimulationLoop();
-
-        TimeSimulationResult timeSpan = CreateTimeSimulationResult(startTimestamp);
-
-        onEnd?.Invoke(timeSpan);
-        return _scope.Processor.GetDiagnosticData();
-    }
-
-    private TimeSimulationResult CreateTimeSimulationResult(long? startTimestamp)
-    {
-        TimeSimulationResult timeSpan = startTimestamp != null
-            ? new(Stopwatch.GetElapsedTime(startTimestamp.Value), Interlocked.Read(ref _stepCounter))
-            : new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
-        return timeSpan;
-    }
-    /// <summary>
-    /// Запускает программу в режиме отладки с задержкой между шагами и колбэком на каждый шаг.
-    /// </summary>
-    /// <param name="start">Адрес первой инструкции.</param>
-    /// <param name="stepLimit">Максимальное число шагов; по достижении генерируется <see cref="BiosStatus.InfinityLoop"/>.</param>
-    /// <param name="delay">Задержка между шагами в миллисекундах; <c>0</c> - без задержки.</param>
-    /// <param name="onLaunch">Необязательный колбэк, вызываемый перед запуском.</param>
-    /// <param name="onStep">Необязательный колбэк, получающий снимок состояния процессора после каждого шага.</param>
-    /// <param name="onEnd">Необязательный колбэк, вызываемый после остановки.</param>
-    /// <returns>Диагностические данные о последнем сбое/остановке.</returns>
-    public ProcessorFault DebugRun(ulong start,
-                        long stepLimit,
-                        int delay,
-                        Action? onLaunch,
-                        Action<ProcessorSnapshot>? onStep,
-                        Action? onEnd)
-    {
-        GlobalInit(onLaunch, start);
-        bool useSleepMode = delay != 0;
-        RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep);
-
-        onEnd?.Invoke();
-        return _scope.Processor.GetDiagnosticData();
-    }
-
-
-    /// <summary>
-    /// Инициализирует процессор на указанный адрес без запуска цикла исполнения -
-    /// удобно для ручного пошагового выполнения.
-    /// </summary>
-    /// <param name="start">Адрес первой инструкции; <see langword="null"/> - старт с конца ОЗУ.</param>
-    /// <param name="onLaunch">Необязательный колбэк, вызываемый перед инициализацией.</param>
-    public void BreakPointerLaunchDevice(ulong? start, Action? onLaunch)
-    {
-        GlobalInit(onLaunch, start ?? 0);
-    }
-
-
-    /// <summary>
-    /// Останавливает исполнение: ставит в очередь процессора статус завершения и команду пробуждения.
-    /// </summary>
-    /// <remarks>Безопасно вызывать из другого потока.</remarks>
-    public void Stop()
-    {
-        _scope.Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-        _scope.WakeSignal.Set();
-    }
-
-    private void InitHeap(ulong loadAddress, ulong length)
-    {
-        ulong programEnd = loadAddress + length;
-        ulong heapStart = programEnd.AlignUp(8UL);
-        _scope.Processor.InitRegHP(heapStart);
-    }
-
-    private void RunSimulationLoop()
-    {
-        while (_scope.Processor.IsRunning)
-            Step();
-    }
-
-    public void Step()
-    {
-        _scope.Processor.Step();
-
-        if (_scope.Processor.IsSleeping)
-        {
-            ProcessorSleepWait();
-        }
-        else if (_scope.Processor.IsRunning)
-        {
-            _stepCounter++;
-        }
-    }
-
-    public void BatchStep(int count)
-    {
-        for (int i = 0; _scope.Processor.IsRunning && i < count; i++)
-            Step();
-        
-    }
-    private void RunSimulationLoopWithLimit(long limit)
-    {
-        while (_scope.Processor.IsRunning)
-        {
-            if (_stepCounter >= limit)
-            {
-                _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-                _scope.Processor.Step();
-                break;
-            }
-
-            Step();
-        }
-    }
-
-    private void RunSimulationLoopDebug(int delay, bool useSleepMode, long stepLimit, Action<ProcessorSnapshot>? onStep)
-    {
-        while (_scope.Processor.IsRunning)
-        {
-            onStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
-            if (_stepCounter >= stepLimit)
-            {
-                _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-                _scope.Processor.Step();
-                break;
-            }
-
-            Step();
-
-            if (useSleepMode) Thread.Sleep(delay);
-        }
-    }
-
-    private void GlobalInit(Action? onLaunch, ulong startIndex)
-    {
-        ThrowIfDisposed();
-        ThrowIfRun();
-        onLaunch?.Invoke();
-        _stepCounter = 0;
-        _scope.WakeSignal.Reset();
-        _scope.Processor.Reset();
-        _scope.Processor.LaunchProgramm(startIndex);
-    }
-
-    private void ThrowIfRun()
-    {
-        if (_scope.Processor.IsRunning)
-            throw new InvalidOperationException(
-                "A second Run operation was started on this Device " +
-                "instance before the previous operation completed.");
-    }
-
-    private void ProcessorSleepWait()
-    {
-        _scope.WakeSignal.Wait(_processorPolicy.SleepWaitTimeout);
-        _scope.WakeSignal.Reset();
-
-    }
-
-    /// <summary>
-    /// Читает байт из блока портов устройства.
-    /// </summary>
-    /// <param name="offset">Смещение внутри блока портов устройства.</param>
-    /// <returns>Значение порта или <c>0</c>, если <paramref name="offset"/> вне диапазона.</returns>
-    public byte ReadPort(ulong offset)
-    {
-        if (offset >= (ulong)_ioMemory.Length)
-            return 0; // или ошибка
-        return _ioMemory[offset];
-    }
-
-    /// <summary>
-    /// Записывает байт в блок портов устройства.
-    /// </summary>
-    /// <param name="offset">Смещение внутри блока портов устройства.</param>
-    /// <param name="value">Записываемое значение.</param>
-    /// <remarks>Если <paramref name="offset"/> вне диапазона, запись игнорируется.</remarks>
-    public void WritePort(ulong offset, byte value)
-    {
-        if (offset < (ulong)_ioMemory.Length)
-            _ioMemory[offset] = value;
-    }
-
-    /// <summary>
-    /// Будит процессор устройства: ставит в очередь команду <see cref="OpCode.WAKE"/> и сигналит ожидание.
-    /// </summary>
-    /// <remarks>Безопасно вызывать из другого потока.</remarks>
-    public void WakeProcessor()
-    {
-        _scope.Processor.EnqueueExternalCommand((uint)OpCode.WAKE);
-        _scope.WakeSignal.Set();
-    }
-
-    /// <summary>
-    /// Ставит в очередь процессора внешнюю команду и будит его.
-    /// </summary>
-    /// <param name="instruction">Сырое 32-битное слово инструкции.</param>
-    /// <remarks>Безопасно вызывать из другого потока.</remarks>
-    public void EnqueueExternalCommand(uint instruction)
-    {
-        _scope.Processor.EnqueueExternalCommand(instruction);
-        _scope.WakeSignal.Set();
-    }
-
-    /// <summary>
-    /// Выполняет один шаг процессора и вызывает колбэк со снимком его состояния.
-    /// </summary>
-    /// <param name="OnStep">Необязательный колбэк, получающий снимок после шага.</param>
-    /// <remarks>Если процессор не запущен, метод ничего не делает.</remarks>
-    public void StepDebug(Action<ProcessorSnapshot>? OnStep)
-    {
-        if (!_scope.Processor.IsRunning) return;
-
-        OnStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
-        Step();
-    }
-
-    /// <summary>
-    /// Выполняет заданное количество шагов процессора, опционально вызывая колбэк после каждого.
-    /// </summary>
-    /// <param name="count">Количество шагов.</param>
-    /// <param name="OnStep">Необязательный колбэк, получающий снимок после каждого шага.</param>
-    /// <remarks>Если процессор не запущен, метод ничего не делает.</remarks>
-    public void BatchStepDebug(int count, Action<ProcessorSnapshot>? OnStep)
-    {
-        if (!_scope.Processor.IsRunning) return;
-        bool needLog = OnStep != null;
-        for (int i = 0; _scope.Processor.IsRunning && i < count; i++)
-        {
-            if (needLog)
-            {
-                OnStep!.Invoke(_scope.Processor.CurrentProcessorSnapshot);
-            }
-            Step();
-        }
-    }
-
-
-    /// <summary>
-    /// Очищает ОЗУ устройства.
-    /// </summary>
-    public void ResetMemoryRam() => _scope.Ram.ClearMemory();
-
-    /// <summary>
-    /// Останавливает устройство и освобождает ОЗУ.
-    /// </summary>
-    /// <remarks>Повторный вызов безопасен; потокобезопасен.</remarks>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -426,21 +72,16 @@ public sealed class Device : IPortController
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Сбрасывает процессор устройства: останавливает исполнение, очищает регистры и очереди команд.
-    /// </summary>
-    public void ClearRegisters()
+    ~Device()
     {
-        _scope.Processor.Reset();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        // Конструктор мог не дойти до создания _scope (например, OOM при выделении ОЗУ).
+        _scope?.Dispose();
     }
 
     private void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
     }
-    /// <summary>
-    /// Возвращает диагностические данные о последнем сбое/остановке процессора.
-    /// </summary>
-    /// <returns>Снимок <see cref="ProcessorFault"/>.</returns>
-    public ProcessorFault GetLastFault() => _scope.Processor.GetDiagnosticData();
 }

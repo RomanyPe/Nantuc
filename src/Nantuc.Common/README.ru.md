@@ -1,4 +1,4 @@
-﻿# Nantuc.Common - README
+# Nantuc.Common - README
 
 > Общие типы, константы ISA и разделяемые примитивы платформы Nantuc.  
 > Фундамент, на который опираются ядро, компилятор и расширения.  
@@ -63,8 +63,8 @@ Nantuc.Common/
 - Каждый enum снабжён companion-классом `*Extension` с именующими/преобразующими extension-членами и константами `LastValue`/`LastValueInt`.
 - `PortSize` и `RamSize` симметричны: оба имеют `KB2` и `KB32`.
 - `ProcessorSnapshot` - `readonly struct` с `[InlineArray(RegisterCount)] (RegisterCount = 32)` для хранения копии регистров. Два конструктора:
-    - `(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `CurrentBiosStatus = BiosStatus.Success`;
-    - `(..., BiosStatus currentBiosStatus)` - то же плюс явный статус.
+    - `(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `FetchStatus = BiosStatus.Success`;
+    - `(..., BiosStatus FetchStatus)` - то же плюс явный статус.
     - `GetArr(ReadOnlySpan<ulong>)` копирует ровно RegisterCount = 32 элементов и бросает `ArgumentException` при `span.Length` ≠ 32 (раньше - `IndexOutOfRangeException` при > 32 и молчаливые нули при < 32).
 
 ## API
@@ -92,7 +92,7 @@ Nantuc.Common/
 | `BiosStatusExtension` | `static class` | `AsText`, `LastValue` |
 | `IdStateExtension` | `static class` | `ToIdState` (extension-свойство на `int`) |
 | `OpCodeExtension` | `static class` | `LastValue` (последний опкод, для range-check) |
-| `ProcessorSnapshot` | `readonly struct` | `IsRunning`, `IsSleeping`, `GetRegister(RegType)`; `[InlineArray(RegisterCount)]`-хранилище (32); `RawInstruction`, `DataByInstruction`, `CurrentBiosStatus`, `DataFault`; декодированные из `RawInstruction`: `OpCode`, `FirstRegister`, `SecondRegister`, `DataSizeCode`|
+| `ProcessorSnapshot` | `readonly struct` | `IsRunning`, `IsSleeping`, `GetRegister(RegType)`; `[InlineArray(RegisterCount)]`-хранилище (32); `RawInstruction`, `DataByInstruction`, `FetchStatus`, `DataFault`; декодированные из `RawInstruction`: `OpCode`, `FirstRegister`, `SecondRegister`, `DataSizeCode`|
 
 
 ### Перечисления
@@ -184,7 +184,7 @@ public readonly record struct ProcessorFault(
 |---|---|---|---|
 | `RamSize` | 6 | 31 | 64 B ... 2 GiB |
 | `PortSize` | 6 | 19 | 64 B ... 512 KiB |
-| `DevicePortSize` | 3 | 8 | 8 B ... 256 B |
+| `DevicePortSize` | 3 | 8 | 8 B ... 1 KiB |
 
 `default(T)` даёт `IsValid == false`, но `Bytes` для `default` возвращает `1` (следствие `1UL << 0`). У всех трёх: `Bytes => 1UL << Log2`, операторы `==`/`!=`/`<`/`>`/`<=`/`>=`, `IEquatable<T>`, `IComparable<T>`, `ToString()`. Сравнение - по сырому `Log2`, поэтому невалидное значение по умолчанию меньше любого валидного.
 
@@ -194,7 +194,7 @@ public readonly record struct ProcessorFault(
 |---|---|
 | `RamSize` | `B64..B512`, `KB1..KB512`, `MB1..MB512`, `GB1, GB2` |
 | `PortSize` | `B64..B512`, `KB1, KB2, KB4, KB8, KB16, KB32, KB64, KB128, KB256, KB512` |
-| `DevicePortSize` | `B8, B16, B32, B64, B128, B256` |
+| `DevicePortSize` | `B8, B16, B32, B64, B128, B256, B512, KB1` |
 
 XML-покрытие: `PortSize` и `RamSize` - полностью (включая операторы). `DevicePortSize` - все члены и операторы с `///`; закрывающие теги `</summary>` исправлены.
 
@@ -221,15 +221,15 @@ public readonly record struct DecodeInstructionResult(
 | `DecodeRawInstToEnums(uint)` | | `DecodeInstructionResult` | все поля за один проход |
 | `HasNeed64IntData(OpCode)` | опкод | `bool` | есть ли после инструкции 64-битный immediate; бросает `ArgumentOutOfRangeException`, если `(uint)opCode > (uint)OpCodeExtension.LastValue` |
 
-`HasNeed64IntData` - таблица `CreateNeedsUlongOperandTable()` (256-элементный `ImmutableArray<bool>`). **В этой версии отмечены:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`LOAD_UNSAFE`, `STORE_UNSAFE`** (ранее отсутствовали). Проверка диапазона - по `OpCodeExtension.LastValue`, а не по `OpCode.MOD`, поэтому корректна и для недавно добавленных опкодов.
+`HasNeed64IntData` - `is`-pattern (не таблица). **Отмечены 13 опкодов:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`JA`, `JB`**, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. Проверка диапазона - по `OpCodeExtension.LastValue` (`JB`), значения выше бросают `ArgumentOutOfRangeException`; для чужих 32-битных слов используйте `OpCodeExtension.IsDefined()`.
 
 Все публичные методы `[MethodImpl(AggressiveInlining)]`.
 
 ### ProcessorSnapshot
 
 `ProcessorSnapshot` - `readonly struct` с `[InlineArray(RegisterCount)] (RegisterCount = 32)`-хранилищем регистров. Два конструктора:
-- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)`- `CurrentBiosStatus` = `BiosStatus.Success`;
-- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus currentBiosStatus)`.
+- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)`- `FetchStatus` = `BiosStatus.Success`;
+- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus FetchStatus)`.
 `GetArr(ReadOnlySpan<ulong>)` копирует ровно `RegisterCount` элементов; при `span.Length` ≠ 32 - `ArgumentException (см. /// <exception> в коде)`. Ранее при > 32 был `IndexOutOfRangeException`, при < 32 - молчаливые нули в хвосте массива.
 
 Свойства:
@@ -237,8 +237,8 @@ public readonly record struct DecodeInstructionResult(
 - `IsRunning`, `IsSleeping `- режим процессора на момент снимка.
 - `GetRegister(RegType)` - значение регистра; индексация без проверки диапазона, поведение для невалидного RegType не задокументировано (см. Что исправить, п. 9).
 - `RawInstruction `- сырая инструкция (32 бита), `DataByInstruction` - 64-битные данные, пришедшие вместе с инструкцией.
-- `CurrentBiosStatus `- BiosStatus на момент снимка (в упрощённом конструкторе - `Success`).
-- `DataFault `- `DataByInstruction`, если `CurrentBiosStatus != Success`, иначе 0.
+- `FetchStatus `- BiosStatus на момент снимка (в упрощённом конструкторе - `Success`).
+- `DataFault `- `DataByInstruction`, если `FetchStatus != Success`, иначе 0.
 
 Декодированные из `RawInstruction` через `InstructionDecoder`: `OpCode`, `FirstRegister`, `SecondRegister`, `DataSizeCode`.
 
@@ -434,7 +434,7 @@ int down    = addr.AlignDown(8);  // 8
 
 ### `HasNeed64IntData` как контракт
 
-Таблица `CreateNeedsUlongOperandTable()` - единственный источник истины о том, у каких опкодов есть 8-байтный immediate. **Покрывает:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. Проверка диапазона - `(uint)opCode > (uint)OpCodeExtension.LastValue` - корректна и расширяется автоматически при добавлении новых опкодов до `LastValue`.
+`HasNeed64IntData` - `is`-pattern, единственный источник истины о том, у каких опкодов есть 8-байтный immediate. **Покрывает 13 опкодов:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`JA`, `JB`**, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. Проверка диапазона - `(uint)opCode > (uint)OpCodeExtension.LastValue` - бросает `ArgumentOutOfRangeException`; для произвольных слов используйте `OpCodeExtension.IsDefined()`.
 
 `LOAD_IND`/`STORE_IND`/`CALL_IND`/`JMP_IND` - indirect через регистр, immediate не нужен - отсутствуют в таблице корректно. `LOAD_IND_UNSAFE`/`STORE_IND_UNSAFE` - тоже indirect.
 

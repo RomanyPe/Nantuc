@@ -10,6 +10,49 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.30.0] - 2026-12-03
+
+### Added
+- Private method `BiosStatus Processor.Get64IntData(out ulong data)`
+- Finalizer for `NativeMemoryBuffer`
+- `[MethodImpl(MethodImplOptions.AggressiveInlining)]` attribute for memory read methods in `MemoryBus` and `NativeMemoryBuffer`
+
+### Changed
+- `Processor` no longer uses `ReadIntXXLEUnSafe` in `Step`, replaced with the safe `ReadIntXXLE` method
+- `BiosStatus Processor.CanRead64IntDataInst()` and `ulong Processor.Get64IntData()` replaced with `BiosStatus Processor.Get64IntData(out ulong data)`
+- `Device` split into 5 `partial` files
+- Fully completed:
+  - Snapshots no longer throw: `TryPeek*` + guard on `OpCodeExtension.LastValue`
+  - `LaunchProgramm` resets `_faultData`
+  - `HasNeed64IntData` includes `JA`/`JB`, 13 opcodes total
+  - `FaultData` no longer goes stale: `ipBefore`, `_lastFaultData = 0` after latching
+  - `InstructionPointer` = address of the faulting instruction (`ipBefore`)
+  - Queue flag race condition fixed: flag is cleared before draining and restored if the queue is not empty
+  - Added `OF`, `JG`/`JL` account for overflow, `JA`/`JB` are named predicates
+  - `ManagerDevices` migrated to a dictionary, throws `ObjectDisposedException` after `Dispose`, idempotent `Dispose` under `Lock`
+  - `TryAddDevice(null)` -> `ArgumentNullException`
+  - `device` is disposed on any failure (contract is now symmetric)
+  - `_stepCounter` updated via `Interlocked.Increment`/`Read`
+  - `FindEntry` is now O(1) via dictionary
+- Partially completed:
+  - `CurrentBiosStatus` renamed to `FetchStatus`, side effects removed; "fetch status, not last fault" semantics preserved (documented)
+  - `NativeMemoryBuffer.LoadProgram` now throws `ObjectDisposedException`, `IsDisposed` is accurate; `Read*`/`Write*`/indexer after `Dispose` still cause UB, `Clear` silently skips
+  - Finalizer and idempotency are implemented, but `Device.Dispose` does not wait for `Run` to finish on another thread (use-after-free) — kept in item #1 of the new README
+  - `_scope` check added to `Device.Dispose`; other methods throw `NullReferenceException` after `Dispose` (see new item #3)
+  - `Run`/`DebugRun`/`BatchStep` validate negative arguments, but after `GlobalInit` (processor remains running); new item #30
+  - `onStep` contract documented as "before step", code unchanged
+  - XML docs for `Device.Run`/`BreakPointerLaunchDevice`/`Dispose` cleaned up; `ManagerDevices.TryAddDevice` is still incomplete (missing `<param>` tags for `name`/`sector`/`id`, `<returns>`)
+  - `WakeProcessor` documented as "any address within the sector"
+  - (`Reset`) — `_stackBase` is reset; race condition between `Reset` and `Enqueue*` remains
+  - `Step` offloaded (`CommandFetch`), though dispatch is still large
+  - Unused `using` directives removed; typos (`adress`) and inconsistent `default` statuses in `LOAD`/`STORE` remain
+- Planned:
+  - Unified `Volatile`/`Interlocked` usage for `_isRunning`/`_isSleeping`/`_faultData` (documented only).
+
+### Removed
+- Private methods `BiosStatus Processor.CanRead64IntDataInst()` and `ulong Processor.Get64IntData()`
+- Public method `Processor.GetRegValue`
+
 ## [0.29.0] - 2026-12-01
 
 ### Added
@@ -445,8 +488,8 @@ Short labels:
 - New properties on `ProcessorSnapshot` (needed by the debugger for `DebugStop.Snapshot` and `CurrentInstruction`):
 	- `uint RawInstruction { get; }` - raw instruction word at the current `rIP`
 	- `ulong DataByInstruction { get; }` - 64-bit immediate that came with the instruction
-	- `BiosStatus CurrentBiosStatus { get; }` - status at the time of the snapshot
-	- `ulong DataFault { get; }` - `DataByInstruction` if `CurrentBiosStatus != Success`, otherwise `0`
+	- `BiosStatus FetchStatus { get; }` - status at the time of the snapshot
+	- `ulong DataFault { get; }` - `DataByInstruction` if `FetchStatus != Success`, otherwise `0`
 	- `OpCode OpCode { get; }` - decoded opcode from `RawInstruction`
 	- `RegType FirstRegister { get; }` - decoded `Reg1`
 	- `RegType SecondRegister { get; }` - decoded `Reg2`
@@ -458,7 +501,7 @@ Short labels:
 ### Changed
 - **BREAKING:** `ProcessorReader` class renamed to `ProcessorSnapshot`
 - **BREAKING:** `INativeReadOnlyBuffer` interface renamed to `IReadOnlyNativeBuffer`
-- Obtaining `ProcessorSnapshot` from `Processor` has been changed internally in accordance with the new properties (`RawInstruction` is read from `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - via `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - from `_lastFaultData`/immediate, `DataFault` - only when `CurrentBiosStatus != Success`)
+- Obtaining `ProcessorSnapshot` from `Processor` has been changed internally in accordance with the new properties (`RawInstruction` is read from `rIP`, `OpCode`/`FirstRegister`/`SecondRegister`/`DataSizeCode` - via `InstructionDecoder.DecodeRawInstToEnums`, `DataByInstruction` - from `_lastFaultData`/immediate, `DataFault` - only when `FetchStatus != Success`)
 - Caching and `IsDirty` marking for `ManagerDevices`; the `Count` value is cached, and if changes occur the system recalculates everything again
 
 

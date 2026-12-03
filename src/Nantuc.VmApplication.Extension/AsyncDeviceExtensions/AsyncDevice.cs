@@ -37,23 +37,7 @@ public sealed class AsyncDevice : IPortController
 
         public void Dispose()
         {
-            if (_processor is { IsRunning: true })
-            {
-                _processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-                _wakeSignal?.Set();
-
-                var spin = new SpinWait();
-                for (int i = 0; i < MaxSpinCount && _processor.IsRunning; i++)
-                {
-                    spin.SpinOnce();
-                }
-
-                if (_processor.IsRunning)
-                {
-                    _processor.Step();
-                }
-            }
-
+            _processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
             _processor = null;
 
             _ram?.Dispose();
@@ -256,7 +240,7 @@ public sealed class AsyncDevice : IPortController
     /// </summary>
     /// <param name="start">Адрес первой инструкции; <see langword="null"/> - старт с конца ОЗУ.</param>
     /// <param name="onLaunch">Необязательный колбэк, вызываемый перед инициализацией.</param>
-    public void BreakPointerLaunchDevice(ulong? start, Action? onLaunch)
+    public void RunStep(ulong? start, Action? onLaunch)
     {
         GlobalInit(onLaunch, start ?? 0);
     }
@@ -280,10 +264,9 @@ public sealed class AsyncDevice : IPortController
 
     private void InitHeap(ulong loadAddress, ulong length)
     {
-        ulong programEnd = loadAddress + length;
-        ulong heapStart = programEnd.AlignUp(8UL);
-        _scope.Processor.InitRegHP(heapStart);
+        _scope.Processor.InitHeap(loadAddress, length);
     }
+
 
     private void RequestStop()
     {
@@ -474,7 +457,10 @@ public sealed class AsyncDevice : IPortController
     /// <summary>
     /// Останавливает устройство и освобождает ОЗУ.
     /// </summary>
-    /// <remarks>Повторный вызов безопасен; потокобезопасен.</remarks>
+    /// <remarks>
+    /// Повторный вызов безопасен. Метод непотокобезопасен и должен вызываться 
+    /// только после остановки цикла выполнения устройства.
+    /// </remarks>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

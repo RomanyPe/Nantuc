@@ -1,8 +1,8 @@
-﻿# Nantuc.Kernel - README
+# Nantuc.Kernel - README
 
-> Ядро виртуальной машины Nantuc: процессор, ОЗУ, шина портов, реестр устройств и эмулятор.  
-> Единственный слой платформы, который использует `unsafe`, `NativeMemory`, `[InlineArray]` и `ConcurrentQueue`.  
-> [← Корень](../README.ru.md), [Common](../../src/Nantuc.Common/README.ru.md), [Contracts](../../src/Nantuc.Contracts/README.ru.md)
+> Ядро виртуальной машины Nantuc: процессор, ОЗУ, шина портов, реестр устройств и эмулятор.
+> Единственный слой платформы, который использует `unsafe`, `NativeMemory`, `[InlineArray]` и `ConcurrentQueue`.
+> [← Корень](../../README.ru.md), [Common](../Nantuc.Common/README.ru.md), [Contracts](../Nantuc.Contracts/README.ru.md)
 
 ## Содержание
 - [Об этом модуле](#об-этом-модуле)
@@ -15,19 +15,19 @@
 
 ## Об этом модуле
 
-`Nantuc.Kernel` - это слой исполнения. Здесь живут: процессор (`Processor` + `ProcessorSnapshot`), управляемая обёртка над нативной ОЗУ (`MemoryBus` + `NativeMemoryBuffer` + `NativeReadOnlyView`), шина портов (`PortBus`), реестр устройств (`ManagerDevices`), а также "вычислительное устройство" (`Device`), владеющее ОЗУ и процессором и реализующее `IPortController` из `Contracts`.
+`Nantuc.Kernel` - слой исполнения. Здесь живут: процессор (`Processor` + `ProcessorSnapshot`), управляемая обёртка над нативной ОЗУ (`MemoryBus` + `NativeMemoryBuffer` + `NativeReadOnlyView`), шина портов (`PortBus`), реестр устройств (`ManagerDevices`), а также "вычислительное устройство" (`Device`), владеющее ОЗУ и процессором и реализующее `IPortController` из `Contracts`.
 
-Модуль - единственный в платформе, где разрешён `unsafe` (`<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` в `Nantuc.csproj`). Всё нативное - в `NativeMemoryBuffer`: `NativeMemory.AllocZeroed`, `NativeMemory.Free`, `byte*`, `Unsafe.ReadUnaligned` / `Unsafe.WriteUnaligned`. Остальной код работает с управляемыми обёртками.
+Модуль - единственный в платформе, где разрешён `unsafe` (`<AllowUnsafeBlocks>true</AllowUnsafeBlocks>` в `Nantuc.Kernel.csproj`). Всё нативное - в `NativeMemoryBuffer`: `NativeMemory.AllocZeroed`, `NativeMemory.Free`, `byte*`, `Unsafe.ReadUnaligned` / `Unsafe.WriteUnaligned`. Остальной код работает с управляемыми обёртками.
 
 Ключевые роли модуля:
-- ОЗУ: `MemoryBus` (проверяемые/непроверяемые типизированные операции), `NativeMemoryBuffer` (сам нативный буфер), `NativeReadOnlyView` (read-only представление с проверками).
-- Процессор: `Processor` - `Step()`, декодирование через `InstructionDecoder` из `Common`, регистры `[InlineArray(32)]`, флаги `rFL`, очереди внешних команд/статусов. `ProcessorSnapshot` - снимок состояния для внешних наблюдателей.
-- Шина и устройства: `PortBus`, `ManagerDevices`, `Device`.
+- ОЗУ: `MemoryBus` (проверяемые/непроверяемые типизированные операции, `TryPeek*` для диагностики без побочных эффектов), `NativeMemoryBuffer` (сам нативный буфер, финализатор), `NativeReadOnlyView` (read-only представление с проверками).
+- Процессор: `Processor` - `Step()`, `CommandFetch()`, декодирование через `InstructionDecoder` из `Common`, регистры `[InlineArray(32)]`, флаги `rFL` (Z/N/C/OF), очереди внешних команд/статусов. `ProcessorSnapshot` - снимок для внешних наблюдателей (`FetchStatus`, `DataFault`).
+- Шина и устройства: `PortBus`, `ManagerDevices`, `Device` (partial-класс: `Device.Execution`, `Device.Step`, `Device.Program`, `Device.Ports`).
 - Интеграция: реализует `IPortBus`, `IPortController`, `IReadOnlyNativeBuffer`, `ProcessorSnapshot` из `Contracts`.
 
-Модуль зависит от `Common` (типы ISA) и `Contracts` (интерфейсы). Не зависит от `VmApplication`/`Extensions` - стрелка зависимостей всегда внутрь.
+Модуль зависит от `Common` (типы ISA) и `Contracts` (интерфейсы). Не зависит от `VmApplication`/`Extension` - стрелка зависимостей всегда внутрь.
 
-> **XML-документация полная на публичной поверхности.** Все публичные типы, методы и параметры документированы. Оставшиеся дефекты - не XML, а поведение: порядок `Volatile.Write` в `Processor.EnqueueBiosStatus` (`_hasCommand` пишется раньше `_hasSimulationStatus` - статус может "залипнуть" в очереди до следующего `Enqueue`/`Reset`), отсутствие `ObjectDisposedException` на `MemoryBus.ReadInt*LE` после `Dispose`, порядок проверки стека в `InstructionPUSH`, `CurrentProcessorSnapshot` как property создаёт новый объект на каждое обращение, блокирующий `_wakeSignal.Wait(...)` на single-threaded WASM. Подробности - в разделе [Что исправить](#что-исправить).
+> **Состояние версии 0.29.1.** Выборка инструкции и immediate идут через проверяемые `MemoryBus.ReadInt32LE`/`ReadInt64LE` (вместо `*UnSafe`), у `NativeMemoryBuffer` появился финализатор и корректный `IsDisposed`, `ProcessorSnapshot.CurrentBiosStatus` переименован в `FetchStatus`, в `rFL` добавлен бит Overflow (JG/JL теперь учитывают переполнение), `ManagerDevices` переведён на словарь и бросает `ObjectDisposedException`, `Device` разбит на partial'ы и получил `RunStep` вместо `BreakPointerLaunchDevice`. Часть старых дефектов закрыта - см. конец раздела [Что исправить](#что-исправить).
 
 ## Дерево локального проекта
 
@@ -35,39 +35,42 @@ Namespace-ы по слоям, файлы плоские внутри них:
 
 ```
 Nantuc.Kernel/
-├── Nantuc.csproj               # net10.0, AllowUnsafeBlocks=true, refs Common+Contracts
+├── Nantuc.Kernel.csproj               # net10.0, AllowUnsafeBlocks=true, refs Common+Contracts
 ├── RamSystem/
-│   ├── MemoryBus.cs                   # проверяемая/непроверяемая шина ОЗУ
-│   ├── NativeMemoryBuffer.cs          # unsafe, NativeMemory, byte*, ReadUnaligned
+│   ├── MemoryBus.cs                   # проверяемая/непроверяемая шина ОЗУ + TryPeek*
+│   ├── NativeMemoryBuffer.cs          # unsafe, NativeMemory, byte*, ReadUnaligned, финализатор
 │   └── NativeReadOnlyView.cs          # IReadOnlyNativeBuffer, проверки границ/Dispose
 ├── ProcessorSystem/
-│   ├── Processor.cs                       (~150) - поля, ctor, публичный API
-│   ├── Processor.Step.cs                  (~110) - главный switch
-│   ├── Processor.Arithmetic.cs            (~110) - ADD/SUB/INC/DEC/MULT/SHR/SHL/DIV/MOD/AND/OR/XOR/NOT/CASTZ/CASTS
-│   ├── Processor.ControlFlow.cs           (~130) - JMP/JZ/JNZ/JG/JL/CALL/RET/JMP_IND/CALL_IND/END/HALT
-│   ├── Processor.Stack.cs                 (~70)  - PUSH/POP
-│   ├── Processor.Memory.cs                (~220) - LOAD/STORE (+unsafe) + Body + CanRead64/Get64
-│   ├── Processor.Ports.cs                 (~50)  - IN/OUT/WAKE_INT/WAKE
-│   ├── Processor.Flags.cs                 (~70)  - CMP/TEST/SetFlags/Zero/Negative
-│   ├── Processor.Interrupts.cs            (~70)  - ProcessExternal/ProcessSimulation/ExecuteExternal
-│   ├── Processor.Faults.cs                (~30)  - RecordFaultContext/IsTerminal
-│   ├── Processor.Snapshot.cs              (~50)  - CurrentProcessorSnapshot
-│   └── InstructionHelpers.cs              (~30)  - MaskOf/SignExtend (новый static-класс)
+│   ├── Processor.cs                       - поля, ctor, публичный API, Reset/Launch/InitHeap
+│   ├── Processor.Step.cs                  - главный switch
+│   ├── Processor.Arithmetic.cs            - ADD/SUB/INC/DEC/MULT/SHR/SHL/DIV/MOD/AND/OR/XOR/NOT/CASTZ/CASTS
+│   ├── Processor.ControlFlow.cs           - JMP/JZ/JNZ/JG/JL/JA/JB/CALL/RET/JMP_IND/CALL_IND/END/HALT
+│   ├── Processor.Stack.cs                 - PUSH/POP
+│   ├── Processor.Memory.cs                - LOAD/STORE (+unsafe) + Get64IntData(out)
+│   ├── Processor.Ports.cs                 - IN/OUT/WAKE_INT
+│   ├── Processor.Flags.cs                 - CMP/TEST/SetFlags (Z/N/C/OF)
+│   ├── Processor.Interrupts.cs            - CommandFetch/ProcessExternalCommandsSlow/ProcessSimulationStatusSlow
+│   ├── Processor.Faults.cs                - RecordFaultContext/IsTerminal
+│   ├── Processor.Snapshot.cs              - CurrentProcessorSnapshot (TryPeek*)
+│   └── InstructionHelpers.cs              - MaskOf/SignExtend
 ├── ControllersData/
 │   └── PortBus.cs                     # секторная шина портов
 ├── BiosSystem/
-│   └── Device.cs                      # IPortController: MemoryBus + Processor + ManualResetEventSlim
+│   ├── Device.cs                      # IPortController: scope (Processor + MemoryBus + ManualResetEventSlim), Dispose/finalizer
+│   ├── Device.Execution.cs            # Run/DebugRun/Stop/ClearRegisters/GetLastFault + циклы
+│   ├── Device.Step.cs                 # RunStep/Step/BatchStep/StepDebug/BatchStepDebug
+│   ├── Device.Program.cs              # LoadProgram/TryLoadProgram/ResetMemoryRam
+│   └── Device.Ports.cs                # ReadPort/WritePort/WakeProcessor/EnqueueExternalCommand
 └── Utilities/
-    └── ManagerDevices.cs              # реестр устройств, переиспользование слотов
+    └── ManagerDevices.cs              # реестр устройств (Dictionary, ODE, переиспользование слотов)
 ```
 
 Замечания по организации:
-- Namespace `Utilities` (с опечаткой - должно быть `Utilities`) содержит `ManagerDevices`.
-- `Processor` - `sealed`, использует `[InlineArray(CountReg)]` (32 × `ulong`) вместо массива: компактнее по GC, AOT-friendly.
-- `NativeMemoryBuffer` - `unsafe sealed class`; всё нативное - только здесь. Остальные классы работают через `MemoryBus`/`IReadOnlyNativeBuffer`.
-- `Device` реализует `IPortController`, а не просто `IPortUse`: у него есть `_ioMemory` и `_wakeSignal`, которые нужно освобождать.
-- `ManagerDevices` - точка входа для потребителя
-- `Processor.CurrentProcessorSnapshot` - **свойство** (не метод), создаёт **новый** `ProcessorSnapshot` при каждом обращении (не переиспользуемый экземпляр).
+- `Processor` - `sealed partial`, использует `[InlineArray(CountReg)]` (32 × `ulong`) вместо массива: компактнее по GC, AOT-friendly.
+- `Device` - `sealed partial`: логика разделена по файлам, `DeviceScope` владеет `Processor`+`MemoryBus`+`ManualResetEventSlim` и освобождает их.
+- `NativeMemoryBuffer` - `unsafe sealed class`; всё нативное - только здесь. `MemoryBus` и `NativeReadOnlyView` работают через него.
+- `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE` - чтения для снимков/диагностики: не меняют `_lastStatus`/`_faultData` и возвращают статус.
+- `Processor.CurrentProcessorSnapshot` - **свойство** (не метод), создаёт **новый** `ProcessorSnapshot` при каждом обращении; ошибка чтения попадает в `FetchStatus`/`DataFault`, а не в исключение.
 
 ## API
 
@@ -77,14 +80,14 @@ Nantuc.Kernel/
 
 | Тип | Namespace | Вид | Назначение |
 |---|---|---|---|
-| `MemoryBus` | `RamSystem` | `class : IDisposable` | Проверяемые `ReadInt*LE`/`WriteInt*LE`, `*UnSafe`-варианты, `UpdateAndReadStatus`, `FaultData`, `NativeReadOnlyBuffer` |
-| `NativeMemoryBuffer` | `RamSystem` | `unsafe sealed class : IDisposable` | `NativeMemory.AllocZeroed`, `ReadUInt*`/`WriteUInt*`, индексатор, `Clear`, `LoadProgram`, `IsDisposed` |
+| `MemoryBus` | `RamSystem` | `class : IDisposable` | Проверяемые `ReadInt*LE`/`WriteInt*LE`, `*UnSafe`-варианты, `TryPeekInt32LE`/`TryPeekInt64LE`, `UpdateAndReadStatus`, `FaultData`, `LastStatus`, `NativeReadOnlyBuffer` |
+| `NativeMemoryBuffer` | `RamSystem` | `unsafe sealed class : IDisposable` | `NativeMemory.AllocZeroed`, `ReadUInt*`/`WriteUInt*`, индексатор, `Clear`, `LoadProgram`, `IsDisposed`, финализатор |
 | `NativeReadOnlyView` | `RamSystem` | `class : IReadOnlyNativeBuffer` | Проверки `ObjectDisposedException` + `ArgumentOutOfRangeException` при индексации |
-| `Processor` | `ProcessorSystem` | `sealed class` | `Step()`, `LaunchProgramm`, `Reset`, очереди `EnqueueBiosStatus`/`EnqueueExternalCommand`, `GetDiagnosticData`, `CopyRegisters`, `CurrentProcessorSnapshot` (property) |
-| `ProcessorSnapshot` | `ProcessorSystem` | `readonly struct` | Снимок состояния: `IsRunning`, `IsSleeping`, копия 32 регистров, `GetRegister(RegType)`, текущая инструкция и `imm64` |
+| `Processor` | `ProcessorSystem` | `sealed partial class` | `Step()`, `LaunchProgramm`, `Reset`, `InitHeap`, очереди `EnqueueBiosStatus`/`EnqueueExternalCommand`, `GetDiagnosticData`, `CopyRegisters`, `CurrentProcessorSnapshot` (property) |
+| `ProcessorSnapshot` | `Common` | `readonly struct` | Снимок: `IsRunning`, `IsSleeping`, копия 32 регистров, `GetRegister(RegType)`, `RawInstruction`, `DataByInstruction`, `FetchStatus`, `DataFault` |
 | `PortBus` | `ControllersData` | `sealed class : IPortBus` | Секторная шина: `RegisterDevice`, `ReadPort`, `WritePort`, `WakeProcessor`, `IsFreeSector` |
-| `Device` | `BiosSystem` | `sealed class : IPortController` | `Run`, `DebugRun`, `StepDebug`,`Step`, `BatchStep`, `BatchStepDebug`, `LoadProgram`, `TryLoadProgram`, `Stop`, `WakeProcessor`, `EnqueueExternalCommand`, `GetLastFault` |
-| `ManagerDevices` | `Utilities` | `class : IDisposable` | `TryAddDevice`, `RemoveDevice`, `ChangeSector`, `GetDevice`, `TryGetDevice`, `GetAllDevices`, `Count`, `CreateDevice`|
+| `Device` | `BiosSystem` | `sealed partial class : IPortController` | `Run`, `DebugRun`, `RunStep`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram`, `TryLoadProgram`, `Stop`, `GetLastFault` |
+| `ManagerDevices` | `Utilities` | `class : IDisposable` | `TryAddDevice`, `RemoveDevice`, `ChangeSector`, `GetDevice`, `TryGetDevice`, `GetAllDevices`, `Count`, `CreateDevice`, `PortBus` |
 
 ### `MemoryBus` - ОЗУ
 
@@ -96,87 +99,93 @@ Nantuc.Kernel/
 | `ReadInt16LE`/`ReadInt32LE`/`ReadInt64LE` | читает LE-значение | выравнивание по 2/4/8 + граница |
 | `WriteInt8LE`/`WriteInt16LE`/`WriteInt32LE`/`WriteInt64LE` | пишет LE-значение | те же |
 | `ReadInt8LEUnSafe`/`WriteInt8LEUnSafe`... | без проверок | нет |
+| `TryPeekInt32LE`/`TryPeekInt64LE` | чтение для диагностики | выравнивание + граница, **без** изменения `_lastStatus`/`_faultData` |
 | `UpdateAndReadStatus()` | возвращает и сбрасывает `_lastStatus` | - |
 | `LoadProgram(ReadOnlySpan<byte>, ulong)` | копирует программу в ОЗУ | `ArgumentOutOfRangeException` при выходе за границы |
 | `ClearMemory()` | зануляет буфер | - |
 
-**Гонка статуса:** `_lastStatus` и `_faultData` - не `volatile`, не защищены блокировкой. `UpdateAndReadStatus` сбрасывает статус - потребитель обязан вызывать его после каждой проверяемой операции, иначе ошибка "залипнет".
+**Гонка статуса:** `_lastStatus` и `_faultData` - не `volatile`, не защищены блокировкой. `UpdateAndReadStatus` сбрасывает статус - потребитель обязан вызывать его после каждой проверяемой операции, иначе ошибка "залипнет". `TryPeek*` статус не трогает.
 
 ### `NativeMemoryBuffer` - нативный буфер
 
-Единственный `unsafe`-класс. После `Dispose` все `Read*`/`Write*`/индексатор - **UB**: `_ptrRam` станет `null`, а `*(_ptrRam + index)` - NRE или AV. Защита есть только в `NativeReadOnlyView` (`ObjectDisposedException.ThrowIf(buffer.IsDisposed, buffer)`).
+Единственный `unsafe`-класс. После `Dispose` все `Read*`/`Write*`/индексатор - **UB**: `_ptrRam` станет `null`. `LoadProgram` бросает `ObjectDisposedException`, `Clear` после `Dispose` молча ничего не делает, `IsDisposed` возвращает `true` после освобождения. Финализатор освобождает память, если `Dispose` не был вызван.
 
-- `NativeMemory.AllocZeroed(nuint)` - выделяет занулённую память; при неудаче - `OutOfMemoryException` (уже, не `NativeMemory`-уровневая ошибка).
-- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (на WASM `IsLittleEndian == true`, поэтому `ReverseEndianness` никогда не выполняется).
+- `NativeMemory.AllocZeroed(nuint)` - выделяет занулённую память; при неудаче - `OutOfMemoryException`.
+- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (на WASM `IsLittleEndian == true`).
 - `this[ulong index]` - `*(_ptrRam + index)`, без проверок.
-- `LoadProgram(ReadOnlySpan<byte>, ulong)` - `NativeMemory.Copy(src, _ptrRam + startProg, (nuint)prog.Length)`; проверяет только `prog.Length > 0` и границы.
-- `Dispose` - `Volatile.Read/Write` на `bool`; **не потокобезопасен относительно повторных вызовов** (см. [Что исправить](#что-исправить)).
+- `LoadProgram(ReadOnlySpan<byte>, ulong)` - `NativeMemory.Copy`; проверяет `prog.Length > 0` и границы.
+- `Dispose`/`~NativeMemoryBuffer` - `Interlocked.Exchange` на `int`; повторный вызов безопасен.
 
 ### `NativeReadOnlyView` - read-only представление
 
-`IReadOnlyNativeBuffer` из `Contracts`. При индексации проверяет `IsDisposed` и `index < Length` - **единственное** место, где после `Dispose` выбрасывается `ObjectDisposedException`, а не UB.
+`IReadOnlyNativeBuffer` из `Contracts`. При индексации проверяет `IsDisposed` и `index < Length` - **единственное** место, где после `Dispose` выбрасывается `ObjectDisposedException`, а не UB. `Length` после `Dispose` не бросает (возвращает исходный размер).
 
 ### `Processor` - процессор
 
 | Метод / свойство | Назначение |
 |---|---|
-| `Step()` | обрабатывает очереди (если `Volatile.Read(_hasCommand)`), читает 32-битное слово по `rIP`, увеличивает `rIP` на 4, вызывает обработчик опкода |
-| `LaunchProgramm(ulong)` | сбрасывает `rFL`, выставляет `rIP`, `rSP` (вершина ОЗУ, выровненная по 8), `IsRunning = true` |
-| `Reset()` | обнуляет регистры, очищает очереди, сбрасывает флаги (`_faultData` **не сбрасывается**) |
-| `EnqueueBiosStatus(BiosStatus)` | ставит статус в `_statusFromSimulation`; **сначала** `Volatile.Write(_hasCommand, true)`, **потом** `Volatile.Write(_hasSimulationStatus, true)` - потенциальная потеря сигнала (см. [Что исправить](#что-исправить)) |
-| `EnqueueExternalCommand(uint)` | ставит сырое слово в `_externalCommands`; **сначала** `Volatile.Write(_hasExternalCommand, true)`, **потом** `Volatile.Write(_hasCommand, true)` |
+| `Step()` | обрабатывает очереди (`CommandFetch`), читает 32-битное слово по `rIP`, увеличивает `rIP` на 4, вызывает обработчик опкода |
+| `LaunchProgramm(ulong)` | сбрасывает `_faultData`/`_isSleeping`, выставляет `rIP`, `rSP` (вершина ОЗУ, выровненная по 8), `IsRunning = true` |
+| `Reset()` | обнуляет регистры, `_stackBase`, `_faultData`, очищает очереди, сбрасывает флаги |
+| `InitHeap(ulong loadAddress, ulong length)` | `rHP = (loadAddress + length).AlignUp(8)` |
+| `InitRegHP(ulong)` | устанавливает `rHP` напрямую |
+| `EnqueueBiosStatus(BiosStatus)` | ставит статус в `_statusFromSimulation`; сначала `_hasSimulationStatus`, потом `_hasCommand` |
+| `EnqueueExternalCommand(uint)` | ставит сырое слово в `_externalCommands`; сначала `_hasExternalCommand`, потом `_hasCommand` |
 | `GetDiagnosticData()` | снимок `ProcessorFault` |
-| `GetRegValue(RegType)` | одно значение |
 | `CopyRegisters(Span<ulong>)` | копирует 32 регистра; бросает `ArgumentException`, если буфер < 32 |
-| `CurrentProcessorSnapshot` (property) | **новый** `ProcessorSnapshot` при каждом обращении: копия регистров, `IsRunning`, `IsSleeping`, текущая инструкция и `imm64` (если нужен) |
-| `InitRegHP(ulong)` | устанавливает `rHP` |
-| `IsRunning`/`IsSleeping` | флаги |
+| `CurrentProcessorSnapshot` (property) | **новый** `ProcessorSnapshot` при каждом обращении: копия регистров, `IsRunning`, `IsSleeping`, `RawInstruction`, `DataByInstruction`/`FetchStatus` |
+| `IsRunning`/`IsSleeping` | флаги (обычные чтения полей) |
 
-Регистры - `[InlineArray(CountReg)]` из `ulong` (32 × 8 байт = 256 байт на экземпляр). `rFL` - битовое поле: бит 0 = Zero, бит 1 = Negative; устанавливается **только** `CMP`/`TEST` (см. `<remarks>` `OpCode`).
+Регистры - `[InlineArray(CountReg)]` из `ulong` (32 × 8 байт = 256 байт на экземпляр). `rFL` - битовое поле: бит 0 = Zero, бит 1 = Negative, бит 2 = Carry, бит 3 = Overflow; устанавливается **только** `CMP`/`TEST`.
 
-`Step()` - `switch`-выражение по всем ~60 опкодам, с `[MethodImpl(AggressiveOptimization)]`. Обработчик `Instruction*` возвращает `BiosStatus`; при `!= Success` - заполняет `_faultData`, вызывает `_processorPolicy.ShouldContinue` и `Volatile.Write(_isRunning, ...)`.
+`Step()` - `switch`-выражение по всем ~47 опкодам, с `[MethodImpl(AggressiveOptimization)]`. Обработчик `Instruction*` возвращает `BiosStatus`; при `!= Success` - заполняет `_faultData` (с `ipBefore` - адресом сбойной инструкции), обнуляет `_lastFaultData`, вызывает `_processorPolicy.ShouldContinue` и `Volatile.Write(_isRunning, ...)`.
 
-**Непосредственный 64-битный операнд:** `Get64IntData()` читает `rIP`, выравнивает вверх по 8 (`AlignUp(8)`), читает `ulong` через `_ram.ReadInt64LEUnSafe`, затем **присваивает `rIP = aligned_ip + 8`** (а не `rIP += 8`). То есть после 4-байтной инструкции до 4 байт паддинга, а immediate начинается с ближайшей 8-байтной границы; новый `rIP` = `AlignUp(old_rIP, 8) + 8`.
+**Выборка инструкции:** `Step` читает слово через проверяемый `_ram.ReadInt32LE(ip)`, поэтому `rIP` должен быть выровнен по 4 и `ip + 4 <= Length`; иначе - `AlignmentFault`/`SegmentationFault` (с `FaultData` = адрес) и политика решает, продолжать ли. Цели `JMP`/`JZ`/`JNZ`/`JG`/`JL`/`JA`/`JB`/`CALL` проверяются только на `target < Length`; выравнивание цели - ответственность программы.
+
+**Непосредственный 64-битный операнд:** `Get64IntData(out ulong data)` читает `rIP`, выравнивает вверх по 8, читает `ulong` через проверяемый `_ram.ReadInt64LE`, затем **присваивает `rIP = aligned_ip + 8`** (только при успехе). При ошибке `rIP` остаётся после 4-байтного слова, а `FaultData` = адрес immediate.
 
 ### `ProcessorSnapshot` - снимок состояния
 
-Создаётся **свойством** `Processor.CurrentProcessorSnapshot`. Содержит `IsRunning`, `IsSleeping` и копию 32 регистров. Имеет `GetRegister(RegType)`. Так как снимок - независимая копия, его можно безопасно сохранять; при следующем шаге состояние не изменится.
+Создаётся **свойством** `Processor.CurrentProcessorSnapshot`. Содержит `IsRunning`, `IsSleeping` и копию 32 регистров, `GetRegister(RegType)`. `RawInstruction`/`DataByInstruction` - слово по `rIP` и immediate (если опкод его требует), `FetchStatus` - статус чтения, `DataFault` - адрес сбоя чтения (0 при успехе). Снимок не бросает: неизвестный опкод и выход за границы отражаются в `FetchStatus`/`DataFault`.
 
 ### `PortBus` - секторная шина портов
 
-- Адрес раскладывается на "сектор" (`address >> _deviceShift`) и "смещение" (`address & _offsetMask`).
-- `RegisterDevice(IPortUse, uint)` - `IPortUse`, не `IPortController` (последний расширяет `IPortUse`).
+- Адрес раскладывается на "сектор" (`address >> DeviceShift`) и "смещение" (`address & OffsetMask`).
+- `RegisterDevice(IPortUse, uint)` - `IPortUse`, не `IPortController`; `ArgumentNullException` на `null`, `false` - сектор занят/вне диапазона.
 - `ReadPort` возвращает `ReadPortResult(Data, Status)`; `Status = NullDeviceInput`, если по адресу нет устройства.
 - `WritePort` возвращает `BiosStatus`: `Success` или `NullDeviceOutput`.
-- `WakeProcessor` - `bool` (найдено ли устройство).
+- `WakeProcessor` - `bool`; будит устройство по **любому** адресу в его секторе (offset не используется).
 - `RegisterDevice`/`UnregisterDevice` - прямое управление массивом `_devices`; **потокобезопасности нет** (см. `<remarks>` типа).
 
 ### `Device` - вычислительное устройство
 
-Собственные `MemoryBus` + `Processor` + `byte[] _ioMemory` + `ManualResetEventSlim _wakeSignal`. Реализует `IPortController` - может быть зарегистрировано на `PortBus` через `ManagerDevices.TryAddDevice`.
+Собственные `MemoryBus` + `Processor` + `byte[] _ioMemory` + `ManualResetEventSlim _wakeSignal`, упакованные в `DeviceScope`. Реализует `IPortController` - может быть зарегистрировано на `PortBus` через `ManagerDevices.TryAddDevice`.
 
 | Метод | Назначение |
 |---|---|
-| `Run(ulong, long?, bool, Action?, Action<TimeSimulationResult>?)` | блокирующий запуск до завершения/сбоя; `limit` - лимит шагов -> `InfinityLoop` |
-| `DebugRun(ulong, long, int, Action?, Action<ProcessorSnapshot>?, Action?)` | запуск с задержкой и колбэком на шаг |
-| `BreakPointerLaunchDevice(ulong?, Action?)` | инициализация без запуска цикла; `start ?? 0` - если `null`, `rIP` выставляется в `0` (не "с конца ОЗУ" - конец ОЗУ идёт только в `rSP` в `LaunchProgramm`) |
-| `StepDebug(Action<ProcessorSnapshot>?)` / `BatchStepDebug(int, Action<ProcessorSnapshot>?)` | ручные шаги; читают `Processor.CurrentProcessorSnapshot` (property) |
-| `Step()` / `BatchStep(int)` | ручные шаги |
-| `LoadProgram(ReadOnlySpan<byte>, ulong)` / `TryLoadProgram` | загрузка + инициализация `rHP` (`(loadAddress + programLength).AlignUp(8)`) |
+| `Run(ulong startIndex, long? limit, bool showTimer, Action?, Action<TimeSimulationResult>?)` | блокирующий запуск до завершения/сбоя; `limit` - лимит шагов -> `InfinityLoop`; отрицательный лимит - `ArgumentOutOfRangeException` |
+| `DebugRun(ulong start, long stepLimit, int delay, Action?, Action<ProcessorSnapshot>?, Action?)` | запуск с задержкой (мс) и колбэком на шаг; отрицательные `stepLimit`/`delay` - исключение |
+| `RunStep(ulong? start, Action?)` | инициализация без запуска цикла; `start ?? 0` - если `null`, `rIP` выставляется в `0` (конец ОЗУ идёт только в `rSP` в `LaunchProgramm`) |
+| `StepDebug(Action<ProcessorSnapshot>?)` / `BatchStepDebug(int, Action<ProcessorSnapshot>?)` | ручные шаги; колбэк получает `Processor.CurrentProcessorSnapshot` **до** шага |
+| `Step()` / `BatchStep(int)` | ручные шаги; `BatchStep` с отрицательным `count` - исключение |
+| `LoadProgram(ReadOnlySpan<byte>, ulong)` / `TryLoadProgram` | загрузка + `Processor.InitHeap` (`rHP = (loadAddress + programLength).AlignUp(8)`) |
 | `Stop()` / `WakeProcessor()` / `EnqueueExternalCommand(uint)` | с другого потока: `Enqueue*` + `_wakeSignal.Set()` |
-| `CopyRegisters` / `GetLastFault` / `ResetMemoryRam` / `ClearRegisters` | снимки |
-| `ReadPort` / `WritePort` | **без проверки границ** - возвращают `0`/игнорируют при выходе за `_ioMemory.Length` (в `<remarks>` типа - "порты ввода-вывода", реализация не бросает) |
+| `CopyRegisters` / `GetLastFault` / `ResetMemoryRam` / `ClearRegisters` | снимки/сброс |
+| `ReadPort` / `WritePort` | **без проверки границ** - возвращают `0`/игнорируют при выходе за `_ioMemory.Length` |
+| `Dispose()` / `~Device()` | освобождает `DeviceScope` (ОЗУ + событие); повторный/конкурентный `Dispose` безопасен за счёт `Interlocked` |
 
-`Stop`/`WakeProcessor`/`EnqueueExternalCommand` - единственные методы, безопасные из другого потока (используют `Enqueue*` + `_wakeSignal.Set()`). `Run`/`DebugRun`/`NextStep*` - нет.
+`Stop`/`WakeProcessor`/`EnqueueExternalCommand` - единственные методы, безопасные из другого потока (используют `Enqueue*` + `_wakeSignal.Set()`). `Run`/`DebugRun`/`Step`/`BatchStep`/`Dispose` - нет: освобождение ОЗУ при работающем цикле даёт use-after-free.
 
 ### `ManagerDevices` - реестр
-- `CreateDevice(RamSize, IProcessorPolicy)` - новый `Device`.
-- `TryAddDevice` - `IdState.Valid` при успехе; иначе `NotAssigned` (реестр заполнен), `OutOfRange` (сектор занят), `NoFreeSlot` (нет слота и ID), `Rejected` (`PortBus.RegisterDevice` вернул `false`, устройство **dispose'ится**). `out int id` при отказе получает `-1`/`-2`/`-3`/`-4`.
+
+- `CreateDevice(RamSize, IProcessorPolicy)` - новый `Device` (не регистрирует).
+- `TryAddDevice` - `IdState.Valid` при успехе; иначе `NotAssigned` (реестр заполнен), `OutOfRange` (сектор занят), `NoFreeSlot` (нет слота и ID), `Rejected` (`PortBus.RegisterDevice` вернул `false`), `ObjectDisposedException` (реестр освобождён). **При любом отказе `device` освобождается**; `out int id` получает `-1`/`-2`/`-3`/`-4`. `null` - `ArgumentNullException`.
 - Слоты (`DeviceEntry`) переиспользуются: `IsFreed = true` сохраняет `Id`, чтобы при повторной регистрации `Id` оставался прежним.
-- `Count` - O(n) каждый раз (не кэшируется); вызывается в `TryAddDevice` на каждом добавлении.
-- `Dispose` **не снимает** устройства с `PortBus` - `_portBus._devices[sector]` продолжает ссылаться на disposed-контроллер (см. [Что исправить](#что-исправить)).
-- `GetDevice(int)` / `TryGetDevice<T>(int, out T?)` - по `Id`.
-- Конструктор -`MangerDevices(PortSize ports, DevicePortSize portsOnDev)` создаёт `PortBus`.
+- `Count` - кэшируется (`_isDirty`), пересчёт O(n) только после изменения состава.
+- `GetAllDevices` - новый список `DeviceInfo`, отсортированный по `Id`.
+- `GetDevice(int)` / `TryGetDevice<T>(int, out T?)` - по `Id`; `TryGetDevice` требует `where T : class, IPortController`.
+- `Dispose` снимает все устройства с `PortBus`, освобождает контроллеры, очищает словарь; повторный/конкурентный вызов безопасен (`Lock` + флаг).
+- Все публичные члены после `Dispose` (кроме `Dispose`) бросают `ObjectDisposedException`.
 
 ## Примеры для API
 
@@ -195,7 +204,7 @@ byte[] program = [/* байты: 32-битные слова инструкций
 device.LoadProgram(program, loadAddress: 0x0);
 
 ProcessorFault fault = device.Run(
-    start: 0,
+    startIndex: 0,
     limit: 10_000,
     showTimer: true,
     onLaunch: () => Console.WriteLine("start"),
@@ -207,15 +216,16 @@ Console.WriteLine($"{fault.Status} @ 0x{fault.InstructionPointer:X}");
 **Пошаговое выполнение в режиме отладки:**
 
 ```csharp
-device.BreakPointerLaunchDevice(start: 0, onLaunch: null);
+device.RunStep(start: 0, onLaunch: null);
 
 device.StepDebug(step => Console.WriteLine($"IP=0x{step.GetRegister(RegType.rIP):X}"));
 device.BatchStepDebug(3, onStep: null);
 ```
+
 **Быстрое пошаговое выполнение:**
 
 ```csharp
-device.BreakPointerLaunchDevice(start: 0, onLaunch: null);
+device.RunStep(start: 0, onLaunch: null);
 
 device.Step();
 device.BatchStep(3);
@@ -232,7 +242,7 @@ public sealed class MyDevice : IPortController
     public void Dispose() { /* ... */ }
 }
 
-IdState state = emulator.RegisterDevice(new MyDevice(), "my-dev", sector: 0, out int id);
+IdState state = emulator.TryAddDevice(new MyDevice(), "my-dev", sector: 0, out int id);
 if (state != IdState.Valid)
     Console.Error.WriteLine($"register failed: {state} (id={id})");
 ```
@@ -258,6 +268,13 @@ if (st != BiosStatus.Success)
     Console.Error.WriteLine($"{st} @ 0x{memoryBus.FaultData:X}");
 ```
 
+**Диагностическое чтение без изменения статуса:**
+
+```csharp
+if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
+    Console.WriteLine($"0x{inst:X8}");
+```
+
 ## Приближенность модуля к пользователю
 
 Средняя (выше, чем `Common`/`Contracts`, ниже, чем `VmApplication`).
@@ -269,18 +286,19 @@ if (st != BiosStatus.Success)
 **Что стоит делать:**
 - Использовать `ManagerDevices.CreateDevice` + `Device.Run`, а не создавать `Device`/`Processor`/`MemoryBus` вручную.
 - После каждой проверяемой операции `MemoryBus` - вызывать `UpdateAndReadStatus()`; статус сбрасывается.
+- Для диагностики использовать `TryPeek*` - он не сбрасывает статус и не портит `FaultData`.
 - Помнить, что `ReadPort`/`WritePort` в `Device` **не бросают** - выход за границы даёт `0`/игнор, а не исключение.
-- Вызывать `Stop`/`WakeProcessor`/`EnqueueExternalCommand` из другого потока, а `Run`/`NextStep*` - только из одного потока-координатора.
+- Вызывать `Stop`/`WakeProcessor`/`EnqueueExternalCommand` из другого потока, а `Run`/`Step`/`BatchStep`/`Dispose` - только из одного потока-координатора.
 - После `device.Dispose()` читать ОЗУ только через `NativeReadOnlyBuffer` - там будет `ObjectDisposedException`, а не UB.
 - `Processor.CurrentProcessorSnapshot` (свойство) возвращает новый `ProcessorSnapshot`; его можно сохранять и использовать после следующего шага.
 
 **Что не стоит делать:**
 - Полагаться на `_lastStatus` между операциями без `UpdateAndReadStatus` - статус "залипнет".
 - Читать/писать в `_ioMemory`/`NativeMemoryBuffer` напрямую из другого потока во время `Run`.
-- Регистрировать/снимать устройства (`RegisterDevice`/`UnregisterDevice`/`ChangeDeviceSector`) во время работы `Device.Run` - синхронизации нет.
-- Использовать `NativeMemoryBuffer` напрямую после `Dispose` - UB, не исключение (защищён только `NativeReadOnlyView`).
+- Регистрировать/снимать устройства (`RegisterDevice`/`UnregisterDevice`/`ChangeSector`) во время работы `Device.Run` - синхронизации нет.
+- Использовать `NativeMemoryBuffer` напрямую после `Dispose` - UB, не исключение (защищены только `LoadProgram` и `NativeReadOnlyView`).
 - Сохранять `IReadOnlyNativeBuffer`, полученный из `Device.NativeReadOnlyBuffer`, после `Dispose()` устройства - `ObjectDisposedException` при следующей индексации.
-- Рассчитывать, что `GetDiagnosticData()` сбросится `Processor.Reset()`: `_faultData` **не сбрасывается** в `Reset()` - после сброса `GetDiagnosticData()` вернёт последний сбой предыдущего запуска.
+- Рассчитывать, что `GetDiagnosticData()` сбросится `Processor.Reset()`: `Reset()` **сбрасывает** `_faultData`, но `GetLastFault()` после `Stop()` может вернуть `HostStopped`.
 
 ## Особенная информация
 
@@ -292,47 +310,45 @@ if (st != BiosStatus.Success)
 | `NativeMemory` | !!️ | `NativeMemory.AllocZeroed`/`Free`/`Clear` работают на WASM (линейная память emscripten). Но аллокация 2 GiB (`RamSize.GB2`) в браузере почти наверняка бросит `OutOfMemoryException` - лимит линейной памяти WASM ~4 GiB на весь процесс, с фрагментацией. `MemoryBus`/`Device` не проверяют этот лимит. |
 | `unsafe` / `byte*` | - | `NativeMemoryBuffer` - `unsafe`; WASM поддерживает указатели. `Unsafe.ReadUnaligned`/`WriteUnaligned` работают. |
 | `stackalloc` / `InlineArray` | - | `stackalloc` не используется в горячих путях, кроме `Processor.CurrentProcessorSnapshot` (32 × 8 байт на каждое обращение). `[InlineArray(32)]` в `Processor` - compile-time, AOT-friendly. |
-| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` в `MemoryBus.Dispose` и `Device.Dispose`, `Volatile.Read/Write` в `NativeMemoryBuffer.Dispose` и `Processor` - на single-threaded WASM (без `SharedArrayBuffer`) это no-op, но код работает. С threaded WASM - атомарно. |
+| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` в `MemoryBus.Dispose`/`Device.Dispose`/`NativeMemoryBuffer.Dispose`, `Volatile.Read/Write` в `Processor`/`NativeMemoryBuffer` - на single-threaded WASM это no-op, но код работает. С threaded WASM - атомарно. |
 | `ConcurrentQueue<T>` | - | Две очереди в `Processor` (`_externalCommands`, `_statusFromSimulation`). На single-threaded WASM - просто очередь; на threaded - lock-free. |
-| `ManualResetEventSlim.Wait(...)` | !!️!!️ | В `Device.RunSimulationLoop`/`RunSimulationLoopWithLimit`/`RunSimulationLoopDebug` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` блокирует текущий поток при `IsSleeping`. В браузере - блокировка UI. Замена: `await Task.Delay` + async-цикл, либо Web Worker. |
+| `ManualResetEventSlim.Wait(...)` | !!️!!️ | В `Device.ProcessorSleepWait` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` (15 мс) блокирует текущий поток при `IsSleeping`, затем `Reset()`. В браузере - блокировка UI; на многопоточном WASM/ARM - окно потери сигнала. |
 | `Thread.Sleep(delay)` | !!️!!️ | `RunSimulationLoopDebug` - `Thread.Sleep(delay)`. В браузере - блокировка UI. |
-| `Stopwatch` | - | `Run` при `showTimer: true` - `Stopwatch.StartNew()`; на WASM работает через `performance.now`-подобный таймер. |
-| `IFileService` | n/a | В этой партии файлов интерфейса нет. При появлении в других слоях WASM-реализация - отдельно. |
+| `Stopwatch` | - | `Run` при `showTimer: true` - `Stopwatch.GetTimestamp()`/`GetElapsedTime`; на WASM работает. |
+| `IFileService` | n/a | В этой партии файлов интерфейса нет. |
 | `Regex` / trimming | - | Regex не используется; нет рефлексии, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. Trimming-совместимо. |
-| AOT | - | Нет `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. `switch` по опкодам в `Step` - AOT-friendly. Generic-код - только `TryGetDevice<T>` (моноформируется под используемые `T`). |
+| AOT | - | Нет `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. `switch` по опкодам в `Step` - AOT-friendly. Generic-код - только `TryGetDevice<T>`. |
 
 **Итог:** код собирается под WASM и AOT, но **синхронная блокирующая модель исполнения** (`Run`, `Thread.Sleep`, `ManualResetEventSlim.Wait`) не подходит для browser-WASM в single-threaded режиме. `NativeMemory.AllocZeroed` работает, но большие `RamSize` (≥ `MB512`–`GB1`) рискуют `OutOfMemoryException`. Для production в браузере - Web Worker + async-цикл + RAM ≤ ~256 MiB.
 
 ### `Processor.Step` - порядок обработки
 
-1. `Volatile.Read(ref _hasCommand)` - если `true`, **сначала** `Volatile.Write(ref _hasCommand, false)` (сброс до обработки, чтобы новые команды, пришедшие во время обработки, не потерялись), затем `Volatile.Read(ref _hasExternalCommand)` -> `ProcessExternalCommandsSlow`, `Volatile.Read(ref _hasSimulationStatus)` -> `ProcessSimulationStatusSlow`.
-2. Если `!_isRunning | _isSleeping` - выход (обратите внимание: `|`, а не `||`).
-3. `ip = rIP`; `rawInst = _ram.ReadInt32LEUnSafe(ip)`; `rIP += 4` (до вызова обработчика - обработчик видит уже следующее слово).
-4. `switch` по опкоду -> `BiosStatus`.
-5. Если `dat != Success` - `_faultData = (dat, _lastFaultData, ip, opCode)`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
+1. `CommandFetch()`: `Volatile.Read(ref _hasCommand)` - если `true`, **сначала** `Volatile.Write(ref _hasCommand, false)`, затем `ProcessExternalCommandsSlow`/`ProcessSimulationStatusSlow`.
+2. Если `!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)` - выход (`|`, а не `||`).
+3. `ip = rIP`; `ipBefore = ip`; `rawInst = _ram.ReadInt32LE(ip)`; `dat = _ram.UpdateAndReadStatus()`.
+4. Если `dat != Success` - `RecordFaultContext(dat, _ram.FaultData)`; иначе `opCode = GetOpCode(rawInst)`, `rIP += 4`, `switch` по опкоду -> `BiosStatus`.
+5. Если `dat != Success` - `_faultData = new(dat, _lastFaultData, ipBefore, opCode)`, `_lastFaultData = 0`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
 
-**Непосредственные операнды:** `Get64IntData()` читает `rIP`, выравнивает вверх по 8 (`AlignUp(8)`), читает `ulong` через `_ram.ReadInt64LEUnSafe`, затем **присваивает `rIP = aligned_ip + 8`** - вызывается обработчиками `LOAD`/`STORE`/`LDI`/`JMP`/`JZ`/`JNZ`/`JG`/`JL`/`CALL` и их `*_UNSAFE`-вариантов. `LOAD_IND`/`STORE_IND`/`CALL_IND`/`JMP_IND` и их `*_UNSAFE` - indirect через регистр, `Get64IntData` не вызывают.
-
-`CanRead64IntDataInst()` проверяет `AlignUp(rIP, 8) > _ram.Length - 8`; при `_ram.Length < 8` возможен underflow (проверка формально проходит, чтение выйдет за границы - реального срабатывания не будет только если `_ram.Length ≥ 8`).
+`ProcessExternalCommandsSlow` очищает `_hasExternalCommand` **до** опустошения очереди и возвращает флаг, если очередь осталась непустой; `ProcessSimulationStatusSlow` делает то же для `_hasSimulationStatus`. `ExecuteExternalCommand` понимает только `END`/`HALT`/`WAKE`, остальные команды молча игнорирует.
 
 ### Флаги `rFL` и переходы
 
-`ZeroFlagSet` - `(rFL & 1) != 0`; `NegativeFlagSet` - `(rFL & 2) != 0`. `CMP`/`TEST` устанавливают `zeroFlag | (negativeFlag << 1)` через битхаки. `JG` проверяет `!Negative & !Zero`, `JL` - только `Negative`, `JZ`/`JNZ` - `Zero`/`!Zero`. `rFL` сбрасывается в `0` на `LaunchProgramm`.
+`ZeroFlagSet` - `(rFL & 1) != 0`; `NegativeFlagSet` - `(rFL & 2) != 0`; `CarryFlagSet` - `(rFL & 4) != 0`; `OverflowFlagSet` - `(rFL & 8) != 0`. `CMP` устанавливает Z/N/C (заём `v1 < v2`)/OF (`((v1 ^ v2) & (v1 ^ res)) >> 63`), `TEST` - только Z/N, C и OF сбрасываются. `JG` - `!Z & (N == OF)`, `JL` - `N != OF`; `JZ`/`JNZ` - `Z`/`!Z`; `JA` - `!C & !Z`, `JB` - `C`. `rFL` сбрасывается в `0` на `LaunchProgramm`.
 
 ### Стек и куча
 
-`rSP` инициализируется в `LaunchProgramm` как `_ram.Length & ~0x7UL`; `rHP` - в `Device.InitHeap` как `(loadAddress + programLength).AlignUp(8)`. `PUSH`/`CALL` уменьшают `rSP` на 8 и проверяют коллизию `rHP >= sp`; `POP`/`RET` увеличивают на 8. `RET` проверяет `sp >= _stackBase` (пустой стек -> `StackUnderflow`). При `rHP = 0` (например, `BreakPointerLaunchDevice` без `LoadProgram`) проверка `rHP >= sp` пропускает всё, кроме `sp == 0`.
+`rSP` инициализируется в `LaunchProgramm` как `_ram.Length & ~0x7UL`; `rHP` - в `Processor.InitHeap` как `(loadAddress + programLength).AlignUp(8)` (вызывается из `Device.LoadProgram`). `PUSH`/`CALL` проверяют `rSP < 8`, уменьшают на 8 и проверяют коллизию `rHP >= sp` **до** записи; `POP`/`RET` увеличивают на 8. `RET` проверяет `sp >= _stackBase` (пустой стек -> `StackUnderflow`) и `returnAddress < Length`. `_stackBase` сбрасывается в `Processor.Reset`.
 
 ### Потокобезопасность
 
-- `Processor.Step`/`LaunchProgramm`/`Reset` - не потокобезопасны.
-- `EnqueueBiosStatus`/`EnqueueExternalCommand` - безопасны из другого потока (очередь + `Volatile.Write`), но `EnqueueBiosStatus` имеет инвертированный порядок записи флагов (см. [Что исправить](#что-исправить)).
-- `Device.Stop`/`WakeProcessor`/`EnqueueExternalCommand` - безопасны (делегируют в `Processor` + `_wakeSignal.Set()`).
+- `Processor.Step`/`LaunchProgramm`/`Reset`/`InitHeap` - не потокобезопасны.
+- `EnqueueBiosStatus`/`EnqueueExternalCommand` - безопасны из другого потока (очередь + `Volatile.Write`); порядок записи флагов исправлен, но `Reset` может потерять команду, пришедшую во время очистки.
+- `Device.Stop`/`WakeProcessor`/`EnqueueExternalCommand` - безопасны (делегируют в `Processor` + `_wakeSignal.Set()`); после `Dispose` бросают NRE, а не ODE.
 - `PortBus.RegisterDevice`/`UnregisterDevice` - не потокобезопасны.
-- `ManagerDevices` - не потокобезопасен (см. `<remarks>`).
-- `MemoryBus` - не потокобезопасен (`_lastStatus`/`_faultData` без синхронизации).
-- `NativeMemoryBuffer.Dispose` - `Volatile.Read/Write` на `bool`, но check-then-act не атомарен; при одновременном `Dispose` из двух потоков возможен double-free.
-- `Processor.CurrentProcessorSnapshot` - не потокобезопасен (читает регистры без синхронизации с `Step`); сам `_faultData` тоже читается без `Volatile`, поэтому снимок может быть слегка "размазан" относительно последнего шага.
+- `ManagerDevices` - не потокобезопасен, кроме идемпотентного `Dispose` (см. `<remarks>`).
+- `MemoryBus` - не потокобезопасен (`_lastStatus`/`_faultData` без синхронизации); `TryPeek*` тоже.
+- `NativeMemoryBuffer.Dispose` - `Interlocked.Exchange`, повторный вызов безопасен; `Read*`/`Write*`/индексатор после `Dispose` - UB.
+- `Processor.CurrentProcessorSnapshot` - не потокобезопасен (читает регистры без синхронизации с `Step`); сам `_faultData` тоже читается без `Volatile`.
 
 ### Ограничения платформ
 
@@ -344,6 +360,91 @@ if (st != BiosStatus.Success)
 ### Что этот модуль не делает
 
 - Не содержит реализации `IFileService` - только работает с ОЗУ и портами.
-- Не предоставляет async API - всё синхронное (`Run`, `NextStep*`).
+- Не предоставляет async API - всё синхронное (`Run`, `Step`, `BatchStep`).
 - Не управляет жизненным циклом процесса - это `VmApplication`.
 - Не парсит байткод `.bin`/`.nanas` - только исполняет 32-битные слова через `Processor.Step`.
+
+## Что исправить
+
+### Корректность и опасные места
+
+1. **`Device.Dispose` не дожидается остановки цикла.** `DeviceScope.Dispose` ставит `HostStopped` в очередь и сразу освобождает `_wakeSignal` и ОЗУ; если `Run`/`DebugRun` исполняется в другом потоке, получаем use-after-free, а `Stop()` может вызвать `Set()` на уже освобождённом событии (`ObjectDisposedException`). Нужен явный контракт "Dispose только после остановки" либо ожидание `IsRunning == false` с таймаутом.
+
+2. **`Processor.Step`: политика может зациклить выборку.** Если `IProcessorPolicy.ShouldContinue` вернёт `true` для `SegmentationFault`/`AlignmentFault` на выборке, `rIP` не сдвигается - `Run` без `limit` крутится на одном адресе. Стоит сделать ошибки выборки терминальными или считать их в лимите.
+
+3. **`Device` после `Dispose` ведёт себя по-разному.** `LoadProgram`/`Run`/`TryLoadProgram` бросают/возвращают ODE, а `Step`, `Stop`, `CopyRegisters`, `GetLastFault`, `IsRunning`, `MaxRamSize`, `NativeReadOnlyBuffer` - `NullReferenceException`; `ReadPort`/`WritePort`/`StepCount` продолжают работать. Нужен единый `ThrowIfDisposed()` во всех публичных точках.
+
+4. **`MemoryBus` после `Dispose` - NRE.** `Length`, `NativeReadOnlyBuffer`, `Read*`, `Write*`, `LoadProgram`, `ClearMemory`, `TryPeek*` разыменовывают `_memory` (он `null!`). Нужен `ObjectDisposedException` (или явная документация UB).
+
+5. **`NativeMemoryBuffer`: контракт `Dispose` неоднороден.** `LoadProgram` бросает ODE, `Clear` молча пропускает, индексатор/`Read*`/`Write*` - UB. `IsDisposed` исправлен (в промежуточной версии был инвертирован и ломал `LoadProgram`/`NativeReadOnlyView`). Нужен единый контракт.
+
+6. **`NativeReadOnlyView.Length` после `Dispose` не бросает**, хотя индексатор бросает ODE - несогласованно.
+
+7. **`Processor.Reset` теряет команды при гонке.** Очереди очищаются `TryDequeue`-циклом, затем флаги сбрасываются без `Volatile`: `Enqueue*` между опустошением и сбросом теряет команду. Нужен lock или документированный запрет.
+
+8. **Смешанная модель памяти в `Processor`.** `IsRunning`/`IsSleeping` читаются как обычные поля, хотя пишутся `Volatile.Write`; `_faultData`/`_hasCommand` пишутся без барьеров; `LaunchProgramm`/`Reset` - тоже. На x86 работает, на ARM/WASM-threaded гарантий нет.
+
+9. **`LaunchProgramm` не очищает очереди** (в отличие от `Device.GlobalInit`, который вызывает `Reset`); публичный вызов `Processor.LaunchProgramm` после `HALT`/`Stop` оставляет старые команды/статусы.
+
+10. **`Device.ProcessorSleepWait`: окно потери сигнала.** `Wait(timeout)` + `Reset()`: `Set()` из `Stop`/`WakeProcessor` между возвратом `Wait` и `Reset` теряется (до 15 мс). Нужен `Wait` в цикле по `IsSleeping` или auto-reset событие.
+
+11. **`Device` не проверяет `Dispose`** в `Stop`/`WakeProcessor`/`EnqueueExternalCommand`/`Step*`/`CopyRegisters`/`GetLastFault`/`ResetMemoryRam`/`ClearRegisters`.
+
+12. **`RunStep` выставляет `IsRunning = true`**, поэтому последующий `Run` бросает `ThrowIfRun`. Это стоит явно описать (или не считать `RunStep` запуском).
+
+13. **`onStep` вызывается до шага.** `StepDebug`/`BatchStepDebug`/`RunSimulationLoopDebug` снимают состояние до `Step()`, а имена/XML говорят "после"; в `RunSimulationLoopDebug` снимок ещё и до проверки лимита (после последнего шага колбэка нет, зато есть лишний перед первым). Нужно зафиксировать контракт.
+
+14. **`onLaunch` вызывается до `Reset()`** - колбэк видит состояние предыдущего запуска.
+
+15. **`Device.GetLastFault` после `Stop`** может вернуть `HostStopped`: `Stop` ставит статус в очередь, и он обработается следующим `Step`, даже если программа уже завершилась.
+
+16. **`ExecuteExternalCommand` молча игнорирует неизвестные опкоды** - нет ни сбоя, ни диагностики.
+
+17. **`ProcessSimulationStatusSlow` записывает `OpCode = 0`** (`NOP`) в `ProcessorFault`, теряя реальный опкод; `FaultData` для таких статусов - `_lastFaultData` (обычно 0).
+
+### API и контракты
+
+18. **`ManagerDevices.TryAddDevice`: XML неполный** - у `<param name="device">` нет нормального описания, отсутствуют `<param>` для `name`/`sector`/`id` и `<returns>`; стоит явно написать, что при **любом** отказе устройство освобождается.
+
+19. **`ManagerDevices.Dispose` заявлен конкурентно-идемпотентным**, но `TryAddDevice` проверяет `_disposed` вне `_disposeLock`: устройство может попасть в уже очищенный словарь и не быть освобождено. Проверку/добавление нужно делать под тем же lock.
+
+20. **`ManagerDevices.FindFreeSlot` - линейный поиск** по словарю; при большом числе устройств лучше очередь свободных слотов.
+
+21. **`PortBus` разрешает один и тот же `IPortUse` в нескольких секторах**; `UnregisterDevice` не проверяет владельца. Для `ChangeSector` это удобно, но контракт не описан.
+
+22. **`DevicePortSize.B512`/`KB1` невалидны** (`MaxLog2 = 8`), поэтому `new PortBus(..., DevicePortSize.KB1)` бросает `ArgumentException`, хотя фабрика объявлена. (Common)
+
+23. **`Device.TryLoadProgram`** возвращает `false` и при `Dispose`, и при нехватке места - причины не различить; в XML сказано только про размер.
+
+24. **`Processor.InitHeap` не проверяет `loadAddress + length <= Length`** - публичный вызов может выставить `rHP` за пределами ОЗУ.
+
+### Документация
+
+25. **XML-документация неполная:** `Processor.Step`, `LaunchProgramm`, `Reset`, `InitHeap`, `Enqueue*`, `CopyRegisters`, `GetDiagnosticData`, `InitRegHP`, `IsRunning`, `IsSleeping`, `CurrentProcessorSnapshot`; `Device` (свойства, `Step`, `BatchStep`, `RunStep`, `StepDebug`, `BatchStepDebug`); `ManagerDevices` (`ctor`, `TryAddDevice`); `MemoryBus.TryPeekInt64LE`, `LastStatus`. Включить `GenerateDocumentationFile` + `CS1591`.
+
+26. **`Nantuc.Kernel.csproj`:** `<TargetFrameworks>` при одном TFM; нет `GenerateDocumentationFile`/`WarningsAsErrors` для CS1570/CS1572/CS1573/CS1574 - дрейф XML не ловится сборкой.
+
+### Тесты и производительность
+
+27. **Нет юнит-тестов Kernel** (только CLI и VmApplication). Минимум: невыровненный `rIP`; `PUSH`/`POP`/`CALL`/`RET` на границах `rHP`/`_stackBase`; Z/N/C/OF и JG/JL/JA/JB (включая переполнение); снимок на неизвестном опкоде и за границей; `Dispose` -> ODE; `ManagerDevices` reuse/id; `PortBus` sector math; `LoadProgram` на границе; финализатор `NativeMemoryBuffer`.
+
+28. **`Processor.Step` - самый рискованный член** (cyclomatic 55, MI 27.4 по `docs/Metrics/METRICS-Nantuc.Kernel.md`): `CommandFetch` вынесен, но dispatch остаётся большим; следить метрикой и покрытием.
+
+29. **`ManagerDevices.GetAllDevices`** сортирует и аллоцирует список на каждый вызов - при частых опросах нужен кэш/`IReadOnlyList`.
+
+### Прочее
+
+30. **`Device.Run`/`DebugRun` валидируют аргументы после `GlobalInit`.** Отрицательные `limit`/`stepLimit`/`delay` бросают `ArgumentOutOfRangeException` уже после `Reset()`+`LaunchProgramm()`, оставляя процессор запущенным. Проверки нужно перенести до `GlobalInit`.
+
+31. **Breaking-изменения публичного API:** `Processor.GetRegValue` удалён, `ProcessorSnapshot.CurrentBiosStatus` переименован в `FetchStatus`, `Device.BreakPointerLaunchDevice` - в `RunStep`, `ManagerDevices.PortBus` теперь бросает ODE после `Dispose`. Это стоит отразить в CHANGELOG/миграции для внешних потребителей ядра.
+
+### Уже исправлено в 0.29.1
+
+- Выборка инструкции и immediate - через проверяемые `ReadInt32LE`/`ReadInt64LE`, `ProcessorFault.InstructionPointer` = `ipBefore`.
+- `CanRead64IntDataInst`/`Get64IntData()` заменены на `Get64IntData(out ulong)`.
+- `LaunchProgramm` сбрасывает `_faultData`/`_isSleeping`; `Reset` сбрасывает `_stackBase`.
+- `rFL` получил Overflow, `JG`/`JL` учитывают переполнение, `JA`/`JB` используют именованные предикаты.
+- `HasNeed64IntData` включает `JA`/`JB` (13 опкодов); `ProcessorSnapshot` не бросает на неизвестном опкоде и использует `TryPeek*`.
+- `NativeMemoryBuffer` получил финализатор и корректный `IsDisposed`.
+- `ManagerDevices` переведён на словарь, проверяет `null`, бросает ODE, идемпотентен в `Dispose`.
+- `Device` разбит на partial-файлы, валидирует отрицательные аргументы, `Dispose`/финализатор идемпотентны.

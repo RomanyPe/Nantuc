@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Common;
+namespace Nantuc.Common;
 
 /// <summary>
 /// Идентификатор регистра процессора. Используется как индекс в массиве регистров
@@ -92,7 +92,9 @@ public enum RegType : byte
     /// Битовое поле:
     /// <list type="bullet">
     ///   <item><description>бит 0 - Zero (Z): результат последней <see cref="OpCode.CMP"/> / <see cref="OpCode.TEST"/> равен нулю;</description></item>
-    ///   <item><description>бит 1 - Negative (N): старший бит результата установлен.</description></item>
+    ///   <item><description>бит 1 - Negative (N): старший бит результата установлен;</description></item>
+    ///   <item><description>бит 2 - Carry (C): при <see cref="OpCode.CMP"/> - заём (<c>v1 &lt; v2</c>), при <see cref="OpCode.TEST"/> - 0;</description></item>
+    ///   <item><description>бит 3 - Overflow (OF): знаковое переполнение разности в <see cref="OpCode.CMP"/>, при <see cref="OpCode.TEST"/> - 0.</description></item>
     /// </list>
     /// Остальные биты зарезервированы и должны читаться как 0. Флаги обновляются
     /// только инструкциями <see cref="OpCode.CMP"/> и <see cref="OpCode.TEST"/>;

@@ -1,4 +1,4 @@
-﻿# Nantuc.VmApplication - README
+# Nantuc.VmApplication - README
 
 > Основной API платформы: компиляция проекта в байткод, запуск VM, управление устройствами и пошаговое исполнение.  
 > Единственный модуль, предназначенный для встраивания Nantuc в приложение (IDE, REPL, CI, игровой хост).  
@@ -650,7 +650,7 @@ var project = new VmHostProjectBuilder()
 - Держать `DeviceContext` после `host.Dispose()` - внутри лежит `Device`, который уже освобождён.
 - Вызывать `Run` без остановки предыдущего прогона - `ThrowByMode` бросит `InvalidOperationException`.
 - Использовать `DeviceContextUnsafeExtensions.AsRawDevice()` без острой необходимости.
-- Полагаться на `GetLastFault()` как "результат последнего шага" - `_faultData` не обновляется каждую итерацию (для оптимизации) и не сбрасывается в `LaunchProgramm`. См. [Особенная информация](#особенная-информация).
+- Полагаться на `GetLastFault()` как на "результат последнего шага" - `_faultData` обновляется только при сбое/остановке (не каждую итерацию) и сбрасывается в `Processor.Reset`/`LaunchProgramm`. См. [Особенная информация](#особенная-информация).
 - Передавать `null` в `WithOptimizator` - это допустимо (создастся новый `VmCompilerOptimizator`), но лучше контролировать явно.
 
 ## Особенная информация
@@ -663,7 +663,7 @@ var project = new VmHostProjectBuilder()
 
 Внутри `DeviceContext` - `private enum Mode { Step, Continuous, None }` и `volatile Mode _mode`:
 - `Run`/`DebugRun` -> `ThrowByMode(Continuous)` -> блокирующий цикл -> `SetNoneMode()`.
-- `RunStepMode` -> `ThrowByMode(Step)` -> `BreakPointerLaunchDevice`.
+- `RunStepMode` -> `ThrowByMode(Step)` -> `RunStep`.
 - `StepDebug`/`BatchStepDebug` -> `ThrowIfNotStepMode` -> `Device.StepDebug`/`BatchStepDebug`.
 - `Step`/`BatchStep` -> `Device.Step`/`Device.BatchStep` (хорошо подходит для корутин)
 - `EndStepMode` -> `ThrowIfNotStepMode` -> `Device.Stop()` + один `StepDebug(null)` + `SetNoneMode()`.
@@ -685,7 +685,7 @@ var project = new VmHostProjectBuilder()
 
 ### `ProcessorFault` из `Run`/`DebugRun`/`GetLastFault`
 
-`Run` и `DebugRun` возвращают `ProcessorFault` из `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` - публичный доступ к `_faultData` в `Processor`. Важно: `_faultData` не сбрасывается в `LaunchProgramm` (`[Nantuc.Kernel](../../src/Nantuc.Kernel/README.ru.md)`, [Что исправить, п.2](../../src/Nantuc.Kernel/README.ru.md#что-исправить)) - второй `Run` может вернуть fault от первого. XML-doc на `GetLastFault` это отражает: "Не обновляется каждую итерацию ради оптимизаций".
+`Run` и `DebugRun` возвращают `ProcessorFault` из `_device.Run(...)`/`_device.DebugRun(...)`. `GetLastFault()` - публичный доступ к `_faultData` в `Processor`. `_faultData` обновляется только при сбое/остановке (не каждую итерацию) и сбрасывается в `Processor.Reset`/`LaunchProgramm`, поэтому повторный `Run` не вернёт fault предыдущего запуска; `GetLastFault()` после `Stop()` может вернуть `HostStopped` ([Nantuc.Kernel](../../src/Nantuc.Kernel/README.ru.md), [Что исправить](../../src/Nantuc.Kernel/README.ru.md#что-исправить)).
 
 ### `RamFileService` - мок, а не полноценная ФС
 

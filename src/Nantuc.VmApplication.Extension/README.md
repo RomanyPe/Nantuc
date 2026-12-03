@@ -126,12 +126,12 @@ Namespace: `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
 - `AsyncDevice` - `sealed class : IPortController`:
   - **Behavior**:
     - Own RAM/CPU/ports - `AsyncDevice` creates its own `MemoryBus` (`RamSize`) and `Processor` on a shared `PortBus`; `MaxRamSize` - RAM length, `NativeReadOnlyBuffer` - read-only view of RAM. Implements `IPortController`, so it is registered as a regular device.
-    - Not thread-safe - `Run`, `DebugRun`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram`, and `BreakPointerLaunchDevice` must not be called concurrently. `Stop`, `WakeProcessor`, and `EnqueueExternalCommand` are safe cross-thread methods.
+    - Not thread-safe - `Run`, `DebugRun`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram`, and `RunStep` must not be called concurrently. `Stop`, `WakeProcessor`, and `EnqueueExternalCommand` are safe cross-thread methods.
     - `LoadProgram` - aligns `loadAddress` to 8, checks `loadAddress + program.Length <= RAM`, loads via `MemoryBus.LoadProgram`, then initializes the heap pointer via `InitRegHP(AlignUp(loadAddress + length, 8))`. Throws `InvalidOperationException` if the program does not fit. `TryLoadProgram` returns `false` in that case (and if the device has been destroyed).
     - `Run` - blocking async loop via `await Step()`. With `limit`, each iteration checks `StepCount >= limit` and enqueues `BiosStatus.InfinityLoop`; cancellation enqueues `BiosStatus.HostStopped` and performs one additional `Step()` so the processor can observe the stop status. Returns `ProcessorFault` from `GetDiagnosticData()`.
     - `DebugRun` - the same loop with optional `delay` (ms) between steps and an `onStep` callback. The current implementation calls `onStep` before each `Step()` (snapshot before the step), and also before checking the step limit.
     - `Step` - performs one processor step. If the processor is sleeping (`HALT`), waits for `ReusableWakeSignal.WaitAsync(_processorPolicy.SleepWaitTimeout)`; otherwise, if still running, increments `StepCount`. Every `0xFFFF` steps it yields via `Task.Yield()`.
-    - `BreakPointerLaunchDevice` - resets the processor and launches it at `start ?? 0` (aligned to 8) without starting the loop; useful for manual `Step`/`StepDebug`. The XML comment mentions "end of RAM" for `null`, but the current code uses `0`.
+    - `RunStep` - resets the processor and launches it at `start ?? 0` (aligned to 8) without starting the loop; useful for manual `Step`/`StepDebug`. The XML comment mentions "end of RAM" for `null`, but the current code uses `0`.
     - `Stop` - enqueues `BiosStatus.HostStopped`, sets the wake signal, and cancels the current `Run`/`DebugRun` CTS if present. Safe from another thread.
     - Ports - `ReadPort` returns `0` for an invalid offset; `WritePort` ignores an invalid offset.
     - `WakeProcessor` / `EnqueueExternalCommand` - enqueue an external command (`WAKE` or an arbitrary raw instruction) and set the wake signal.
@@ -140,7 +140,7 @@ Namespace: `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
   - **Behavior**:
     - Modes - `AsyncDeviceContext` manages a single device with an internal `Step` / `Continuous` / `None` mode. `Run` / `DebugRun` set `Continuous` and reset to `None` in `finally`; `RunStepMode` sets `Step`; `Stop` / `EndStepMode` reset to `None`. A conflicting mode throws `InvalidOperationException`.
     - `Run` / `DebugRun` - use `LaunchOptions.Default` / `LaunchOptionsDebug.Default` if `opt == null`; throw if the device is already running or another mode is set.
-    - `RunStepMode` - initializes the device for manual step-by-step execution via `BreakPointerLaunchDevice`; does not execute an instruction.
+    - `RunStepMode` - initializes the device for manual step-by-step execution via `RunStep`; does not execute an instruction.
     - `StepDebug` / `BatchStepDebug` - require `Step` mode; delegate to `AsyncDevice.StepDebug` / `BatchStepDebug`. As in `AsyncDevice`, the callback is currently called before the step.
     - `Stop` - calls `_device.Stop()`; if the context is in `Step` mode, additionally calls `await _device.StepDebug(null)` so the processor can observe the stop status, then resets the mode to `None`.
     - `LoadProgram` / `ResetMemoryRam` - throw `InvalidOperationException` if the device is running. `TryLoadProgram` returns `false` with an `error` string if the device is running or out of bounds.
@@ -487,7 +487,7 @@ Medium-high. This is an optional layer on top of the core API.
 - Consider `GetOpCodeSafety() == Safe` a guarantee of memory safety. `Safe` means "no `*_UNSAFE`", not "no arbitrary addresses".
 - Call `AsyncDeviceContext` methods from multiple threads - the context mode is not thread-safe. Only `AsyncDevice.Stop`, `WakeProcessor`, and `EnqueueExternalCommand` are safe from another thread.
 - Expect `AsyncDevice.StepDebug` / `BatchStepDebug` / `DebugRun` to call `onStep` **after** the step - the current implementation calls it **before** the step (snapshot before execution).
-- Assume `BreakPointerLaunchDevice(start: null)` means "end of RAM" - the current implementation uses `start ?? 0`; pass an explicit start address.
+- Assume `RunStep(start: null)` means "end of RAM" - the current implementation uses `start ?? 0`; pass an explicit start address.
 - Call `AsyncDeviceContext.LoadProgram` / `ResetMemoryRam` while the device is running - they throw `InvalidOperationException`; call `await actx.Stop()` first.
 
 ---
@@ -538,7 +538,7 @@ For `CALL` (direct), the instruction length is 12 bytes (4 + 4 padding + 8 immed
 - `AsyncDevice` itself is not thread-safe; only `Stop`, `WakeProcessor`, and `EnqueueExternalCommand` are safe from another thread. The context is also not thread-safe - use a single coordinating thread.
 - `AsyncDevice.StepDebug` / `BatchStepDebug` and `DebugRun` call `onStep` **before** `Step()` in the current implementation. The snapshot is therefore taken before the instruction executes. `DebugRun` also calls `onStep` before checking the step limit. To view after a step, call `await actx.Step()`, then `actx.GetRegistersSnapshot()`.
 - HALT/sleep: `AsyncDevice.Step()` calls `_processor.Step()`; if the processor is sleeping, it waits for `ReusableWakeSignal.WaitAsync(_processorPolicy.SleepWaitTimeout)`. `ReusableWakeSignal` captures `Set()` when nobody is waiting; the next `WaitAsync` immediately returns `true`. Re-entering `WaitAsync` immediately returns `true`. Wake via `WakeProcessor()`, `Resume()`, or `Stop()`.
-- `BreakPointerLaunchDevice(ulong? start, Action? onLaunch)` resets the processor and launches it at `start ?? 0` (aligned to 8). The XML comment says `null` means "end of RAM", but the current code uses `0`; pass an explicit start address.
+- `RunStep(ulong? start, Action? onLaunch)` resets the processor and launches it at `start ?? 0` (aligned to 8). The XML comment says `null` means "end of RAM", but the current code uses `0`; pass an explicit start address.
 - `AsyncDeviceContext.Stop()` in `Step` mode performs `_device.Stop()`, then `await _device.StepDebug(null)` so the processor can observe `BiosStatus.HostStopped`; if the processor is no longer running, `StepDebug` does nothing.
 
 **`Libraries.alloc_minic`**
@@ -617,7 +617,7 @@ Reason: `Program` is a `byte[]`, and truncation means either `Program` is corrup
     - **File:** `AsyncDevice/AsyncDevice.cs`. The callback receives `_processor.CurrentProcessorSnapshot` **before** `await Step()`, so the snapshot is taken before the instruction executes. This is easy to misinterpret as a snapshot after the step (especially compared to the `Debugger` layer).
     - **Fix:** either move the callback invocation after `await Step()` (if after-step semantics is intended), or keep the current behavior but explicitly document it in XML `<remarks>`; the README already notes this.
 
-11. **[XML] `AsyncDevice.BreakPointerLaunchDevice` - `start: null` does not mean "end of RAM".**
+11. **[XML] `AsyncDevice.RunStep` - `start: null` does not mean "end of RAM".**
     - **File:** `AsyncDevice/AsyncDevice.cs`. The XML comment says `null` launches from the end of RAM, but the implementation uses `GlobalInit(onLaunch, start ?? 0)`.
     - **Fix:** either change the implementation to use the actual end-of-RAM address, or fix the XML comment to state that `null` means `0`.
 

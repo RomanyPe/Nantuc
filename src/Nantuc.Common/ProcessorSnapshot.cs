@@ -23,17 +23,17 @@ public readonly struct ProcessorSnapshot
         IsSleeping = isSleeping;
         RawInstruction = rawInstruction;
         DataByInstruction = dataByInstruction;
-        CurrentBiosStatus = BiosStatus.Success;
+        FetchStatus = BiosStatus.Success;
     }
 
-    public ProcessorSnapshot(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus currentBiosStatus)
+    public ProcessorSnapshot(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus fetchStatus)
     {
         _arr = GetArr(span);
         IsRunning = isRunning;
         IsSleeping = isSleeping;
         RawInstruction = rawInstruction;
         DataByInstruction = dataByInstruction;
-        CurrentBiosStatus = currentBiosStatus;
+        FetchStatus = fetchStatus;
     }
 
 
@@ -55,8 +55,8 @@ public readonly struct ProcessorSnapshot
 
     public uint RawInstruction { get; init; }
     public ulong DataByInstruction { get; init; }
-    public BiosStatus CurrentBiosStatus { get; init; }
-    public ulong DataFault => CurrentBiosStatus != BiosStatus.Success ? DataByInstruction : 0;
+    public BiosStatus FetchStatus { get; init; }
+    public ulong DataFault => FetchStatus != BiosStatus.Success ? DataByInstruction : 0;
 
     public OpCode OpCode => InstructionDecoder.GetOpCode(RawInstruction);
     public RegType FirstRegister => InstructionDecoder.GetReg1(RawInstruction);
@@ -100,9 +100,9 @@ public readonly struct ProcessorSnapshot
             .Append('\n');
 
         // ── BIOS-статус и данные по инструкции ───────────────────────────────
-        sb.Append(nameof(CurrentBiosStatus))
+        sb.Append(nameof(FetchStatus))
             .Append(": ")
-            .Append(CurrentBiosStatus.AsText)
+            .Append(FetchStatus.AsText)
             .Append('\n');
 
         sb.Append(nameof(DataByInstruction))

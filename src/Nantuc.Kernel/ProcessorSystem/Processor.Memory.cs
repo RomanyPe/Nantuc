@@ -9,18 +9,23 @@ public sealed partial class Processor
     // операнды, низкоуровневые Body*.
     // ============================================================
 
-    private BiosStatus CanRead64IntDataInst()
+    private BiosStatus Get64IntData(out ulong data)
     {
         ulong ip = _registers[RegType.rIP.Int()].AlignUp(8UL);
-        return ip > _ram.Length - 8
-            ? RecordFaultContext(BiosStatus.SegmentationFault, ip)
-            : BiosStatus.Success;
+
+        data = _ram.ReadInt64LE(ip);
+        BiosStatus status = _ram.UpdateAndReadStatus();
+        if (status != BiosStatus.Success)
+            return RecordFaultContext(status, _ram.FaultData);
+
+        ip += 8;
+        _registers[RegType.rIP.Int()] = ip;
+        return BiosStatus.Success;
     }
 
-    private ulong Get64IntData()
+    private ulong Get64IntDataUnSafe()
     {
-        ulong ip = _registers[RegType.rIP.Int()];
-        ip = ip.AlignUp(8UL);
+        ulong ip = _registers[RegType.rIP.Int()].AlignUp(8UL);
         ulong data = _ram.ReadInt64LEUnSafe(ip);
         ip += 8;
         _registers[RegType.rIP.Int()] = ip;
@@ -29,10 +34,9 @@ public sealed partial class Processor
 
     private BiosStatus InstructionLOAD(OpCodeSize sizeT, RegType reg)
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var adress);
         if (status != BiosStatus.Success) return status;
 
-        ulong adress = Get64IntData();
         return InstructionBodyLOAD(sizeT, reg, adress);
     }
 
@@ -43,10 +47,9 @@ public sealed partial class Processor
 
     private BiosStatus InstructionSTORE(OpCodeSize sizeT, RegType reg)
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var adress);
         if (status != BiosStatus.Success) return status;
 
-        ulong adress = Get64IntData();
         return InstructionBodySTORE(sizeT, reg, adress);
     }
 
@@ -58,20 +61,14 @@ public sealed partial class Processor
     private BiosStatus InstructionLOAD_UNSAFE(OpCodeSize sizeT, RegType reg)
     {
         if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
-        BiosStatus status = CanRead64IntDataInst();
-        if (status != BiosStatus.Success) return status;
-
-        ulong adress = Get64IntData();
+        ulong adress = Get64IntDataUnSafe();
         return InstructionBodyLOAD_UNSAFE(sizeT, reg, adress);
     }
 
     private BiosStatus InstructionSTORE_UNSAFE(OpCodeSize sizeT, RegType reg)
     {
         if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
-        BiosStatus status = CanRead64IntDataInst();
-        if (status != BiosStatus.Success) return status;
-
-        ulong adress = Get64IntData();
+        ulong adress = Get64IntDataUnSafe();
         return InstructionBodySTORE_UNSAFE(sizeT, reg, adress);
     }
 

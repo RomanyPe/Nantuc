@@ -20,7 +20,7 @@ public readonly struct DevicePortSize : IEquatable<DevicePortSize>, IComparable<
     public const byte MinLog2 = 3;
 
     /// <summary>Максимальная степень двойки: 8 (256 байт).</summary>
-    public const byte MaxLog2 = 8;
+    public const byte MaxLog2 = 10;
 
     /// <summary>Степень двойки, задающая размер в байтах.</summary>
     public byte Log2 { get; }

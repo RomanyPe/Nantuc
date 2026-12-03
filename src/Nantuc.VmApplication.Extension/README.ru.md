@@ -130,12 +130,12 @@ Nantuc.VmApplication.Extensions/
 - `AsyncDevice` - `sealed class : IPortController`:
   - **Поведение**:
     - Собственная RAM/CPU/порты - `AsyncDevice` создает собственный `MemoryBus` (`RamSize`) и `Processor` на общем `PortBus`; `MaxRamSize` - длина RAM, `NativeReadOnlyBuffer` - представление RAM только для чтения. Реализует `IPortController`, поэтому регистрируется как обычное устройство.
-    - Не является потокобезопасным - `Run`, `DebugRun`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram` и `BreakPointerLaunchDevice` не должны вызываться конкурентно. `Stop`, `WakeProcessor` и `EnqueueExternalCommand` - безопасные межпоточные методы.
+    - Не является потокобезопасным - `Run`, `DebugRun`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram` и `RunStep` не должны вызываться конкурентно. `Stop`, `WakeProcessor` и `EnqueueExternalCommand` - безопасные межпоточные методы.
     - `LoadProgram` - выравнивает `loadAddress` до 8, проверяет `loadAddress + program.Length <= RAM`, загружает через `MemoryBus.LoadProgram`, затем инициализирует указатель кучи через `InitRegHP(AlignUp(loadAddress + length, 8))`. Выбрасывает `InvalidOperationException`, если программа не помещается. `TryLoadProgram` возвращает `false` в этом случае (и если устройство уничтожено).
     - `Run` - блокирующий асинхронный цикл через `await Step()`. С `limit` каждая итерация проверяет `StepCount >= limit` и ставит в очередь `BiosStatus.InfinityLoop`; отмена ставит в очередь `BiosStatus.HostStopped` и выполняет один дополнительный `Step()`, чтобы процессор мог наблюдать статус остановки. Возвращает `ProcessorFault` из `GetDiagnosticData()`.
     - `DebugRun` - тот же цикл с необязательной `delay` (мс) между шагами и колбэком `onStep`. Текущая реализация вызывает `onStep` перед каждым `Step()` (снимок до шага), а также перед проверкой лимита шагов.
     - `Step` - выполняет один шаг процессора. Если процессор спит (`HALT`), ожидает `ReusableWakeSignal.WaitAsync(_processorPolicy.SleepWaitTimeout)`; иначе, если все еще работает, инкрементирует `StepCount`. Каждые `0xFFFF` шагов происходит yield через `Task.Yield()`.
-    - `BreakPointerLaunchDevice` - сбрасывает процессор и запускает его по адресу `start ?? 0` (выровненному до 8) без запуска цикла; полезно для ручного `Step`/`StepDebug`. XML-комментарий упоминает "конец RAM" для `null`, но текущий код использует `0`.
+    - `RunStep` - сбрасывает процессор и запускает его по адресу `start ?? 0` (выровненному до 8) без запуска цикла; полезно для ручного `Step`/`StepDebug`. XML-комментарий упоминает "конец RAM" для `null`, но текущий код использует `0`.
     - `Stop` - ставит в очередь `BiosStatus.HostStopped`, устанавливает сигнал пробуждения и отменяет текущий CTS `Run`/`DebugRun`, если он есть. Безопасно из другого потока.
     - Порты - `ReadPort` возвращает `0` для недопустимого смещения; `WritePort` игнорирует недопустимое смещение.
     - `WakeProcessor` / `EnqueueExternalCommand` - ставят в очередь внешнюю команду (`WAKE` или произвольную сырую инструкцию) и устанавливают сигнал пробуждения.
@@ -144,7 +144,7 @@ Nantuc.VmApplication.Extensions/
   - **Поведение**:
     - Режимы - `AsyncDeviceContext` управляет одним устройством с внутренним режимом `Step` / `Continuous` / `None`. `Run` / `DebugRun` устанавливают `Continuous` и сбрасывают в `None` в `finally`; `RunStepMode` устанавливает `Step`; `Stop` / `EndStepMode` сбрасывают в `None`. Конфликтующий режим выбрасывает `InvalidOperationException`.
     - `Run` / `DebugRun` - используют `LaunchOptions.Default` / `LaunchOptionsDebug.Default`, если `opt == null`; выбрасывают исключение, если устройство уже работает или установлен другой режим.
-    - `RunStepMode` - инициализирует устройство для ручного пошагового выполнения через `BreakPointerLaunchDevice`; не выполняет инструкцию.
+    - `RunStepMode` - инициализирует устройство для ручного пошагового выполнения через `RunStep`; не выполняет инструкцию.
     - `StepDebug` / `BatchStepDebug` - требуют режима `Step`; делегируют вызов `AsyncDevice.StepDebug` / `BatchStepDebug`. Как и в `AsyncDevice`, колбэк вызывается перед шагом в текущей реализации.
     - `Stop` - вызывает `_device.Stop()`; если контекст в режиме `Step`, дополнительно вызывает `await _device.StepDebug(null)`, чтобы процессор мог наблюдать статус остановки, затем сбрасывает режим в `None`.
     - `LoadProgram` / `ResetMemoryRam` - выбрасывают `InvalidOperationException`, если устройство работает. `TryLoadProgram` возвращает `false` со строкой `error`, если устройство работает или выход за границы.
@@ -491,7 +491,7 @@ switch (comp.GetOpCodeSafety())
 - Считать `GetOpCodeSafety() == Safe` гарантией безопасности памяти. `Safe` означает "нет `*_UNSAFE`", а не "нет произвольных адресов".
 - Вызывать методы `AsyncDeviceContext` из нескольких потоков - режим контекста не является потокобезопасным. Безопасны из другого потока только `AsyncDevice.Stop`, `WakeProcessor` и `EnqueueExternalCommand`.
 - Ожидать, что `AsyncDevice.StepDebug` / `BatchStepDebug` / `DebugRun` вызовут `onStep` **после** шага - текущая реализация вызывает его **до** шага (снимок до выполнения).
-- Полагать, что `BreakPointerLaunchDevice(start: null)` означает "конец RAM" - текущая реализация использует `start ?? 0`; передавайте явный начальный адрес.
+- Полагать, что `RunStep(start: null)` означает "конец RAM" - текущая реализация использует `start ?? 0`; передавайте явный начальный адрес.
 - Вызывать `AsyncDeviceContext.LoadProgram` / `ResetMemoryRam`, пока устройство работает - они выбрасывают `InvalidOperationException`; сначала вызовите `await actx.Stop()`.
 
 ---
@@ -542,7 +542,7 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 - `AsyncDevice` сам по себе не является потокобезопасным; безопасны из другого потока только `Stop`, `WakeProcessor` и `EnqueueExternalCommand`. Контекст также не является потокобезопасным - используйте один координирующий поток.
 - `AsyncDevice.StepDebug` / `BatchStepDebug` и `DebugRun` вызывают `onStep` **до** `Step()` в текущей реализации. Снимок, следовательно, делается до выполнения инструкции. `DebugRun` также вызывает `onStep` перед проверкой лимита шагов. Для просмотра после шага вызовите `await actx.Step()`, а затем `actx.GetRegistersSnapshot()`.
 - HALT/sleep: `AsyncDevice.Step()` вызывает `_processor.Step()`; если процессор спит, он ожидает `ReusableWakeSignal.WaitAsync(_processorPolicy.SleepWaitTimeout)`. `ReusableWakeSignal` фиксирует `Set()`, когда никто не ожидает; следующий `WaitAsync` немедленно возвращает `true`. Повторный вход в `WaitAsync` немедленно возвращает `true`. Пробуждение через `WakeProcessor()`, `Resume()` или `Stop()`.
-- `BreakPointerLaunchDevice(ulong? start, Action? onLaunch)` сбрасывает процессор и запускает его по адресу `start ?? 0` (выровненному до 8). XML-комментарий говорит, что `null` означает "конец RAM", но текущий код использует `0`; передавайте явный начальный адрес.
+- `RunStep(ulong? start, Action? onLaunch)` сбрасывает процессор и запускает его по адресу `start ?? 0` (выровненному до 8). XML-комментарий говорит, что `null` означает "конец RAM", но текущий код использует `0`; передавайте явный начальный адрес.
 - `AsyncDeviceContext.Stop()` в режиме `Step` выполняет `_device.Stop()`, а затем `await _device.StepDebug(null)`, чтобы процессор мог наблюдать `BiosStatus.HostStopped`; если процессор уже не работает, `StepDebug` не делает ничего.
 
 **`Libraries.alloc_minic`**
@@ -621,7 +621,7 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
     - **Файл:** `AsyncDevice/AsyncDevice.cs`. Колбэк получает `_processor.CurrentProcessorSnapshot` **до** `await Step()`, поэтому снимок делается до выполнения инструкции. Это легко неправильно истолковать как снимок после шага (особенно по сравнению со слоем `Debugger`).
     - **Исправление:** либо переместить вызов колбэка после `await Step()` (если предполагается семантика после шага), либо сохранить текущее поведение, но явно задокументировать его в XML `<remarks>`; в README это уже отмечено.
 
-11. **[XML] `AsyncDevice.BreakPointerLaunchDevice` - `start: null` не означает "конец RAM".**
+11. **[XML] `AsyncDevice.RunStep` - `start: null` не означает "конец RAM".**
     - **Файл:** `AsyncDevice/AsyncDevice.cs`. XML-комментарий гласит, что `null` запускает с конца RAM, но реализация использует `GlobalInit(onLaunch, start ?? 0)`.
     - **Исправление:** либо изменить реализацию на использование фактического адреса конца RAM, либо исправить XML-комментарий, указав, что `null` означает `0`.
 

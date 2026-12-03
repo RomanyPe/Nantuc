@@ -1,4 +1,4 @@
-﻿# Nantuc.Common - README
+# Nantuc.Common - README
 
 > Shared types, ISA constants, and shared primitives of the Nantuc platform.
 > The foundation that the core, compiler, and extensions rely on.
@@ -63,8 +63,8 @@ Organization notes:
 - Each enum is accompanied by a companion `*Extension` class with naming/conversion extension members and `LastValue`/`LastValueInt` constants.
 - `PortSize` and `RamSize` are symmetric: both have `KB2` and `KB32`.
 - `ProcessorSnapshot` - a `readonly struct` with `[InlineArray(RegisterCount)] (RegisterCount = 32)` for storing a copy of the registers. Two constructors:
-    - `(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `CurrentBiosStatus = BiosStatus.Success`;
-    - `(..., BiosStatus currentBiosStatus)` - same plus an explicit status.
+    - `(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `FetchStatus = BiosStatus.Success`;
+    - `(..., BiosStatus FetchStatus)` - same plus an explicit status.
     - `GetArr(ReadOnlySpan<ulong>)` copies exactly RegisterCount = 32 elements and throws `ArgumentException` when `span.Length` ≠ 32 (previously - `IndexOutOfRangeException` when > 32 and silent zeros when < 32).
 
 
@@ -220,15 +220,15 @@ Positional parameters -> get-only properties, generated `Equals`/`GetHashCode`/`
 | `DecodeRawInstToEnums(uint)` | | `DecodeInstructionResult` | all fields in one pass |
 | `HasNeed64IntData(OpCode)` | opcode | `bool` | whether a 64-bit immediate follows the instruction; throws `ArgumentOutOfRangeException` if `(uint)opCode > (uint)OpCodeExtension.LastValue` |
 
-`HasNeed64IntData` - table `CreateNeedsUlongOperandTable()` (256-element `ImmutableArray<bool>`). **In this version marked:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`LOAD_UNSAFE`, `STORE_UNSAFE`** (previously missing). Range check - via `OpCodeExtension.LastValue`, not `OpCode.MOD`, so it is correct for recently added opcodes too.
+`HasNeed64IntData` - an `is`-pattern (not a table). **13 opcodes are marked:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`JA`, `JB`**, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. The range check is against `OpCodeExtension.LastValue` (`JB`); larger values throw `ArgumentOutOfRangeException`, so use `OpCodeExtension.IsDefined()` for foreign 32-bit words.
 
 All public methods are `[MethodImpl(AggressiveInlining)]`.
 
 ### ProcessorSnapshot
 
 `ProcessorSnapshot` - a `readonly struct` with `[InlineArray(RegisterCount)] (RegisterCount = 32)`-storage of registers. Two constructors:
-- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `CurrentBiosStatus` = `BiosStatus.Success`;
-- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus currentBiosStatus)`.
+- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `FetchStatus` = `BiosStatus.Success`;
+- `(Span<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction, BiosStatus FetchStatus)`.
 
 `GetArr(ReadOnlySpan<ulong>)` copies exactly `RegisterCount` elements; when `span.Length` ≠ 32 - `ArgumentException` (see `/// <exception>` in the code). Previously, when > 32 there was `IndexOutOfRangeException`, when < 32 - silent zeros in the tail of the array.
 
@@ -237,8 +237,8 @@ Properties:
 - `IsRunning`, `IsSleeping` - the processor mode at the time of the snapshot.
 - `GetRegister(RegType)` - the register value; indexing without a range check, behavior for an invalid RegType is not documented (see What to fix, item 9. *(Note: the "What to fix" section was not present in the provided source.)*).
 - `RawInstruction` - the raw instruction (32 bits), `DataByInstruction` - the 64-bit data that came with the instruction.
-- `CurrentBiosStatus` - the BiosStatus at the time of the snapshot (in the simplified constructor - `Success`).
-- `DataFault` - `DataByInstruction` if `CurrentBiosStatus != Success`, otherwise 0.
+- `FetchStatus` - the BiosStatus at the time of the snapshot (in the simplified constructor - `Success`).
+- `DataFault` - `DataByInstruction` if `FetchStatus != Success`, otherwise 0.
 
 Decoded from `RawInstruction` via `InstructionDecoder`: `OpCode`, `FirstRegister`, `SecondRegister`, `DataSizeCode`.
 
@@ -433,7 +433,7 @@ Fixed in `<remarks>` of `RegType`:
 
 ### `HasNeed64IntData` as a Contract
 
-The table `CreateNeedsUlongOperandTable()` is the single source of truth about which opcodes have an 8-byte immediate. **Covers:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. Range check - `(uint)opCode > (uint)OpCodeExtension.LastValue` - is correct and extends automatically when new opcodes are added up to `LastValue`.
+`HasNeed64IntData` is an `is`-pattern and the single source of truth about which opcodes have an 8-byte immediate. **Covers 13 opcodes:** `LDI`, `LOAD`, `STORE`, `CALL`, `JMP`, `JZ`, `JNZ`, `JG`, `JL`, **`JA`, `JB`**, **`LOAD_UNSAFE`, `STORE_UNSAFE`**. The range check - `(uint)opCode > (uint)OpCodeExtension.LastValue` - throws `ArgumentOutOfRangeException`; for arbitrary words use `OpCodeExtension.IsDefined()`.
 
 `LOAD_IND`/`STORE_IND`/`CALL_IND`/`JMP_IND` - indirect via register, no immediate needed - correctly absent from the table. `LOAD_IND_UNSAFE`/`STORE_IND_UNSAFE` - also indirect.
 

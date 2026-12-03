@@ -184,7 +184,7 @@ public class AsyncDeviceContext
     {
         ThrowIfRunning();
         ThrowByMode(Mode.Step);
-        _device.BreakPointerLaunchDevice(startAddress, onLaunch);
+        _device.RunStep(startAddress, onLaunch);
     }
 
     /// <summary>

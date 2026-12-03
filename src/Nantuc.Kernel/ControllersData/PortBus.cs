@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 
 namespace Nantuc.Kernel.ControllersData;
@@ -79,11 +79,12 @@ public sealed class PortBus : IPortBus
     /// <summary>
     /// Регистрирует устройство на указанном секторе портов.
     /// </summary>
-    /// <param name="device">Контроллер портов.</param>
+    /// <param name="device">Устройство портов.</param>
     /// <param name="sector">Номер сектора.</param>
     /// <returns><see langword="true"/> при успехе; иначе <see langword="false"/> (сектор занят или вне диапазона).</returns>
     public bool RegisterDevice(IPortUse device, uint sector)
     {
+        ArgumentNullException.ThrowIfNull(device);
         if (!IsFreeSector(sector)) return false;
 
         _devices[sector] = device;
@@ -154,9 +155,9 @@ public sealed class PortBus : IPortBus
     }
 
     /// <summary>
-    /// Будит устройство по адресу порта.
+    /// Будит устройство по любому адресу в его секторе.
     /// </summary>
-    /// <param name="address">Полный адрес порта.</param>
+    /// <param name="address">Адрес в секторе.</param>
     /// <returns><see langword="true"/>, если устройство найдено и оповещено; иначе <see langword="false"/>.</returns>
     public bool WakeProcessor(ulong address)
     {

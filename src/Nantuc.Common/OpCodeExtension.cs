@@ -8,7 +8,7 @@ public static class OpCodeExtension
     extension(OpCode op)
     {
         public uint ToUint() => (uint)op;
-
+        public bool IsDefined() => op <= LastValue && op >= 0;
         public string AsText => op switch
         {
             OpCode.NOP => nameof(OpCode.NOP),

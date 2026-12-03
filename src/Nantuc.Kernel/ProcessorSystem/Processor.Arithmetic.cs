@@ -10,8 +10,7 @@ public sealed partial class Processor
 
     private BiosStatus InstructionCASTZ(RegType reg, OpCodeSize size)
     {
-        ulong v = _registers[reg.Int()] & InstructionHelpers.MaskOf(size);
-        _registers[reg.Int()] = v;
+        _registers[reg.Int()] = _registers[reg.Int()] & InstructionHelpers.MaskOf(size);
         return BiosStatus.Success;
     }
 
@@ -29,10 +28,10 @@ public sealed partial class Processor
 
     private BiosStatus InstructionLDI(RegType reg)
     {
-        BiosStatus status = CanRead64IntDataInst();
+        BiosStatus status = Get64IntData(out var data);
         if (status != BiosStatus.Success) return status;
 
-        _registers[reg.Int()] = Get64IntData();
+        _registers[reg.Int()] = data;
         return BiosStatus.Success;
     }
 

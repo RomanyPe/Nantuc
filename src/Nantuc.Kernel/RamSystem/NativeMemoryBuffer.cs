@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
@@ -28,12 +28,12 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
 
     private byte* _ptrRam;
     private readonly nuint _sizeRam;
-    private bool _disposed = false;
+    private int _disposed = 0;
 
     /// <summary>
     /// Признак того, что буфер уже освобождён.
     /// </summary>
-    public bool IsDisposed => Volatile.Read(ref _disposed);
+    public bool IsDisposed => _disposed != 0;
 
     /// <summary>
     /// Размер буфера в байтах.
@@ -74,6 +74,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort ReadUInt16(ulong address)
     {
         var value = Unsafe.ReadUnaligned<ushort>(_ptrRam + address);
@@ -85,6 +86,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint ReadUInt32(ulong address)
     {
         var value = Unsafe.ReadUnaligned<uint>(_ptrRam + address);
@@ -96,6 +98,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <returns>Значение.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadUInt64(ulong address)
     {
         var value = Unsafe.ReadUnaligned<ulong>(_ptrRam + address);
@@ -108,6 +111,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <param name="value">Значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteUInt16(ulong address, ushort value)
     {
         if (!BitConverter.IsLittleEndian)
@@ -120,6 +124,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <param name="value">Значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteUInt32(ulong address, uint value)
     {
         if (!BitConverter.IsLittleEndian)
@@ -132,6 +137,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     /// <param name="address">Смещение в буфере.</param>
     /// <param name="value">Значение.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteUInt64(ulong address, ulong value)
     {
         if (!BitConverter.IsLittleEndian)
@@ -155,7 +161,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// </summary>
     public void Clear()
     {
-        if (!Volatile.Read(ref _disposed))
+        if (Interlocked.CompareExchange(ref _disposed, 0, 0) == 0)
             NativeMemory.Clear(_ptrRam, _sizeRam);
     }
 
@@ -165,12 +171,22 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// <remarks>Повторный вызов безопасен.</remarks>
     public void Dispose()
     {
-        if (!Volatile.Read(ref _disposed))
-        {
-            Volatile.Write(ref _disposed, true);
-            NativeMemory.Free(_ptrRam);
-            _ptrRam = null;
-        }
+        DisposeCore();
+        GC.SuppressFinalize(this);
+    }
+
+    ~NativeMemoryBuffer()
+    {
+        DisposeCore();
+    }
+
+    private void DisposeCore()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            return;
+
+        NativeMemory.Free(_ptrRam);
+        _ptrRam = null;
     }
 
     /// <summary>
@@ -184,6 +200,8 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void LoadProgram(ReadOnlySpan<byte> prog, ulong startProg)
     {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+
         if (prog.Length == 0) return;
 
         if (startProg > _sizeRam || (ulong)prog.Length > _sizeRam - startProg)

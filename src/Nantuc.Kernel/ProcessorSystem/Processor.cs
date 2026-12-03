@@ -1,10 +1,9 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.Kernel.ControllersData;
 using Nantuc.Kernel.RamSystem;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using static Nantuc.Common.InstructionDecoder;
 
 namespace Nantuc.Kernel.ProcessorSystem;
 
@@ -49,13 +48,18 @@ public sealed partial class Processor(MemoryBus ram, IPortBus portBus, IProcesso
     private bool _hasCommand;
     private ulong _lastFaultData;
 
-    private ProcessorFault _faultData = new(BiosStatus.Success, 0, 0, OpCode.NOP);
+    private static ProcessorFault NullFaultData => new(BiosStatus.Success, 0, 0, OpCode.NOP);
+    private ProcessorFault _faultData = NullFaultData;
 
     public bool IsSleeping => _isSleeping;
     public bool IsRunning => _isRunning;
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ulong GetRegValue(RegType reg) => _registers[reg.Int()];
+    public void InitHeap(ulong loadAddress, ulong length)
+    {
+        ulong programEnd = loadAddress + length;
+        ulong heapStart = programEnd.AlignUp(8UL);
+        InitRegHP(heapStart);
+    }
 
     public ProcessorFault GetDiagnosticData() => _faultData;
 
@@ -83,6 +87,7 @@ public sealed partial class Processor(MemoryBus ram, IPortBus portBus, IProcesso
 
     public void LaunchProgramm(ulong startAddress)
     {
+        _faultData = NullFaultData;
         _isSleeping = false;
         _registers[RegType.rIP.Int()] = startAddress;
         _isRunning = true;
@@ -95,7 +100,8 @@ public sealed partial class Processor(MemoryBus ram, IPortBus portBus, IProcesso
 
     public void Reset()
     {
-        _faultData = new ProcessorFault(BiosStatus.Success, 0, 0, OpCode.NOP);
+        _stackBase = 0;
+        _faultData = NullFaultData;
         _lastFaultData = 0;
         _isRunning = false;
         _isSleeping = false;

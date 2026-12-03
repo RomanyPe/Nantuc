@@ -10,7 +10,7 @@
 
 - **Байт-код** - последовательность 32-битных слов инструкций и 64-битных непосредственных операндов (immediate), размещённая в ОЗУ.
 - **Слово инструкции** - 32-битное `uint`, читается из памяти как **little-endian** (`MemoryBus.ReadInt32LE*`).
-- **Immediate** - 64-битное значение, читается из памяти как **little-endian unaligned** (`ReadInt64LEUnSafe`).
+- **Immediate** - 64-битное значение, читается из памяти как **little-endian** через проверяемый `ReadInt64LE` по адресу `AlignUp(rIP_after_instr, 8)`; выход за границы - `SegmentationFault`.
 - **VM** - виртуальный процессор, реализованный в `Processor`.
 - **Загрузчик** - `Device.LoadProgram` (копирует байты программы в ОЗУ и инициализирует `rHP`).
 
@@ -82,6 +82,8 @@
 | Инструкция + immediate | **12 байт** (4 + 4 паддинга + 8) | если `InstructionDecoder.HasNeed64IntData(opCode) == true` |
 
 **Immediate** читается по адресу `AlignUp(rIP_after_instr, 8)`. Паддинг между инструкцией и immediate игнорируется (может быть любым, обычно 0). После чтения `rIP = immediate_addr + 8`.
+
+**Выборка инструкции:** `Processor.Step` читает слово через проверяемый `MemoryBus.ReadInt32LE`, поэтому `rIP` должен быть выровнен по 4 байта и `rIP + 4 <= RAM.Length`. Иначе шаг возвращает `AlignmentFault` / `SegmentationFault` (с `FaultData` = адрес) ещё до декодирования. Цели переходов проверяются только по `RAM.Length`; выравнивание цели по 4 байта - ответственность программы.
 
 **CASTZ/CASTS - 4-байтные инструкции** без immediate (используют DataSize как параметр).
 
@@ -170,9 +172,9 @@ LDI, LOAD, STORE, LOAD_UNSAFE, STORE_UNSAFE,
 CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 ```
 
-> **Исправление:** в прежней версии спецификации в этот список ошибочно попадали `LOAD_IND`/`STORE_IND` и их `_UNSAFE`-варианты. Эти опкоды берут адрес из `Reg2` и **immediate не читают**. Таблица `_has` в `InstructionDecoder.CreateNeedsUlongOperandTable()` содержит ровно 11 записей, перечисленных выше.
+> **Исправление:** в прежней версии спецификации в этот список ошибочно попадали `LOAD_IND`/`STORE_IND` и их `_UNSAFE`-варианты. Эти опкоды берут адрес из `Reg2` и **immediate не читают**. Реализация (`InstructionDecoder.HasNeed64IntData`) содержит ровно **13** опкодов, перечисленных выше; `JA`/`JB` добавлены вместе с самими опкодами.
 
-> **Проверка границ `HasNeed64IntData`:** реализована по `_has.Length` (256), а не по `OpCode.MOD` (42) - иначе `CASTZ`/`CASTS`/`CMP`/`TEST`/`WAKE_INT`/`JMP_IND`/`CALL_IND`/`HALT`/`WAKE` (все выше `MOD`) приводили бы к `ArgumentOutOfRangeException` в дизассемблере.
+> **Проверка границ `HasNeed64IntData`:** выполняется по `OpCodeExtension.LastValue` (`JB`): при `(uint)opCode > LastValue` бросается `ArgumentOutOfRangeException`. Потребители, работающие с произвольными 32-битными словами (дизассемблер, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`), обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
 
 ---
 
@@ -257,19 +259,20 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 ### 5.5. Сравнения (обновляют `rFL`)
 
-`rFL` (28): бит 0 - **Zero (Z)**, бит 1 - **Negative (N)**, бит 2 - **Carry (C)**. Остальные биты - 0.
+`rFL` (28): бит 0 - **Zero (Z)**, бит 1 - **Negative (N)**, бит 2 - **Carry (C)**, бит 3 - **Overflow (OF)**. Остальные биты - 0.
 
 **`CMP Reg1, Reg2`** - вычисляется `res = Reg1 - Reg2` (64-бит, беззнаковое):
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
-- `c = (v1 < v2) ? 1UL : 0UL`
+- `C = (v1 < v2) ? 1UL : 0UL` (заём)
+- `OF = ((v1 ^ v2) & (v1 ^ res)) >> 63` (знаковое переполнение разности)
 
 `Reg1`/`Reg2` не изменяются.
 
 **`TEST Reg1, Reg2`** - вычисляется `res = Reg1 & Reg2`:
 - `Z = (res == 0)`
 - `N = (res >> 63) & 1`
-- `c = (v1 < v2) ? 1UL : 0UL`
+- `C = 0`, `OF = 0`
 
 `Reg1`/`Reg2` не изменяются.
 
@@ -283,9 +286,9 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 **`JNZ target`** - если `Z=0`, `rIP = target`.
 
-**`JG target`** - если `Z=0` и `N=0`, `rIP = target` (знаковое "больше").
+**`JG target`** - если `Z=0` и `N == OF`, `rIP = target` (знаковое "больше").
 
-**`JL target`** - если `N=1`, `rIP = target` (знаковое "меньше").
+**`JL target`** - если `N != OF`, `rIP = target` (знаковое "меньше").
 
 **`JA target`** - если `C=0` и `Z=0`, `rIP = target` (беззнаковое "больше").
 
@@ -297,26 +300,28 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 1. `if rSP < 8 -> SegmentationFault`
 2. `sp = rSP - 8`
 3. `if rHP >= sp -> SegmentationFault` (коллизия стека с кучей)
-4. `RAM[sp] = rIP` (unchecked write, little-endian)
+4. `RAM[sp] = rIP` (проверяемая запись 8 байт LE; при провале возвращается её статус, `rSP`/`rIP` не меняются)
 5. `rSP = sp; rIP = target`
 
 **`CALL_IND Reg1`** - `target = Reg1`; проверка `target < RAM.Length`; при провале - `SegmentationFault`; иначе - эквивалент `CALL target`.
 
 **`RET`** - возврат:
 1. `if rSP >= stackBase -> StackUnderflow`
-2. `rIP = RAM[rSP]` (unchecked read, 8 байт LE)
-3. `rSP += 8`
+2. `rIP = RAM[rSP]` (проверяемое чтение 8 байт LE; при провале возвращается статус)
+3. `if rIP >= RAM.Length -> SegmentationFault`
+4. `rSP += 8` (только после успешного чтения и проверки цели)
 
 `stackBase` - значение `rSP` сразу после `LaunchProgramm` (вершина ОЗУ, выровненная вниз по 8).
 
 ### 5.7. Стек
 
 **`PUSH Reg1`**:
-1. `sp = rSP - 8`
-2. `if rHP >= sp -> SegmentationFault`
-3. `RAM[sp] = Reg1` (checked write 8 байт)
-4. если запись провалилась -> вернуть её статус
-5. `rSP = sp`
+1. `if rSP < 8 -> SegmentationFault`
+2. `sp = rSP - 8`
+3. `if rHP >= sp -> SegmentationFault`
+4. `RAM[sp] = Reg1` (checked write 8 байт)
+5. если запись провалилась -> вернуть её статус
+6. `rSP = sp`
 
 **`POP Reg1`**:
 1. `value = RAM[rSP]` (checked read 8 байт LE)
@@ -363,9 +368,9 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 ### 6.3. Immediate-операнды
 
-- Читаются через `ReadInt64LEUnSafe` (непроверяемое, unaligned).
+- Читаются через проверяемый `MemoryBus.ReadInt64LE` **после** `AlignUp(rIP_after_instr, 8)`; при выходе за границы - `SegmentationFault` с `FaultData` = адрес, `rIP` не сдвигается.
 - Адрес = `AlignUp(rIP_after_instr, 8)`.
-- После чтения `rIP = addr + 8`.
+- После успешного чтения `rIP = addr + 8`.
 
 ---
 
@@ -412,7 +417,7 @@ ProcessorFault(BiosStatus Status,
                OpCode OpCode);
 ```
 
-- `InstructionPointer` - `rIP` сразу после чтения 4-байтного слова инструкции.
+- `InstructionPointer` - для сбоя в обработчике: `rIP` сразу после чтения 4-байтного слова (т.е. следующая инструкция или адрес за immediate); для сбоя выборки: адрес, на котором не удалось прочитать слово (`ipBefore`, без сдвига).
 - `OpCode` - реальный опкод; значение `OpCode.NOP` (0) зарезервировано под "неизвестно/нет опкода" (спорное решение, но зафиксировано).
 - `FaultData` - контекст: адрес памяти, номер порта, опкод и т.п.
 
@@ -426,22 +431,27 @@ ProcessorFault(BiosStatus Status,
 
 ```
 1. Если _hasCommand:
-     a. Обработать все внешние команды (_externalCommands).
-     b. Обработать все внешние статусы (_statusFromSimulation):
-        - при ненулевом статусе - сформировать ProcessorFault и опросить политику.
-     c. _hasCommand = false.
+     a. _hasCommand = false.
+     b. Обработать все внешние команды (_externalCommands); если очередь после
+        этого непуста - вернуть _hasExternalCommand/_hasCommand в true.
+     c. Обработать все внешние статусы (_statusFromSimulation):
+        - при ненулевом статусе - сформировать ProcessorFault и опросить политику;
+        - если очередь после этого непуста - вернуть флаги.
 2. Если !IsRunning || IsSleeping -> выход.
-3. rIP_cur = rIP
-4. rawInst = RAM[rIP_cur]                     // unchecked, 32 бита LE
-5. opCode = Decode(rawInst).OpCode
-6. rIP = rIP_cur + 4
-7. status = switch(opCode) { ... Instruction*(...) ... }
-8. Если status != Success:
-     _faultData = new(status, _lastFaultData, rIP, opCode)
-     IsRunning = policy.ShouldContinue(_faultData)
+3. rIP_cur = rIP                                   // ipBefore для сбоев
+4. rawInst = RAM[rIP_cur]                          // проверяемый ReadInt32LE:
+                                                   // выравнивание по 4 + границы
+5. Если выборка провалилась -> fault(status, ipBefore), политика, выход из шага.
+6. opCode = Decode(rawInst).OpCode
+7. rIP = rIP_cur + 4
+8. status = switch(opCode) { ... Instruction*(...) ... }
+9. Если status != Success:
+     _faultData = new(status, _lastFaultData, ipBefore, opCode)
+     _lastFaultData = 0
+     IsRunning = policy.ShouldContinue(_faultData)   // IsTerminal принудительно false
 ```
 
-Важно: `_lastFaultData` устанавливается внутри обработчика до возврата статуса (например, `FaultData` из `MemoryBus`, номер порта, опкод `NotImplementedOpCode`).
+Важно: `_lastFaultData` устанавливается внутри обработчика до возврата статуса (например, `FaultData` из `MemoryBus`, номер порта, опкод `NotImplementedOpCode`) и обнуляется после формирования снимка сбоя.
 
 ---
 
@@ -560,12 +570,13 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 
 ## 12. Ограничения и известные особенности реализации
 
-1. **`NOP` (0) как маркер "неизвестного опкода** в `ProcessorFault` (`ProcessSimulationStatusSlow`). Спорное соглашение; при появлении реального NOP-сбоя отличить его от "пустого" значения будет невозможно.
+1. **`NOP` (0) как маркер "неизвестного опкода"** в `ProcessorFault` (`ProcessSimulationStatusSlow`). Спорное соглашение; при появлении реального NOP-сбоя отличить его от "пустого" значения будет невозможно.
 2. **`WAKE` как инструкция в теле - no-op.** Пробуждение из `HALT` возможно только через `EnqueueExternalCommand(OpCode.WAKE)` или `PortBus.WakeProcessor`.
 3. **`InstructionLOAD`/`InstructionSTORE` не возвращают `AlignmentFault` для невалидного `OpCodeSize`** (там `default` -> `SegmentationFault` у LOAD и `AlignmentFault` у STORE); на практике `OpCodeSize` имеет ровно 4 значения - `default` недостижим.
-4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `_has.Length` (256), а не по `OpCode.MOD`.** Раньше bound-check был `opCode > OpCode.MOD`, из-за чего любой опкод выше 42 (`CASTZ`, `CASTS`, `CMP`, `TEST`, `HALT`, `WAKE`, `WAKE_INT`, `JMP_IND`, `CALL_IND`) вызывал `ArgumentOutOfRangeException` при дизассемблировании. Исправлено.
+4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `OpCodeExtension.LastValue` (`JB`) и бросает `ArgumentOutOfRangeException` для больших значений.** Поэтому произвольные байты - забота потребителя: дизассемблер, снимок и сканер байткода обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
 5. **`AssemblerParser` не потокобезопасен.** Поля `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` - instance-level. `StatementGenerator.GenerateInlineAsm` создаёт `new AssemblerParser()` на каждый `asm`-блок, но контракт не задокументирован.
-6. **`IRAssembler.EmitInstruction64WithLabel` не валидирует `HasNeed64IntData`** (в отличие от `EmitInstruction64`). При добавлении label-aware опкодов с 64-битным операндом проверку придётся добавить вручную.
+6. **`EmitInstruction64WithLabel` валидирует `HasNeed64IntData`** и в `Assembler`, и в `IRAssembler`; неподходящий опкод - ошибка `Asm_InvalidInstruction`.
+7. **`Processor.CurrentProcessorSnapshot` не бросает.** Чтение идёт через `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, которые не трогают `_lastStatus`/`_faultData`, а неизвестные опкоды отсекаются по `OpCodeExtension.LastValue`; сбой чтения попадает в `FetchStatus`/`DataFault` снимка, а не в исключение.
 
 ---
 
@@ -577,6 +588,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 | Формат слова | `[7:0]=op, [12:8]=reg1, [17:13]=reg2, [19:18]=size, [31:20]=0` |
 | Immediate | всегда 64 бита, 8-байтное выравнивание после инструкции |
 | Длина инструкции | 4 байта (без immediate) или 12 байт (с immediate) |
+| Выборка инструкции | проверяемое чтение; `rIP` выровнен по 4 и `rIP + 4 <= RAM.Length` |
 | Регистры | 32 × 64 бита, `rIP` - адрес следующей инструкции |
 | Флаги | обновляются только `CMP` и `TEST` |
 | Стек | 8-байтные слоты, `rSP` растёт вниз, `rHP` - верхняя граница кучи |

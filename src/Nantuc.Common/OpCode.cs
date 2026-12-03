@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Common;
+namespace Nantuc.Common;
 
 /// <summary>
 /// Набор опкодов виртуального процессора Nantuc.
@@ -14,7 +14,7 @@
 /// Значение перечисления хранится в <see cref="byte"/>, поэтому корректный диапазон - 0..255.
 /// </para>
 /// <para>
-/// Флаги <c>rFL</c> (Zero / Negative) в текущей реализации обновляются только
+/// Флаги <c>rFL</c> (Zero / Negative / Carry / Overflow) в текущей реализации обновляются только
 /// инструкциями <see cref="CMP"/> и <see cref="TEST"/>; арифметические и логические
 /// инструкции флаги не изменяют.
 /// </para>
@@ -295,8 +295,9 @@ public enum OpCode : byte
     /// </summary>
     /// <remarks>
     /// Вычисляет <c>R1 - R2</c> и обновляет флаги <c>rFL</c>:
-    /// Zero - если разность равна нулю, Negative - если старший бит разности установлен.
-    /// Регистры не изменяются. Используется вместе с <see cref="JZ"/>, <see cref="JNZ"/>, <see cref="JG"/>, <see cref="JL"/>.
+    /// Zero - если разность равна нулю, Negative - если старший бит разности установлен,
+    /// Carry - если <c>R1 &lt; R2</c> (заём), Overflow - при знаковом переполнении разности.
+    /// Регистры не изменяются. Используется вместе с <see cref="JZ"/>, <see cref="JNZ"/>, <see cref="JG"/>, <see cref="JL"/>, <see cref="JA"/>, <see cref="JB"/>.
     /// </remarks>
     CMP,
 
@@ -304,7 +305,7 @@ public enum OpCode : byte
     /// Побитовая проверка двух регистров: <c>TEST R1, R2</c>.
     /// </summary>
     /// <remarks>
-    /// Вычисляет <c>R1 &amp; R2</c> и обновляет флаги <c>rFL</c> (Zero / Negative).
+    /// Вычисляет <c>R1 &amp; R2</c> и обновляет флаги <c>rFL</c> (Zero / Negative; Carry и Overflow сбрасываются).
     /// Регистры не изменяются. Аналог <see cref="CMP"/> для проверки отдельных битов.
     /// </remarks>
     TEST,
