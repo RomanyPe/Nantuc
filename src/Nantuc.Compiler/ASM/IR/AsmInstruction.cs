@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
 
-namespace Nantuc.Compiler.ASM.IR;
+namespace Nantuc.Compiler.Asm.IR;
 public sealed class AsmInstruction(uint rawInstruction) : AsmItem
 {
     public OpCode OpCode { get; } = InstructionDecoder.GetOpCode(rawInstruction);

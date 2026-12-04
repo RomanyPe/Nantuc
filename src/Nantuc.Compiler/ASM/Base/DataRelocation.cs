@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.ASM.Base;
+﻿namespace Nantuc.Compiler.Asm.Base;
 
 /// <summary>
 /// Релокация внутри блока данных: по смещению <see cref="Offset"/>

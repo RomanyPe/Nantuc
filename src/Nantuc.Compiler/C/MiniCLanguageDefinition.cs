@@ -10,7 +10,7 @@ namespace Nantuc.Compiler.C;
 /// Попытка захардкодить паттерн через [GeneratedRegex] уже приводила к drift'у:
 /// "new" присутствовал в паттерне, но отсутствовал в Keywords.
 /// </summary>
-public static class MiniCLanguageDefinition
+public static class NantucCLanguageDefinition
 {
     /// <summary>Ключевые слова языка. Регистрозависимо (см. RegexOptions.None).</summary>
     public static FrozenSet<string> Keywords { get; } =

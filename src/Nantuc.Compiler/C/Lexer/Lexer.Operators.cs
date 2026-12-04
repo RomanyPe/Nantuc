@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.Lexer;
+namespace Nantuc.Compiler.C.Lexer;
 
 public partial class Lexer
 {
@@ -9,8 +9,9 @@ public partial class Lexer
     // затем 2-символьные в порядке оригинальной логики
     // (same-char -> assign -> compare -> arrow), потом 1-символьные.
     //
-    // ВНИМАНИЕ: оригинальный лексер трактует "**" и "!!" как единый
-    // оператор - сохранено для совместимости (вероятно, баг).
+    // "**" и "!!" здесь НЕ перечислены: хотя оригинальный лексер считал
+    // их единым токеном, в C это не операторы, а две подряд идущие
+    // операции. Без этого нельзя ни объявить int **p, ни написать **p / !!x.
     // "//" и "/*" сюда не доходят - они перехвачены в Tokenize().
     // ============================================================
     private static readonly (string Text, TokenType Type)[] Operators =
@@ -22,9 +23,7 @@ public partial class Lexer
         // ----- 2-символьные: одинаковые -----
         ("++",  TokenType.Operator),
         ("--",  TokenType.Operator),
-        ("**",  TokenType.Operator),
         ("==",  TokenType.Operator),
-        ("!!",  TokenType.Operator),
         ("<<",  TokenType.Operator),
         (">>",  TokenType.Operator),
         ("&&",  TokenType.Operator),

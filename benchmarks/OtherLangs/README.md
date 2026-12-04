@@ -1,7 +1,7 @@
 # OtherLangs Benchmarks
 > `[← Root](../../README.md)`
 
-Comparison of the [Nantuc](https://github.com/RomanyPe/Nantuc) virtual machine with other programming languages on an identical set of cases from `SourceCasesMiniC.cs`.
+Comparison of the [Nantuc](https://github.com/RomanyPe/Nantuc) virtual machine with other programming languages on an identical set of cases from `SourceCasesNantucC.cs`.
 
 ## Why this exists
 
@@ -58,7 +58,7 @@ Math          0.5678 s  (result=4500001500000)
 
 Requirements:
 
-- `<Name>` - the case name from `SourceCasesMiniC` (`Call`, `Math`, `AluTput1`, `AluTput4`, `AluTputMixed`, `Memory`, `BitOps`, `Mul`, `Branch`, `DivMod`, `Recursion`, `Pointer`, `Struct`, `Sort`).
+- `<Name>` - the case name from `SourceCasesNantucC` (`Call`, `Math`, `AluTput1`, `AluTput4`, `AluTputMixed`, `Memory`, `BitOps`, `Mul`, `Branch`, `DivMod`, `Recursion`, `Pointer`, `Struct`, `Sort`).
 - `<seconds>` - a real number, with a **dot** as the separator (not a comma).
 - `<N>` - an integer (the computation result; needed by the runner to verify correctness and to prevent JIT compilers from eliminating the loop entirely).
 
@@ -150,7 +150,7 @@ gcc -O2 -fwrapv benchmarks.c -o benchmarks
 ./benchmarks
 ```
 
-- `-fwrapv` **is mandatory**: in C, signed `int` overflow is UB, and without the flag the compiler is free to eliminate loops or fold them into a constant (the arithmetic in the cases intentionally overflows in the same way as in Nantuc and the original `SourceCasesMiniC`).
+- `-fwrapv` **is mandatory**: in C, signed `int` overflow is UB, and without the flag the compiler is free to eliminate loops or fold them into a constant (the arithmetic in the cases intentionally overflows in the same way as in Nantuc and the original `SourceCasesNantucC`).
 - `-O2` is the standard level; `-O3` and `-march=native` will give different numbers, but that is already a different baseline - record it in the report.
 - `sum_fn` is marked `__attribute__((noinline))` - real call overhead is measured, as in C++ and Rust.
 
@@ -231,7 +231,7 @@ rustc -O benchmarks.rs -o benchmarks
 
    The numbers reflect these models specifically, not "language speed in general."
 
-4. **`BitOps` degenerates after the first iteration** (`r0 = 1 >> 1 = 0`) because the case is copied one-to-one from `SourceCasesMiniC`. This is expected and the same for all languages.
+4. **`BitOps` degenerates after the first iteration** (`r0 = 1 >> 1 = 0`) because the case is copied one-to-one from `SourceCasesNantucC`. This is expected and the same for all languages.
 
 5. **A single run is not the truth.**
    - C/C++/Rust: restart the binary 5–10 times, take the median (noise from ASLR, CPU governor, turbo boost).
@@ -273,7 +273,7 @@ No changes to `runner/` are needed.
 
 3. **`Pointer` and `Struct` in scripting languages are emulation.** In Python it is work with a list, in Ruby with an array, in JS with `Int32Array`. In C/C++/Rust it is real pointer arithmetic. Compare these cases **within a group** (whose emulation is more efficient), not between groups.
 
-4. **`BitOps` in the original degenerates** after the first iteration (`r0 = 1 >> 1 = 0`) because it is copied one-to-one from `SourceCasesMiniC`. This is expected and the same for all languages.
+4. **`BitOps` in the original degenerates** after the first iteration (`r0 = 1 >> 1 = 0`) because it is copied one-to-one from `SourceCasesNantucC`. This is expected and the same for all languages.
 
 5. **`Sort` (bubble sort)** is the only case where cache locality and branch prediction matter. It is the longest in absolute time; make sure it does not consume 90% of the run.
 

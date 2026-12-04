@@ -38,7 +38,7 @@ public class FunctionContext
         var allVars = CollectVariables(func, localVarNodes);
         var allVarNodes = BuildVarNodeMap(func, localVarNodes);
         var allocation = RegisterAllocator.AllocateRegisters(func, allVarNodes, structTable);
-        ctx.Allocation = allocation;  // <-- добавить эту строку
+        ctx.Allocation = allocation;
         ctx.VarMap = BuildVarMap(allVars, allocation, structTable, errorReporter, out int totalLocalSize);
         ctx.TotalLocalSize = totalLocalSize;
 

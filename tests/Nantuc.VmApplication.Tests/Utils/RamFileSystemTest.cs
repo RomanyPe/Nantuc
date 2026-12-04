@@ -10,8 +10,8 @@ public class RamFileServiceTests
         public string BaseDirectory { get; init; } = "/base";
         public string ProjectPath { get; init; } = "/base/project";
         public string IncludePath { get; init; } = "/base/include";
-        public IReadOnlyList<string> ExtensionsAsm { get; init; } = [".asm", ".nanasm"];
-        public IReadOnlyList<string> ExtensionsMiniC { get; init; } = [".c", ".minic"];
+        public IReadOnlyList<string> ExtensionsAsm { get; init; } = [".asm", ".Nanasm"];
+        public IReadOnlyList<string> ExtensionsNantucC { get; init; } = [".c", ".nc"];
     }
 
     // ================================================================
@@ -22,39 +22,39 @@ public class RamFileServiceTests
     public void SaveFile_ThenExist_ReturnsTrue()
     {
         var fs = new RamFileService();
-        fs.SaveFile("a.minic", "x");
-        Assert.True(fs.Exist("a.minic"));
+        fs.SaveFile("a.nc", "x");
+        Assert.True(fs.Exist("a.nc"));
     }
 
     [Fact]
     public void SaveFile_ThenRead_ReturnsSameContent()
     {
         var fs = new RamFileService();
-        fs.SaveFile("a.minic", "content");
-        Assert.Equal("content", fs.ReadFile("a.minic"));
+        fs.SaveFile("a.nc", "content");
+        Assert.Equal("content", fs.ReadFile("a.nc"));
     }
 
     [Fact]
     public void Exist_ForUnknownFile_ReturnsFalse()
     {
         var fs = new RamFileService();
-        Assert.False(fs.Exist("nope.minic"));
+        Assert.False(fs.Exist("nope.nc"));
     }
 
     [Fact]
     public void ReadFile_ForUnknownFile_ThrowsKeyNotFound()
     {
         var fs = new RamFileService();
-        Assert.Throws<KeyNotFoundException>(() => fs.ReadFile("nope.minic"));
+        Assert.Throws<KeyNotFoundException>(() => fs.ReadFile("nope.nc"));
     }
 
     [Fact]
     public void SaveFile_OverwritesContent()
     {
         var fs = new RamFileService();
-        fs.SaveFile("a.minic", "first");
-        fs.SaveFile("a.minic", "second");
-        Assert.Equal("second", fs.ReadFile("a.minic"));
+        fs.SaveFile("a.nc", "first");
+        fs.SaveFile("a.nc", "second");
+        Assert.Equal("second", fs.ReadFile("a.nc"));
     }
 
     // ================================================================
@@ -62,16 +62,16 @@ public class RamFileServiceTests
     // ================================================================
 
     [Theory]
-    [InlineData("src/main.minic")]
-    [InlineData(@"src\main.minic")]
-    [InlineData("./src/main.minic")]
-    [InlineData("src//main.minic")]
-    [InlineData("src/./main.minic")]
-    [InlineData("src/sub/../main.minic")]
+    [InlineData("src/main.nc")]
+    [InlineData(@"src\main.nc")]
+    [InlineData("./src/main.nc")]
+    [InlineData("src//main.nc")]
+    [InlineData("src/./main.nc")]
+    [InlineData("src/sub/../main.nc")]
     public void Exist_ResolvesEquivalentPathForms(string lookupPath)
     {
         var fs = new RamFileService();
-        fs.SaveFile("src/main.minic", "x");
+        fs.SaveFile("src/main.nc", "x");
         Assert.True(fs.Exist(lookupPath));
     }
 
@@ -79,25 +79,25 @@ public class RamFileServiceTests
     public void Save_WithBackslashes_ReadWithSlashes()
     {
         var fs = new RamFileService();
-        fs.SaveFile(@"src\main.minic", "content");
-        Assert.Equal("content", fs.ReadFile("src/main.minic"));
+        fs.SaveFile(@"src\main.nc", "content");
+        Assert.Equal("content", fs.ReadFile("src/main.nc"));
     }
 
     [Fact]
     public void AbsoluteAndRelativePaths_AreDistinctFiles()
     {
         var fs = new RamFileService();
-        fs.SaveFile("/file.minic", "x");
-        Assert.True(fs.Exist("/file.minic"));
-        Assert.False(fs.Exist("file.minic"));
+        fs.SaveFile("/file.nc", "x");
+        Assert.True(fs.Exist("/file.nc"));
+        Assert.False(fs.Exist("file.nc"));
     }
 
     [Fact]
     public void ParentRef_DoesNotEscapeAbsoluteRoot()
     {
         var fs = new RamFileService();
-        fs.SaveFile("/file.minic", "x");
-        Assert.True(fs.Exist("/../file.minic"));
+        fs.SaveFile("/file.nc", "x");
+        Assert.True(fs.Exist("/../file.nc"));
     }
 
     // ================================================================
@@ -108,17 +108,17 @@ public class RamFileServiceTests
     public void Exist_IsCaseInsensitiveByDefault()
     {
         var fs = new RamFileService();
-        fs.SaveFile("src/Main.minic", "x");
-        Assert.True(fs.Exist("src/main.MINIC"));
+        fs.SaveFile("src/Main.nc", "x");
+        Assert.True(fs.Exist("src/main.NC"));
     }
 
     [Fact]
     public void Exist_IsCaseSensitive_WhenConfigured()
     {
         var fs = new RamFileService(caseSensitive: true);
-        fs.SaveFile("src/Main.minic", "x");
-        Assert.False(fs.Exist("src/main.minic"));
-        Assert.True(fs.Exist("src/Main.minic"));
+        fs.SaveFile("src/Main.nc", "x");
+        Assert.False(fs.Exist("src/main.nc"));
+        Assert.True(fs.Exist("src/Main.nc"));
     }
 
     // ================================================================
@@ -126,12 +126,12 @@ public class RamFileServiceTests
     // ================================================================
 
     [Theory]
-    [InlineData("src", "main.minic", "src/main.minic")]
-    [InlineData("src/", "main.minic", "src/main.minic")]
-    [InlineData("src", "./main.minic", "src/main.minic")]
-    [InlineData("src", "sub/main.minic", "src/sub/main.minic")]
-    [InlineData("src/sub", "../main.minic", "src/main.minic")]
-    [InlineData(@"src\sub", "main.minic", "src/sub/main.minic")]
+    [InlineData("src", "main.nc", "src/main.nc")]
+    [InlineData("src/", "main.nc", "src/main.nc")]
+    [InlineData("src", "./main.nc", "src/main.nc")]
+    [InlineData("src", "sub/main.nc", "src/sub/main.nc")]
+    [InlineData("src/sub", "../main.nc", "src/main.nc")]
+    [InlineData(@"src\sub", "main.nc", "src/sub/main.nc")]
     public void Combine_ProducesNormalizedPath(string p1, string p2, string expected)
     {
         var fs = new RamFileService();
@@ -142,20 +142,20 @@ public class RamFileServiceTests
     public void Combine_ThenSave_ThenRead_RoundTrips()
     {
         var fs = new RamFileService();
-        var path = fs.Combine("src", "main.minic");
+        var path = fs.Combine("src", "main.nc");
         fs.SaveFile(path, "hello");
-        Assert.Equal("hello", fs.ReadFile("src/main.minic"));
+        Assert.Equal("hello", fs.ReadFile("src/main.nc"));
     }
 
     // ================================================================
-    // GetNameFiles - реальные расширения (.asm/.nanasm/.c/.minic)
+    // GetNameFiles - реальные расширения (.asm/.Nanasm/.c/.nc)
     // ================================================================
 
     [Theory]
     [InlineData("a.c", true)]
-    [InlineData("a.minic", true)]
+    [InlineData("a.nc", true)]
     [InlineData("a.asm", true)]
-    [InlineData("a.nanasm", true)]
+    [InlineData("a.Nanasm", true)]
     [InlineData("a.cpp", false)]
     [InlineData("a.txt", false)]
     [InlineData("a", false)]
@@ -173,14 +173,14 @@ public class RamFileServiceTests
     public void GetNameFiles_IsCaseSensitiveForExtension_AsInOriginal()
     {
         // Оригинал сравнивает расширения StringComparison.Ordinal.
-        // ".MINIC" не считается расширением ".minic".
+        // ".MINIC" не считается расширением ".nc".
         var fs = new RamFileService();
         fs.SaveFile("a.MINIC", "1");
-        fs.SaveFile("b.minic", "2");
+        fs.SaveFile("b.nc", "2");
 
         var result = fs.GetNameFiles(new TestConfig()).ToList();
 
-        Assert.Contains("b.minic", result);
+        Assert.Contains("b.nc", result);
         Assert.DoesNotContain("a.MINIC", result);
     }
 
@@ -189,13 +189,13 @@ public class RamFileServiceTests
     {
         var fs = new RamFileService();
         var config = new TestConfig { IncludePath = "/base/include" };
-        fs.SaveFile("/base/include/header.minic", "h");
-        fs.SaveFile("/base/project/main.minic", "m");
+        fs.SaveFile("/base/include/header.nc", "h");
+        fs.SaveFile("/base/project/main.nc", "m");
 
         var result = fs.GetNameFiles(config).ToList();
 
-        Assert.DoesNotContain("/base/include/header.minic", result);
-        Assert.Contains("/base/project/main.minic", result);
+        Assert.DoesNotContain("/base/include/header.nc", result);
+        Assert.Contains("/base/project/main.nc", result);
     }
 
     [Theory]
@@ -205,14 +205,14 @@ public class RamFileServiceTests
     public void GetNameFiles_IncludePath_IsNormalizedBeforeComparison(string includePath)
     {
         var fs = new RamFileService();
-        fs.SaveFile("/base/include/header.minic", "h");
-        fs.SaveFile("/base/project/main.minic", "m");
+        fs.SaveFile("/base/include/header.nc", "h");
+        fs.SaveFile("/base/project/main.nc", "m");
 
         var config = new TestConfig { IncludePath = includePath };
         var result = fs.GetNameFiles(config).ToList();
 
-        Assert.DoesNotContain("/base/include/header.minic", result);
-        Assert.Contains("/base/project/main.minic", result);
+        Assert.DoesNotContain("/base/include/header.nc", result);
+        Assert.Contains("/base/project/main.nc", result);
     }
 
     [Fact]
@@ -220,13 +220,13 @@ public class RamFileServiceTests
     {
         var fs = new RamFileService();
         var config = new TestConfig { IncludePath = "/base/include" };
-        fs.SaveFile("/BASE/INCLUDE/header.minic", "h");
-        fs.SaveFile("/base/project/main.minic", "m");
+        fs.SaveFile("/BASE/INCLUDE/header.nc", "h");
+        fs.SaveFile("/base/project/main.nc", "m");
 
         var result = fs.GetNameFiles(config).ToList();
 
-        Assert.DoesNotContain("/BASE/INCLUDE/header.minic", result);
-        Assert.Contains("/base/project/main.minic", result);
+        Assert.DoesNotContain("/BASE/INCLUDE/header.nc", result);
+        Assert.Contains("/base/project/main.nc", result);
     }
 
     [Fact]
@@ -240,11 +240,11 @@ public class RamFileServiceTests
     public void GetNameFiles_WithEmptyExtensions_ReturnsNothing()
     {
         var fs = new RamFileService();
-        fs.SaveFile("a.minic", "1");
+        fs.SaveFile("a.nc", "1");
 
         var config = new TestConfig
         {
-            ExtensionsMiniC = [],
+            ExtensionsNantucC = [],
             ExtensionsAsm = [],
         };
 
@@ -255,11 +255,11 @@ public class RamFileServiceTests
     public void GetNameFiles_WithNullExtensions_DoesNotThrow()
     {
         var fs = new RamFileService();
-        fs.SaveFile("a.minic", "1");
+        fs.SaveFile("a.nc", "1");
 
         var config = new TestConfig
         {
-            ExtensionsMiniC = null!,
+            ExtensionsNantucC = null!,
             ExtensionsAsm = null!,
         };
 
@@ -271,12 +271,12 @@ public class RamFileServiceTests
     {
         var fs = new RamFileService();
         var config = new TestConfig { IncludePath = "/base/include" };
-        fs.SaveFile("/base/include2/main.minic", "x"); // это НЕ в include/
+        fs.SaveFile("/base/include2/main.nc", "x"); // это НЕ в include/
 
         var result = fs.GetNameFiles(config).ToList();
 
         // Ожидается: файл должен остаться в выборке.
         // Текущая реализация исключает его - это баг.
-        Assert.Contains("/base/include2/main.minic", result);
+        Assert.Contains("/base/include2/main.nc", result);
     }
 }

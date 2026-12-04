@@ -30,6 +30,7 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         [ErrorCode.Parser_InvalidCharLiteral] = "Char literal '{0}' is invalid",
         [ErrorCode.Parser_IncludeAmbiguous] = "The file {0} exists in both {1} and {2}; please select a specific file.",
         [ErrorCode.Parser_IncludeNotFound] = "The file {0} not found in \"{1}\" and \"{2}\"",
+        [ErrorCode.Parser_NestingTooDeep] = "Nesting level exceeds the limit of {0}",
 
         [ErrorCode.CodeGen_UnknownTypeSize] = "Unknown type '{0}' for memory size",
         [ErrorCode.CodeGen_UnknownOpCodeSize] = "Unknown opcode size: {0}",

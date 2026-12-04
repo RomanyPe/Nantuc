@@ -12,7 +12,7 @@ public sealed class DefaultFileService : IFileService
         var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
 
-        AddRange(extensions, pathConfig.ExtensionsMiniC);
+        AddRange(extensions, pathConfig.ExtensionsNantucC);
         AddRange(extensions, pathConfig.ExtensionsAsm);
 
         return Directory.EnumerateFiles(pathConfig.ProjectPath, "*.*", SearchOption.AllDirectories)

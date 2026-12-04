@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.ASM.IR;
+﻿using Nantuc.Compiler.Asm.IR;
 using Nantuc.Compiler.C.Optimizations;
 
 namespace Nantuc.VmApplication.Project;

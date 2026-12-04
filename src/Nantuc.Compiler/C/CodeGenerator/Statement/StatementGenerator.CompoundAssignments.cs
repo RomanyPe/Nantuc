@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 
 namespace Nantuc.Compiler.C.CodeGenerator.Statement;
@@ -24,7 +24,8 @@ public partial class StatementGenerator
         var (size, signed) = _types.GetArrayElem(assign.Name);
         GenerateCompoundIndirect(
             reg => _exprGen.ComputeArrayElementAddress(assign.Name, assign.IndexExpr!, reg),
-            size, signed, baseOp, assign.Value);
+            size, signed, baseOp, assign.Value,
+            _exprGen.GetIndexedElemStepBytes(assign.Name));
     }
 
     private void GenerateCompoundDeref(DereferenceNode deref, string baseOp, ASTNode rvalue)
@@ -32,7 +33,8 @@ public partial class StatementGenerator
         var (size, signed) = _types.GetPointed(deref.Operand);
         GenerateCompoundIndirect(
             reg => _exprGen.GenerateExpression(deref.Operand, reg),
-            size, signed, baseOp, rvalue);
+            size, signed, baseOp, rvalue,
+            _exprGen.GetLValueStepBytes(deref));
     }
 
     private void GenerateCompoundMember(MemberAccessNode member, string baseOp, ASTNode rvalue)
@@ -40,7 +42,8 @@ public partial class StatementGenerator
         var (size, signed) = _types.GetField(member);
         GenerateCompoundIndirect(
             reg => _exprGen.GenerateMemberAddress(member, reg),
-            size, signed, baseOp, rvalue);
+            size, signed, baseOp, rvalue,
+            _exprGen.GetLValueStepBytes(member));
     }
 
     private void GenerateCompoundIdent(string name, string baseOp, ASTNode rvalue)
@@ -68,10 +71,11 @@ public partial class StatementGenerator
     /// <summary>
     /// Универсальная compound-операция для *ptr, obj.field, arr[i].
     /// computeAddress должен записать адрес LValue в переданный регистр (≠ r0).
+    /// step != 1 нужен, когда значение LValue - указатель (*pp += 1).
     /// </summary>
     private void GenerateCompoundIndirect(
         Action<RegType> computeAddress, OpCodeSize size, bool isSigned,
-        string baseOp, ASTNode rvalue)
+        string baseOp, ASTNode rvalue, long step)
     {
         computeAddress(RegType.r1);
         int addrSlot = _exprGen.SaveRegToStack(RegType.r1);
@@ -81,6 +85,9 @@ public partial class StatementGenerator
         int valSlot = _exprGen.SaveRegToStack(RegType.r0);
 
         _exprGen.GenerateExpression(rvalue, RegType.r0);
+
+        if (step > 1 && baseOp is "+" or "-")
+            _asm.EmitMultiplyByConstant(RegType.r0, (int)step);
 
         _exprGen.RestoreRegFromStack(valSlot, RegType.r1);
         _exprGen.EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);

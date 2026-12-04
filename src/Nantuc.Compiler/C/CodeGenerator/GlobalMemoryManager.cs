@@ -36,9 +36,11 @@ public class GlobalMemoryManager
 
     public GlobalInfo? GetInfo(string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         return _globals.TryGetValue(name, out var info) ? info : null;
     }
 
+    public bool Contains(string name) => !string.IsNullOrEmpty(name) && _globals.ContainsKey(name);
+
     public static string GetLabel(string name) => $"__global_{name}";
-    public bool Contains(string name) => _globals.ContainsKey(name);
 }

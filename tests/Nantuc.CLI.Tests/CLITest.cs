@@ -18,7 +18,7 @@ public class CLITest(ITestOutputHelper log)
     public void Compile_WithOptimization_Then_Run_Returns_100()
     {
         var ctx = new CliTestContext();
-        ctx.WriteProjectFile("prog.minic",
+        ctx.WriteProjectFile("prog.nc",
             """
             int main() {
                 return 100;
@@ -63,7 +63,7 @@ public class CLITest(ITestOutputHelper log)
     public void Run_With_DumbArgs()
     {
         var ctx = new CliTestContext();
-        ctx.WriteProjectFile("prog.minic", "int main() { return 0; }");
+        ctx.WriteProjectFile("prog.nc", "int main() { return 0; }");
 
         var compile = ctx.Run("compile", "-s", "bin");
         DumpOnFailure(compile.ExitCode == 0, log, compile);

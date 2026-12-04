@@ -1,8 +1,8 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.IR;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.IR;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.CodeGenerator;
@@ -20,6 +20,28 @@ public static class CodeGenUtils
         "char" or "short" or "int" or "long" => true,
         _ => false   // byte, ushort, uint, ulong, указатели, структуры
     };
+
+    // ------------------------------------------------------------
+    // Имена типов с указателями: "int", "int*", "int**".
+    // Уровень указателя кодируется хвостовыми '*' (как в объявлении),
+    // поэтому T* любого уровня всегда 8 байт и всегда unsigned.
+    // ------------------------------------------------------------
+    public static bool IsPointerTypeName(string? type)
+        => !string.IsNullOrEmpty(type) && type[^1] == '*';
+
+    /// <summary>"int**" -> "int*", "int*" -> "int".</summary>
+    public static string PeelPointer(string type) => type[..^1];
+
+    public static int PointerLevel(string? type)
+    {
+        if (string.IsNullOrEmpty(type)) return 0;
+        int level = 0;
+        for (int i = type.Length - 1; i >= 0 && type[i] == '*'; i--) level++;
+        return level;
+    }
+
+    public static string MakePointer(string type, int level)
+        => level <= 0 ? type : type + new string('*', level);
 
     extension(AssemblerBase asm)
     {
@@ -51,14 +73,20 @@ public static class CodeGenUtils
         }
     }
 
-    public static OpCodeSize GetSizeForType(string? type, ErrorReporter ErrorReporter) => type switch
+    public static OpCodeSize GetSizeForType(string? type, ErrorReporter ErrorReporter)
     {
-        "byte" => OpCodeSize.S8,
-        "ushort" or "char" or "short" => OpCodeSize.S16,
-        "ulong" or "long" => OpCodeSize.S64,
-        "int" or "uint" => OpCodeSize.S32,
-        _ => ErrorReporter.Throw<OpCodeSize>(ErrorCode.CodeGen_UnknownTypeSize, DiagnosticData.Of(type!))
-    };
+        // Указатель любого уровня - всегда 8 байт (size хранится в OpCodeSize).
+        if (IsPointerTypeName(type)) return OpCodeSize.S64;
+
+        return type switch
+        {
+            "byte" => OpCodeSize.S8,
+            "ushort" or "char" or "short" => OpCodeSize.S16,
+            "ulong" or "long" => OpCodeSize.S64,
+            "int" or "uint" => OpCodeSize.S32,
+            _ => ErrorReporter.Throw<OpCodeSize>(ErrorCode.CodeGen_UnknownTypeSize, DiagnosticData.Of(type!))
+        };
+    }
 
     public static int GetSizeInBytes(OpCodeSize size, ErrorReporter ErrorReporter) => size switch
     {

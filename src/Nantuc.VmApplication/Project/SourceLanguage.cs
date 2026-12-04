@@ -5,10 +5,10 @@
 /// </summary>
 public enum SourceLanguage
 {
-    /// <summary> nanasm - ассемблерный язык для виртуальной машины </summary>
+    /// <summary> Nanasm - ассемблерный язык для виртуальной машины </summary>
     Nanasm,
-    /// <summary> MiniC - C подобный язык, очень близок к реальному C по сематике, но нет множества функций </summary>
-    MiniC,
+    /// <summary> Nantuc C - C подобный язык, очень близок к реальному C по сематике, но нет множества функций </summary>
+    NantucC,
     /// <summary> язык неопределен </summary>
     None,
 }

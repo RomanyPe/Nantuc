@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.ASM;
+﻿using Nantuc.Compiler.Asm;
 using Nantuc.Compiler.C;
 
 namespace Nantuc.Tests;
@@ -11,19 +11,19 @@ namespace Nantuc.Tests;
 public class LanguageDefinitionDriftTests
 {
     [Fact]
-    public void MiniC_KeywordRegex_matches_every_keyword()
+    public void NantucC_KeywordRegex_matches_every_keyword()
     {
-        foreach (var kw in MiniCLanguageDefinition.Keywords)
-            Assert.Matches(MiniCLanguageDefinition.KeywordRegex, kw);
+        foreach (var kw in NantucCLanguageDefinition.Keywords)
+            Assert.Matches(NantucCLanguageDefinition.KeywordRegex, kw);
     }
 
     [Fact]
-    public void MiniC_KeywordRegex_does_not_match_non_keywords()
+    public void NantucC_KeywordRegex_does_not_match_non_keywords()
     {
         // Исторический drift-кейс: "new" был в паттерне, но не в Keywords
-        Assert.DoesNotMatch(MiniCLanguageDefinition.KeywordRegex, "new");
-        Assert.DoesNotMatch(MiniCLanguageDefinition.KeywordRegex, "foo");
-        Assert.DoesNotMatch(MiniCLanguageDefinition.KeywordRegex, "int32");
+        Assert.DoesNotMatch(NantucCLanguageDefinition.KeywordRegex, "new");
+        Assert.DoesNotMatch(NantucCLanguageDefinition.KeywordRegex, "foo");
+        Assert.DoesNotMatch(NantucCLanguageDefinition.KeywordRegex, "int32");
     }
 
     [Fact]

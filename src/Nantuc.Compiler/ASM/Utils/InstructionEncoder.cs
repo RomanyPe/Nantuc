@@ -1,7 +1,7 @@
 ﻿using Nantuc.Common;
 using static Nantuc.Common.InstructionDecoder;
 
-namespace Nantuc.Compiler.ASM.Utils;
+namespace Nantuc.Compiler.Asm.Utils;
 
 /// <summary>
 /// Энкодер инструкций для процессора.

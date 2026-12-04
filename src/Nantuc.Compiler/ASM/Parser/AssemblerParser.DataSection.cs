@@ -1,9 +1,9 @@
-﻿using Nantuc.Compiler.ASM.Base;
+﻿using Nantuc.Compiler.Asm.Base;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Nantuc.Compiler.ASM.Parser;
+namespace Nantuc.Compiler.Asm.Parser;
 
 public partial class AssemblerParser
 {

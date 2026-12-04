@@ -15,7 +15,7 @@
 - [Lexer (1100–1199)](#lexer-11001199)
 - [Parser (1200–1299)](#parser-12001299)
 - [Code generator (1300–1399)](#code-generator-13001399)
-- [Assembler (1400–1499)](#assembler-14001499)
+- [DirectAssembler (1400–1499)](#assembler-14001499)
 - [How to add a new code](#how-to-add-a-new-code)
 - [How to override text](#how-to-override-text)
 - [Examples](#examples)
@@ -31,7 +31,7 @@
    `DiagnosticData`. The number of placeholders must match the number of arguments
    at the call site; the compiler does not check this.
 4. **No reflection.** Texts are constants in a `FrozenDictionary`. This is
-   AOT/trimming-compatible and works in WASM.
+   AOT/trimming-compatible and works in WAsm.
 5. **Localization** - via `IErrorMessageProvider` (see
    [How to override text](#how-to-override-text)). The built-in set is
    English only.
@@ -44,7 +44,7 @@
 | 1100–1199 | Lexer | 3 | stable |
 | 1200–1299 | Parser | 9 | stable |
 | 1300–1399 | Code generator (CodeGen) | 18 | stable |
-| 1400–1499 | Assembler | 5 | stable |
+| 1400–1499 | DirectAssembler | 5 | stable |
 | 1500+ | - | 0 | free |
 
 **38** codes are defined in total.
@@ -84,8 +84,7 @@
 | `Parser_InvalidCharLiteral` | 1207 | `Char literal '{0}' is invalid` | The character literal is empty or too long. |
 | `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` found multiple candidates with the same name. Placeholders: file, path 1, path 2. |
 | `Parser_IncludeNotFound` | 1209 | `The file {0} not found in "{1}" and "{2}"` | The `include` was not found in the project files or the `include` folder |
-
----
+| `Parser_NestingTooDeep` | 1210 | `Nesting level exceeds the limit of {0}` | The recursive descent exceeded the allowed nesting depth. Placeholder: the maximum allowed depth. Guards against stack overflow on nested parentheses, unary operators, and assignment chains. |---
 
 ## Code generator (1300–1399)
 
@@ -115,7 +114,7 @@
 
 ---
 
-## Assembler (1400–1499)
+## DirectAssembler (1400–1499)
 
 | Code | Value | Template | When it occurs |
 |---|---:|---|---|

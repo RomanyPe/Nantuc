@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 
@@ -37,6 +37,10 @@ public partial class ExpressionGenerator
         ArrayAccessNode arr => GetIndexedElemSizeBytes(arr.ArrayName),
         MemberAccessNode mem => GetMemberTypeSize(mem),
         NumberNode => 4,   // int
+        AddressOfNode => 8,                                   // любой адрес - 8 байт
+        CastNode cast => cast.IsPointer ? 8 : GetTypeSizeBytes(cast.TypeName),
+        SizeofTypeNode or SizeofExprNode => 8,                 // size_t
+        _ when TryResolveExprType(expr, out var typeName) => GetTypeSizeBytes(typeName),
         _ => _asm.ErrorReporter.Throw<long>(ErrorCode.NotSupported,
                  DiagnosticData.Of($"sizeof of {expr.NameNode} not supported")),
     };
@@ -67,20 +71,15 @@ public partial class ExpressionGenerator
 
     private long GetPointedTypeSize(ASTNode operand)
     {
-        if (operand is IdentifierNode id)
+        if (!TryResolvePointedType(operand, out string pointedName))
         {
-            if (_funcCtx.VarMap.TryGetValue(id.Name, out var loc)
-                && loc.IsPointer && loc.PointedType != null)
-                return GetTypeSizeBytes(loc.PointedType);
-
-            if (_globalMem.Contains(id.Name))
-            {
-                var g = _globalMem.GetInfo(id.Name)!.Value;
-                if (g.IsPointer && g.PointedType != null) return GetTypeSizeBytes(g.PointedType);
-            }
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownPointedType,
+                DiagnosticData.Of($"sizeof(*{operand.NameNode})"));
+            return 0;
         }
-        _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownPointedType);
-        return 0;
+        // работаем с именем типа: sizeof(*int**) == sizeof(int*) == 8,
+        // sizeof(*struct S*) == размер структуры (а не LOAD-размер)
+        return GetTypeSizeBytes(pointedName);
     }
 
     private long GetIndexedElemSizeBytes(string arrayName)

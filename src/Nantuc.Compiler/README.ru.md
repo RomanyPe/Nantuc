@@ -1,6 +1,6 @@
-﻿﻿# Nantuc.Compiler - README
+# Nantuc.Compiler - README
 
-> Компилятор MiniC -> байткод Nantuc: лексер, парсер, AST, кодогенератор с регистровой раскраской, ассемблер (два backend'а - прямой и IR) и инфраструктура оптимизаций.
+> Компилятор Nantuc C -> байткод Nantuc: лексер, парсер, AST, кодогенератор с регистровой раскраской, ассемблер (два backend'а - прямой и IR) и инфраструктура оптимизаций.
 > [← Корень](../README.ru.md), [Common](../../src/Nantuc.Common/README.ru.md), [Contracts](../../src/Nantuc.Contracts/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
 
 ## Содержание
@@ -13,25 +13,25 @@
   - [Каталог AST-узлов](#каталог-ast-узлов)
   - [Переполнение узких целых типов](#переполнение-узких-целых-типов)
   - [Константность (`const`) - семантика и ограничения](#константность-const--семантика-и-ограничения)
-  - [Ассемблер NANASM: секции данных](#ассемблер-nanasm-секции-данных)
+  - [Ассемблер Nanasm: секции данных](#ассемблер-Nanasm-секции-данных)
   - [Формат инструкции и `InstructionEncoder`](#формат-инструкции-и-instructionencoder)
   - [Диагностика: `DiagnosticData` и AOT](#диагностика-diagnosticdata-и-aot)
 - [Что исправить](#что-исправить)
 
 ## Об этом модуле
 
-`Nantuc.Compiler` - это frontend и backend компилятора платформы Nantuc. Frontend принимает исходник на MiniC (подмножество C: целочисленные типы, `struct`, указатели, массивы, `sizeof`, `asm`-блоки, **`const`-квалификаторы**, **overflow-семантика узких целых**), строит AST и генерирует байткод через двухступенчатую схему: кодогенератор -> ассемблер -> 32-битные слова ISA. Backend - двухуровневый: либо прямая запись в `MemoryStream` (`Assembler`), либо построение списка IR-инструкций (`IRAssembler`) с возможностью IR-оптимизаций.
+`Nantuc.Compiler` - это frontend и backend компилятора платформы Nantuc. Frontend принимает исходник на Nantuc C (подмножество C: целочисленные типы, `struct`, указатели любой глубины (`int**`, `***p`), массивы, `sizeof`, `asm`-блоки, **`const`-квалификаторы**, **overflow-семантика узких целых**), строит AST и генерирует байткод через двухступенчатую схему: кодогенератор -> ассемблер -> 32-битные слова ISA. Backend - двухуровневый: либо прямая запись в `MemoryStream` (`DirectAssembler`), либо построение списка IR-инструкций (`IRAssembler`) с возможностью IR-оптимизаций.
 
-Модуль зависит от `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) и `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). Сам по себе `unsafe`-кода не содержит - `stackalloc` только в `Assembler.Align8` (0–7 байт, WASM-safe).
+Модуль зависит от `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) и `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). Сам по себе `unsafe`-кода не содержит - `stackalloc` только в `DirectAssembler.Align8` (0–7 байт, WAsm-safe).
 
 Ключевые роли модуля:
-- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 28 узлов AST в отдельных файлах, `MiniCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
-- Кодогенератор: `ExpressionGenerator` (partial, 12 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 5 файлов, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `GreedyGraphColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
-- Ассемблер: `AssemblerBase` (абстракция, `Nantuc.Compiler.ASM.Base`), `Assembler`/`AsmLanguageDefinition` (`Nantuc.Compiler.ASM`), **`AssemblerParser` - partial из 5 файлов** (`Nantuc.Compiler.ASM.Parser`), **`IRAssembler` - partial из 3 файлов** (`Nantuc.Compiler.ASM.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.ASM.Utils`), IR-элементы - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.ASM.IR`).
+- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 29 узлов AST в отдельных файлах (`+` базовый `ASTNode`, 30 файлов), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
+- Кодогенератор: `ExpressionGenerator` (partial, 14 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 файла + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
+- Ассемблер: `AssemblerBase` (абстракция, `Nantuc.Compiler.Asm.Base`), `DirectAssembler`/`AsmLanguageDefinition` (`Nantuc.Compiler.Asm`), **`AssemblerParser` - partial из 5 файлов** (`Nantuc.Compiler.Asm.Parser`), **`IRAssembler` - partial из 3 файлов** (`Nantuc.Compiler.Asm.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.Asm.Utils`), IR-элементы - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.Asm.IR`).
   **`AssemblerParser` поддерживает секции `.data`/`.bss`/`.text`/`.code` и директивы данных** (`.byte`, `.word`, `.dword`, `.quad`, `.ascii`, `.asciz`, `.zero`).
-- Оптимизации: `AstOptimizer`, `IROptimizer` - каркас с интерфейсами `IAstOptimizationRule`/`IOptimizerIRRule` (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.ASM.IR`); **конкретных правил в этой партии нет**.
+- Оптимизации: `AstOptimizer`, `IROptimizer` - каркас с интерфейсами `IAstOptimizationRule`/`IOptimizerIRRule` (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.Asm.IR`); **конкретных правил в этой партии нет**.
 - Раскладка структур: `StructLayout`, `FieldInfo` (`Nantuc.Compiler.C`) - выравнивание полей по 8 байт, `Resolve` с итеративным разрешением зависимостей.
-- Вспомогательное: **`WordRegexBuilder`** (`Nantuc.Compiler`) - единая точка построения `\b(...)\b`-регексов для `AsmLanguageDefinition` и `MiniCLanguageDefinition`.
+- Вспомогательное: **`WordRegexBuilder`** (`Nantuc.Compiler`) - единая точка построения `\b(...)\b`-регексов для `AsmLanguageDefinition` и `NantucCLanguageDefinition`.
 
 ## Дерево локального проекта
 
@@ -40,17 +40,17 @@ Nantuc.Compiler/
 ├── Nantuc.Compiler.csproj            # net10.0, refs Common+Contracts+Diagnostics
 ├── README.md
 ├── README.ru.md
-├── WordRegexBuilder.cs               # Nantuc.Compiler - \b(...)\b regex builder (Asm + MiniC)
+├── WordRegexBuilder.cs               # Nantuc.Compiler - \b(...)\b regex builder (Asm + Nantuc C)
 │
-├── ASM/                              # Backend (namespace Nantuc.Compiler.ASM)
+├── Asm/                              # Backend (namespace Nantuc.Compiler.Asm)
 │   ├── AsmLanguageDefinition.cs      # Mnemonics/Registers (FrozenSet); regex'ы без Compiled
-│   ├── Assembler.cs                  # прямая запись в MemoryStream + патч меток
+│   ├── DirectAssembler.cs                  # прямая запись в MemoryStream + патч меток
 │   │
-│   ├── Base/                         # Nantuc.Compiler.ASM.Base
+│   ├── Base/                         # Nantuc.Compiler.Asm.Base
 │   │   ├── AssemblerBase.cs          # BaseAddress/ErrorReporter/SectionSize/DataSectionStart
 │   │   └── DataRelocation.cs         # int Offset, string Label
 │   │
-│   ├── Parser/                       # Nantuc.Compiler.ASM.Parser
+│   ├── Parser/                       # Nantuc.Compiler.Asm.Parser
 │   │   ├── AssemblerParser.cs        # поля, Assemble/Build, PendingData, [GeneratedRegex]
 │   │   ├── AssemblerParser.Lexing.cs # ProcessLines/StripComments/секции/FlushPendingData;
 │   │   │                             # NormalizeSizeExtension (GeneratedRegex, fast-path)
@@ -61,7 +61,7 @@ Nantuc.Compiler/
 │   │   │                             # AddPendingData
 │   │   └── AssemblerParser.Numbers.cs # ParseReg; TryParseSize; TryParseLong; ParseNumber; IsNumber
 │   │
-│   ├── IR/                           # Nantuc.Compiler.ASM.IR
+│   ├── IR/                           # Nantuc.Compiler.Asm.IR
 │   │   ├── AsmItem.cs                # базовый IR-элемент
 │   │   ├── AsmInstruction.cs         # авто-декодирует поля через InstructionDecoder
 │   │   ├── AsmLabel.cs               # метка (Position)
@@ -69,18 +69,18 @@ Nantuc.Compiler/
 │   │   ├── IOptimizerIRRule.cs
 │   │   ├── IROptimizer.cs
 │   │   │
-│   │   └── Emitеer/                  # Nantuc.Compiler.ASM.IR.Emitеer
+│   │   └── Emitеer/                  # Nantuc.Compiler.Asm.IR.Emitеer
 │   │       ├── IRAssembler.cs        # Emit*/MarkLabel/GetItems/Build (entry point)
 │   │       ├── IRAssembler.Layout.cs # проход 1: ComputeLabelAddresses; AdvanceInstructionOffset
 │   │       └── IRAssembler.Emit.cs   # проход 2: EmitItem/EmitInstructionItem/EmitDataItem/PadTo
 │   │
-│   └── Utils/                        # Nantuc.Compiler.ASM.Utils
+│   └── Utils/                        # Nantuc.Compiler.Asm.Utils
 │       ├── AsmExtensions.cs          # Emit* + EmitInstI на AssemblerBase
 │       └── InstructionEncoder.cs     # Encode/Decode (вкл. CASTZ/CASTS)
 │                                     # + extension-блоки на RegType/OpCode/OpCodeSize
 │
 └── C/                                # Frontend (namespace Nantuc.Compiler.C)
-    ├── MiniCLanguageDefinition.cs    # Nantuc.Compiler.C - Keywords/Operators (FrozenSet)
+    ├── NantucCLanguageDefinition.cs    # Nantuc.Compiler.C - Keywords/Operators (FrozenSet)
     ├── StructLayout.cs               # Nantuc.Compiler.C - StructLayout (Dictionary), FieldInfo
     │
     ├── Lexer/                        # Nantuc.Compiler.C.Lexer
@@ -116,15 +116,15 @@ Nantuc.Compiler/
     │   ├── FunctionCallNode.cs / IndirectCallNode.cs
     │   ├── ArrayAccessNode.cs / AddressOfNode.cs / DereferenceNode.cs
     │   ├── MemberAccessNode.cs       # IsArrow
-    │   ├── SizeofTypeNode.cs / SizeofExprNode.cs
-    │   └── CastNode.cs / CastNode.cs
+    │   ├── SizeofTypeNode.cs / SizeofExprNode.cs   # PointerLevel
+    │   └── CastNode.cs                 # TypeName + PointerLevel
     │
     ├── CodeGenerator/                # Nantuc.Compiler.C.CodeGenerator
-    │   ├── CodeGenUtils.cs           # размеры/выравнивание + IsSignedType + EmitCastToType
-    │   ├── GlobalInfo.cs             # + IsSigned
+    │   ├── CodeGenUtils.cs           # размеры/выравнивание + имена T*/T** + EmitCastToType
+    │   ├── GlobalInfo.cs             # + IsSigned/PointedType
     │   ├── GlobalMemoryManager.cs    # реестр глобалов, IsSigned вычисляется
     │   ├── VariableAccessor.cs       # load/store с канонизацией через CASTZ/CASTS
-    │   ├── VarLocation.cs            # + IsSigned
+    │   ├── VarLocation.cs            # Type + PointedType (T*...) + IsSigned
     │   │
     │   ├── FunctionCtx/              # Nantuc.Compiler.C.CodeGenerator.FunctionCtx
     │   │   ├── FunctionContext.cs    # контекст + ReturnSize/ReturnIsSigned/ReturnIsVoid
@@ -140,11 +140,13 @@ Nantuc.Compiler/
     │   │   └── LocalVarCollector.cs           # обход AST для сбора локальных переменных
     │   │
     │   ├── RegistersAlloc/           # Nantuc.Compiler.C.CodeGenerator.RegistersAlloc
-    │   │   ├── RegisterAllocator.cs           # оркестратор (public API)
-    │   │   ├── RegisterAllocator.Interference.cs # граф интерференции
-    │   │   ├── GreedyGraphColorer.cs          # жадная раскраска (Welsh–Powell)
+    │   │   ├── RegisterAllocator.cs           # оркестратор (public API): CFG -> liveness -> раскраска, spill-цикл
+    │   │   ├── CfgBuilder.cs                  # AST -> базовые блоки (IrInstruction), RPO
+    │   │   ├── Liveness.cs                    # fixpoint LiveIn/LiveOut по RPO
+    │   │   ├── InterferenceGraph.cs           # интерференция + moves + цена спилла (глубина цикла)
+    │   │   ├── CoalescingColorer.cs           # simplify/freeze/coalesce/spill
     │   │   ├── VariableAccessAnalyzer.cs      # AST-walker'ы (def/use, address-taken)
-    │   │   └── RegisterAllocationResult.cs    # VarToRegister + UsedRegisters
+    │   │   └── RegisterAllocationResult.cs    # VarToRegister + UsedRegisters + ElideCopies/DeadAfterUse
     │   │
     │   ├── Expression/               # Nantuc.Compiler.C.CodeGenerator.Expression
     │   │   ├── ExpressionGenerator.cs            # корень + GenerateExpression(expr[, targetReg])
@@ -152,13 +154,14 @@ Nantuc.Compiler/
     │   │   ├── ExpressionGenerator.Assignment.cs # GenerateAssignmentExpr + CheckConstTarget
     │   │   ├── ExpressionGenerator.Binary.cs     # GenerateBinaryOp + logical/compare
     │   │   ├── ExpressionGenerator.Calls.cs      # FunctionCall/IndirectCall + call-site касты
+    │   │   ├── ExpressionGenerator.Cast.cs       # касты (+ no-op для указателей)
     │   │   ├── ExpressionGenerator.Conditions.cs # GenerateCondition (&&/||, сравнения, bool-контекст)
     │   │   ├── ExpressionGenerator.Helpers.cs    # SaveRegToStack/RestoreRegFromStack
-    │   │   ├── ExpressionGenerator.Increment.cs  # GenerateIncrement + const-проверки
+    │   │   ├── ExpressionGenerator.Increment.cs  # GenerateIncrement (+ шаг для lvalue-указателя)
     │   │   ├── ExpressionGenerator.MemberAccess.cs # GenerateMemberAddress + arrow/dot
-    │   │   ├── ExpressionGenerator.PointerOps.cs # ApplyPointerArithmeticScaling + AddressOf/Dereference
+    │   │   ├── ExpressionGenerator.PointerOps.cs # & / * + резолвер pointed-типа (T*, T**)
     │   │   ├── ExpressionGenerator.Signedness.cs # IsExpressionSigned
-    │   │   ├── ExpressionGenerator.Sizeof.cs     # SizeofType/SizeofExpr
+    │   │   ├── ExpressionGenerator.Sizeof.cs     # SizeofType/SizeofExpr (через резолвер)
     │   │   └── ExpressionGenerator.Unary.cs      # GenerateUnaryOp (-, !, ~)
     │   │
     │   └── Statement/                # Nantuc.Compiler.C.CodeGenerator.Statement
@@ -171,27 +174,27 @@ Nantuc.Compiler/
     │       └── StatementTypeResolver.cs          # IsArrayElemSigned/IsPointedSigned/IsFieldSigned
     │
     └── Optimizations/                # Nantuc.Compiler.C.Optimizations
-        ├── AstOptimizer.cs
+        ├── AstOptimizer.cs           # + OptimizationResult (IRogOptimization)
         ├── IAstOptimizationRule.cs
-        └── ILogOptimization.cs       # контракт лога оптимизации (+ OptimizationResult)
+        └── ILogOptimization.cs       # IRogOptimization - контракт лога (имя файла историческое)
 ```
 
 Замечания по организации:
-- Frontend (`C/*`) знает про байткод через `OpCode`/`RegType`/`OpCodeSize`, но не про `Assembler`/`IRAssembler` - кодогенератор работает через `AssemblerBase`-extension-методы из `Utils/AsmExtensions.cs`/`Utils/InstructionEncoder.cs`.
+- Frontend (`C/*`) знает про байткод через `OpCode`/`RegType`/`OpCodeSize`, но не про `DirectAssembler`/`IRAssembler` - кодогенератор работает через `AssemblerBase`-extension-методы из `Utils/AsmExtensions.cs`/`Utils/InstructionEncoder.cs`.
 - **AST-узлы вынесены в отдельный namespace `Nantuc.Compiler.C.AST` и физически разложены по файлам в `C/AST/`** (по одному узлу на файл, кроме базового `ASTNode.cs`).
 - **`Lexer` разложен по папке `C/Lexer/`** (`Nantuc.Compiler.C.Lexer`): `Lexer` + 3 partial'а + `Token` + `TokenType` + `TokenTypeExtension`.
 - **`Parser` - partial class из 6 файлов в `C/Parser/`** (`Nantuc.Compiler.C.Parser`). Публичный API один - `Parse()`; partial-разбиение только для читаемости.
-- **`ExpressionGenerator` - partial class из 13 файлов в `CodeGenerator/Expression/`** (`Nantuc.Compiler.C.CodeGenerator.Expression`). **`StatementGenerator` - partial class из 6 файлов в `CodeGenerator/Statement/`** (`Nantuc.Compiler.C.CodeGenerator.Statement`) + `StatementTypeResolver.cs`. Разбиение сделано для XML-документации и навигации; API-методы не изменились.
-- **`FunctionGenerator` - partial class из 5 файлов в `CodeGenerator/FunctionGen/`** (`Nantuc.Compiler.C.CodeGenerator.FunctionGen`): оркестратор + DataSection + Prologue + Epilogue + `ConstantEvaluator` + `LocalVarCollector`.
+- **`ExpressionGenerator` - partial class из 14 файлов в `CodeGenerator/Expression/`** (`Nantuc.Compiler.C.CodeGenerator.Expression`). **`StatementGenerator` - partial class из 6 файлов в `CodeGenerator/Statement/`** (`Nantuc.Compiler.C.CodeGenerator.Statement`) + `StatementTypeResolver.cs`. Разбиение сделано для XML-документации и навигации; API-методы не изменились.
+- **`FunctionGenerator` - partial class из 4 файлов в `CodeGenerator/FunctionGen/`** (`Nantuc.Compiler.C.CodeGenerator.FunctionGen`): оркестратор + DataSection + Prologue + Epilogue; вспомогательные классы в той же папке: `ConstantEvaluator`, `LocalVarCollector`.
 - **`FunctionContext`/`SaveDepthEstimator`/`VariableLayoutBuilder` - в `CodeGenerator/FunctionCtx/`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`).
-- **`RegisterAllocator`/`RegisterAllocator.Interference`/`GreedyGraphColorer`/`VariableAccessAnalyzer`/`RegisterAllocationResult` - в `CodeGenerator/RegistersAlloc/`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`).
-- Два backend'а: `Assembler` (прямой, `MemoryStream` + `BinaryWriter`) и `IRAssembler` (список `AsmItem`). `AssemblerParser` работает с любым через `AssemblerBase`.
-- **`AssemblerParser` - partial class из 5 файлов в `ASM/Parser/`** (`Nantuc.Compiler.ASM.Parser`): `AssemblerParser.cs` (поля, `Assemble`/`Build`, `PendingData`, `[GeneratedRegex]`), `.Lexing.cs` (строки/комментарии/секции + `NormalizeSizeExtension` + `FlushPendingData`), `.Instructions.cs` (разбор мнемоник + `Format*` хелперы), `.DataSection.cs` (директивы данных), `.Numbers.cs` (регистры/числа). Публичный API - `Assemble(...)`/`Build(...)`.
-- **`IRAssembler` - partial class из 3 файлов в `ASM/IR/Emitеer/`** (`Nantuc.Compiler.ASM.IR.Emitеer`): `IRAssembler.cs` (Emit*/MarkLabel/GetItems/Build), `.Layout.cs` (проход 1: `ComputeLabelAddresses`), `.Emit.cs` (проход 2: `EmitItem`/`EmitInstructionItem`/`EmitDataItem`/`PadTo`/`ResolveJumpTarget`).
+- **`RegisterAllocator`/`CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer`/`VariableAccessAnalyzer`/`RegisterAllocationResult` - в `CodeGenerator/RegistersAlloc/`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`).
+- Два backend'а: `DirectAssembler` (прямой, `MemoryStream` + `BinaryWriter`) и `IRAssembler` (список `AsmItem`). `AssemblerParser` работает с любым через `AssemblerBase`.
+- **`AssemblerParser` - partial class из 5 файлов в `Asm/Parser/`** (`Nantuc.Compiler.Asm.Parser`): `AssemblerParser.cs` (поля, `Assemble`/`Build`, `PendingData`, `[GeneratedRegex]`), `.Lexing.cs` (строки/комментарии/секции + `NormalizeSizeExtension` + `FlushPendingData`), `.Instructions.cs` (разбор мнемоник + `Format*` хелперы), `.DataSection.cs` (директивы данных), `.Numbers.cs` (регистры/числа). Публичный API - `Assemble(...)`/`Build(...)`.
+- **`IRAssembler` - partial class из 3 файлов в `Asm/IR/Emitеer/`** (`Nantuc.Compiler.Asm.IR.Emitеer`): `IRAssembler.cs` (Emit*/MarkLabel/GetItems/Build), `.Layout.cs` (проход 1: `ComputeLabelAddresses`), `.Emit.cs` (проход 2: `EmitItem`/`EmitInstructionItem`/`EmitDataItem`/`PadTo`/`ResolveJumpTarget`).
 - Оптимизации: `AstOptimizer` (AST-level) и `IROptimizer` (IR-level) - оба каркасы, ждут конкретных правил.
 - **`TokenTypeExtension.AsText`** - единственное место, где `TokenType` превращается в строку; используется везде в диагностике вместо `Enum.ToString()` (AOT-safe, без рефлексии, без боксинга).
-- **`WordRegexBuilder`** (`Nantuc.Compiler`) - единая точка построения `\b(...)\b`-паттернов; используется `AsmLanguageDefinition` и `MiniCLanguageDefinition`, чтобы формы не разъезжались.
-- **`AsmLanguageDefinition.Mnemonics`/`Registers`** - источник истины для NANASM-скриптов.
+- **`WordRegexBuilder`** (`Nantuc.Compiler`) - единая точка построения `\b(...)\b`-паттернов; используется `AsmLanguageDefinition` и `NantucCLanguageDefinition`, чтобы формы не разъезжались.
+- **`AsmLanguageDefinition.Mnemonics`/`Registers`** - источник истины для Nanasm-скриптов.
 
 ## API
 
@@ -199,54 +202,57 @@ Nantuc.Compiler/
 
 | Тип | Namespace | Вид | Назначение |
 |---|---|---|---|
-| `ASTNode` + 28 наследников | `C.AST` | `abstract class` / `class` | Иерархия AST. Полный каталог - в разделе [Каталог AST-узлов](#каталог-ast-узлов) |
-| `Lexer` | `C.Lexer` | `partial class` | Токенизация; `Token`, `TokenType`; **3-символьные операторы `<<=`/`>>=`** |
+| `ASTNode` + 29 наследников | `C.AST` | `abstract class` / `class` | Иерархия AST. Полный каталог - в разделе [Каталог AST-узлов](#каталог-ast-узлов) |
+| `Lexer` | `C.Lexer` | `partial class` | Токенизация; `Token`, `TokenType`; **3-символьные операторы `<<=`/`>>=`**; `**`/`!!` - два токена (единого оператора нет) |
 | `TokenTypeExtension` | `C.Lexer` | `static class` | `extension(TokenType).AsText` - ручной switch, AOT-safe |
-| `Parser` | `C.Parser` | `partial class` (6 файлов) | Recursive descent -> `ProgramNode`; **`ParseDeclSpec` для `const`**, **`ParseFunction(..., isReturnPointer)`** |
-| `MiniCLanguageDefinition` | `C` | `static partial class` | `Keywords`/`Operators` (`FrozenSet`); `const` в `Keywords` |
+| `Parser` | `C.Parser` | `partial class` (6 файлов) | Recursive descent -> `ProgramNode`; **`ParseDeclSpec` -> `(type, pointerLevel, prefixConst, ptrConst)`** (`int**`), **`ParseFunction(..., isReturnPointer)`** |
+| `NantucCLanguageDefinition` | `C` | `static class` | `Keywords`/`Operators` (`FrozenSet`); `const` в `Keywords`; `KeywordRegex` строится из `Keywords` |
 | `StructLayout` / `FieldInfo` | `C` | `class` / `record` | Раскладка структур; `_fields` - `Dictionary<string, FieldInfo>` |
 | `WordRegexBuilder` | `Nantuc.Compiler` | `static class` | `Build(FrozenSet<string>)` -> `\b(...)\b` regex (AOT-safe, без `Compiled`) |
-| `CodeGenUtils` | `C.CodeGenerator` | `static class` | `GetSizeForType`/`GetSizeInBytes`/`IsPrimitiveType`/`IsSignedType`; extension `EmitCastToType`, `EmitMultiplyByConstant` |
+| `CodeGenUtils` | `C.CodeGenerator` | `static class` | `GetSizeForType`/`GetSizeInBytes`/`IsPrimitiveType`/`IsSignedType`; **`IsPointerTypeName`/`PeelPointer`/`PointerLevel`/`MakePointer`** (`int*`, `int**`); extension `EmitCastToType`, `EmitMultiplyByConstant` |
 | `VariableAccessor` | `C.CodeGenerator` | `class` | `LoadToRegister`/`StoreFromRegister` с **`EmitCastToType`** после LOAD и после MOV в home-регистр |
 | `GlobalMemoryManager` | `C.CodeGenerator` | `class` | `Allocate`/`Contains`/`GetInfo`/`GetLabel`; **`IsSigned` вычисляется в `Allocate`** |
-| `GlobalInfo` | `C.CodeGenerator` | `class` | Метаданные глобала; **`IsSigned`** |
-| `VarLocation` | `C.CodeGenerator` | `class` | Метаданные переменной; **`IsSigned`** |
+| `GlobalInfo` | `C.CodeGenerator` | `struct` | Метаданные глобала; **`IsSigned`**, `PointedType` (может оканчиваться на `*`) |
+| `VarLocation` | `C.CodeGenerator` | `class` | Метаданные переменной; `Type` (базовое имя) + `PointedType` (`int**p` -> `"int*"`) + **`IsSigned`** |
 | `FunctionContext` | `C.CodeGenerator.FunctionCtx` | `class` | `Create(...)` -> `VarMap`, `TotalLocalSize`, `SaveAreaSize`; **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`**, **`VarLocation.IsSigned`** |
 | `SaveDepthEstimator` | `C.CodeGenerator.FunctionCtx` | `static class` | `Estimate(ASTNode)` - максимальная глубина `ExpressionSaveDepth` |
-| `VariableLayoutBuilder` | `C.CodeGenerator.FunctionCtx` | `internal static class` | `VarInfo` -> `VarLocation` (регистр или стек); вычисляет `TypeSize`/`IsSigned`/`StructTypeName` |
-| `ExpressionGenerator` | `C.CodeGenerator.Expression` | `partial class` (13 файлов) | Генерация выражений; **`GenerateAssignmentExpr` с 4 lvalue-ветками**, **`CheckConstTarget`** (internal), **overflow-касты** |
+| `VariableLayoutBuilder` | `C.CodeGenerator.FunctionCtx` | `internal static class` | `VarInfo` -> `VarLocation` (регистр или стек); вычисляет `Type`/`TypeSize`/`IsSigned`/`StructTypeName` |
+| `ExpressionGenerator` | `C.CodeGenerator.Expression` | `partial class` (14 файлов) | Генерация выражений; **`GenerateAssignmentExpr` с 4 lvalue-ветками**, **`CheckConstTarget`** (internal), **overflow-касты**, **резолвер указателей (`T*`, `T**`)** |
 | `StatementGenerator` | `C.CodeGenerator.Statement` | `partial class` (6 файлов) | Генерация операторов; **вызывает `_exprGen.CheckConstTarget`**; **overflow-касты на всех lvalue** |
-| `StatementTypeResolver` | `C.CodeGenerator.Statement` | `static class` | `IsArrayElemSigned`/`IsPointedSigned`/`IsFieldSigned` - вынесено из `StatementGenerator` |
-| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (5 файлов) | `Generate(ProgramNode)`, пролог/эпилог; **каст аргументов r0..r3 и pseudo-globals** |
+| `StatementTypeResolver` | `C.CodeGenerator.Statement` | `static class` | `IsArrayElemSigned`/`IsPointedSigned`/`IsFieldSigned`; `GetPointedSize`/`GetPointed` делегируют в `ExpressionGenerator.ResolvePointedType`; `ResolveRootStructType` понимает `(*p).f`/`(*pp)->f` |
+| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (4 файла) | `Generate(ProgramNode)`, пролог/эпилог; **каст аргументов r0..r3 и pseudo-globals** |
 | `ConstantEvaluator` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Evaluate(ASTNode, structTable, er)` - свёртка констант для data-секции |
 | `LocalVarCollector` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Collect(BlockNode)` -> `Dictionary<string, VariableNode>` |
-| `RegisterAllocator` | `C.CodeGenerator.RegistersAlloc` | `static partial class` (2 файла) | `AllocateRegisters(...)` -> `RegisterAllocationResult`; `CollectAddressTakenVars` (через `VariableAccessAnalyzer`) |
-| `GreedyGraphColorer` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `Color(graph, availableRegs)` - жадная раскраска по убыванию степени |
-| `VariableAccessAnalyzer` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `CollectAddressTakenVars` (проход 1) + `CollectVarEvents` (проход 2) |
-| `RegisterAllocationResult` | `C.CodeGenerator.RegistersAlloc` | `class` | `VarToRegister` (`Dictionary<string, RegType?>`) + `UsedRegisters` (`HashSet<RegType>`) |
+| `RegisterAllocator` | `C.CodeGenerator.RegistersAlloc` | `static partial class` | `AllocateRegisters(...)` -> `RegisterAllocationResult`; конвейер: `CfgBuilder` -> `Liveness` -> `InterferenceGraph` -> `CoalescingColorer` + spill-цикл |
+| `CfgBuilder` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | AST -> базовые блоки (`IrInstruction`: defs/uses/IsCopy/LiveOut), порядок RPO |
+| `Liveness` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `Run(rpo, tracked)` - fixpoint `LiveIn`/`LiveOut` по RPO |
+| `InterferenceGraph` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | Смежность + moves + цена спилла (`10^loopDepth`) |
+| `CoalescingColorer` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | simplify/freeze/spill + coalescing копий; результат `Color`/`Spills`/`CoalescedCount` |
+| `VariableAccessAnalyzer` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `CollectAddressTakenVars` - имена `x` с `&x` (анализ def/use теперь в `CfgBuilder`) |
+| `RegisterAllocationResult` | `C.CodeGenerator.RegistersAlloc` | `class` | `VarToRegister`, `UsedRegisters`, `ElideCopies`, `DeadAfterUse`, `SpillCount`, `CoalescedCount` |
 | `AstOptimizer` | `C.Optimizations` | `class` | `Add`/`Insert`/`Remove`/`Optimize(ProgramNode)` -> `IEnumerable<IReadOnlyLogOptimization>` |
-| `IAstOptimizationRule` / `ILogOptimization` | `C.Optimizations` | `interface` | Контракт правила / контракт лога |
-| `OptimizationResult` | `C.Optimizations` | `class : ILogOptimization` | Простая реализация лога |
-| `AssemblerBase` | `ASM.Base` | `abstract class` | `Build`/`EmitInstruction`/`EmitInstruction64`/`EmitInstruction64WithLabel`/`EmitJump`/`EmitJumpToAbsolute`/`MarkLabel`/`EmitData`; свойства `BaseAddress`/`ErrorReporter`/`CodeSectionSize`/`DataSectionStart`/`DataSectionSize` |
-| `DataRelocation` | `ASM.Base` | `readonly record struct` | `int Offset, string Label` |
-| `Assembler` | `ASM` | `class : AssemblerBase` | Прямая запись; `_patches`; `DataSection*`/`CodeSectionSize` в `Build()` |
-| `AssemblerParser` | `ASM.Parser` | `partial class` (5 файлов) | `Assemble(code, baseAddress, ErrorReporter)`, `Build(code, asm)`, `Assemble(code, asm, allowDataSection)`; секции `.data`/`.bss`/`.text`/`.code`; **`FormatIWithSize` для `CASTZ`/`CASTS`**; `PendingData`; `[GeneratedRegex]` для `NormalizeSizeExtension` |
-| `AsmLanguageDefinition` | `ASM` | `static class` | `Mnemonics`/`Registers` (`FrozenSet`); regex'ы без `Compiled` |
-| `IRAssembler` | `ASM.IR.Emitеer` | `partial class : AssemblerBase` (3 файла) | `GetItems()`, двухпроходный `Build()`, padding-`AsmData`; `stackalloc byte[7]` в `Build()` |
-| `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction` | `ASM.IR` | `class` | IR-элементы (каждый в своём файле); `AsmInstruction` авто-декодирует поля через `InstructionDecoder` |
-| `IOptimizerIRRule` | `ASM.IR` | `interface` | `TryOptimize(items, index, passCount, out newIndex)`, `GetLogs()`, `Clear()` |
-| `IROptimizer` | `ASM.IR` | `class` | `Optimize(items, maxPasses = 5)` - до неподвижной точки; `Clear()` на входе |
-| `InstructionEncoder` | `ASM.Utils` | `static class` | `Encode`/`EncodeR`/`EncodeI`/`EncodeU`/`EncodeJ` + `EncodeLDI`/...; **`Decode(uint)`** с case'ами для `CASTZ`/`CASTS`; extension-блоки |
-| `AsmExtensions` | `ASM.Utils` | `static class` | `EmitMov`/.../`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData` |
+| `IAstOptimizationRule` / `IRogOptimization` | `C.Optimizations` | `interface` | Контракт правила / контракт лога (`IRogOptimization : IReadOnlyLogOptimization` из `Nantuc.Contracts`) |
+| `OptimizationResult` | `C.Optimizations` (файл `AstOptimizer.cs`) | `class : IRogOptimization` | Простая реализация лога |
+| `AssemblerBase` | `Asm.Base` | `abstract class` | `Build`/`EmitInstruction`/`EmitInstruction64`/`EmitInstruction64WithLabel`/`EmitJump`/`EmitJumpToAbsolute`/`MarkLabel`/`EmitData`; свойства `BaseAddress`/`ErrorReporter`/`CodeSectionSize`/`DataSectionStart`/`DataSectionSize` |
+| `DataRelocation` | `Asm.Base` | `readonly record struct` | `int Offset, string Label` |
+| `DirectAssembler` | `Asm` | `class : AssemblerBase` | Прямая запись; `_patches`; `DataSection*`/`CodeSectionSize` в `Build()` |
+| `AssemblerParser` | `Asm.Parser` | `partial class` (5 файлов) | `Assemble(code, baseAddress, ErrorReporter)`, `Build(code, asm)`, `Assemble(code, asm, allowDataSection)`; секции `.data`/`.bss`/`.text`/`.code`; **`FormatIWithSize` для `CASTZ`/`CASTS`**; `PendingData`; `[GeneratedRegex]` для `NormalizeSizeExtension` |
+| `AsmLanguageDefinition` | `Asm` | `static class` | `Mnemonics`/`Registers` (`FrozenSet`); regex'ы без `Compiled` |
+| `IRAssembler` | `Asm.IR.Emitеer` | `partial class : AssemblerBase` (3 файла) | `GetItems()`, двухпроходный `Build()`, padding-`AsmData`; `stackalloc byte[7]` в `Build()` |
+| `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction` | `Asm.IR` | `class` | IR-элементы (каждый в своём файле); `AsmInstruction` авто-декодирует поля через `InstructionDecoder` |
+| `IOptimizerIRRule` | `Asm.IR` | `interface` | `TryOptimize(items, index, passCount, out newIndex)`, `GetLogs()`, `Clear()` |
+| `IROptimizer` | `Asm.IR` | `class` | `Optimize(items, maxPasses = 5)` - до неподвижной точки; `Clear()` на входе |
+| `InstructionEncoder` | `Asm.Utils` | `static class` | `Encode`/`EncodeR`/`EncodeI`/`EncodeU`/`EncodeJ` + `EncodeLDI`/...; **`Decode(uint)`** с case'ами для `CASTZ`/`CASTS`; extension-блоки |
+| `AsmExtensions` | `Asm.Utils` | `static class` | `EmitMov`/.../`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData` |
 
 ### Frontend
 
-**`Lexer(source, ErrorReporter)`** (`Nantuc.Compiler.C.Lexer`) - `Tokenize() -> List<Token>`. Поддерживает `//`/`/* */`, hex (`0x`), char/string-литералы, `->` как отдельный `TokenType.Arrow`. **3-символьные операторы `<<=`/`>>=` распознаются в `ReadOperator` до проверки на 2-символьные** - иначе `x >>= 1` режется на `>>` + `=` и падает в `Parser.ParseAssignment`. `Peek(offset = 1)` - единственный lookahead. Разложен по `C/Lexer/` (`Lexer.cs` + `.Trivia.cs` + `.Literals.cs` + `.Operators.cs` + `Token.cs` + `TokenType.cs` + `TokenTypeExtension.cs`).
+**`Lexer(source, ErrorReporter)`** (`Nantuc.Compiler.C.Lexer`) - `Tokenize() -> List<Token>`. Поддерживает `//`/`/* */`, hex (`0x`), char/string-литералы, `->` как отдельный `TokenType.Arrow`. **3-символьные операторы `<<=`/`>>=` распознаются в `ReadOperator` до проверки на 2-символьные** - иначе `x >>= 1` режется на `>>` + `=` и падает в `Parser.ParseAssignment`. `**` и `!!` - **не отдельные токены** (две подряд идущие односимвольные операции): именно это позволяет разобрать `int **p`, `**p` и `!!x`. `Peek(offset = 1)` - единственный lookahead. Разложен по `C/Lexer/` (`Lexer.cs` + `.Trivia.cs` + `.Literals.cs` + `.Operators.cs` + `Token.cs` + `TokenType.cs` + `TokenTypeExtension.cs`).
 
 **`Parser(tokens, ErrorReporter)`** (`Nantuc.Compiler.C.Parser`) - `partial class` из 6 файлов в `C/Parser/`. Публичный контракт - `Parse() -> ProgramNode` (namespace `Nantuc.Compiler.C.AST`); остальные методы - `private`/`internal`, распределены по partial'ам:
 - `Parser.cs` - корень (конструктор, поля, `Parse()`, `Advance()`, `Expect()`).
 - `Parser.TopLevel.cs` - `Parse()`: `struct`, `#include`, `extern`, функции, глобалы; `_structNames` пополняется по мере встречи.
-- `Parser.Declarations.cs` - `ParseDeclSpec`/`ParseDeclarators`/`ParseVariableTail`/`ParseFunction(type, name, isReturnPointer)`.
+- `Parser.Declarations.cs` - `ParseDeclSpec` (возвращает `pointerLevel`, т.е. `int p`/`int *p`/`int **p`) / `ParseDeclarators` / `ParseVariableTail` / `ParseFunction(type, name, isReturnPointer)`.
 - `Parser.Expressions.cs` - `ParseAssignment` -> `ParseLogicalOr` -> `ParseLogicalAnd` -> `ParseBitwiseOr`/`Xor`/`And` -> `ParseEquality` -> `ParseRelational` -> `ParseShift` -> `ParseAdditive` -> `ParseMultiplicative` -> `ParseUnary` -> `ParsePrimary`.
 - `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseInlineAsm`.
 - `Parser.Literals.cs` - `ParseStringToNodes`/`ParseCharLiteral`/`ParseHexChar`.
@@ -258,18 +264,18 @@ Nantuc.Compiler/
 - Функции и глобальные переменные через `ParseDeclSpec`/`ParseDeclarators`.
 - `asm { ... }` - `InlineAsmNode` с текстом.
 - Постфиксные `++`/`--`, `.`/`->`, `[i]`, `(args)` - в цикле `ParsePrimary` (в `Parser.Expressions.cs`).
-- `sizeof` - в `ParseUnary`, включая `sizeof(const T)` и `sizeof(const T*)`.
+- `sizeof` - в `ParseUnary`, включая `sizeof(const T)`, `sizeof(const T*)` и любую глубину: `sizeof(int**)`.
 - `const`-квалификаторы - `ParseDeclSpec`.
 - **`ParseFunction(type, name, isReturnPointer)` - `isReturnPointer` пробрасывается в `FunctionNode.ReturnIsPointer`** (нужно для overflow-каста `return`).
-- **Касты к примитивам** - выражения вида `(byte)300` округлит его до `44`, ограничения: `*(int*)` еще не поддерживается, привидения к пользовательским структурам также не поддерживаются
+- **Касты к примитивам** - выражения вида `(byte)300` округлит его до `44`; `*(int*)e` поддерживается (разыменование приведения), привидения к пользовательским структурам не поддерживаются
 
-**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 28 классов, разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
+**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 29 классов узлов (`+` абстрактный `ASTNode`, 30 файлов), разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
 
 **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`) - `extension(TokenType).AsText` возвращает читаемое имя через ручной `switch`, без `Enum.ToString()`. Используется во всех сообщениях парсера - **AOT-safe, без рефлексии, без боксинга**.
 
-**`MiniCLanguageDefinition`** (`Nantuc.Compiler.C`) - `Keywords`/`Operators` (`FrozenSet`), `const` в `Keywords`. **`GetKeywordRegex()` - dead code** (заменён на `WordRegexBuilder`).
+**`NantucCLanguageDefinition`** (`Nantuc.Compiler.C`) - `Keywords`/`Operators` (`FrozenSet`), `const` в `Keywords`, `KeywordRegex` строится из `Keywords` через `WordRegexBuilder`.
 
-**`WordRegexBuilder`** (`Nantuc.Compiler`) - `Build(FrozenSet<string>, RegexOptions)` -> `new($@"\b({string.Join("|", words)})\b", options)`. Единая точка для `AsmLanguageDefinition` и `MiniCLanguageDefinition`; **намеренно без `[GeneratedRegex]`**, чтобы не хардкодить паттерн (см. историю drift'а в `MiniCLanguageDefinition`).
+**`WordRegexBuilder`** (`Nantuc.Compiler`) - `Build(FrozenSet<string>, RegexOptions)` -> `new($@"\b({string.Join("|", words)})\b", options)`. Единая точка для `AsmLanguageDefinition` и `NantucCLanguageDefinition`; **намеренно без `[GeneratedRegex]`**, чтобы не хардкодить паттерн (см. историю drift'а в `NantucCLanguageDefinition`).
 
 ### Кодогенератор
 
@@ -283,25 +289,26 @@ Nantuc.Compiler/
 7. `EmitData` для pseudo-globals параметров 4+.
 
 **`FunctionContext.Create`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - вычисляет:
-- `VarMap`: `VarLocation` для каждого параметра и локальной переменной, включая **`IsSigned`** (для non-pointer, non-struct) - через `VariableLayoutBuilder.Build`.
+- `VarMap`: `VarLocation` для каждого параметра и локальной переменной, включая `Type` (базовое имя), `PointedType` (`int**p` -> `"int*"`) и **`IsSigned`** (для non-pointer, non-struct) - через `VariableLayoutBuilder.Build`.
 - `TotalLocalSize` - суммарный размер стековых переменных, выровненный по 8.
 - `SaveAreaSize = (SaveDepthEstimator.Estimate(body) + 1) * 8`.
 - `UsedRegisters` - регистры из `RegisterAllocator`.
 - **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`** - для каста `return` в `GenerateReturn`.
 
-**`SaveDepthEstimator`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - чистая функция `Estimate(ASTNode?) -> int`; по каждому узлу возвращает оценку максимальной глубины `ExpressionSaveDepth`. Каждый `SaveSlot` в switch соответствует одному одновременно занятому save-слоту (см. `ExpressionGenerator.SaveRegToStack`). Легко тестируется отдельно (см. `SaveDepthEstimatorTests`).
+**`SaveDepthEstimator`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - чистая функция `Estimate(ASTNode?) -> int`; по каждому узлу возвращает оценку максимальной глубины `ExpressionSaveDepth`. Каждый `SaveSlot` в switch соответствует одному одновременно занятому save-слоту (см. `ExpressionGenerator.SaveRegToStack`). Легко тестируется отдельно (`ExpressionSaveDepth` должен покрывать каждый новый узел AST).
 
-**`VariableLayoutBuilder`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - `internal static class`. `Build(VarInfo, stackOffset, allocation, structTable, er, out consumedBytes)` -> `VarLocation`. Логика: если переменная - скаляр/не массив/не структура и `RegisterAllocator` дал регистр -> `MakeRegisterLocation`; иначе -> `MakeStackLocation` (с `TypeSize`/`StructTypeName`/`IsSigned`).
+**`VariableLayoutBuilder`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - `internal static class`. `Build(VarInfo, stackOffset, allocation, structTable, er, out consumedBytes)` -> `VarLocation`. Логика: если переменная - скаляр/не массив/не структура и `RegisterAllocator` дал регистр -> `MakeRegisterLocation`; иначе -> `MakeStackLocation` (с `Type`/`TypeSize`/`StructTypeName`/`IsSigned`/`PointedType`).
 
-**`RegisterAllocator.AllocateRegisters`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - жадная раскраска:
+**`RegisterAllocator.AllocateRegisters`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - CFG + liveness + coalescing-раскраска:
+- Кандидаты - параметры/локальные, которые не массивы, не указатели и не структуры; **переменные, чей адрес берётся (`&x`), исключаются** (`VariableAccessAnalyzer.CollectAddressTakenVars`).
 - Резервирует `r0..r4`, `r27`, `rFL`, `rSP`, `rHP`, `rIP` - **22 доступных** (`r5..r26`).
-- **Исключает переменные, чей адрес берётся (`&x`)** - `VariableAccessAnalyzer.CollectAddressTakenVars` до раскраски.
-- Строит граф по `[firstDef, lastUse]` в `RegisterAllocator.Interference.cs`, порядок раскраски - по убыванию степени (`GreedyGraphColorer`).
-- Возвращает `RegisterAllocationResult` (`VarToRegister` + `UsedRegisters`).
+- Конвейер: `CfgBuilder.Build(func)` (базовые блоки + RPO) -> `Liveness.Run` (fixpoint LiveIn/LiveOut) -> `InterferenceGraph.Build` (смежность + moves + цена спилла по глубине цикла) -> `CoalescingColorer.Run()` (simplify/freeze/coalesce/spill).
+- Spill-цикл: вытесненные переменные убираются из tracked-множества, конвейер повторяется для остальных.
+- Возвращает `RegisterAllocationResult`: `VarToRegister`, `UsedRegisters`, `ElideCopies` (склеенные копии), `DeadAfterUse`, `SpillCount`, `CoalescedCount`.
 
-**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - два независимых прохода: `CollectAddressTakenVars` (имена `x`, к которым применён `&x`) и `CollectVarEvents` (позиции def/use в линейном обходе).
+**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: имена `x`, к которым применён `&x` (такие переменные не участвуют в раскраске). Позиции def/use теперь считает `CfgBuilder` по базовым блокам.
 
-**`ExpressionGenerator`** - `partial class` из 13 файлов (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, папка `Expression/`). Публичный API один - `GenerateExpression(expr)` (в `r0`) и `GenerateExpression(expr, targetReg)`; внутри распределено по partial'ам:
+**`ExpressionGenerator`** - `partial class` из 14 файлов (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, папка `Expression/`). Публичный API один - `GenerateExpression(expr)` (в `r0`) и `GenerateExpression(expr, targetReg)`; внутри распределено по partial'ам:
 - `ExpressionGenerator.cs` - корень + `GenerateExpression(expr)` / `GenerateExpression(expr, targetReg)`.
 - `ExpressionGenerator.Assignment.cs` - `GenerateAssignmentExpr(assign, targetReg)` - **assignment-as-expression** (результат = новое значение). Покрывает:
   - `arr[i] = value` (через `StoreR0ToArrayElement`)
@@ -317,21 +324,27 @@ Nantuc.Compiler/
   - Свёртка констант: `NumberNode op NumberNode`.
   - Оптимизация `targetReg == левый операнд`: правый в `r1`/`r2`, `ApplyPointerArithmeticScaling` для `+`/`-` с указателями.
   - Указательная арифметика: `ptr ± int` - масштабирование `int` на `sizeof(*ptr)`; `int + ptr` - то же. `ptr - ptr` не масштабируется.
-- `ExpressionGenerator.PointerOps.cs` - `GenerateAddressOf` + `GenerateDereference` + `ApplyPointerArithmeticScaling`.
+- `ExpressionGenerator.PointerOps.cs` - `GenerateAddressOf` + `GenerateDereference` + резолвер pointed-типа.
+  - **Указатели любой глубины:** `*p`, `**p`, `***p`. Тип - строка в C-нотации (`"int"`, `"int*"`, `"int**"`), уровень - число хвостовых `*`. `ResolvePointedType(expr)` = `TryResolveExprType(expr)` -> снять один `*` -> `GetSizeForType`.
+  - `int **p` -> `PointedType = "int*"`: `*p` - загрузка 8 байт, `**p` - 4 байта. `sizeof(*pp) == 8`, `sizeof(**pp) == 4`; `sizeof(*sp)` для `struct S *sp` - `StructLayout.Size`.
+  - `CodeGenUtils.GetSizeForType` отображает любой `T*...` в `S64`, поэтому разыменование/присваивание/compound/индексация/инкремент/арифметика/`sizeof` не требуют кода на каждый уровень.
+  - `&` работает для переменных, `*expr` (`&*e == e`), элементов массивов и полей структур.
+  - `TryResolveExprType` - **best-effort семантический** тип: литералы -> `"int"`, `!` -> `"int"`, `sizeof` -> `"ulong"`, `p + i` -> тип `p`. Имя используется для (а) проверки "это указатель?", (б) `sizeof`-fallback, (в) шага `++`/`+=` - поэтому точная ширина литерала важна только для `sizeof` (где у `NumberNode` своё правило `4`).
 - `ExpressionGenerator.Arrays.cs` - `ArrayAccessNode` + `StoreR0ToArrayElement`.
 - `ExpressionGenerator.Calls.cs` - `FunctionCallNode`/`IndirectCallNode` + call-site касты аргументов к типу параметра.
+- `ExpressionGenerator.Cast.cs` - `GenerateCast`; приведение к указателю - no-op (`S64`), `(void)` вычисляет и выбрасывает.
 - `ExpressionGenerator.Conditions.cs` - `GenerateCondition` (раскрытие `&&`/`||`, сравнения, сравнение с нулём).
 - `ExpressionGenerator.Helpers.cs` - `SaveRegToStack`/`RestoreRegFromStack`; `ExpressionSaveDepth`, слот = `TotalLocalSize + ExpressionSaveDepth * 8`, адрес через `ADDR_SCRATCH_REG_EN = r27`.
-- `ExpressionGenerator.Increment.cs` - **`GenerateIncrement`** - `++`/`--` для `Identifier`/`ArrayAccess`/`Dereference`/`MemberAccess`. В начале - `const`-проверки. После `Inc`/`Dec` и после load - `EmitCastToType`.
-- `ExpressionGenerator.MemberAccess.cs` - `GenerateMemberAddress` + `.`/`->`.
-- `ExpressionGenerator.Signedness.cs` - `IsExpressionSigned`.
-- `ExpressionGenerator.Sizeof.cs` - `SizeofTypeNode`/`SizeofExprNode`.
+- `ExpressionGenerator.Increment.cs` - **`GenerateIncrement`** - `++`/`--` для `Identifier`/`ArrayAccess`/`Dereference`/`MemberAccess`. В начале - `const`-проверки. Шаг = 1 для скаляров и **`sizeof(pointee)`, когда значение lvalue само указатель** (`(*pp)++`, `pp[i]++`) - через `GetLValueStepBytes`/`GetIndexedElemStepBytes`. После шага и после load - `EmitCastToType`.
+- `ExpressionGenerator.MemberAccess.cs` - `GenerateMemberAddress` + `.`/`->`; `(*p).x`, `(*pp)->x` (`DereferenceNode` разрешается через `TryInferStructTypeFromPointerExpr`).
+- `ExpressionGenerator.Signedness.cs` - `IsExpressionSigned` (приведения к указателю беззнаковые).
+- `ExpressionGenerator.Sizeof.cs` - `SizeofTypeNode`/`SizeofExprNode`; тип выражения выводится через резолвер указателей (`&`, касты, вызовы, `p + i`), struct-pointee - `StructLayout.Size`.
 - `ExpressionGenerator.Unary.cs` - `GenerateUnaryOp` (для `-`, `!`, `~`).
 
 **`StatementGenerator`** - `partial class` из 6 файлов + `StatementTypeResolver` (namespace `Nantuc.Compiler.C.CodeGenerator.Statement`, папка `Statement/`). Публичный API - `GenerateBlock(BlockNode)`; внутри распределено по partial'ам:
 - `StatementGenerator.cs` - корень + switch по узлам, `_loopStack`.
 - `StatementGenerator.Assignments.cs` - `GenerateAssignment` (4 lvalue-ветки); **в начале вызывает `_exprGen.CheckConstTarget`**.
-- `StatementGenerator.CompoundAssignments.cs` - `GenerateCompoundAssignment` -> `GenerateCompoundArrayElement` / `GenerateCompoundDeref` / `GenerateCompoundMember` / `GenerateCompoundIdent`; **overflow-касты на всех lvalue**.
+- `StatementGenerator.CompoundAssignments.cs` - `GenerateCompoundAssignment` -> `GenerateCompoundArrayElement` / `GenerateCompoundDeref` / `GenerateCompoundMember` / `GenerateCompoundIdent`; **overflow-касты на всех lvalue**; `+=`/`-=` масштабируют rvalue на `sizeof(pointee)`, когда значение lvalue - указатель (`*pp += 1`, `pp[i] += 1`).
 - `StatementGenerator.ControlFlow.cs` - `GenerateIf`/`GenerateWhile`/`GenerateFor`/`GenerateDoWhile`/`GenerateReturn` (с `EmitCastToType` к типу возврата)/`GenerateBreak`/`GenerateContinue`.
 - `StatementGenerator.Declarations.cs` - объявления локальных + инициализация.
 - `StatementGenerator.InlineAsm.cs` - `InlineAsmNode` -> `new AssemblerParser().Assemble(...)`.
@@ -339,12 +352,12 @@ Nantuc.Compiler/
 
 ### Ассемблер
 
-**`AssemblerBase`** (`Nantuc.Compiler.ASM.Base`) - абстракция эмиттера. Публичные свойства:
+**`AssemblerBase`** (`Nantuc.Compiler.Asm.Base`) - абстракция эмиттера. Публичные свойства:
 - `BaseAddress` - адрес для патча прыжков.
 - `ErrorReporter` - публичное readonly-поле.
 - `CodeSectionSize` / `DataSectionStart` / `DataSectionSize` - `{ get; protected set; }`, заполняются в `Build()`.
 
-**`Assembler`** (`Nantuc.Compiler.ASM`) - прямая запись в `MemoryStream`:
+**`DirectAssembler`** (`Nantuc.Compiler.Asm`) - прямая запись в `MemoryStream`:
 - `EmitInstruction(uint)` - 4 байта.
 - `EmitInstruction64(uint, ulong)` - 4 + `Align8()` + 8.
 - `EmitInstruction64WithLabel(uint, string)` / `EmitJump(uint, string)` - 4 + `Align8()` + placeholder, патч в `Build()`.
@@ -353,7 +366,7 @@ Nantuc.Compiler/
 - `Build()` - фиксирует `DataSectionStart`/`DataSectionSize`/`CodeSectionSize`, патчит `_patches`.
 - `Align8()` - `stackalloc byte[pad]` (0..7 байт).
 
-**`AssemblerParser`** (`Nantuc.Compiler.ASM.Parser`) - `partial class` из 5 файлов (`AssemblerParser.cs` + `.Lexing.cs` + `.Instructions.cs` + `.DataSection.cs` + `.Numbers.cs`). Текстовый ассемблер. **Полный набор инструкций:**
+**`AssemblerParser`** (`Nantuc.Compiler.Asm.Parser`) - `partial class` из 5 файлов (`AssemblerParser.cs` + `.Lexing.cs` + `.Instructions.cs` + `.DataSection.cs` + `.Numbers.cs`). Текстовый ассемблер. **Полный набор инструкций:**
 - Без операндов: `NOP`, `END`, `RET`, `HALT`, `WAKE`.
 - R-формат (2 регистра): `MOV`, `MOD`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `CMP`, `TEST`.
 - U-формат (1 регистр): `JMP_IND`, `CALL_IND`, `WAKE_INT`, `INC`, `DEC`, `NOT`, `PUSH`, `POP`.
@@ -374,9 +387,9 @@ Nantuc.Compiler/
 
 **Состояние парсера - instance-level:** `_asm`, `_allowDataSection`, `_pendingData`, `_inDataSection`, `_pendingLabel`, `_currentLine`, `_opMap`, `_regMap` мутируются в `Assemble`. **Не потокобезопасен** . `_pendingData` накапливает `PendingData` и сбрасывается через `FlushPendingData()` в конце `Assemble` (или при переходе из `.data`/`.bss` обратно в `.text`).
 
-**`AsmLanguageDefinition`** (`Nantuc.Compiler.ASM`) - `Mnemonics`/`Registers` (`FrozenSet`), regex'ы без `Compiled`. Использует `WordRegexBuilder`.
+**`AsmLanguageDefinition`** (`Nantuc.Compiler.Asm`) - `Mnemonics`/`Registers` (`FrozenSet`), regex'ы без `Compiled`. Использует `WordRegexBuilder`.
 
-**`IRAssembler`** (`Nantuc.Compiler.ASM.IR.Emitеer`) - `partial class` из 3 файлов (`IRAssembler.cs` + `.Layout.cs` + `.Emit.cs`), список `AsmItem`:
+**`IRAssembler`** (`Nantuc.Compiler.Asm.IR.Emitеer`) - `partial class` из 3 файлов (`IRAssembler.cs` + `.Layout.cs` + `.Emit.cs`), список `AsmItem`:
 - `IRAssembler.cs`:
   - `EmitInstruction64(uint, ulong)` валидирует `HasNeed64IntData(op)`.
   - `EmitJump(uint, string)` -> `AsmInstruction` с `TargetLabel`.
@@ -390,14 +403,14 @@ Nantuc.Compiler/
 
 > **Важно:** `ComputeLabelAddresses` (Layout) и `EmitItem` (Emit) обязаны считать `offset` **идентично**. Обе реализации опираются на общий `Align(...)` (`offset.AlignUp(alignment)`).
 
-**`InstructionEncoder`** (`Nantuc.Compiler.ASM.Utils`) - кодирование 32-битного слова:
+**`InstructionEncoder`** (`Nantuc.Compiler.Asm.Utils`) - кодирование 32-битного слова:
 - `Encode`/`EncodeR`/`EncodeI`/`EncodeU`/`EncodeJ` - форматы.
 - Специализированные: `EncodeLDI`/`EncodeLOAD`/`EncodeSTORE`/`EncodeLOAD_IND`/`EncodeSTORE_IND`/`EncodeCALL`/`EncodeRET`/`EncodeHALT`/`EncodeWAKE`/`EncodeEND`/`EncodeNOP`.
 - **`Decode(uint)`** - покрывает все опкоды, включая `LOAD_UNSAFE`/`STORE_UNSAFE`/`LOAD_IND_UNSAFE`/`STORE_IND_UNSAFE`/`CMP`/`TEST`/`WAKE_INT`/`CASTZ`/`CASTS` (`CASTZ.S8 r0`, `CASTS.S32 r1`).
 - Extension-блоки: `OpCode.ToUint()`/`AsText`, `RegType.ToUint()`/`AsText`, `OpCodeSize.ToUint()`/`AsText`.
-- Extension-блок на `BinaryWriter`: `WriteInstruction(uint)`, `Align8()`, `WriteInstructionWithData64(uint, ulong)`. **В `Assembler` не используется** (свои методы), но доступен для кастомных backend'ов.
+- Extension-блок на `BinaryWriter`: `WriteInstruction(uint)`, `Align8()`, `WriteInstructionWithData64(uint, ulong)`. **В `DirectAssembler` не используется** (свои методы), но доступен для кастомных backend'ов.
 
-**`AsmExtensions`** (`Nantuc.Compiler.ASM.Utils`) - extension-блок на `AssemblerBase`. Кодогенератор работает только через эти методы:
+**`AsmExtensions`** (`Nantuc.Compiler.Asm.Utils`) - extension-блок на `AssemblerBase`. Кодогенератор работает только через эти методы:
 - R-формат: `EmitMov`, `EmitMult`, `EmitAdd`, `EmitSub`, `EmitMultInt`, `EmitDiv`, `EmitAnd`, `EmitOr`, `EmitXOr`, `EmitShl`, `EmitShr`, `EmitMod`, `EmitCmp`.
 - U-формат: `EmitPush`, `EmitPop`, `EmitNot`, `EmitInc`, `EmitDec`.
 - Специальные: `EmitLdi(ulong)`, `EmitLdi(string)`, `EmitLoadInd`, `EmitStoreInd`, `EmitLoad`, `EmitStore` (2 overload'а).
@@ -414,7 +427,7 @@ Nantuc.Compiler/
 
 **`AstOptimizer`** (`Nantuc.Compiler.C.Optimizations`) - `Add`/`Insert`/`Remove`/`RemoveAt`, `Count`, `GetType(i)`. `Optimize(program)` возвращает `IEnumerable<IReadOnlyLogOptimization>` - по одному на правило. Правил в этой партии нет.
 
-**`IROptimizer`** (`Nantuc.Compiler.ASM.IR`) - `Optimize(items, maxPasses = 5)` - до неподвижной точки. Пропускает `AsmLabel`, применяет первое подходящее правило. `Clear()` на всех правилах в начале.
+**`IROptimizer`** (`Nantuc.Compiler.Asm.IR`) - `Optimize(items, maxPasses = 5)` - до неподвижной точки. Пропускает `AsmLabel`, применяет первое подходящее правило. `Clear()` на всех правилах в начале.
 
 ## Примеры для API
 
@@ -426,7 +439,7 @@ using Nantuc.Compiler.C.Parser;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.FunctionGen;
 using Nantuc.Compiler.C.Optimizations;
-using Nantuc.Compiler.ASM.IR;
+using Nantuc.Compiler.Asm.IR;
 using Nantuc.Common;
 using Nantuc.Diagnostics;
 
@@ -480,6 +493,22 @@ int main() { int x; y = (x = 3) + 1; return x + y; }      // 7
 int main() { int a[3]; int x = (a[1] = 25) + 5; ... }     // пишет в a[1], не a[0]
 ```
 
+**Указатели любой глубины:**
+
+```c
+int main() { int a[1] = { 77 }; int *p = a; int **pp = &p; return **pp; }      // 77
+int main() { int a[1] = { 0 }; int *p = a; int **pp = &p; **pp = 42; return a[0]; }  // 42
+int main() { int *v[2]; int **pp = v; return sizeof(*pp); }                     // 8
+int main() { int *v[2]; int **pp = v; return sizeof(**pp); }                    // 4
+int main() { int a[3] = {1,2,3}; int *p = a; int **pp = &p; (*pp)++; return **pp; }  // 2 - шаг sizeof(**pp) = 4
+void set(int **pp) { **pp = 42; }                                               // out-параметр
+void swap(int **a, int **b) { int *t = *a; *a = *b; *b = t; }
+```
+
+`++`/`--`/`+=`/`-=` для lvalue-указателя (`*pp`, `pp[i]`, элементы массива указателей) шагают на `sizeof(элемента)`, а не на 1 байт.
+
+`struct S **pps; (*pps)->x = 1;` тоже работает (`*` любого уровня в member access). Поля-указатели в структурах (`struct node *next`) по-прежнему **не** поддерживаются - объявление поля принимает только простой тип.
+
 **`const`:**
 
 ```c
@@ -496,13 +525,13 @@ arr[0] = 10;        // -
 p = &b;             // - (если p = int* const)
 ```
 
-**Прямой ассемблер + NANASM:**
+**Прямой ассемблер + Nanasm:**
 
 ```csharp
 var parser = new AssemblerParser();
 byte[] bytecode = parser.Assemble("""
     .data
-    msg:   .asciz "Hello, NANASM!\n"
+    msg:   .asciz "Hello, Nanasm!\n"
     n:     .quad 0
     .text
     _start:
@@ -521,16 +550,16 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 
 ## Приближенность модуля к пользователю
 
-Средняя. Пользователь MiniC работает через `VmApplication.Compile(source)`, автор языка/расширений - здесь.
+Средняя. Пользователь Nantuc C работает через `VmApplication.Compile(source)`, автор языка/расширений - здесь.
 
 - Автор нового синтаксиса - `Lexer`/`Parser` (partials в `Parser/*.cs`)/`ASTNode` (`C/AST/`).
 - Автор оптимизаций - `IAstOptimizationRule`/`IOptimizerIRRule`.
 - Автор нового backend'а - `AssemblerBase`.
 - Автор нового target'а ISA - `InstructionEncoder` + `AsmExtensions`.
-- Автор NANASM-скриптов - `AssemblerParser` с секциями `.data`/`.bss`/`.text`/`.code` (partials в `ASM/Parser/`).
+- Автор Nanasm-скриптов - `AssemblerParser` с секциями `.data`/`.bss`/`.text`/`.code` (partials в `Asm/Parser/`).
 
 **Что стоит делать:**
-- `IRAssembler` для production-пайплайна; `Assembler` - для тестов.
+- `IRAssembler` для production-пайплайна; `DirectAssembler` - для тестов.
 - Пользовательские оптимизации - через `Add` в `AstOptimizer`/`IROptimizer`; правила идемпотентны (`Clear()` на входе).
 - Для inline-asm - `AsmLanguageDefinition.Mnemonics`/`Registers` как источник истины.
 - **`const`** - использовать как гарантию неизменяемости в API и внутренних данных.
@@ -581,6 +610,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | Узел | Что содержит | Где создаётся |
 |---|---|---|
 | `NumberNode` | `Value: long` | `Parser.Expressions.cs` -> `ParseNumberAtom` (из `ParsePrimary`) |
+| `CastNode` | `TypeName`, `PointerLevel`, `IsPointer` (`=> PointerLevel > 0`), `Operand` | `Parser.Expressions.cs` -> `ParseCast` |
 | `IdentifierNode` | `Name` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AssignmentNode` | `Name`, `IndexExpr?`, `LValue`, `CompoundOp?`, `Value` | `Parser.Expressions.cs` -> `ParseAssignment` |
 | `BinaryOpNode` | `Operator`, `Left`, `Right` | `Parser.Expressions.cs` -> `ParseLogicalOr`/`And`, `ParseBitwiseOr`/`Xor`/`And`, `ParseEquality`, `ParseRelational`, `ParseShift`, `ParseAdditive`, `ParseMultiplicative`, `ParseComma` |
@@ -591,9 +621,9 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `ArrayAccessNode` | `ArrayName`, `Index` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AddressOfNode` / `DereferenceNode` | `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 | `MemberAccessNode` | `Object`, `FieldName`, `IsArrow` | `Parser.Expressions.cs` -> `ParsePostfixMemberAndIncrement` |
-| `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`IsPointer`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
+| `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`PointerLevel`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 
-Итого 29 наследников. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`VariableAccessAnalyzer.CollectVarEvents`, `CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. При добавлении узла - обновите все эти места.
+Итого 29 наследников. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use по блокам, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. При добавлении узла - обновите все эти места.
 
 ### Переполнение узких целых типов
 
@@ -612,7 +642,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `long` | S64 | да | как есть |
 | `ulong` | S64 | нет | как есть |
 
-> **`char` в MiniC - 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия: `sizeof(char) == 2`; `char c = 120; c += 100;` -> `220` (влезает в int16); `char c = 32767; c += 1;` -> `−32768` (обёртка).
+> **`char` в Nantuc C - 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия: `sizeof(char) == 2`; `char c = 120; c += 100;` -> `220` (влезает в int16); `char c = 32767; c += 1;` -> `−32768` (обёртка).
 
 **Где вставляются касты (`Nantuc.Compiler.C.CodeGenerator`, по partial'ам):**
 
@@ -641,7 +671,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 
 ### Константность (`const`) - семантика и ограничения
 
-`const` в MiniC - **compile-time гарантия неизменяемости** (не .rodata, не constant folding). Значение хранится обычным образом; запрет на запись диагностируется на этапе кодогенерации.
+`const` в Nantuc C - **compile-time гарантия неизменяемости** (не .rodata, не constant folding). Значение хранится обычным образом; запрет на запись диагностируется на этапе кодогенерации.
 
 **Поддерживаемые формы**
 
@@ -655,7 +685,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `void f(const int x)` | `x = ...` | `ParameterNode.IsConst = true` |
 | `void f(const int *p)` | `*p = ...` | `ParameterNode.IsPointedConst = true` |
 
-**Синтаксис:** `Parser.Declarations.cs` -> `ParseDeclSpec` -> `(type, isPointer, pointedType, prefixConst, ptrConst)`; `[const] type`, `type const`, `*`, `[* const]`.
+**Синтаксис:** `Parser.Declarations.cs` -> `ParseDeclSpec` -> `(type, pointerLevel, prefixConst, ptrConst)`; `[const] type`, `type const`, затем любое число `*` (каждый может сопровождаться `const`). `DeclaratorShape(type, level)` собирает `IsPointer`/`PointedType` (`int **p` -> `"int*"`). Тот же цикл звёзд в `ParseCast`/`ParseSizeofTypeInParens` через `ParsePointerStars`.
 
 **Проверки в кодогенераторе:**
 - `ExpressionGenerator.CheckConstTarget(assign)` - **internal, единая точка** (в `ExpressionGenerator.Assignment.cs`); вызывается из `GenerateAssignmentExpr` (expression-context) и из `StatementGenerator.GenerateAssignment` (`StatementGenerator.Assignments.cs`, statement-context).
@@ -680,13 +710,13 @@ CodeGen_IncrementOfConst  = 1317,   // "Cannot increment/decrement const '{0}'"
 
 **С регистрами:** `RegisterAllocator` не исключает `const` из кандидатов - запись блокируется на уровне кодогенерации, до инструкции `Store`/`Inc`/`Dec` не доходит. `&x` - `CollectAddressTakenVars` гарантирует, что такие переменные живут в памяти.
 
-### WASM / кроссплатформенность
+### WAsm / кроссплатформенность
 
 | Аспект | Статус | Комментарий |
 |---|---|---|
-| Сборка в WASM | - | Нет `unsafe`, `DllImport`, `LibraryImport`. `stackalloc` только в `Assembler.Align8` и `IRAssembler.Build` (0–7 байт). |
+| Сборка в WAsm | - | Нет `unsafe`, `DllImport`, `LibraryImport`. `stackalloc` только в `DirectAssembler.Align8` и `IRAssembler.Build` (0–7 байт). |
 | `NativeMemory` | - | Не используется. |
-| `stackalloc` / `InlineArray` | - | `stackalloc byte[pad]` (0..7 байт) в `Assembler.Align8`; `stackalloc byte[7]` в `IRAssembler.Build`. |
+| `stackalloc` / `InlineArray` | - | `stackalloc byte[pad]` (0..7 байт) в `DirectAssembler.Align8`; `stackalloc byte[7]` в `IRAssembler.Build`. |
 | `Interlocked` / `Volatile` | - | Не используются. |
 | `System.Collections.Frozen` | - | `FrozenSet` + **`FrozenDictionary`** (`_regMap`/`_opMap`). |
 | `[GeneratedRegex]` | - | `AssemblerParser.GetRexExtensionAsm()` - единственный regex в горячем пути. |
@@ -695,19 +725,19 @@ CodeGen_IncrementOfConst  = 1317,   // "Cannot increment/decrement const '{0}'"
 | `DiagnosticData` | - | Готовая строка при создании, без боксинга и рефлексии. |
 | `switch` по `OpCode`/`TokenType` | - | Jump-table, AOT-friendly. |
 
-**Итог:** собирается под WASM и AOT, если убрать `RegexOptions.Compiled`.
+**Итог:** собирается под WAsm и AOT, если убрать `RegexOptions.Compiled`.
 
 ### Пайплайн компиляции
 
 ```
-source (MiniC)
+source (Nantuc C)
   │
   ▼
 Lexer.Tokenize() -> List<Token>                  // <<=, >>= - 3-символьные
   │
   ▼
-Parser.Parse() -> ProgramNode                     // C.AST; 28 узлов
-  │  (ParseDeclSpec: [const] Type [* [const]]; ParseFunction: isReturnPointer)
+Parser.Parse() -> ProgramNode                     // C.AST; 29 узлов
+  │  (ParseDeclSpec: [const] Type [* [* ...]]; ParseFunction: isReturnPointer)
   │  (partials: Parser.cs / .TopLevel.cs / .Declarations.cs /
   │             .Expressions.cs / .Statements.cs / .Literals.cs)
   │
@@ -731,10 +761,10 @@ FunctionGenerator.Generate(program)               // C.CodeGenerator.FunctionGen
   └── EmitData для глобалов и pseudo-globals
   │
   ▼
-AssemblerBase (Assembler | IRAssembler)
+AssemblerBase (DirectAssembler | IRAssembler)
   │  Assembles при Build():
   │  - IRAssembler: проход 1 (ComputeLabelAddresses) -> проход 2 (EmitItem)
-  │  - Assembler:   прямая запись + патч _patches
+  │  - DirectAssembler:   прямая запись + патч _patches
   │  - DataSectionStart / DataSectionSize / CodeSectionSize
   │
   ▼
@@ -771,7 +801,7 @@ Bits 20-31  : не используется
 InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "LOAD.S32 r0, [data64]" / "CASTS.S16 r5"
 ```
 
-### Ассемблер NANASM: секции данных
+### Ассемблер Nanasm: секции данных
 
 **Директивы секций**
 
@@ -799,7 +829,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "LOAD.S32 r0, [data64]" / "C
 
 | Ограничение | Причина | Что делать |
 |---|---|---|
-| `.data` запрещён в inline-asm | `allowDataSection: false` | Вынесите `.data` в NANASM-файл |
+| `.data` запрещён в inline-asm | `allowDataSection: false` | Вынесите `.data` в Nanasm-файл |
 | `.quad <label>` не поддержан | Нет патча меток в `EmitData` | `.quad 0` + инициализация в `__global_init` |
 | `.align N` не поддержан | `EmitData` всегда выравнивает на 8 | Полагайтесь на авто-8 |
 | `;` в строке обрезается | `Split(['\n', ';'])` в `ProcessLines` | Не используйте `;` в `.ascii`/`.asciz` |
@@ -824,9 +854,9 @@ public readonly record struct DiagnosticData
 
 **Итог:** `DiagnosticData` полностью AOT-safe.
 
-### `Assembler` vs `IRAssembler`
+### `DirectAssembler` vs `IRAssembler`
 
-| | `Assembler` | `IRAssembler` |
+| | `DirectAssembler` | `IRAssembler` |
 |---|---|---|
 | Хранение | `MemoryStream` + `BinaryWriter` | `List<AsmItem>` |
 | Патч меток | `_patches` в `Build()` | `labelAddresses` в первом проходе (`ComputeLabelAddresses`) |
@@ -853,4 +883,4 @@ public readonly record struct DiagnosticData
     `IsSignedType`, `EmitCastToType`, `GetAlignment(type, structTable)` (жёсткое `8` для структур).
 
 4. **[XML] `AssemblerParser` - шапка класса не перечисляет `.data`, `allowDataSection`, `CASTZ`/`CASTS`.**
-    Файл: `ASM/Parser/AssemblerParser.cs`. Шапка класса упоминает только базовые форматы; partial'ы `.Lexing.cs`/`.Instructions.cs`/`.DataSection.cs`/`.Numbers.cs` вообще без `///`.
+    Файл: `Asm/Parser/AssemblerParser.cs`. Шапка класса упоминает только базовые форматы; partial'ы `.Lexing.cs`/`.Instructions.cs`/`.DataSection.cs`/`.Numbers.cs` вообще без `///`.

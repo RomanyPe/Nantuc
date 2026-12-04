@@ -1,6 +1,6 @@
-﻿using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Parser;
-using Nantuc.Compiler.ASM.Utils;
+﻿using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Parser;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.FunctionGen;
@@ -30,7 +30,7 @@ public static class ProjectBuilder
 
         var processedIncludes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var file in files.Where(file => file.Language == SourceLanguage.MiniC))
+        foreach (var file in files.Where(file => file.Language == SourceLanguage.NantucC))
         {
             var ast = ParseCFile(file.Content, ErrorReporter);
             cAsts.Add(ast);
@@ -94,7 +94,7 @@ public static class ProjectBuilder
 
             switch (lang)
             {
-                case SourceLanguage.MiniC:
+                case SourceLanguage.NantucC:
                     var ast = ParseCFile(code, ErrorReporter);
                     cAsts.Add(ast);
                     ResolveIncludesRecursive(ast.IncludesList, processed, cAsts, asmIncludes, fileService, paths, ErrorReporter);
@@ -182,9 +182,9 @@ public static class ProjectBuilder
         return HasExtension(extensions, Path.GetExtension(name));
     }
 
-    private static bool IsMiniC(IProjectFilesConfig config, string name)
+    private static bool IsNantucC(IProjectFilesConfig config, string name)
     {
-        var extensions = config.ExtensionsMiniC;
+        var extensions = config.ExtensionsNantucC;
         return HasExtension(extensions, Path.GetExtension(name));
     }
 
@@ -200,7 +200,7 @@ public static class ProjectBuilder
     private static SourceLanguage FindLang(IProjectFilesConfig config, string name)
     {
         if (IsAsm(config, name)) return SourceLanguage.Nanasm;
-        else if (IsMiniC(config, name)) return SourceLanguage.MiniC;
+        else if (IsNantucC(config, name)) return SourceLanguage.NantucC;
         else return SourceLanguage.None;
     }
 }

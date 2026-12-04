@@ -130,7 +130,7 @@ def bench_sort():
     for rep in range(50, 0, -1):
         for i in range(200):
             arr[i] = (i * 37 + rep * 13) % 1000
-        # Пузырьковая сортировка (как в MiniC)
+        # Пузырьковая сортировка (как в Nantuc C)
         for pass_ in range(199):
             for j in range(199 - pass_):
                 if arr[j] > arr[j + 1]:

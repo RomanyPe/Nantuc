@@ -107,7 +107,7 @@ public interface IProcessorPolicy
 
 ### Оптимизации
 
-**`OptimizationId`** - `readonly struct` с валидацией. Принимает только `[a-z0-9.-]`, длина 1..128. Конструктор бросает на невалидном входе, `TryParse` - не бросает (для парсинга пользовательского ввода). `default(OptimizationId)` - единственное невалидное значение (`IsValid == false`, `Value == null`). Сравнение - `StringComparison.Ordinal` (`Equals`, `CompareTo` через `String.CompareOrdinal`). Культура не влияет - WASM-safe.
+**`OptimizationId`** - `readonly struct` с валидацией. Принимает только `[a-z0-9.-]`, длина 1..128. Конструктор бросает на невалидном входе, `TryParse` - не бросает (для парсинга пользовательского ввода). `default(OptimizationId)` - единственное невалидное значение (`IsValid == false`, `Value == null`). Сравнение - `StringComparison.Ordinal` (`Equals`, `CompareTo` через `String.CompareOrdinal`). Культура не влияет - WAsm-safe.
 
 **`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. XML на структуре и `<param>` на `Pass`/`Message` есть. Формулировка summary ("Оптимизационный лог с защитой от перезаписи новыми логами") описывает мотивацию, а не сам тип (см. [Что исправить](#что-исправить), п. 6).
 
@@ -117,7 +117,7 @@ public interface IProcessorPolicy
 
 **`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML на структуре и `<param>` есть. `Name` - `string?`; в `Common` есть `NameDeviceToken` (кэш строки, `IsUnknown`, Ordinal-сравнение) - выбор `string?` не задокументирован (см. [Что исправить](#что-исправить), п. 7).
 
-**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint]: byte`. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WASM](#wasm--кроссплатформенность)).
+**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint]: byte`. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WAsm](#wasm--кроссплатформенность)).
 
 **`TimeSimulationResult`** - `Elapsed: TimeSpan`, `Steps: long`. Read-only снимок замеров.
 
@@ -215,11 +215,11 @@ foreach (OptimizationLogEntry e in entries)
 
 ## Приближенность модуля к пользователю
 
-Средняя. Контракты - это то, что видит автор расширений и пользователь `VmApplication`, но не то, что пишет автор программы на MiniC.
+Средняя. Контракты - это то, что видит автор расширений и пользователь `VmApplication`, но не то, что пишет автор программы на Nantuc C.
 
 - Автор расширений (кастомное устройство, дизассемблер, отладчик) реализует `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - и это его основной вход в платформу.
 - Автор компилятора оптимизаций работает с `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- Автор программы на MiniC/NANASM этот модуль не импортирует - он работает через `VmApplication`.
+- Автор программы на Nantuc C/Nanasm этот модуль не импортирует - он работает через `VmApplication`.
 
 **Что стоит делать:**
 - Реализовывать `IPortUse` (а не `IPortBus`) для собственных устройств; `IPortBus` - это шина, не устройство.
@@ -237,16 +237,16 @@ foreach (OptimizationLogEntry e in entries)
 
 ## Особенная информация
 
-### WASM / кроссплатформенность
+### WAsm / кроссплатформенность
 
 | Аспект | Статус | Комментарий |
 |---|---|---|
-| Сборка в WASM | - | Нет `unsafe`, `DllImport`, `LibraryImport`. Все типы - `interface`/`readonly struct`. Собирается под `browser-wasm` без правок csproj. |
+| Сборка в WAsm | - | Нет `unsafe`, `DllImport`, `LibraryImport`. Все типы - `interface`/`readonly struct`. Собирается под `browser-wasm` без правок csproj. |
 | `Interlocked` / `Volatile` | - | Не используются. `IProcessorPolicy.Default` - `static`-свойство с кэшированным экземпляром (static initializer). |
 | `Regex` / trimming | - | Regex не используется; нет рефлексии, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. `OptimizationId` валидирует строку посимвольно (`foreach (char c in value)`), без `Regex`. Trimming-совместимо. |
 | AOT | - | Нет `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. `in ProcessorFault` - AOT-friendly. |
 
-**Итог:** контракты полностью совместимы с WASM (interpreter и AOT) и trimming.
+**Итог:** контракты полностью совместимы с WAsm (interpreter и AOT) и trimming.
 
 ### Формат `OptimizationId`
 

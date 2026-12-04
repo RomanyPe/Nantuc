@@ -1,8 +1,8 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM.IR.Emitеer;
+namespace Nantuc.Compiler.Asm.IR.Emitеer;
 
 public partial class IRAssembler
 {

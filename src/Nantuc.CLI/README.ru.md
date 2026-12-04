@@ -26,7 +26,7 @@
 
 `Nantuc.Cli` - это точка входа для работы с платформой Nantuc из командной строки. Модуль является тонкой обёрткой над публичным API `Nantuc.VmApplication` и предоставляет четыре основные команды:
 
-- **compile** - компиляция исходных файлов проекта (MiniC / NANASM) в бинарный образ `program.bin`;
+- **compile** - компиляция исходных файлов проекта (Nantuc C / Nanasm) в бинарный образ `program.bin`;
 - **run** - загрузка и исполнение скомпилированной программы в эмуляторе виртуальной машины;
 - **disasm** - дизассемблирование бинарного образа обратно в текстовое представление;
 - **lib** - управление библиотеками инклюдов (добавление, удаление, проверка существования, список).
@@ -70,7 +70,7 @@ dotnet tool uninstall --global Nantuc.Cli
 ## Ключевые компоненты
 
 - **`CliApplication`** - центральный диспетчер команд. Принимает `IRibraryFileService`, `IProjectFilesConfig` и два `TextWriter` (output и error). В методе `Run` разбирает первый аргумент как имя команды и передаёт остальные аргументы соответствующему обработчику.
-- **`ProjectsPathsConfig`** - реализация `IProjectFilesConfig`. Определяет `BaseDirectory` (текущая рабочая директория), `ProjectPath` (совпадает с `BaseDirectory`), `IncludePath` (задаётся при создании; по умолчанию `AppContext.BaseDirectory/include`) и списки расширений для ассемблера и MiniC.
+- **`ProjectsPathsConfig`** - реализация `IProjectFilesConfig`. Определяет `BaseDirectory` (текущая рабочая директория), `ProjectPath` (совпадает с `BaseDirectory`), `IncludePath` (задаётся при создании; по умолчанию `AppContext.BaseDirectory/include`) и списки расширений для ассемблера и Nantuc C.
 - **`FileSystemLibraryFileService`** - реализация `IRibraryFileService` поверх `IFileSystem`. Обеспечивает чтение/запись файлов проекта и инклюдов, а также управление библиотеками (добавление, удаление, проверка существования, список).
 - **`CLIHelper`** - набор статических утилит для разбора аргументов: поиск флага (`HaveFlag`), извлечение значения по флагу (`TryGetArgByFlag`), преобразование строки в байты (`GetBytesFromText`).
 - **Команды** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - инкапсулируют логику конкретного сценария. Каждая команда имеет статический метод `TryCreate` (кроме `ErrorCommand`), который проверяет обязательные аргументы и создаёт экземпляр, либо возвращает `false` и пишет сообщение об ошибке.
@@ -207,8 +207,8 @@ nantuc help
 
 4. **Добавить инклюд из файла и проверить его наличие:**
    ```bash
-   nantuc lib add -p ./print.minic
-   nantuc lib exist print.minic
+   nantuc lib add -p ./print.nc
+   nantuc lib exist print.nc
    ```
 
 ---
@@ -218,7 +218,7 @@ nantuc help
 `Nantuc.Cli` ссылается на:
 
 - **`Nantuc.VmApplication.Extensions`** - предоставляет `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `StringDisassembler` и другие типы, необходимые для компиляции, исполнения и дизассемблирования.
-- **`Nantuc.Compiler`** (транзитивно через `VmApplication.Extensions`) - компилятор MiniC и ассемблер.
+- **`Nantuc.Compiler`** (транзитивно через `VmApplication.Extensions`) - компилятор Nantuc C и ассемблер.
 - **`Nantuc.Kernel`** (транзитивно) - ядро виртуальной машины.
 - **`Nantuc.Common`** - общие типы (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType` и т.д.).
 - **`Testably.Abstractions`** - абстракция файловой системы для тестируемости.

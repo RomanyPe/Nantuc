@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 using Nantuc.Diagnostics;
 
@@ -69,6 +69,7 @@ internal static class VariableLayoutBuilder
     private static VarLocation MakeRegisterLocation(
         VarInfo v, RegType reg, bool isSigned, ErrorReporter er) => new()
         {
+            Type = v.Type,
             IsRegister = true,
             Register = reg,
             TypeSize = CodeGenUtils.GetSizeForType(v.Type, er),
@@ -85,6 +86,7 @@ internal static class VariableLayoutBuilder
         VarInfo v, int stackOffset, OpCodeSize size, bool isSigned,
         Dictionary<string, StructLayout> t) => new()
         {
+            Type = v.Type,
             IsRegister = false,
             StackOffset = stackOffset,
             TypeSize = size,

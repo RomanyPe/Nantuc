@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.ASM.Base;
+﻿using Nantuc.Compiler.Asm.Base;
 using Nantuc.VmApplication.Project;
 
 namespace Nantuc.VmApplication.Unsafe;

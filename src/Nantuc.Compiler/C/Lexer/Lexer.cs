@@ -39,7 +39,7 @@ public partial class Lexer(string source, ErrorReporter errorReporter)
             if (char.IsDigit(c)) { ReadNumber(); continue; }
             if (c == '"') { ReadString(); continue; }
             if (c == '\'') { ReadChar(); continue; }
-            if (MiniCLanguageDefinition.Operators.Contains(c)) { ReadOperator(); continue; }
+            if (NantucCLanguageDefinition.Operators.Contains(c)) { ReadOperator(); continue; }
 
             if (Punctuation.Contains(c))
             {

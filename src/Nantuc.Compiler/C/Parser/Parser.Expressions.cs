@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 using Nantuc.Compiler.C.Lexer;
 
@@ -32,10 +32,9 @@ public partial class Parser
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         string typeName = ParseType();
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
-        bool isPointer = false;
-        if (Current.Type == TokenType.Operator && Current.Value == "*") { isPointer = true; Advance(); }
+        int level = ParsePointerStars();
         Expect(TokenType.Punctuation, ")");
-        return new CastNode(typeName, isPointer, ParseUnary());
+        return new CastNode(typeName, level, ParseUnary());
     }
 
 
@@ -52,26 +51,30 @@ public partial class Parser
 
     private ASTNode ParseAssignment()
     {
-        ASTNode left = ParseLogicalOr();
-        if (Current.Type == TokenType.Operator &&
-            Current.Value is "=" or "+=" or "-=" or "*=" or "/=" or "%=" or
-                            "&=" or "|=" or "^=" or "<<=" or ">>=")
+        EnterRecursion();
+        try
         {
-            string op = Current.Value;
-            Advance();
-            ASTNode right = ParseAssignment();
-            return left switch
+            ASTNode left = ParseLogicalOr();
+            if (Current.Type == TokenType.Operator &&
+                Current.Value is "=" or "+=" or "-=" or "*=" or "/=" or "%=" or
+                                "&=" or "|=" or "^=" or "<<=" or ">>=")
             {
-                IdentifierNode id => new AssignmentNode(id.Name, right) { LValue = left, CompoundOp = op },
-                ArrayAccessNode arr => new AssignmentNode(arr.ArrayName, right, arr.Index) { LValue = left, CompoundOp = op },
-                MemberAccessNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
-                DereferenceNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
-                _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment),
-            };
+                string op = Current.Value;
+                Advance();
+                ASTNode right = ParseAssignment();
+                return left switch
+                {
+                    IdentifierNode id => new AssignmentNode(id.Name, right) { LValue = left, CompoundOp = op },
+                    ArrayAccessNode arr => new AssignmentNode(arr.ArrayName, right, arr.Index) { LValue = left, CompoundOp = op },
+                    MemberAccessNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
+                    DereferenceNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
+                    _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment),
+                };
+            }
+            return left;
         }
-        return left;
+        finally { ExitRecursion(); }
     }
-
     private ASTNode ParseLogicalOr()
     {
         ASTNode left = ParseLogicalAnd();
@@ -196,43 +199,46 @@ public partial class Parser
 
     private ASTNode ParseUnary()
     {
-        if (Current.Type == TokenType.Keyword && Current.Value == "sizeof")
+        EnterRecursion();
+        try
         {
-            Advance();
-            if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
-                return ParseSizeofTypeInParens();
-            return new SizeofExprNode(ParseUnary());
-        }
-
-        // (type) без sizeof - сохранено как есть (см. примечание в ответе)
-        if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
-            return ParseCast();
-
-        if (Current.Type == TokenType.Operator && (Current.Value == "++" || Current.Value == "--"))
-        {
-            string op = Current.Value;
-            Advance();
-            ASTNode operand = ParseUnary();
-            return new IncrementNode(operand, op == "++" ? 1 : -1, isPrefix: true);
-        }
-
-        if (Current.Type == TokenType.Operator &&
-            Current.Value is "+" or "-" or "!" or "~" or "*" or "&")
-        {
-            string op = Current.Value;
-            Advance();
-            ASTNode operand = ParseUnary();
-            return op switch
+            if (Current.Type == TokenType.Keyword && Current.Value == "sizeof")
             {
-                "*" => new DereferenceNode(operand),
-                "&" => new AddressOfNode(operand),
-                _ => new UnaryOpNode(op, operand),
-            };
+                Advance();
+                if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
+                    return ParseSizeofTypeInParens();
+                return new SizeofExprNode(ParseUnary());
+            }
+
+            if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
+                return ParseCast();
+
+            if (Current.Type == TokenType.Operator && (Current.Value == "++" || Current.Value == "--"))
+            {
+                string op = Current.Value;
+                Advance();
+                ASTNode operand = ParseUnary();
+                return new IncrementNode(operand, op == "++" ? 1 : -1, isPrefix: true);
+            }
+
+            if (Current.Type == TokenType.Operator &&
+                Current.Value is "+" or "-" or "!" or "~" or "*" or "&")
+            {
+                string op = Current.Value;
+                Advance();
+                ASTNode operand = ParseUnary();
+                return op switch
+                {
+                    "*" => new DereferenceNode(operand),
+                    "&" => new AddressOfNode(operand),
+                    _ => new UnaryOpNode(op, operand),
+                };
+            }
+
+            return ParsePrimary();
         }
-
-        return ParsePrimary();
+        finally { ExitRecursion(); }
     }
-
     /// <summary>Разбор (тип) после '('. Поведение - как в исходной версии.</summary>
     private SizeofTypeNode ParseSizeofTypeInParens()
     {
@@ -240,10 +246,9 @@ public partial class Parser
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         string typeName = ParseType();
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
-        bool isPointer = false;
-        if (Current.Type == TokenType.Operator && Current.Value == "*") { isPointer = true; Advance(); }
+        int level = ParsePointerStars();
         Expect(TokenType.Punctuation, ")");
-        return new SizeofTypeNode(typeName, isPointer);
+        return new SizeofTypeNode(typeName, level);
     }
 
     private bool IsSizeofTypeParen()

@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 using Nantuc.Compiler.C.Lexer;
 
@@ -100,13 +100,13 @@ public partial class Parser
     {
         Advance();                                            // "extern"
 
-        var (type, isPointer, _, _, _) = ParseDeclSpec();
+        var (type, level, _, _) = ParseDeclSpec();
 
         string name = Expect(TokenType.Identifier).Value;
 
         if (Current.Value == "(")
         {
-            program.FunctionNodes.Add(ParseExternFunction(name, type, isPointer));
+            program.FunctionNodes.Add(ParseExternFunction(name, type, level > 0));
             return;
         }
 
@@ -126,7 +126,8 @@ public partial class Parser
         {
             while (true)
             {
-                var (paramType, paramIsPtr, paramPointed, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
+                var (paramType, paramLevel, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
+                var (paramIsPtr, paramPointed) = DeclaratorShape(paramType, paramLevel);
                 string paramName = Expect(TokenType.Identifier).Value;
 
                 parameters.Add(new ParameterNode(paramType, paramName)
@@ -154,7 +155,8 @@ public partial class Parser
     }
     private void ParseGlobalOrFunctionDeclaration(ProgramNode program)
     {
-        var (type, isPointer, pointedType, prefixConst, ptrConst) = ParseDeclSpec();
+        var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
+        var (isPointer, pointedType) = DeclaratorShape(type, level);
         string name = Expect(TokenType.Identifier).Value;
 
         if (Current.Type == TokenType.Punctuation && Current.Value == "(")

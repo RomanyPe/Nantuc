@@ -2,7 +2,7 @@
 
 public static class Libraries
 {
-    public const string heap_nanasm =
+    public const string heap_Nanasm =
         """
         func_HeapGet:
             MOV r0, rHP;
@@ -29,9 +29,9 @@ public static class Libraries
         func_Store8:  STORE_IND.8 r1, r0;  RET;
         """;
 
-    public const string alloc_minic =
+    public const string alloc_nc =
         """
-        #include "heap.nanasm"
+        #include "heap.Nanasm"
 
         extern ulong HeapGet();
         extern void  HeapSet(ulong ptr);
@@ -202,7 +202,7 @@ public static class Libraries
             blkPush(b);
         }
         """;
-    public const string io_nanasm = """
+    public const string io_Nanasm = """
 
     func_In:
         IN r1, r0;
@@ -214,25 +214,16 @@ public static class Libraries
         RET;
     """;
 
-    public const string print_minic =
+    public const string print_nc =
         """
-    #include "io.nanasm"
+    #include "io.Nanasm"
 
     extern void Out(byte value, int port);
 
     int portWrite = 0x10;
     int portFlush = 0x12;
 
-    void print8(char* str) {
-        int i = 0;
-        while (str[i] != '\0') {
-            write8(str[i]);
-            i = i + 1;
-        }
-        flush();
-    }
-
-    void print16(char* str) {
+    void print(char* str) {
         int i = 0;
         while (str[i] != '\0') {
             write16(str[i]);
@@ -253,7 +244,7 @@ public static class Libraries
     }
     """;
 
-    public const string imath_minic =
+    public const string imath_nc =
     """
             // ---- min/max/clamp ----
     int imin(int a, int b) { if (a < b) return a; return b; }
@@ -353,7 +344,7 @@ public static class Libraries
     }
     """;
 
-    public const string bitops_minic =
+    public const string bitops_nc =
         """
                 // ---- popcount (Kernighan) ----
         int upopcount(ulong x) {
@@ -425,7 +416,7 @@ public static class Libraries
             return (ulong)1 << s;
         }
         """;
-    public const string ovf_minic =
+    public const string ovf_nc =
         """
         // ============ Signed 32-bit ============
         // INT_MAX = 2147483647, INT_MIN = -2147483647 - 1

@@ -17,7 +17,7 @@
 
 ## Об этом модуле
 
-`Nantuc.Diagnostics` - автономный модуль диагностики, который обслуживает компилятор MiniC, ассемблер NANASM и потенциально любые другие backend'ы/расширения. Несмотря на `Kernel` в имени namespace, этот проект не зависит ни от одного другого проекта Nantuc - в `.csproj` нет ни одного `ProjectReference`. Это сделано намеренно: автору компилятора не нужно тянуть ядро (`Processor`, `MemoryBus`, нативные буферы, unsafe), чтобы просто бросать осмысленные ошибки с кодами.
+`Nantuc.Diagnostics` - автономный модуль диагностики, который обслуживает компилятор Nantuc C, ассемблер Nanasm и потенциально любые другие backend'ы/расширения. Несмотря на `Kernel` в имени namespace, этот проект не зависит ни от одного другого проекта Nantuc - в `.csproj` нет ни одного `ProjectReference`. Это сделано намеренно: автору компилятора не нужно тянуть ядро (`Processor`, `MemoryBus`, нативные буферы, unsafe), чтобы просто бросать осмысленные ошибки с кодами.
 
 Ключевые роли:
 - `ErrorCode` - единый enum кодов ошибок, сгруппированных по подсистемам (Lexer, Parser, CodeGen, Asm).
@@ -295,10 +295,10 @@ var throwerB = new ErrorReporter(provider: null);   // -> Default (англий�
 
 ## Приближенность модуля к пользователю
 
-Средняя. Для конечного пользователя (того, кто пишет на MiniC/NANASM) модуль не виден - ошибки приходят как `CodeException` с готовым сообщением. Для автора компилятора/ассемблера/расширения - это основной инструмент диагностики.
+Средняя. Для конечного пользователя (того, кто пишет на Nantuc C/Nanasm) модуль не виден - ошибки приходят как `CodeException` с готовым сообщением. Для автора компилятора/ассемблера/расширения - это основной инструмент диагностики.
 
 - Пользователь языка: видит `ex.Message` в консоли. Если язык локализован через `thrower.ErrorMessageProvider` - видит на своём языке. Импортировать этот модуль ему не нужно.
-- Автор компилятора (MiniC, NANASM, сторонние): создаёт `ErrorReporter` с нужным провайдером и использует `thrower.Throw` + `ErrorCode`. Может подменить провайдер через конструктор.
+- Автор компилятора (Nantuc C, Nanasm, сторонние): создаёт `ErrorReporter` с нужным провайдером и использует `thrower.Throw` + `ErrorCode`. Может подменить провайдер через конструктор.
 - Автор хост-приложения (IDE, REPL, CI): ловит `CodeException`, разбирает `ErrorCode`/`NumericCode`. Может создать `ErrorReporter` со своим провайдером для каждого запроса/сессии.
 - Автор ядра - не должен использовать этот модуль для внутренних ошибок. Ядро работает с `BiosStatus`/`ProcessorFault` (`Common`), а не с `CodeException`.
 
@@ -386,10 +386,10 @@ static IErrorMessageProvider Default { get; } = new DefaultErrorMessageProvider(
 ### Ограничения платформ
 
 - `net10.0`. `params ReadOnlySpan<DiagnosticData>`, `FrozenDictionary`, `ReadOnlyDictionary`, `[DoesNotReturn]`, primary constructors, `readonly record struct` - всё есть. На `net8.0`/`net9.0` часть не соберётся.
-- `unsafe` отсутствует - модуль безопасен для WASM/AOT и окружений с запретом `unsafe`.
+- `unsafe` отсутствует - модуль безопасен для WAsm/AOT и окружений с запретом `unsafe`.
 - `FrozenDictionary` - в AOT работает, но инициализация чуть дороже, чем у обычного `Dictionary`. Один раз на процесс - норм.
 - Локализация - `DefaultErrorMessageProvider` не использует `CultureInfo.CurrentUICulture`; сообщения всегда на английском. Если нужна локализация через `ResourceManager` - реализуйте свой `IErrorMessageProvider`.
-- **`ErrorReporter` - instance:** для WASM/AOT это даже лучше, чем static mutable state: нет глобального поля, которое нужно синхронизировать между запросами.
+- **`ErrorReporter` - instance:** для WAsm/AOT это даже лучше, чем static mutable state: нет глобального поля, которое нужно синхронизировать между запросами.
 
 ### Что этот модуль не делает
 

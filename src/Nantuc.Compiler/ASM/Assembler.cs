@@ -1,13 +1,13 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
+using Nantuc.Compiler.Asm.Base;
 using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM;
+namespace Nantuc.Compiler.Asm;
 
 /// <summary>
 /// Сборщик машинного кода с поддержкой меток и выравнивания по 8 байт для 64-битных данных.
 /// </summary>
-public class Assembler : AssemblerBase
+public class DirectAssembler : AssemblerBase
 {
     private readonly MemoryStream _stream;
     private readonly BinaryWriter _writer;
@@ -16,7 +16,7 @@ public class Assembler : AssemblerBase
 
     private int _dataStart = -1;
 
-    public Assembler(ulong baseAddress, ErrorReporter ErrorReporter) : base(baseAddress, ErrorReporter)
+    public DirectAssembler(ulong baseAddress, ErrorReporter ErrorReporter) : base(baseAddress, ErrorReporter)
     {
         _stream = new MemoryStream();
         _writer = new BinaryWriter(_stream);

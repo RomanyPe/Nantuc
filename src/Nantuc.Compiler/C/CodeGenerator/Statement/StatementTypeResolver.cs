@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.Expression;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
@@ -57,29 +57,11 @@ public sealed class StatementTypeResolver(
     }
 
     // ---------- Указатель ----------
-    public OpCodeSize GetPointedSize(ASTNode expr) => GetPointed(expr).size;
-
-    public bool IsPointedSigned(ASTNode expr) => GetPointed(expr).isSigned;
-
+    // ---------- Указатель ----------
+    public OpCodeSize GetPointedSize(ASTNode expr) => _exprGen.ResolvePointedType(expr).size;
+    public bool IsPointedSigned(ASTNode expr) => _exprGen.ResolvePointedType(expr).isSigned;
     public (OpCodeSize size, bool isSigned) GetPointed(ASTNode expr)
-    {
-        if (expr is IdentifierNode id)
-        {
-            if (_funcCtx.VarMap.TryGetValue(id.Name, out var loc) && loc.IsPointer)
-                return (CodeGenUtils.GetSizeForType(loc.PointedType!, _asm.ErrorReporter),
-                        CodeGenUtils.IsSignedType(loc.PointedType!));
-            if (_globalMem.Contains(id.Name))
-            {
-                var g = _globalMem.GetInfo(id.Name)!.Value;
-                if (g.IsPointer)
-                    return (CodeGenUtils.GetSizeForType(g.PointedType!, _asm.ErrorReporter),
-                            CodeGenUtils.IsSignedType(g.PointedType!));
-            }
-        }
-        _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownPointedType);
-        return default;
-    }
-
+        => _exprGen.ResolvePointedType(expr);
     // ---------- Поле структуры ----------
     public OpCodeSize GetFieldSize(MemberAccessNode node) => GetField(node).size;
 
@@ -166,9 +148,8 @@ public sealed class StatementTypeResolver(
                 return fromPtr;
 
             case DereferenceNode:
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownStructType,
-                    DiagnosticData.Of("Dereference member access not implemented yet"));
-                return null;
+                // (*p).f / (*pp)->f / (**ppp)->f
+                return _exprGen.TryInferStructTypeFromPointerExpr(rootObject);
 
             default:
                 return null;

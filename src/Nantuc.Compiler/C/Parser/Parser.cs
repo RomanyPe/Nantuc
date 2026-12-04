@@ -17,10 +17,15 @@ namespace Nantuc.Compiler.C.Parser;
 
 public partial class Parser(List<Token> tokens, ErrorReporter erRep)
 {
+    private const int MaxRecursionDepth = 256;
+
+
     private readonly List<Token> _tokens = tokens;
     private readonly ErrorReporter _erRep = erRep;
     private readonly HashSet<string> _structNames = new(StringComparer.Ordinal);
     private int _position;
+    private int _recursionDepth;
+
 
     private Token Current => _tokens[_position];
     public Token CurrentToken => Current;
@@ -55,4 +60,12 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep)
         Advance();
         return token;
     }
+    private void EnterRecursion()
+    {
+        if (++_recursionDepth > MaxRecursionDepth)
+            _erRep.Throw(ErrorCode.Parser_NestingTooDeep,
+                DiagnosticData.Of(MaxRecursionDepth));
+    }
+
+    private void ExitRecursion() => _recursionDepth--;
 }

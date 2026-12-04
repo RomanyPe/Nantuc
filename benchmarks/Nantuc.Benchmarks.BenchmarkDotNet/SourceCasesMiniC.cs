@@ -2,9 +2,9 @@
 
 namespace Nantuc.Benchmarks.BenchmarkDotNet;
 
-internal static class SourceCasesMiniC
+internal static class SourceCasesNantucC
 {
-    // ────────── MiniC-источники ──────────
+    // ────────── Nantuc C-источники ──────────
 
     // Вызов функции: sum(r0, r1) в цикле. Аналог CALL-бенчмарка.
     public const string callMc =

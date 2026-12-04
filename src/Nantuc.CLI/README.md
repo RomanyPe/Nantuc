@@ -26,7 +26,7 @@
 
 `Nantuc.Cli` is the command-line entry point for the Nantuc platform. The module is a thin wrapper over the public API of `Nantuc.VmApplication` and provides four main commands:
 
-- **compile** - compile project source files (MiniC / NANASM) into a binary image `program.bin`;
+- **compile** - compile project source files (Nantuc C / Nanasm) into a binary image `program.bin`;
 - **run** - load and execute a compiled program in the virtual machine emulator;
 - **disasm** - disassemble a binary image back into a textual representation;
 - **lib** - manage include libraries (add, remove, check existence, list).
@@ -70,7 +70,7 @@ dotnet tool uninstall --global Nantuc.Cli
 ## Key components
 
 - **`CliApplication`** - the central command dispatcher. It receives an `IRibraryFileService`, an `IProjectFilesConfig`, and two `TextWriter` instances (output and error). In `Run`, it parses the first argument as the command name and passes the remaining arguments to the corresponding handler.
-- **`ProjectsPathsConfig`** - an implementation of `IProjectFilesConfig`. It defines `BaseDirectory` (the current working directory), `ProjectPath` (same as `BaseDirectory`), `IncludePath` (set at construction; defaults to `AppContext.BaseDirectory/include`), and the extension lists for assembler and MiniC sources.
+- **`ProjectsPathsConfig`** - an implementation of `IProjectFilesConfig`. It defines `BaseDirectory` (the current working directory), `ProjectPath` (same as `BaseDirectory`), `IncludePath` (set at construction; defaults to `AppContext.BaseDirectory/include`), and the extension lists for assembler and Nantuc C sources.
 - **`FileSystemLibraryFileService`** - an implementation of `IRibraryFileService` on top of `IFileSystem`. It provides reading/writing of project files and includes, as well as library management (add, remove, existence check, list).
 - **`CLIHelper`** - a set of static utilities for argument parsing: flag detection (`HaveFlag`), value extraction by flag (`TryGetArgByFlag`), and string-to-bytes conversion (`GetBytesFromText`).
 - **Commands** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - encapsulate the logic of a specific scenario. Each command has a static `TryCreate` method (except `ErrorCommand`) that validates required arguments and creates an instance, or returns `false` and writes an error message.
@@ -207,8 +207,8 @@ nantuc help
 
 4. **Add an include from a file and check its existence:**
    ```bash
-   nantuc lib add -p ./print.minic
-   nantuc lib exist print.minic
+   nantuc lib add -p ./print.nc
+   nantuc lib exist print.nc
    ```
 
 ---
@@ -218,7 +218,7 @@ nantuc help
 `Nantuc.Cli` references:
 
 - **`Nantuc.VmApplication.Extensions`** - provides `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `StringDisassembler`, and other types required for compilation, execution, and disassembly.
-- **`Nantuc.Compiler`** (transitively via `VmApplication.Extensions`) - the MiniC compiler and assembler.
+- **`Nantuc.Compiler`** (transitively via `VmApplication.Extensions`) - the Nantuc C compiler and assembler.
 - **`Nantuc.Kernel`** (transitively) - the virtual machine kernel.
 - **`Nantuc.Common`** - shared types (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType`, etc.).
 - **`Testably.Abstractions`** - file system abstraction for testability.

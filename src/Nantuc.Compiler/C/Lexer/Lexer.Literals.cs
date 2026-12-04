@@ -17,7 +17,7 @@ public partial class Lexer
         }
 
         string value = _source[start.._position];
-        TokenType type = MiniCLanguageDefinition.Keywords.Contains(value)
+        TokenType type = NantucCLanguageDefinition.Keywords.Contains(value)
             ? TokenType.Keyword
             : TokenType.Identifier;
         _tokens.Add(new Token(type, value, _line, startCol));

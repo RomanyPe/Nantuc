@@ -154,7 +154,7 @@ public class DisassembleCommandTests(ITestOutputHelper log)
     public void Compile_Then_Disassemble_ProducesOutput()
     {
         var ctx = new CliTestContext();
-        ctx.WriteProjectFile("prog.minic", "int main() { return 100; }");
+        ctx.WriteProjectFile("prog.nc", "int main() { return 100; }");
 
         var compile = ctx.Run("compile", "-s", "bin");
         DumpOnFailure(compile.ExitCode == 0, log, compile);

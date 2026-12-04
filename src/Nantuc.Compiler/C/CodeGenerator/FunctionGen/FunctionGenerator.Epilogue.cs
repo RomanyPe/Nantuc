@@ -1,5 +1,5 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
 

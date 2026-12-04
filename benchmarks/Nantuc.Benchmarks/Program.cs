@@ -29,20 +29,20 @@ internal class Program
 
         var cases = new[]
         {
-            new BenchCase("Call",           SourceCasesMiniC.callMc,         Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Math",           SourceCasesMiniC.mathMc,         Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTput1",       SourceCasesMiniC.aluTput1Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTput4",       SourceCasesMiniC.aluTput4Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTputMixed",   SourceCasesMiniC.aluTputMixedMc, Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Memory",         SourceCasesMiniC.memoryMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("BitOps",         SourceCasesMiniC.bitOpsMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Mul",            SourceCasesMiniC.mulMc,          Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Branch",         SourceCasesMiniC.branchMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("DivMod",         SourceCasesMiniC.divModMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Recursion",      SourceCasesMiniC.recursionMc,    Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Pointer",        SourceCasesMiniC.pointerMc,      Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Struct",         SourceCasesMiniC.structMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Sort",           SourceCasesMiniC.sortMc,         Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Call",           SourceCasesNantucC.callMc,         Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Math",           SourceCasesNantucC.mathMc,         Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTput1",       SourceCasesNantucC.aluTput1Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTput4",       SourceCasesNantucC.aluTput4Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTputMixed",   SourceCasesNantucC.aluTputMixedMc, Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Memory",         SourceCasesNantucC.memoryMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("BitOps",         SourceCasesNantucC.bitOpsMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Mul",            SourceCasesNantucC.mulMc,          Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Branch",         SourceCasesNantucC.branchMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("DivMod",         SourceCasesNantucC.divModMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Recursion",      SourceCasesNantucC.recursionMc,    Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Pointer",        SourceCasesNantucC.pointerMc,      Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Struct",         SourceCasesNantucC.structMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Sort",           SourceCasesNantucC.sortMc,         Runs: _runs, WarmupRuns: _runsWarmup),
         };
 
         var sb = new StringBuilder();

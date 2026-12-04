@@ -1,5 +1,4 @@
-﻿using Microsoft.VisualStudio.TestPlatform.TestHost;
-using Nantuc.Common;
+﻿using Nantuc.Common;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.Disassembler;
@@ -22,8 +21,8 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
 
         // Предполагаем, что 3-й аргумент (false) отвечает за включение IR
 
-        var res1 = host.Project.Compile(program, 0, false, SourceLanguage.MiniC);
-        var res2 = host.Project.CompileToIR(program, 0, false, SourceLanguage.MiniC);
+        var res1 = host.Project.Compile(program, 0, false, SourceLanguage.NantucC);
+        var res2 = host.Project.CompileToIR(program, 0, false, SourceLanguage.NantucC);
 
         if (!res1.Success)
         {
@@ -53,9 +52,9 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
         {
             _outPut.WriteLine($"Expected: {res}");
             _outPut.WriteLine($"Actual: {regs[RegType.r0]}");
-            _outPut.WriteLine("--- MiniC ---");
+            _outPut.WriteLine("--- Nantuc C ---");
             _outPut.WriteLine(program);
-            _outPut.WriteLine("--- NANASM ---");
+            _outPut.WriteLine("--- Nanasm ---");
             _outPut.WriteLine(comp.DisassembleToString());
             Assert.Fail($"Mismatch in compilation.");
         }
@@ -77,7 +76,7 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
             var directLines = resDirect.DisassembleToString().Split(Environment.NewLine);
             var irLines = bytecodeIr.DisassembleToString().Split(Environment.NewLine);
 
-            // Находим первую строку в листинге NANASM, где инструкции начинают отличаться
+            // Находим первую строку в листинге Nanasm, где инструкции начинают отличаться
             int diffLineIndex = 0;
             int minLines = Math.Min(directLines.Length, irLines.Length);
             while (diffLineIndex < minLines && directLines[diffLineIndex] == irLines[diffLineIndex])
@@ -85,15 +84,15 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
                 diffLineIndex++;
             }
 
-            _outPut.WriteLine($"First differing NANASM line: #{diffLineIndex + 1}");
+            _outPut.WriteLine($"First differing Nanasm line: #{diffLineIndex + 1}");
             if (diffLineIndex < directLines.Length)
                 _outPut.WriteLine($"  Direct: {directLines[diffLineIndex]}");
             if (diffLineIndex < irLines.Length)
                 _outPut.WriteLine($"  IR:     {irLines[diffLineIndex]}");
 
-            _outPut.WriteLine("--- Direct NANASM ---");
+            _outPut.WriteLine("--- Direct Nanasm ---");
             _outPut.WriteLine(resDirect.DisassembleToString());
-            _outPut.WriteLine("--- IR NANASM ---");
+            _outPut.WriteLine("--- IR Nanasm ---");
             _outPut.WriteLine(bytecodeIr.DisassembleToString());
 
             Assert.Fail($"Bytecode mismatch at byte {diffByteIndex} (0x{diffByteIndex:X}), instruction line #{diffLineIndex + 1}.");
@@ -104,13 +103,13 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
     {
         using var host = VmHostFactory.CreateDefault();
 
-        var comp = host.Project.Compile(program, 0, false, SourceLanguage.MiniC);
+        var comp = host.Project.Compile(program, 0, false, SourceLanguage.NantucC);
 
         if (comp.Success)
         {
             _outPut.WriteLine("Expected compilation to FAIR, but it succeeded:");
             _outPut.WriteLine(program);
-            _outPut.WriteLine("--- NANASM ---");
+            _outPut.WriteLine("--- Nanasm ---");
             _outPut.WriteLine(comp.DisassembleToString());
         }
         Assert.False(comp.Success, "Compilation unexpectedly succeeded");
@@ -128,8 +127,8 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
         foreach (var (name, content) in libs)
             host.Project.SaveFileInclude(name, content);
 
-        var res1 = host.Project.Compile(program, 0, false, SourceLanguage.MiniC);
-        var res2 = host.Project.CompileToIR(program, 0, false, SourceLanguage.MiniC);
+        var res1 = host.Project.Compile(program, 0, false, SourceLanguage.NantucC);
+        var res2 = host.Project.CompileToIR(program, 0, false, SourceLanguage.NantucC);
 
         if (!res1.Success)
         {
@@ -166,9 +165,9 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
         {
             _outPut.WriteLine($"Expected: {res}");
             _outPut.WriteLine($"Actual: {regs[RegType.r0]}");
-            _outPut.WriteLine("--- MiniC ---");
+            _outPut.WriteLine("--- Nantuc C ---");
             _outPut.WriteLine(program);
-            _outPut.WriteLine("--- NANASM ---");
+            _outPut.WriteLine("--- Nanasm ---");
             _outPut.WriteLine(comp.DisassembleToString());
             Assert.Fail($"Mismatch in compilation.");
         }

@@ -17,7 +17,7 @@
 
 ## Об этом модуле
 
-`Nantuc.VmApplication` - фасад над двумя подсистемами: компилятором (`Nantuc.Compiler`) и рантаймом (`Nantuc.Kernel`). Все типы ядра, которые пользователю "не положено" видеть (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `Assembler`), спрятаны за тонким слоем обёрток. Пользователь работает с пятью основными абстракциями:
+`Nantuc.VmApplication` - фасад над двумя подсистемами: компилятором (`Nantuc.Compiler`) и рантаймом (`Nantuc.Kernel`). Все типы ядра, которые пользователю "не положено" видеть (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `DirectAssembler`), спрятаны за тонким слоем обёрток. Пользователь работает с пятью основными абстракциями:
 
 - `VmHost` - "всё в одном": проект (`VmHostProject`) + эмулятор (`VmEmulator`). Создаётся через `VmHostFactory.CreateDefault()`.
 - `VmHostProject` - компиляция: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Конфигурируется через `CompilerContext` (строится `VmHostProjectBuilder`).
@@ -73,7 +73,7 @@ Nantuc.VmApplication/
 │   ├── VmHostProjectBuilder.cs         # WithPaths / WithFileService / WithOptimizator / WithThrowProvider / Build
 │   └── VmIROptimizer.cs          # обёртка IROptimizer
 └── Unsafe/                             (namespace Nantuc.VmApplication.Unsafe)
-    ├── CompilationResultUnsafeExtension.cs # Assembler extension prop
+    ├── CompilationResultUnsafeExtension.cs # DirectAssembler extension prop
     ├── DeviceContextUnsafeExtensions.cs     # AsRawDevice()
     ├── VmEmulatorUnsafeExtension.cs         # GetRawPortBus() GetRawManagerDevices
     ├── VmCompilerOptimizatorExtension.cs
@@ -172,7 +172,7 @@ public sealed class VmHostProject(CompilerContext ctx)
 {
     public static Regex AsmMnemonics { get; }
     public static Regex AsmRegisters { get; }
-    public static Regex MiniCMnemonics { get; }
+    public static Regex Nantuc CMnemonics { get; }
 
     public VmCompilerOptimizator Optimizator { get; }
     public IProjectFilesConfig Paths { get; }
@@ -197,13 +197,13 @@ public class VmHostProjectBuilder
 ```
 
 - `CompilerContext` - единственный аргумент конструктора `VmHostProject`. Собирается `VmHostProjectBuilder.Build()`.
-- `Compile` - одностадийная сборка: `Assembler` (прямой эмит) -> `byte[]`.
+- `Compile` - одностадийная сборка: `DirectAssembler` (прямой эмит) -> `byte[]`.
 - `CompileToIR` - двухстадийная: `IRAssembler` (список `AsmItem`) -> `CompilationToIRResult`, затем `OptimizationIR(result, maxPasses)` прогоняет IR и `result.Build()` собирает байты.
 - `optimize: true` - включает AST-оптимизации из `Optimizator.VmAstOptimizer`. Логи собираются в `OptimizationResultLog`.
-- `GetSourceFiles` - читает все `.c`/`.minic`/`.asm`/`.nanasm` из `FileService.GetNameFiles(Paths)`.
+- `GetSourceFiles` - читает все `.c`/`.nc`/`.asm`/`.Nanasm` из `FileService.GetNameFiles(Paths)`.
 - `WithThrowProvider` - опциональная политика исключений (`IErrorMessageProvider?`), оборачивается в `ErrorReporter`.
 
-`VmHostProject` отдаёт статические regex'ы для подсветки синтаксиса: `AsmMnemonics`, `AsmRegisters`, `MiniCMnemonics`.
+`VmHostProject` отдаёт статические regex'ы для подсветки синтаксиса: `AsmMnemonics`, `AsmRegisters`, `Nantuc CMnemonics`.
 
 ### DeviceContext - управление VM
 
@@ -317,7 +317,7 @@ public readonly struct CompilationResult
 ```csharp
 public readonly record struct CompilationToIRResult
 {
-    internal readonly IRAssembler? Assembler;
+    internal readonly IRAssembler? DirectAssembler;
     public IReadOnlyList<DiagnosticResult>? Errors { get; }
     public OptimizationResultLog? OptimizationResultLog { get; }
 
@@ -347,10 +347,10 @@ public interface IFileService
   - `Combine` = `Path.Combine` + канонизация: оба разделителя (`\` и `/`) сводятся к одному, разрешаются `.` и `..`, убираются повторные и хвостовые разделители; признак абсолютности (`/`, `C:`) сохраняется.
   - `Exist` / `ReadFile` / `SaveFile` работают по каноническому пути: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` - один и тот же файл. Абсолютный и относительный пути (`/file.c` vs `file.c`) - **разные** файлы.
   - Сравнение путей регистронезависимо по умолчанию (как Windows). Конструктор: `new RamFileService(caseSensitive: true)` - для регистрозависимого режима; `separator` - для выбора символа-разделителя в канонических путях.
-  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsAsm` / `ExtensionsMiniC`) сравниваются через `StringComparison.Ordinal` (как в оригинале - `main.MINIC` не считается `.minic`).
+  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsAsm` / `ExtensionsNantucC`) сравниваются через `StringComparison.Ordinal` (как в оригинале - `main.MINIC` не считается `.nc`).
   - Каталоги существуют неявно: `SaveFile("a/b/c.c", ...)` подразумевает `a/` и `a/b/`. Отдельного `CreateDirectory` нет - контракт этого не требует.
 
-`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsMiniC`, `static Default`.
+`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsNantucC`, `static Default`.
 ### Оптимизаторы
 
 ```csharp
@@ -389,7 +389,7 @@ public static class CompilationResultUnsafeExtension
 {
     extension(CompilationToIRResult il)
     {
-        public IRAssembler? Assembler => il.Assembler;
+        public IRAssembler? DirectAssembler => il.DirectAssembler;
     }
 }
 
@@ -626,7 +626,7 @@ var project = new VmHostProjectBuilder()
 
 ## Приближенность модуля к пользователю
 
-Максимальная. Это основной API платформы. Пользователь MiniC/NANASM после компиляции работает именно с `DeviceContext`/`VmHost`, а не с ядром напрямую.
+Максимальная. Это основной API платформы. Пользователь Nantuc C/Nanasm после компиляции работает именно с `DeviceContext`/`VmHost`, а не с ядром напрямую.
 
 **Кто и что использует:**
 - Конечный пользователь языка - запускает готовый `.nbin` через `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
@@ -642,7 +642,7 @@ var project = new VmHostProjectBuilder()
 - Использовать `TryGetDeviceContext` вместо `GetDeviceContext(id)!`.
 - Для безопасной загрузки - `TryLoadProgram` (без исключений).
 - Читать `ProcessorFault` из `Run`/`DebugRun` или через `GetLastFault()` - это правильный способ узнать статус завершения.
-- Для WASM/браузера - `RamFileService` (или `DefaultFileService`, но он медленнее) + `CompileToIR` + `Build`.
+- Для WAsm/браузера - `RamFileService` (или `DefaultFileService`, но он медленнее) + `CompileToIR` + `Build`.
 - Для остановки длинного прогона из другого потока - `Pause()`/`Resume()`.
 
 **Что не стоит делать:**
@@ -677,7 +677,7 @@ var project = new VmHostProjectBuilder()
 
 ### Include resolution
 
-`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.minic` парсятся в AST, `.asm`/`.nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
+`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.nc` парсятся в AST, `.asm`/`.Nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
 
 ### Thread-safety
 
@@ -695,5 +695,5 @@ var project = new VmHostProjectBuilder()
 
 ### Ограничения платформ
 
-- `[InlineArray]` в `SnapshotRegisters` - C# 12+, работает в AOT/WASM.
-- `DefaultFileService` использует `Directory.EnumerateFiles`/`File.ReadAllText` - в WASM работает, но медленно. Для WASM - `RamFileService` (in-memory, без I/O, с теми же правилами путей: унификация разделителей, `.`/`..`, регистронезависимость по умолчанию).
+- `[InlineArray]` в `SnapshotRegisters` - C# 12+, работает в AOT/WAsm.
+- `DefaultFileService` использует `Directory.EnumerateFiles`/`File.ReadAllText` - в WAsm работает, но медленно. Для WAsm - `RamFileService` (in-memory, без I/O, с теми же правилами путей: унификация разделителей, `.`/`..`, регистронезависимость по умолчанию).

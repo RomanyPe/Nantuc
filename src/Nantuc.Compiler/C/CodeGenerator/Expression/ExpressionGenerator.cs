@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
 using Nantuc.Diagnostics;
@@ -23,7 +23,7 @@ namespace Nantuc.Compiler.C.CodeGenerator.Expression;
 //   - ExpressionGenerator.PointerOps.cs  - & и * , работа с указателями
 //   - ExpressionGenerator.Helpers.cs     - общие утилиты (стек, размеры)
 // ============================================================
-public partial class ExpressionGenerator(AssemblerBase asm,
+public partial class ExpressionGenerator(AssemblerBase Asm,
                                          GlobalMemoryManager globalMem,
                                          FunctionContext funcCtx,
                                          Dictionary<string, FunctionNode> functionTable,
@@ -31,7 +31,7 @@ public partial class ExpressionGenerator(AssemblerBase asm,
                                          Dictionary<string, StructLayout> structTable,
                                          VariableAccessor varAccessor)
 {
-    private readonly AssemblerBase _asm = asm;
+    private readonly AssemblerBase _asm = Asm;
     private readonly GlobalMemoryManager _globalMem = globalMem;
     private readonly FunctionContext _funcCtx = funcCtx;
     private readonly Dictionary<string, FunctionNode> _functionTable = functionTable;

@@ -8,7 +8,7 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 | --- | ---: |
 | Members analysed | 222 |
 | C# files | 27 |
-| Total lines | 3866 |
+| Total lines | 3858 |
 | C# classes | 22 |
 | C# records | 7 |
 | C# enums | 4 |

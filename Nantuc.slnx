@@ -4,7 +4,6 @@
     <File Path="CHANGELOG.ru.md" />
     <File Path="Directory.Build.props" />
     <File Path="git-commit-changelog.cs" />
-    <File Path="git-commit-changelog.sh" />
     <File Path="README.md" />
     <File Path="README.ru.md" />
     <File Path="ROADMAP.md" />

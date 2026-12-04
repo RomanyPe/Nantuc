@@ -23,6 +23,7 @@ public static class DiagnosticsCompilerExtension
             ErrorCode.Parser_InvalidCharLiteral,
             ErrorCode.Parser_IncludeAmbiguous,
             ErrorCode.Parser_IncludeNotFound,
+            ErrorCode.Parser_NestingTooDeep,
 
             ErrorCode.CodeGen_UnknownTypeSize,
             ErrorCode.CodeGen_UnknownOpCodeSize,

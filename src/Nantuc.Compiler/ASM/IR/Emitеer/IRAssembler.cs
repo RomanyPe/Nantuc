@@ -1,9 +1,9 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM.IR.Emitеer;
+namespace Nantuc.Compiler.Asm.IR.Emitеer;
 
 public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter) : AssemblerBase(baseAddress, ErrorReporter)
 {

@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 
@@ -92,6 +92,7 @@ public partial class ExpressionGenerator
             reg => ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, reg),
             GetIndexedElemSize(arrAcc.ArrayName),
             IsArrayElemSigned(arrAcc.ArrayName),
+            GetIndexedElemStepBytes(arrAcc.ArrayName),
             delta, isPrefix, targetReg);
 
     private void GenerateIncrementDeref(DereferenceNode deref, int delta, bool isPrefix, RegType targetReg)
@@ -99,6 +100,7 @@ public partial class ExpressionGenerator
             reg => GenerateExpression(deref.Operand, reg),
             GetPointedSize(deref.Operand),
             IsPointedSigned(deref.Operand),
+            GetLValueStepBytes(deref),
             delta, isPrefix, targetReg);
 
     private void GenerateIncrementMember(MemberAccessNode member, int delta, bool isPrefix, RegType targetReg)
@@ -108,15 +110,17 @@ public partial class ExpressionGenerator
             reg => GenerateMemberAddress(member, reg),
             CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter),
             CodeGenUtils.IsSignedType(field.Type),
+            GetLValueStepBytes(member),
             delta, isPrefix, targetReg);
     }
 
     /// <summary>
     /// Универсальный эмиттер ++/-- через адрес:
     /// computeAddress(addrReg); old = [addr]; new = old ± step; [addr] = new; targetReg = old/new.
+    /// step != 1 нужен, когда lvalue - сам указатель (*pp, pp[i] для int **pp).
     /// </summary>
     private void GenerateIncrementIndirect(
-        Action<RegType> computeAddress, OpCodeSize size, bool isSigned,
+        Action<RegType> computeAddress, OpCodeSize size, bool isSigned, long step,
         int delta, bool isPrefix, RegType targetReg)
     {
         RegType addrReg = (targetReg != RegType.r2) ? RegType.r2 : RegType.r3;
@@ -130,7 +134,7 @@ public partial class ExpressionGenerator
         {
             RegType temp = (targetReg != RegType.r0 && addrReg != RegType.r0) ? RegType.r0 : RegType.r1;
             _asm.EmitMov(temp, targetReg);
-            if (delta > 0) _asm.EmitInc(temp); else _asm.EmitDec(temp);
+            EmitIncrementStep(temp, delta, step, avoid1: targetReg);
             _asm.EmitCastToType(temp, size, isSigned);
 
             RestoreRegFromStack(addrSlot, addrReg);
@@ -138,7 +142,7 @@ public partial class ExpressionGenerator
         }
         else
         {
-            if (delta > 0) _asm.EmitInc(targetReg); else _asm.EmitDec(targetReg);
+            EmitIncrementStep(targetReg, delta, step, avoid1: targetReg);
             _asm.EmitCastToType(targetReg, size, isSigned);
             RestoreRegFromStack(addrSlot, addrReg);
             _asm.EmitStoreInd(targetReg, addrReg, size);

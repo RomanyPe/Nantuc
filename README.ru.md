@@ -2,11 +2,11 @@
 
 [English version](README.md)
 
-> Платформа для выполнения байткода с собственным языком MiniC (почти полноценный C), ассемблером NANASM, компилятором, виртуальной машиной и публичным API для встраивания.
+> Платформа для выполнения байткода с собственным языком Nantuc C (почти полноценный C), ассемблером Nanasm, компилятором, виртуальной машиной и публичным API для встраивания.
 > **Версия проекта:** указана в `CHANGELOG.ru.md`, semver гарантирован.
 > Написана на C# (.NET 10). Компилятор и рантайм разделены по слоям, `unsafe`-код изолирован в ядре, публичный API - тонкий фасад с безопасными `Try*`-методами и `IdState`-диагностикой.
 
-> **Онлайн-демо (WebAssembly AOT):** Попробуйте компилятор MiniC, виртуальную машину и игру "Змейка" прямо в браузере без установки: **[romanype.github.io/Nantuc](https://github.io)**
+> **Онлайн-демо (WebAssembly AOT):** Попробуйте компилятор Nantuc C, виртуальную машину и игру "Змейка" прямо в браузере без установки: **[romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/)**
 
 > [!IMPORTANT]
 > Из-за особенностей WebAssembly в файле проекта (`.csproj`) должен быть включен флаг многопоточности при использование синхронного `Device`, `AsyncDevice` такой проблемы не имеет, иначе в рантайме возникнет `PlatformNotSupportedException` при работе с потоками и блокировками:
@@ -18,9 +18,9 @@
 
 Вот объединённое описание:
 
-**Nantuc** - это мини-фреймворк и безопасный низкоуровневый скриптовый движок для .NET, предназначенный для случаев, когда нужен контроль уровня C, но коду нельзя доверять. Он включает C-подобный язык MiniC и ассемблер NANASM с дизассемблером и пошаговой отладкой, а также полный конвейер: лексер, парсер, оптимизатор AST, генератор байткода, ассемблер и регистровую VM с памятью и портовой шиной. В состав входят устройства ввода-вывода, явные In/Out, API для встраивания, тонкий CLI (`nantuc`) и изоляция, благодаря которой падение скрипта не приводит к падению хоста.
+**Nantuc** - это мини-фреймворк и безопасный низкоуровневый скриптовый движок для .NET, предназначенный для случаев, когда нужен контроль уровня C, но коду нельзя доверять. Он включает C-подобный язык Nantuc C и ассемблер Nanasm с дизассемблером и пошаговой отладкой, а также полный конвейер: лексер, парсер, оптимизатор AST, генератор байткода, ассемблер и регистровую VM с памятью и портовой шиной. В состав входят устройства ввода-вывода, явные In/Out, API для встраивания, тонкий CLI (`nantuc`) и изоляция, благодаря которой падение скрипта не приводит к падению хоста.
 
-В репозитории: Hello world на MiniC, играбельная змейка (консоль и браузер), тест аллокатора, WASM-демо (Blazor WebAssembly) и два бенчмарка VM.
+В репозитории: Hello world на Nantuc C, играбельная змейка (консоль и браузер), тест аллокатора, WAsm-демо (Blazor WebAssembly) и два бенчмарка VM.
 
 ## Содержание
 - [Быстрый старт](#быстрый-старт)
@@ -38,7 +38,7 @@
 
 ## Быстрый старт
 
-Минимальный пример - компиляция и запуск `Hello world` на MiniC с выводом через UART:
+Минимальный пример - компиляция и запуск `Hello world` на Nantuc C с выводом через UART:
 
 ```csharp
 using Nantuc.Common;
@@ -46,17 +46,17 @@ using Nantuc.VmApplication.Extensions.Host;
 
 const string source =
     """
-    #include "print.minic"
+    #include "print.nc"
     char str[] = "Hello world";
-    void main() { print16(str); }
+    void main() { print(str); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
-var result = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out);
+var result = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
 
 if (!result.Success)
     Console.Error.WriteLine(string.Join("\n", result.Diagnostics));
@@ -74,15 +74,15 @@ using Nantuc.VmApplication.Extensions.StdLibraries;
 
 const string source =
     """
-    #include "print.minic"
+    #include "print.nc"
     char str[] = "Hello world";
-    void main() { print16(str); }
+    void main() { print(str); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
-host.Project.SaveFileProject("main.minic", source);
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileProject("main.nc", source);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var vmState = host.Emulator.TryRegisterDevice(
     DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM"),
@@ -132,15 +132,15 @@ nantuc run -p ./bin/program.bin -ram 8MB -l 500000 -t
 nantuc disasm -f ./bin/program.bin -cs 128 -s ./out
 
 # Добавить инклюд из файла и проверить его наличие
-nantuc lib add -p ./print.minic
-nantuc lib exist print.minic
+nantuc lib add -p ./print.nc
+nantuc lib exist print.nc
 ```
 
 Справка по всем командам - `nantuc help`. Детали - в [`src/Nantuc.CLI/README.ru.md`](src/Nantuc.CLI/README.ru.md).
 
 ## Ключевые особенности
 
-- **Два языка**: MiniC (C-подобный: структуры, указатели, массивы, `const`, `sizeof`, inline `asm`, `extern`, `#include`) и NANASM (ассемблер с метками и размерными суффиксами). Спецификации - в [`src/Nantuc.Compiler/README.ru.md`](src/Nantuc.Compiler/README.ru.md).
+- **Два языка**: Nantuc C (C-подобный: структуры, указатели, массивы, `const`, `sizeof`, inline `asm`, `extern`, `#include`) и Nanasm (ассемблер с метками и размерными суффиксами). Спецификации - в [`src/Nantuc.Compiler/README.ru.md`](src/Nantuc.Compiler/README.ru.md).
 - **Компилятор с нуля**: лексер, рекурсивный парсер, AST, жадная раскраска регистров, кодогенерация в 32-битный байткод, `const`-correctness.
 - **VM с изолированным `unsafe`**: нативная RAM через `NativeMemory`, регистры в `InlineArray` (без аллокаций на шаг), порт-шина с маршрутизацией `address -> (device, offset)`.
 - **Безопасный API**: `TryRegisterDevice`/`TryGetDeviceContext` вместо `id < 0` + `!`, `IdState` вместо магических `-1..-4`, `ProcessorFault` из `Run`/`DebugRun`, `TryLoadProgram` вместо исключений, `Pause()`/`Resume()` для управления из другого потока.
@@ -148,9 +148,9 @@ nantuc lib exist print.minic
 - **Публичный API без хаков**: `VmHost` / `DeviceContext` / `VmHostProject` - весь unsafe и нативные буферы спрятаны в `Nantuc.Kernel`.
 - **Дизассемблер и отладчик**: секции кода/данных, текстовый и структурный вывод; `Debugger` поверх `DeviceContext` с `Step`/`StepOver`/`StepOut`/`Continue`/`RunToEnd`, точками останова, `RequestStop` из другого потока, best-effort стеком вызовов, чтением RAM.
 - **CLI `nantuc`**: тонкая обёртка над публичным API (`compile`, `run`, `disasm`, `lib`, `help`), без собственной логики компиляции/исполнения; ставится как .NET global tool (`Nantuc.CLI`).
-- **WASM-сэмпл (`Nantuc.Samples.InWeb`)**: Blazor WebAssembly-приложение с двумя страницами - универсальный раннер MiniC-программ (`/`) и интерактивная змейка на `<canvas>` (`/snake`). Показывает `RunStepMode`+`BatchStep` с кооперативным yield через `SnakeCommander`, `MonochromeMonitor` 32×16, JS Interop и `SynchronousIOStream` через `StringWriter`.
+- **WAsm-сэмпл (`Nantuc.Samples.InWeb`)**: Blazor WebAssembly-приложение с двумя страницами - универсальный раннер Nantuc C-программ (`/`) и интерактивная змейка на `<canvas>` (`/snake`). Показывает `RunStepMode`+`BatchStep` с кооперативным yield через `SnakeCommander`, `MonochromeMonitor` 32×16, JS Interop и `SynchronousIOStream` через `StringWriter`.
 - **Оптимизации** инфраструктура для своих (AST и IR) правил.
-- **Два бенчмарка**: ручной `Nantuc.Benchmarks` (MIPS, стабильность, перцентили, CV, JIT-impact) и `Nantuc.Benchmarks.BenchmarkDotNet` на **14 MiniC-кейсах**. Рядом - `OtherLangs`: те же 14 кейсов на Python, Lua, LuaJIT, Ruby, JS, C, C++, C#, Java и Rust (отдельный раннер, [`benchmarks/OtherLangs/README.ru.md`](benchmarks/OtherLangs/README.ru.md)).
+- **Два бенчмарка**: ручной `Nantuc.Benchmarks` (MIPS, стабильность, перцентили, CV, JIT-impact) и `Nantuc.Benchmarks.BenchmarkDotNet` на **14 Nantuc C-кейсах**. Рядом - `OtherLangs`: те же 14 кейсов на Python, Lua, LuaJIT, Ruby, JS, C, C++, C#, Java и Rust (отдельный раннер, [`benchmarks/OtherLangs/README.ru.md`](benchmarks/OtherLangs/README.ru.md)).
 
 ## Безопасный API
 
@@ -193,8 +193,8 @@ nantuc lib exist print.minic
               │                                │
 ┌──────────────────────────┐    ┌──────────────────────────────────────────────────┐
 │  Nantuc.Compiler         │    │  Nantuc.Kernel                                   │
-│  (MiniC + NANASM)        │    │  (Processor, MemoryBus, PortBus,                 │
-│  Assembler / IRAssembler │    │   Device, ManagerDevices)                        │
+│  (Nantuc C + Nanasm)        │    │  (Processor, MemoryBus, PortBus,                 │
+│  DirectAssembler / IRAssembler │    │   Device, ManagerDevices)                        │
 └──────────────────────────┘    └──────────────────────────────────────────────────┘
               │                                │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -214,7 +214,7 @@ nantuc lib exist print.minic
 - **Компилятор не зависит от рантайма** - `Nantuc.Compiler` знает только `Common` + `Contracts` + `Diagnostics`.
 - **`VmApplication` - единственный модуль, который одновременно знает про компилятор и рантайм**; он склеивает "скомпилировать" и "запустить". Отладчик, дизассемблер и бенчмарки живут выше по слоям.
 - **`Nantuc.CLI` - верхний слой**: не содержит собственной логики, только разбирает аргументы и вызывает `VmApplication`/`Extensions`.
-- **`Nantuc.Samples.InWeb` - верхний слой** (Blazor WebAssembly): не содержит собственной логики VM, только `VmHost` + `DeviceContext` + кастомные `IPortController` (`MonochromeMonitor`, `SnakeCommander`) и JS Interop для `<canvas>`.
+- **`Nantuc.Samples.InWeb` - верхний слой** (Blazor WebAssembly): не содержит собственной логики VM, только `VmHost` + `AsyncDeviceContext` + кастомные `IPortController` (`MonochromeMonitor`, `SnakeCommander`) и JS Interop для `<canvas>`.
 
 ## Модули и NuGet
 
@@ -226,7 +226,7 @@ nantuc lib exist print.minic
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.ru.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.ru.md) |
 | `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.ru.md) |
-| `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `Assembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.ru.md) |
+| `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `DirectAssembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.ru.md) |
 | `Nantuc.VmApplication` | `VmHost`, `DeviceContext`, `VmEmulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `VmHostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.VmApplication/README.ru.md) |
 | `Nantuc.VmApplication.Extensions` | Дизассемблер, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.VmApplication.Extension/README.ru.md) |
 | `Nantuc.CLI` | CLI `nantuc`: `compile`, `run`, `disasm`, `lib`, `help`; ставится как .NET global tool | [README](src/Nantuc.CLI/README.ru.md) |
@@ -236,7 +236,7 @@ nantuc lib exist print.minic
 **Что ставить под сценарий:**
 
 ```bash
-# Запустить MiniC-программу (остальное подтянется транзитивно)
+# Запустить Nantuc C-программу (остальное подтянется транзитивно)
 dotnet add package Nantuc.VmApplication
 dotnet add package Nantuc.VmApplication.Extensions
 
@@ -253,14 +253,14 @@ dotnet tool install --global Nantuc.CLI
 nantuc help
 ```
 
-> `Nantuc.Common`, `Nantuc.Contracts`, `Nantuc.Diagnostics` не тянут `unsafe`/`NativeMemory`/`Regex` - их можно подключать в WASM/AOT-проекты и в окружения с запретом `unsafe`.
+> `Nantuc.Common`, `Nantuc.Contracts`, `Nantuc.Diagnostics` не тянут `unsafe`/`NativeMemory`/`Regex` - их можно подключать в WAsm/AOT-проекты и в окружения с запретом `unsafe`.
 
 ## Требования
 
 - **.NET 10 SDK** (все проекты таргетят `net10.0`).
 - **C# 14**: `extension`-блоки, `[InlineArray]`, `params ReadOnlySpan`, `field`-keyword, `FrozenDictionary`/`FrozenSet`, primary constructors.
 - **Windows / Linux / macOS / AoT** (другие платформы не тестировались, но Nantuc не привязан к конкретной платформе).
-- **WASM**: `Common`/`Contracts`/`Diagnostics` - полностью WASM-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` имеют ограничения (блокирующие вызовы, лимиты линейной памяти, single-thread browser). Рабочий пример для WASM - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `VmHost` + `DeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. Для WASM не используются `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` - вместо этого `RunStepMode`+`BatchStep` и кооперативный yield через порт.
+- **WAsm**: `Common`/`Contracts`/`Diagnostics` - полностью WAsm-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` имеют ограничения (блокирующие вызовы, лимиты линейной памяти, single-thread browser). Рабочий пример для WAsm - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `VmHost` + `AsyncDeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. Для WAsm не используются `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` - вместо этого `RunStepMode`+`BatchStep` и кооперативный yield через порт.
 
 ## Сборка и запуск
 
@@ -277,7 +277,7 @@ dotnet run --project Nantuc.Samples.Scratch -c Release -snake 150
 # Тест аллокатора (по умолчанию в Samples.Scratch)
 dotnet run --project Nantuc.Samples.Scratch -c Release
 
-# Змейка + универсальный MiniC-раннер в браузере (Blazor WebAssembly)
+# Змейка + универсальный Nantuc C-раннер в браузере (Blazor WebAssembly)
 # после старта откройте http://localhost:5xxx/  (раннер) или http://localhost:5xxx/snake  (игра)
 dotnet run --project Nantuc.Samples.InWeb -c Release
 # либо
@@ -301,18 +301,18 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 | Пример | Что показывает | README |
 |---|---|---|
 | `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorFault`, порты `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.ru.md) |
-| `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE-цикл, ANSI-рендер; тест аллокатора (`Libraries.alloc_minic`) | [README](samples/Nantuc.Samples.Scratch/README.ru.md) |
-| `Nantuc.Samples.InWeb` | **[Онлайн-демо](https://github.io)** (Blazor WebAssembly AOT): `/` - компиляция и запуск MiniC в браузере (UART, подсветка синтаксиса), `/snake` - змейка на `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, двойная буферизация кадров) | [README](samples/Nantuc.Samples.InWeb/README.md) |
-| `Nantuc.Benchmarks` | Ручной бенчмарк 14 MiniC-кейсов: MIPS, стабильность, перцентили, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.ru.md) |
-| `Nantuc.Benchmarks.BenchmarkDotNet` | BenchmarkDotNet-бенчмарк 14 MiniC-кейсов: время, аллокации, статистика, артефакты | [README](benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/README.ru.md) |
-| `OtherLangs` | Сравнение с 10 другими языками на тех же 14 MiniC-кейсах: свой процесс, свой раннер, сводный `results.json`/`results.csv` | [README](benchmarks/OtherLangs/README.ru.md) |
+| `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE-цикл, ANSI-рендер; тест аллокатора (`Libraries.alloc_nc`) | [README](samples/Nantuc.Samples.Scratch/README.ru.md) |
+| `Nantuc.Samples.InWeb` | **[Онлайн-демо](https://romanype.github.io/Nantuc/)** (Blazor WebAssembly AOT): `/` - компиляция и запуск Nantuc C в браузере (UART, подсветка синтаксиса), `/snake` - змейка на `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, двойная буферизация кадров) | [README](samples/Nantuc.Samples.InWeb/README.md) |
+| `Nantuc.Benchmarks` | Ручной бенчмарк 14 Nantuc C-кейсов: MIPS, стабильность, перцентили, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.ru.md) |
+| `Nantuc.Benchmarks.BenchmarkDotNet` | BenchmarkDotNet-бенчмарк 14 Nantuc C-кейсов: время, аллокации, статистика, артефакты | [README](benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/README.ru.md) |
+| `OtherLangs` | Сравнение с 10 другими языками на тех же 14 Nantuc C-кейсах: свой процесс, свой раннер, сводный `results.json`/`results.csv` | [README](benchmarks/OtherLangs/README.ru.md) |
 | `Nantuc.CLI` | `nantuc`: `compile`/`run`/`disasm`/`lib`/`help`, установка как .NET global tool | [README](src/Nantuc.CLI/README.ru.md) |
 
 Дополнительные примеры (полный цикл с диагностикой, пошаговая отладка, своя оптимизация, Pause/Resume) - в README соответствующих модулей (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Метрики и качество
-- **Тестовое покрытие (xUnit):** **527 автоматический тест** в двух проектах (`Nantuc.Tests` - 491, `Nantuc.CLI.Tests` - 36), полный прогон занимает ~3 секунды:
-  - **Компилятор (292):** проверка `const`-корректности (61), операторы (49), приведения типов (46), указатели (27), управление потоком, указатели на функции, структуры, массивы и переполнения.
+- **Тестовое покрытие (xUnit):** **557 автоматический тест** в двух проектах (`Nantuc.Tests` - 521, `Nantuc.CLI.Tests` - 36), полный прогон занимает ~3 секунды:
+  - **Компилятор (321):** проверка `const`-корректности (61), операторы (49), приведения типов (46), указатели (27), управление потоком, указатели на функции, структуры, массивы, переполнения и комплексные проверки ввиде стандартных библиотек.
   - **Диагностика (90):** провайдеры сообщений об ошибках (50), AOT-безопасные данные диагностики (20), обработка исключений и проверки ошибок компилятора.
   - **VM и хост (52):** изоляция памяти и безопасность (`VmSecurityTests`), защита от небезопасных опкодов (`UnsafeOpCodeTests`), цикл `HALT/WAKE` и контроль расхождения спецификации языка.
   - **Утилиты и CLI (76):** виртуальная файловая система (`RamFileServiceTests`, 40) и сквозные тесты команд CLI (36).
@@ -329,7 +329,7 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 
 Проект открыт для issues и pull request'ов.
 
-- **Нашли баг** - issue с минимальным примером (MiniC/NANASM + ожидаемое/фактическое поведение).
+- **Нашли баг** - issue с минимальным примером (Nantuc C/Nanasm + ожидаемое/фактическое поведение).
 - **Хотите фичу** - issue с описанием сценария (что делаете, что мешает).
 - **Правка** - fork -> branch -> PR. Для крупных изменений сначала issue (обсудить дизайн).
 - **Стиль**: следуйте стилю соседних файлов; `Nullable=enable`, `ImplicitUsings=enable`; `unsafe` - только в `Nantuc.Kernel`.
@@ -349,12 +349,12 @@ dotnet test -c Release
 
 - GitHub: [RomanyPe/Nantuc](https://github.com/RomanyPe/Nantuc)
 - NuGet-профиль автора: [nuget.org/profiles/RomanyPe](https://www.nuget.org/profiles/RomanyPe)
-- Онлайн-демо (`Nantuc.Samples.InWeb`): [romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/) - интерактивная презентация возможностей проекта и пример полной WASM/AOT-совместимости в браузере
+- Онлайн-демо (`Nantuc.Samples.InWeb`): [romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/) - интерактивная презентация возможностей проекта и пример полной WAsm/AOT-совместимости в браузере
 - История изменений: [`CHANGELOG.ru.md`](CHANGELOG.ru.md)
 - Спецификация байткода: [`docs/bytecode.ru.md`](docs/bytecode.ru.md)
 - Справочник кодов ошибок: [`docs/error-codes.ru.md`](docs/error-codes.ru.md)
 - Метрики: [`docs/METRICS.md`](docs/METRICS.md) и отдельные метрики для каждого модуля [`docs/Metrics`](docs/Metrics)
-- Встроенные библиотеки MiniC/NANASM: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md)
+- Встроенные библиотеки Nantuc C/Nanasm: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md)
 - CLI: [`src/Nantuc.CLI/README.ru.md`](src/Nantuc.CLI/README.ru.md)
 - Сравнение с другими языками (OtherLangs): [`benchmarks/OtherLangs/README.ru.md`](benchmarks/OtherLangs/README.ru.md)
 - README сэмплов: [`samples/Nantuc.Samples.Minimal/README.ru.md`](samples/Nantuc.Samples.Minimal/README.ru.md), [`samples/Nantuc.Samples.Scratch/README.ru.md`](samples/Nantuc.Samples.Scratch/README.ru.md), [`samples/Nantuc.Samples.InWeb/README.ru.md`](samples/Nantuc.Samples.InWeb/README.ru.md)

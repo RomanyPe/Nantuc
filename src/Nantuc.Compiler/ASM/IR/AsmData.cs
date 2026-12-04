@@ -1,6 +1,6 @@
-﻿using Nantuc.Compiler.ASM.Base;
+﻿using Nantuc.Compiler.Asm.Base;
 
-namespace Nantuc.Compiler.ASM.IR;
+namespace Nantuc.Compiler.Asm.IR;
 
 public sealed class AsmData(
     byte[] data,

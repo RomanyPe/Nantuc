@@ -1,18 +1,18 @@
 ﻿# Built-in libraries (`Libraries`)
 
-> Reference for the string constants `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. These strings are the contents of `heap.nanasm`, `alloc.minic`, `io.nanasm`, `print.minic`, `imath.minic`, `bitops.minic`, `ovf.minic` and are intended for `#include` in MiniC/NANASM sources.
+> Reference for the string constants `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. These strings are the contents of `heap.Nanasm`, `alloc.nc`, `io.Nanasm`, `print.nc`, `imath.nc`, `bitops.nc`, `ovf.nc` and are intended for `#include` in Nantuc C/Nanasm sources.
 > [← Root](../README.md), [VmApplication.Extensions](README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
 ## Contents
 
 - [General](#general)
-- [heap.nanasm](#heapnanasm)
-- [alloc.minic](#allocminic)
-- [io.nanasm](#ionanasm)
-- [print.minic](#printminic)
-- [imath.minic](#imathminic)
-- [bitops.minic](#bitopsminic)
-- [ovf.minic](#ovfminic)
+- [heap.Nanasm](#heapNanasm)
+- [alloc.nc](#allocminic)
+- [io.Nanasm](#ioNanasm)
+- [print.nc](#printminic)
+- [imath.nc](#imathminic)
+- [bitops.nc](#bitopsminic)
+- [ovf.nc](#ovfminic)
 - [Usage example](#usage-example)
 - [Historical note about the compiler bug](#historical-note-about-the-compiler-bug)
 
@@ -21,22 +21,22 @@
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 
-host.Project.SaveFileInclude("heap.nanasm",   Libraries.heap_nanasm);
-host.Project.SaveFileInclude("alloc.minic",   Libraries.alloc_minic);
-host.Project.SaveFileInclude("io.nanasm",     Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic",   Libraries.print_minic);
-host.Project.SaveFileInclude("imath.minic",   Libraries.imath_minic);
-host.Project.SaveFileInclude("bitops.minic",  Libraries.bitops_minic);
-host.Project.SaveFileInclude("ovf.minic",     Libraries.ovf_minic);
+host.Project.SaveFileInclude("heap.Nanasm",   Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("alloc.nc",   Libraries.alloc_nc);
+host.Project.SaveFileInclude("io.Nanasm",     Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc",   Libraries.print_nc);
+host.Project.SaveFileInclude("imath.nc",   Libraries.imath_nc);
+host.Project.SaveFileInclude("bitops.nc",  Libraries.bitops_nc);
+host.Project.SaveFileInclude("ovf.nc",     Libraries.ovf_nc);
 ```
 
 After that, you can write the following in the source:
 
 ```c
-#include "alloc.minic"
-#include "print.minic"
-#include "imath.minic"
-#include "bitops.minic"
+#include "alloc.nc"
+#include "print.nc"
+#include "imath.nc"
+#include "bitops.nc"
 
 int main() {
     char* p = alloc(128);
@@ -46,9 +46,9 @@ int main() {
 }
 ```
 
-The libraries are **independent** in meaning, but `alloc.minic` and `print.minic` include `heap.nanasm`/`io.nanasm` via `#include`. Therefore, when using `SaveFileInclude` for `alloc.minic`, you also need `heap.nanasm` (similarly, `print.minic` requires `io.nanasm`). `imath.minic`, `bitops.minic`, and `ovf.minic` require nothing additional.
+The libraries are **independent** in meaning, but `alloc.nc` and `print.nc` include `heap.Nanasm`/`io.Nanasm` via `#include`. Therefore, when using `SaveFileInclude` for `alloc.nc`, you also need `heap.Nanasm` (similarly, `print.nc` requires `io.Nanasm`). `imath.nc`, `bitops.nc`, and `ovf.nc` require nothing additional.
 
-## heap.nanasm
+## heap.Nanasm
 
 Low-level assembler wrappers over processor instructions. All functions are `func_*` to avoid conflicts with user names.
 
@@ -65,7 +65,7 @@ Low-level assembler wrappers over processor instructions. All functions are `fun
 
 Register convention: arguments are `r0`, `r1`; return value is `r0`. `RET` in each function. `rHP` is the heap pointer, `rSP` is the stack pointer (processor registers; the wrappers do not explicitly touch them, but `HeapGet`/`HeapSet` work with them).
 
-## alloc.minic
+## alloc.nc
 
 First-fit allocator with split and coalescing. Public API - two functions:
 
@@ -125,9 +125,9 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 
 `mergeRight` stops at `heapCur` (the bump has not advanced further). `mergeLeft` stops at `heapStart` (there is no left neighbor).
 
-> !!️ In the current string constant `alloc_minic`, at the beginning of `free` there is the line `if (blkFree(b)) return;` **before** the declaration of `b` - this is a bug (reference to an undeclared variable) that needs to be removed; the target behavior is described above.
+> !!️ In the current string constant `alloc_nc`, at the beginning of `free` there is the line `if (blkFree(b)) return;` **before** the declaration of `b` - this is a bug (reference to an undeclared variable) that needs to be removed; the target behavior is described above.
 
-## io.nanasm
+## io.Nanasm
 
 | Function | Signature (for `extern`) | What it does |
 |---|---|---|
@@ -136,14 +136,14 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 
 Register convention: `func_In` - `r0 = port`, return in `r0`; `func_Out` - `r0 = value`, `r1 = port`.
 
-## print.minic
+## print.nc
 
-Output functions via `io.nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
+Output functions via `io.Nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
 
 | Function | Signature | What it does |
 |---|---|---|
 | `print8` | `void print8(char* str)` | Prints an ASCII string (1 byte per character), then `flush()` |
-| `print16` | `void print16(char* str)` | Prints a UTF-16 string (2 bytes per character), then `flush()` |
+| `print` | `void print(char* str)` | Prints a UTF-16 string (2 bytes per character), then `flush()` |
 | `write8` | `void write8(byte c)` | One byte via `Out(c, portWrite)` |
 | `write16` | `void write16(char c)` | Two bytes: `write8(c)`, then `write8(c >> 8)` |
 | `flush` | `void flush()` | `Out(1, portFlush)` |
@@ -151,7 +151,7 @@ Output functions via `io.nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12`
 Example:
 
 ```c
-#include "print.minic"
+#include "print.nc"
 
 int main() {
     print8("hello, world\n");
@@ -168,7 +168,7 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 // portFlush = GetBaseAddress(sector) + OutputPortLayout.Flush
 ```
 
-## imath.minic
+## imath.nc
 
 Integer arithmetic: min/max/clamp, absolute value, GCD, power, root, division with rounding. No `#include`, independent.
 
@@ -187,7 +187,7 @@ Integer arithmetic: min/max/clamp, absolute value, GCD, power, root, division wi
 | `idiv_ceil` | `int idiv_ceil(int a, int b)` | Division with rounding up |
 | `udiv_round_up` | `ulong udiv_round_up(ulong a, ulong b)` | Unsigned division with rounding up (often needed by allocators) |
 
-## bitops.minic
+## bitops.nc
 
 Bit operations on 64-bit words. No `#include`, independent.
 
@@ -201,7 +201,7 @@ Bit operations on 64-bit words. No `#include`, independent.
 | `urev64` | `ulong urev64(ulong x)` | Bit reversal |
 | `unext_pow2` | `ulong unext_pow2(ulong x)` | Nearest power of two `>= x`; `0` - overflow (for `x > 2^63`) |
 
-## ovf.minic
+## ovf.nc
 
 Integer overflow checks. No `#include`, independent. Return `1` on overflow and `0` otherwise.
 
@@ -229,11 +229,11 @@ using Nantuc.Kernel.Common;
 using var host = VmHostFactory.CreateDefault();
 
 // 1. Save the libraries to the project include directory.
-host.Project.SaveFileInclude("heap.nanasm",  Libraries.heap_nanasm);
-host.Project.SaveFileInclude("io.nanasm",    Libraries.io_nanasm);
-host.Project.SaveFileInclude("alloc.minic",  Libraries.alloc_minic);
-host.Project.SaveFileInclude("print.minic",  Libraries.print_minic);
-host.Project.SaveFileInclude("imath.minic",  Libraries.imath_minic);
+host.Project.SaveFileInclude("heap.Nanasm",  Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("io.Nanasm",    Libraries.io_Nanasm);
+host.Project.SaveFileInclude("alloc.nc",  Libraries.alloc_nc);
+host.Project.SaveFileInclude("print.nc",  Libraries.print_nc);
+host.Project.SaveFileInclude("imath.nc",  Libraries.imath_nc);
 
 // 2. UART on sector 1.
 var uart = new SynchronousIOStream(Console.Out, PortCharEncoding.BytePerChar);
@@ -241,11 +241,11 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 
 // 3. Program.
 const string source = """
-#include "alloc.minic"
-#include "print.minic"
-#include "imath.minic"
+#include "alloc.nc"
+#include "print.nc"
+#include "imath.nc"
 
-char str[] = "hello from MiniC\n";
+char str[] = "hello from Nantuc C\n";
 char n = "\n";
 
 int main() {
@@ -261,7 +261,7 @@ int main() {
 }
 """;
 
-var outcome = host.RunAndKeep(source, SourceLanguage.MiniC, sector: 1);
+var outcome = host.RunAndKeep(source, SourceLanguage.NantucC, sector: 1);
 ```
 
 ---

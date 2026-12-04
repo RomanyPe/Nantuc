@@ -5,12 +5,12 @@ namespace Nantuc.Compiler;
 
 // ============================================================
 // Построение \b(...)\b-паттерна из FrozenSet<string>.
-// Единая точка для AsmLanguageDefinition и MiniCLanguageDefinition,
+// Единая точка для AsmLanguageDefinition и Nantuc CLanguageDefinition,
 // чтобы формы не разъезжались.
 //
 // ВАЖНО: не заменять на [GeneratedRegex] - придётся хардкодить
 // паттерн, что уже один раз привело к drift'у (см. историю
-// MiniCLanguageDefinition: "new" был в паттерне, но не в Keywords).
+// Nantuc CLanguageDefinition: "new" был в паттерне, но не в Keywords).
 // ============================================================
 internal static class WordRegexBuilder
 {

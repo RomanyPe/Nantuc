@@ -111,7 +111,7 @@ Checked methods **do not throw**: on error they return `0` and keep the status t
 The only `unsafe` class. After `Dispose` all `Read*`/`Write*`/the indexer are **UB**: `_ptrRam` becomes `null`. `LoadProgram` throws `ObjectDisposedException`, `Clear` silently does nothing after `Dispose`, `IsDisposed` returns `true` after release. The finalizer frees the memory if `Dispose` was not called.
 
 - `NativeMemory.AllocZeroed(nuint)` - allocates zeroed memory; on failure - `OutOfMemoryException`.
-- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (on WASM `IsLittleEndian == true`).
+- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (on WAsm `IsLittleEndian == true`).
 - `this[ulong index]` - `*(_ptrRam + index)`, no checks.
 - `LoadProgram(ReadOnlySpan<byte>, ulong)` - `NativeMemory.Copy`; checks `prog.Length > 0` and bounds.
 - `Dispose`/`~NativeMemoryBuffer` - `Interlocked.Exchange` on an `int`; repeated calls are safe.
@@ -302,24 +302,24 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 ## Special information
 
-### WASM / cross-platform
+### WAsm / cross-platform
 
 | Aspect | Status | Comment |
 |---|---|---|
-| WASM build | !!️ | Builds for `browser-wasm` without csproj changes, but `Device.Run`/`DebugRun` are synchronous blocking methods. On single-threaded WASM they block the UI thread. Requires a Web Worker or an async loop. |
-| `NativeMemory` | !!️ | `NativeMemory.AllocZeroed`/`Free`/`Clear` work on WASM (emscripten linear memory). But a 2 GiB allocation (`RamSize.GB2`) in a browser will almost certainly throw `OutOfMemoryException` - the WASM linear-memory limit is ~4 GiB for the whole process, with fragmentation. `MemoryBus`/`Device` do not check this limit. |
-| `unsafe` / `byte*` | - | `NativeMemoryBuffer` is `unsafe`; WASM supports pointers. `Unsafe.ReadUnaligned`/`WriteUnaligned` work. |
+| WAsm build | !!️ | Builds for `browser-wasm` without csproj changes, but `Device.Run`/`DebugRun` are synchronous blocking methods. On single-threaded WAsm they block the UI thread. Requires a Web Worker or an async loop. |
+| `NativeMemory` | !!️ | `NativeMemory.AllocZeroed`/`Free`/`Clear` work on WAsm (emscripten linear memory). But a 2 GiB allocation (`RamSize.GB2`) in a browser will almost certainly throw `OutOfMemoryException` - the WAsm linear-memory limit is ~4 GiB for the whole process, with fragmentation. `MemoryBus`/`Device` do not check this limit. |
+| `unsafe` / `byte*` | - | `NativeMemoryBuffer` is `unsafe`; WAsm supports pointers. `Unsafe.ReadUnaligned`/`WriteUnaligned` work. |
 | `stackalloc` / `InlineArray` | - | `stackalloc` is not used on hot paths except `Processor.CurrentProcessorSnapshot` (32 × 8 bytes per access). `[InlineArray(32)]` in `Processor` is compile-time, AOT-friendly. |
-| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` in `MemoryBus.Dispose`/`Device.Dispose`/`NativeMemoryBuffer.Dispose`, `Volatile.Read/Write` in `Processor`/`NativeMemoryBuffer` - on single-threaded WASM these are no-ops, but the code works. With threaded WASM - atomic. |
-| `ConcurrentQueue<T>` | - | Two queues in `Processor` (`_externalCommands`, `_statusFromSimulation`). On single-threaded WASM - just a queue; with threads - lock-free. |
-| `ManualResetEventSlim.Wait(...)` | !!️!!️ | In `Device.ProcessorSleepWait` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` (15 ms) blocks the current thread when `IsSleeping`, then `Reset()`. In a browser - UI block; on multithreaded WASM/ARM - a signal-loss window. |
+| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` in `MemoryBus.Dispose`/`Device.Dispose`/`NativeMemoryBuffer.Dispose`, `Volatile.Read/Write` in `Processor`/`NativeMemoryBuffer` - on single-threaded WAsm these are no-ops, but the code works. With threaded WAsm - atomic. |
+| `ConcurrentQueue<T>` | - | Two queues in `Processor` (`_externalCommands`, `_statusFromSimulation`). On single-threaded WAsm - just a queue; with threads - lock-free. |
+| `ManualResetEventSlim.Wait(...)` | !!️!!️ | In `Device.ProcessorSleepWait` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` (15 ms) blocks the current thread when `IsSleeping`, then `Reset()`. In a browser - UI block; on multithreaded WAsm/ARM - a signal-loss window. |
 | `Thread.Sleep(delay)` | !!️!!️ | `RunSimulationLoopDebug` - `Thread.Sleep(delay)`. In a browser - UI block. |
-| `Stopwatch` | - | `Run` with `showTimer: true` uses `Stopwatch.GetTimestamp()`/`GetElapsedTime`; works on WASM. |
+| `Stopwatch` | - | `Run` with `showTimer: true` uses `Stopwatch.GetTimestamp()`/`GetElapsedTime`; works on WAsm. |
 | `IFileService` | n/a | There is no such interface in this set of files. |
 | `Regex` / trimming | - | No Regex; no reflection, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. Trimming-friendly. |
 | AOT | - | No `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. The opcode `switch` in `Step` is AOT-friendly. The only generic code is `TryGetDevice<T>`. |
 
-**Bottom line:** the code builds for WASM and AOT, but the **synchronous blocking execution model** (`Run`, `Thread.Sleep`, `ManualResetEventSlim.Wait`) is unsuitable for browser-WASM in single-threaded mode. `NativeMemory.AllocZeroed` works, but large `RamSize` values (≥ `MB512`–`GB1`) risk `OutOfMemoryException`. For browser production - Web Worker + async loop + RAM ≤ ~256 MiB.
+**Bottom line:** the code builds for WAsm and AOT, but the **synchronous blocking execution model** (`Run`, `Thread.Sleep`, `ManualResetEventSlim.Wait`) is unsuitable for browser-WAsm in single-threaded mode. `NativeMemory.AllocZeroed` works, but large `RamSize` values (≥ `MB512`–`GB1`) risk `OutOfMemoryException`. For browser production - Web Worker + async loop + RAM ≤ ~256 MiB.
 
 ### `Processor.Step` - processing order
 
@@ -354,7 +354,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 - Target framework: `net10.0`; `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`.
 - `unsafe` - only in `NativeMemoryBuffer`; `MemoryBus`/`PortBus`/`Processor`/`Device` are managed.
-- `[MethodImpl(AggressiveInlining)]`/`[AggressiveOptimization]` - JIT-oriented; the AOT/WASM inliner behaves differently.
+- `[MethodImpl(AggressiveInlining)]`/`[AggressiveOptimization]` - JIT-oriented; the AOT/WAsm inliner behaves differently.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 
 ### What this module does not do
@@ -382,7 +382,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 7. **`Processor.Reset` can lose commands in a race.** Queues are drained with `TryDequeue` loops and then the flags are cleared without `Volatile`: an `Enqueue*` between the drain and the clear loses the command. Needs a lock or a documented single-thread restriction.
 
-8. **Mixed memory model in `Processor`.** `IsRunning`/`IsSleeping` are read as plain fields although written with `Volatile.Write`; `_faultData`/`_hasCommand` are written without barriers; so are `LaunchProgramm`/`Reset`. Works on x86, no guarantees on ARM/threaded WASM.
+8. **Mixed memory model in `Processor`.** `IsRunning`/`IsSleeping` are read as plain fields although written with `Volatile.Write`; `_faultData`/`_hasCommand` are written without barriers; so are `LaunchProgramm`/`Reset`. Works on x86, no guarantees on ARM/threaded WAsm.
 
 9. **`LaunchProgramm` does not clear the queues** (unlike `Device.GlobalInit`, which calls `Reset`); a public `Processor.LaunchProgramm` after `HALT`/`Stop` keeps old commands/statuses.
 

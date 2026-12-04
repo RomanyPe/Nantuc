@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.ASM.IR.Emitеer;
+﻿using Nantuc.Compiler.Asm.IR.Emitеer;
 using Nantuc.VmApplication.Project;
 
 namespace Nantuc.VmApplication.Unsafe;
@@ -34,6 +34,6 @@ public static class CompilationResultUnsafeExtension
         /// и без гарантий целостности после завершения компиляции. Некорректные операции
         /// с ним могут сломать состояние результата компиляции.
         /// </remarks>
-        public IRAssembler? Assembler => il.Assembler;
+        public IRAssembler? DirectAssembler => il.DirectAssembler;
     }
 }

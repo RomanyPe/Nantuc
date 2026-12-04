@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.ASM.IR.Emitеer;
+﻿using Nantuc.Compiler.Asm.IR.Emitеer;
 using Nantuc.Diagnostics;
 
 namespace Nantuc.VmApplication.Project;
@@ -10,7 +10,7 @@ namespace Nantuc.VmApplication.Project;
 /// <param name="OptimizationResultLog"></param>
 public readonly record struct CompilationToIRResult
 {
-    internal readonly IRAssembler? Assembler;
+    internal readonly IRAssembler? DirectAssembler;
     /// <summary> Список ошибок </summary>
     public IReadOnlyList<DiagnosticResult>? Errors { get; }
     /// <summary>
@@ -24,7 +24,7 @@ public readonly record struct CompilationToIRResult
     /// <param name="errors">список ошибок</param>
     public CompilationToIRResult(IReadOnlyList<DiagnosticResult>? errors)
     {
-        Assembler = null;
+        DirectAssembler = null;
         Errors = errors;
         OptimizationResultLog = null;
     }
@@ -35,7 +35,7 @@ public readonly record struct CompilationToIRResult
     /// <param name="optimizationResultLog">логи оптимизации</param>
     public CompilationToIRResult(IRAssembler? assembler, OptimizationResultLog? optimizationResultLog)
     {
-        Assembler = assembler;
+        DirectAssembler = assembler;
         OptimizationResultLog = optimizationResultLog;
     }
     /// <summary>
@@ -46,7 +46,7 @@ public readonly record struct CompilationToIRResult
     /// <param name="errors">список ошибок</param>
     public CompilationToIRResult(IRAssembler? assembler, OptimizationResultLog? optimizationResultLog, IReadOnlyList<DiagnosticResult>? errors)
     {
-        Assembler = assembler;
+        DirectAssembler = assembler;
         Errors = errors;
         OptimizationResultLog = optimizationResultLog;
     }
@@ -57,7 +57,7 @@ public readonly record struct CompilationToIRResult
     {
         try
         {
-            var asm = Assembler;
+            var asm = DirectAssembler;
             return asm != null
                 ? new CompilationResult(asm, OptimizationResultLog)
                 : new CompilationResult(Errors);

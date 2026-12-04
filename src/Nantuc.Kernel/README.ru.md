@@ -111,7 +111,7 @@ Nantuc.Kernel/
 Единственный `unsafe`-класс. После `Dispose` все `Read*`/`Write*`/индексатор - **UB**: `_ptrRam` станет `null`. `LoadProgram` бросает `ObjectDisposedException`, `Clear` после `Dispose` молча ничего не делает, `IsDisposed` возвращает `true` после освобождения. Финализатор освобождает память, если `Dispose` не был вызван.
 
 - `NativeMemory.AllocZeroed(nuint)` - выделяет занулённую память; при неудаче - `OutOfMemoryException`.
-- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (на WASM `IsLittleEndian == true`).
+- `ReadUInt16/32/64` - `Unsafe.ReadUnaligned<T>` + `BitConverter.IsLittleEndian` (на WAsm `IsLittleEndian == true`).
 - `this[ulong index]` - `*(_ptrRam + index)`, без проверок.
 - `LoadProgram(ReadOnlySpan<byte>, ulong)` - `NativeMemory.Copy`; проверяет `prog.Length > 0` и границы.
 - `Dispose`/`~NativeMemoryBuffer` - `Interlocked.Exchange` на `int`; повторный вызов безопасен.
@@ -302,24 +302,24 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 ## Особенная информация
 
-### WASM / кроссплатформенность
+### WAsm / кроссплатформенность
 
 | Аспект | Статус | Комментарий |
 |---|---|---|
-| Сборка в WASM | !!️ | Собирается под `browser-wasm` без правок csproj, но `Device.Run`/`DebugRun` - синхронные блокирующие методы. На single-threaded WASM они блокируют UI-поток. Требуется вынос в Web Worker или замена на async-цикл. |
-| `NativeMemory` | !!️ | `NativeMemory.AllocZeroed`/`Free`/`Clear` работают на WASM (линейная память emscripten). Но аллокация 2 GiB (`RamSize.GB2`) в браузере почти наверняка бросит `OutOfMemoryException` - лимит линейной памяти WASM ~4 GiB на весь процесс, с фрагментацией. `MemoryBus`/`Device` не проверяют этот лимит. |
-| `unsafe` / `byte*` | - | `NativeMemoryBuffer` - `unsafe`; WASM поддерживает указатели. `Unsafe.ReadUnaligned`/`WriteUnaligned` работают. |
+| Сборка в WAsm | !!️ | Собирается под `browser-wasm` без правок csproj, но `Device.Run`/`DebugRun` - синхронные блокирующие методы. На single-threaded WAsm они блокируют UI-поток. Требуется вынос в Web Worker или замена на async-цикл. |
+| `NativeMemory` | !!️ | `NativeMemory.AllocZeroed`/`Free`/`Clear` работают на WAsm (линейная память emscripten). Но аллокация 2 GiB (`RamSize.GB2`) в браузере почти наверняка бросит `OutOfMemoryException` - лимит линейной памяти WAsm ~4 GiB на весь процесс, с фрагментацией. `MemoryBus`/`Device` не проверяют этот лимит. |
+| `unsafe` / `byte*` | - | `NativeMemoryBuffer` - `unsafe`; WAsm поддерживает указатели. `Unsafe.ReadUnaligned`/`WriteUnaligned` работают. |
 | `stackalloc` / `InlineArray` | - | `stackalloc` не используется в горячих путях, кроме `Processor.CurrentProcessorSnapshot` (32 × 8 байт на каждое обращение). `[InlineArray(32)]` в `Processor` - compile-time, AOT-friendly. |
-| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` в `MemoryBus.Dispose`/`Device.Dispose`/`NativeMemoryBuffer.Dispose`, `Volatile.Read/Write` в `Processor`/`NativeMemoryBuffer` - на single-threaded WASM это no-op, но код работает. С threaded WASM - атомарно. |
-| `ConcurrentQueue<T>` | - | Две очереди в `Processor` (`_externalCommands`, `_statusFromSimulation`). На single-threaded WASM - просто очередь; на threaded - lock-free. |
-| `ManualResetEventSlim.Wait(...)` | !!️!!️ | В `Device.ProcessorSleepWait` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` (15 мс) блокирует текущий поток при `IsSleeping`, затем `Reset()`. В браузере - блокировка UI; на многопоточном WASM/ARM - окно потери сигнала. |
+| `Interlocked` / `Volatile` | !!️ | `Interlocked.Exchange` в `MemoryBus.Dispose`/`Device.Dispose`/`NativeMemoryBuffer.Dispose`, `Volatile.Read/Write` в `Processor`/`NativeMemoryBuffer` - на single-threaded WAsm это no-op, но код работает. С threaded WAsm - атомарно. |
+| `ConcurrentQueue<T>` | - | Две очереди в `Processor` (`_externalCommands`, `_statusFromSimulation`). На single-threaded WAsm - просто очередь; на threaded - lock-free. |
+| `ManualResetEventSlim.Wait(...)` | !!️!!️ | В `Device.ProcessorSleepWait` - `_wakeSignal.Wait(_processorPolicy.SleepWaitTimeout)` (15 мс) блокирует текущий поток при `IsSleeping`, затем `Reset()`. В браузере - блокировка UI; на многопоточном WAsm/ARM - окно потери сигнала. |
 | `Thread.Sleep(delay)` | !!️!!️ | `RunSimulationLoopDebug` - `Thread.Sleep(delay)`. В браузере - блокировка UI. |
-| `Stopwatch` | - | `Run` при `showTimer: true` - `Stopwatch.GetTimestamp()`/`GetElapsedTime`; на WASM работает. |
+| `Stopwatch` | - | `Run` при `showTimer: true` - `Stopwatch.GetTimestamp()`/`GetElapsedTime`; на WAsm работает. |
 | `IFileService` | n/a | В этой партии файлов интерфейса нет. |
 | `Regex` / trimming | - | Regex не используется; нет рефлексии, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. Trimming-совместимо. |
 | AOT | - | Нет `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. `switch` по опкодам в `Step` - AOT-friendly. Generic-код - только `TryGetDevice<T>`. |
 
-**Итог:** код собирается под WASM и AOT, но **синхронная блокирующая модель исполнения** (`Run`, `Thread.Sleep`, `ManualResetEventSlim.Wait`) не подходит для browser-WASM в single-threaded режиме. `NativeMemory.AllocZeroed` работает, но большие `RamSize` (≥ `MB512`–`GB1`) рискуют `OutOfMemoryException`. Для production в браузере - Web Worker + async-цикл + RAM ≤ ~256 MiB.
+**Итог:** код собирается под WAsm и AOT, но **синхронная блокирующая модель исполнения** (`Run`, `Thread.Sleep`, `ManualResetEventSlim.Wait`) не подходит для browser-WAsm в single-threaded режиме. `NativeMemory.AllocZeroed` работает, но большие `RamSize` (≥ `MB512`–`GB1`) рискуют `OutOfMemoryException`. Для production в браузере - Web Worker + async-цикл + RAM ≤ ~256 MiB.
 
 ### `Processor.Step` - порядок обработки
 
@@ -354,7 +354,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 - Целевой framework: `net10.0`; `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`.
 - `unsafe` - только в `NativeMemoryBuffer`; `MemoryBus`/`PortBus`/`Processor`/`Device` - managed.
-- `[MethodImpl(AggressiveInlining)]`/`[AggressiveOptimization]` - оптимизация под JIT; в AOT/WASM инлайнер ведёт себя иначе.
+- `[MethodImpl(AggressiveInlining)]`/`[AggressiveOptimization]` - оптимизация под JIT; в AOT/WAsm инлайнер ведёт себя иначе.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 
 ### Что этот модуль не делает
@@ -382,7 +382,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 7. **`Processor.Reset` теряет команды при гонке.** Очереди очищаются `TryDequeue`-циклом, затем флаги сбрасываются без `Volatile`: `Enqueue*` между опустошением и сбросом теряет команду. Нужен lock или документированный запрет.
 
-8. **Смешанная модель памяти в `Processor`.** `IsRunning`/`IsSleeping` читаются как обычные поля, хотя пишутся `Volatile.Write`; `_faultData`/`_hasCommand` пишутся без барьеров; `LaunchProgramm`/`Reset` - тоже. На x86 работает, на ARM/WASM-threaded гарантий нет.
+8. **Смешанная модель памяти в `Processor`.** `IsRunning`/`IsSleeping` читаются как обычные поля, хотя пишутся `Volatile.Write`; `_faultData`/`_hasCommand` пишутся без барьеров; `LaunchProgramm`/`Reset` - тоже. На x86 работает, на ARM/WAsm-threaded гарантий нет.
 
 9. **`LaunchProgramm` не очищает очереди** (в отличие от `Device.GlobalInit`, который вызывает `Reset`); публичный вызов `Processor.LaunchProgramm` после `HALT`/`Stop` оставляет старые команды/статусы.
 

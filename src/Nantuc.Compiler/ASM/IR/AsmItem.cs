@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.ASM.IR;
+﻿namespace Nantuc.Compiler.Asm.IR;
 
 public abstract class AsmItem;
 

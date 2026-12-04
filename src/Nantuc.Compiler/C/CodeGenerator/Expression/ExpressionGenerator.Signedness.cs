@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 
 namespace Nantuc.Compiler.C.CodeGenerator.Expression;
 
@@ -30,7 +30,7 @@ public partial class ExpressionGenerator
         BinaryOpNode bin => IsBinaryResultSigned(bin),
         IncrementNode inc => IsExpressionSigned(inc.Target),
         AssignmentNode assign => IsAssignmentResultSigned(assign),
-        CastNode cast => CodeGenUtils.IsSignedType(cast.TypeName),
+        CastNode cast => cast.IsPointer ? false : CodeGenUtils.IsSignedType(cast.TypeName),
         _ => true,
     };
 

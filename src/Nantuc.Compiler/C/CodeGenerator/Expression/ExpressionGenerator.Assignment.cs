@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 
@@ -13,20 +13,26 @@ public partial class ExpressionGenerator
     // ============================================================
     internal void CheckConstTarget(AssignmentNode assign)
     {
+        // arr[i] = ...
         if (assign.IndexExpr != null)
         {
-            if (_varAccessor.IsPointedConst(assign.Name))
+            if (!string.IsNullOrEmpty(assign.Name) && _varAccessor.IsPointedConst(assign.Name))
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(assign.Name));
             return;
         }
 
-        if (assign.LValue is DereferenceNode deref && deref.Operand is IdentifierNode ptrId)
+        // *ptr = ...  (ptr - любое выражение, не только IdentifierNode)
+        if (assign.LValue is DereferenceNode deref)
         {
-            if (_varAccessor.IsPointedConst(ptrId.Name))
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(ptrId.Name));
+            if (TryGetBasePointerName(deref.Operand) is { } ptrName
+                && _varAccessor.IsPointedConst(ptrName))
+            {
+                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(ptrName));
+            }
             return;
         }
 
+        // obj.f = ...
         if (assign.LValue is MemberAccessNode member)
         {
             var (_, field, _) = ResolveMemberAccessType(member);
@@ -35,9 +41,25 @@ public partial class ExpressionGenerator
             return;
         }
 
-        if (_varAccessor.IsConst(assign.Name))
+        // x = ...
+        if (!string.IsNullOrEmpty(assign.Name) && _varAccessor.IsConst(assign.Name))
             _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(assign.Name));
     }
+
+    /// <summary>
+    /// Ищет идентификатор-указатель в основании выражения:
+    /// bp, (bp + k), (k + bp), (bp - k), (T*)bp + k, (T*)&x → x, **pp (для проверки const).
+    /// </summary>
+    private static string? TryGetBasePointerName(ASTNode operand) => operand switch
+    {
+        IdentifierNode id => id.Name,
+        BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-" =>
+            TryGetBasePointerName(bin.Left) ?? TryGetBasePointerName(bin.Right),
+        CastNode cast => TryGetBasePointerName(cast.Operand),
+        DereferenceNode deref => TryGetBasePointerName(deref.Operand),
+        ArrayAccessNode arr => arr.ArrayName,
+        _ => null,
+    };
 
     private void GenerateAssignmentExpr(AssignmentNode assign, RegType targetReg)
     {
@@ -131,7 +153,8 @@ public partial class ExpressionGenerator
             bool signed = IsArrayElemSigned(assign.Name);
             GenerateCompoundIndirectExpr(
                 reg => ComputeArrayElementAddress(assign.Name, assign.IndexExpr, reg),
-                size, signed, baseOp, assign.Value, targetReg);
+                size, signed, baseOp, assign.Value, targetReg,
+                GetIndexedElemStepBytes(assign.Name));
             return;
         }
 
@@ -141,7 +164,8 @@ public partial class ExpressionGenerator
             bool signed = IsPointedSigned(deref.Operand);
             GenerateCompoundIndirectExpr(
                 reg => GenerateExpression(deref.Operand, reg),
-                size, signed, baseOp, assign.Value, targetReg);
+                size, signed, baseOp, assign.Value, targetReg,
+                GetLValueStepBytes(deref));
             return;
         }
 
@@ -152,7 +176,8 @@ public partial class ExpressionGenerator
             bool signed = CodeGenUtils.IsSignedType(field.Type);
             GenerateCompoundIndirectExpr(
                 reg => GenerateMemberAddress(member, reg),
-                size, signed, baseOp, assign.Value, targetReg);
+                size, signed, baseOp, assign.Value, targetReg,
+                GetLValueStepBytes(member));
             return;
         }
 
@@ -161,10 +186,11 @@ public partial class ExpressionGenerator
 
     /// <summary>
     /// addrReg = computeAddress(); old = [addr]; v = rvalue; [addr] = old op v; targetReg = new.
+    /// step != 1 - когда значение LValue само указатель (*pp += 1).
     /// </summary>
     private void GenerateCompoundIndirectExpr(
         Action<RegType> computeAddress, OpCodeSize size, bool isSigned,
-        string baseOp, ASTNode rvalue, RegType targetReg)
+        string baseOp, ASTNode rvalue, RegType targetReg, long step)
     {
         RegType addrReg = (targetReg != RegType.r1) ? RegType.r1 : RegType.r2;
         computeAddress(addrReg);
@@ -175,6 +201,9 @@ public partial class ExpressionGenerator
         int oldSlot = SaveRegToStack(RegType.r0);
 
         GenerateExpression(rvalue, RegType.r0);
+
+        if (step > 1 && baseOp is "+" or "-")
+            _asm.EmitMultiplyByConstant(RegType.r0, (int)step);
 
         RestoreRegFromStack(oldSlot, RegType.r1);
         EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);

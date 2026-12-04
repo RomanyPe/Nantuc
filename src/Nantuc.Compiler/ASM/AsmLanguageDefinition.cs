@@ -2,7 +2,7 @@
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 
-namespace Nantuc.Compiler.ASM;
+namespace Nantuc.Compiler.Asm;
 
 /// <summary>
 /// Централизованное описание ассемблерного языка (ISA Nantuc).

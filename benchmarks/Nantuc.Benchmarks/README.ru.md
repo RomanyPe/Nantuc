@@ -1,6 +1,6 @@
 ﻿# Nantuc.Benchmarks - README
 
-> Консольный бенчмарк виртуальной машины Nantuc: измеряет MIPS (million instructions per second), стабильность, JIT/warmup impact и статистику по серии прогонов на типовых нагрузках (память, ALU, вызовы, стек, битовые операции, умножение, ветвления, рекурсия, указатели, структуры, сортировка) на **MiniC**-источниках.  
+> Консольный бенчмарк виртуальной машины Nantuc: измеряет MIPS (million instructions per second), стабильность, JIT/warmup impact и статистику по серии прогонов на типовых нагрузках (память, ALU, вызовы, стек, битовые операции, умножение, ветвления, рекурсия, указатели, структуры, сортировка) на **Nantuc C**-источниках.  
 > Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - от `VmApplication`, `Compiler`, `Kernel`).  
 > [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
 
@@ -19,7 +19,7 @@
 
 1. Печатает прогресс-бар (`PrintProgress`) и пишет полный лог в `logs/result_Benchmark_Logs_YYYY-MM-DD_HH-mm-ss.txt`.
 2. Создаёт `VmHost` через `VmHostFactory.CreateDefault`, регистрирует одну `Device` (RAM 64 MiB) на `sector 0`.
-3. Гоняет **14 фиксированных MiniC-программ** (`internal static class SourceCasesMiniC` в `SourceCasesMiniC.cs`), каждая - `WarmupRuns=5` + `Runs=20` раз.
+3. Гоняет **14 фиксированных Nantuc C-программ** (`internal static class SourceCasesNantucC` в `SourceCasesNantucC.cs`), каждая - `WarmupRuns=5` + `Runs=20` раз.
 4. Собирает MIPS, elapsed, steps по каждому прогону, считает статистику (`Stats`/`StatsResult`): mean, median, trimmed mean, перцентили, CV, skewness, JIT-impact.
 5. принимает аргументы -r (количество запусков тестов) и -w (количество прогревов)
 
@@ -27,7 +27,7 @@
 
 Ключевые роли:
 - **`Program.cs`** - точка входа + массив кейсов + форматирование вывода.
-- **`SourceCasesMiniC.cs`** - все 14 MiniC-программ как `public const string ...Mc` (`callMc`, `mathMc`, `aluTput1Mc`, `aluTput4Mc`, `aluTputMixedMc`, `memoryMc`, `bitOpsMc`, `mulMc`, `branchMc`, `divModMc`, `recursionMc`, `pointerMc`, `structMc`, `sortMc`).
+- **`SourceCasesNantucC.cs`** - все 14 Nantuc C-программ как `public const string ...Mc` (`callMc`, `mathMc`, `aluTput1Mc`, `aluTput4Mc`, `aluTputMixedMc`, `memoryMc`, `bitOpsMc`, `mulMc`, `branchMc`, `divModMc`, `recursionMc`, `pointerMc`, `structMc`, `sortMc`).
 - **`BenchRunner`** - раннер на один `BenchCase`: подготовка (`TryPrepare`), warmup, `RunOnce`, накопление логов и вычисление `PeakMips`/`StepsOnce`/`StepsVariance`.
 - **`BenchCase`** - `record` с именем, текстом программы, числом прогонов и (неиспользуемым) `ExpectedInstructions`.
 - **`Stats`** / **`StatsResult`** - статистика: mean, median, перцентили, IQR, CV, trimmed mean, geometric mean, skewness, half-means.
@@ -40,7 +40,7 @@ Namespace - `Nantuc.Benchmarks` (все файлы в одной папке):
 Nantuc.Benchmarks/
 ├── Nantuc.Benchmarks.csproj            # net10.0, Exe, ref -> VmApplication.Extensions
 ├── Program.cs                          # Main + массив BenchCase[] + вывод/прогресс
-├── SourceCasesMiniC.cs                 # все 14 MiniC-источников (callMc...sortMc)
+├── SourceCasesNantucC.cs                 # все 14 Nantuc C-источников (callMc...sortMc)
 ├── BenchRunner.cs                      # BenchRunner + ListExtensions.ComputeVariance
 ├── BenchCase.cs                        # record BenchCase(Name, ProgramText, Runs, WarmupRuns, ExpectedInstructions?)
 ├── Stats.cs                            # static class Stats
@@ -49,7 +49,7 @@ Nantuc.Benchmarks/
 
 Замечания по организации:
 - `BenchRunner.cs` содержит и `BenchRunner`, и file-local `ListExtensions` (extension `ComputeVariance`). Для навигации неудобно (grep `ComputeVariance` ведёт в файл с другим именем).
-- `Program.cs` - уже не "монолит с источниками": все MiniC-программы вынесены в `SourceCasesMiniC.cs`. Остаётся `Main` + `PrintTestHeader` / `PrintProgress` / `AppendStatsExtended` / `AppendIterations`. Дальнейшее расширение набора кейсов - через `SourceCasesMiniC` + строку в массиве `cases`.
+- `Program.cs` - уже не "монолит с источниками": все Nantuc C-программы вынесены в `SourceCasesNantucC.cs`. Остаётся `Main` + `PrintTestHeader` / `PrintProgress` / `AppendStatsExtended` / `AppendIterations`. Дальнейшее расширение набора кейсов - через `SourceCasesNantucC` + строку в массиве `cases`.
 
 ## API
 
@@ -65,7 +65,7 @@ Nantuc.Benchmarks/
 4. Для каждого кейса: `new BenchRunner(host, deviceId, case)`, `TryPrepare()`, warmup, runs, сбор статистики.
 5. `File.WriteAllText` в `logs/`, `Console.WriteLine`, `Console.ReadLine()`.
 
-Тестовые программы (`public const string` в `SourceCasesMiniC.cs`):
+Тестовые программы (`public const string` в `SourceCasesNantucC.cs`):
 
 | Константа | Кейс | Что меряет |
 |---|---|---|
@@ -99,7 +99,7 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     public double StepsVariance { get; }    // дисперсия StepsLogs (extension)
     public CompilationResult? Program { get; private set; }
 
-    public bool TryPrepare();        // CompileToIR(SourceLanguage.MiniC, optimize: true) -> TryLoadProgram
+    public bool TryPrepare();        // CompileToIR(SourceLanguage.NantucC, optimize: true) -> TryLoadProgram
     public void RunOnce();           // Launch(MipsLogs, ElapsedLog, StepsLogs, ctx)
     public void Warmup();            // Launch([], [], [], ctx) - лог отбрасывается
     public static void Launch(List<double> mips, List<double> elapsed,
@@ -107,7 +107,7 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
 }
 ```
 
-`TryPrepare` использует `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. Загрузка в устройство - через `ctx.TryLoadProgram(res.Program, 0, out string? errorMath)`. Пеephole-оптимизатор не применяется (см. [Особенная информация](#особенная-информация)).
+`TryPrepare` использует `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.NantucC).Build()`. Загрузка в устройство - через `ctx.TryLoadProgram(res.Program, 0, out string? errorMath)`. Пеephole-оптимизатор не применяется (см. [Особенная информация](#особенная-информация)).
 
 `Launch` запускает `ctx.Run(new LaunchOptions(ShowTimer: true, OnEnd: ...))`. В `OnEnd` считаются `Mips = Steps / Elapsed.TotalSeconds / 1e6`, добавляются в три списка.
 
@@ -161,10 +161,10 @@ public record struct StatsResult(
 
 ## Примеры для API
 
-**Добавить свой кейс через `SourceCasesMiniC`:**
+**Добавить свой кейс через `SourceCasesNantucC`:**
 
 ```csharp
-// SourceCasesMiniC.cs
+// SourceCasesNantucC.cs
 public const string myNewMc =
 """
 int main() {
@@ -179,7 +179,7 @@ int main() {
 """;
 
 // Program.cs, в массиве cases:
-new BenchCase("XorSelf", SourceCasesMiniC.myNewMc, Runs: _runs, WarmupRuns: _runsWarmup)
+new BenchCase("XorSelf", SourceCasesNantucC.myNewMc, Runs: _runs, WarmupRuns: _runsWarmup)
 ```
 
 **Использовать `BenchRunner` в своём коде (не через `Program.Main`):**
@@ -190,7 +190,7 @@ int deviceId = host.Emulator.RegisterDevice(
     DeviceSpec.Create(RamSize.MB64, "Bench"), sector: 0);
 
 var runner = new BenchRunner(host, deviceId,
-    new BenchCase("MyCase", SourceCasesMiniC.myNewMc, Runs: 10, WarmupRuns: 3));
+    new BenchCase("MyCase", SourceCasesNantucC.myNewMc, Runs: 10, WarmupRuns: 3));
 
 if (!runner.TryPrepare()) return;
 
@@ -221,26 +221,26 @@ if (runner.Program is { } comp)
 
 ## Приближенность модуля к пользователю
 
-**Средняя.** Это не библиотека, а "продукт" - образец использования и инструмент для оценки производительности VM. Конечному пользователю MiniC бенчмарк не нужен; автору ядра/компилятора - полезен для регрессий.
+**Средняя.** Это не библиотека, а "продукт" - образец использования и инструмент для оценки производительности VM. Конечному пользователю Nantuc C бенчмарк не нужен; автору ядра/компилятора - полезен для регрессий.
 
 **Что стоит делать:**
 - Запускать на **изолированной машине** (или хотя бы без нагрузки) - иначе affinity/priority не помогут.
 - На Linux для `PriorityClass.High` - `sudo`, иначе будет `[Предупреждение]` и обычный приоритет.
 - Читать логи из `logs/` - консоль может обрезать вывод (`PrintProgress` пишет в одну строку с `\r`).
-- Расширять набор кейсов через `BenchCase` + `SourceCasesMiniC`, а не через форк `BenchRunner`.
+- Расширять набор кейсов через `BenchCase` + `SourceCasesNantucC`, а не через форк `BenchRunner`.
 - Для сравнения "с оптимизациями vs без" - добавьте флаг `optimize` в `BenchCase` и пробросьте его в `BenchRunner.TryPrepare` вместо жёсткого `true`.
 
 **Что не стоит делать:**
 - Запускать бенчмарк в CI/headless - `Console.ReadLine()` в конце `Main` заблокирует процесс, а `Console.Clear()` может бросить.
 - Сравнивать MIPS между машинами - привязка к ядру, частота, JIT, GC, thermal throttling сильно влияют. Сравнивайте только в пределах одной сессии.
-- Ожидать, что `optimize: true` в `BenchRunner.TryPrepare` даст тот же эффект, что AST-оптимизации + IR для ASM: `optimize: true` для MiniC no-op.
+- Ожидать, что `optimize: true` в `BenchRunner.TryPrepare` даст тот же эффект, что AST-оптимизации + IR для Asm: `optimize: true` для Nantuc C no-op.
 - Использовать `PeakMips` как единственную метрику - он берёт `Min(Elapsed)`, что чувствительно к выбросам. `TrimmedMean10` из `MipsLogs` надёжнее.
 
 ## Особенная информация
 
-### `optimize: true` для MiniC
+### `optimize: true` для Nantuc C
 
-`BenchRunner.TryPrepare` вызывает `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. Для MiniC-источников `optimize: true` no-op
+`BenchRunner.TryPrepare` вызывает `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.NantucC).Build()`. Для Nantuc C-источников `optimize: true` no-op
 
 ### `Stats` - почему несколько метрик
 

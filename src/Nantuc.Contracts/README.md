@@ -107,7 +107,7 @@ public interface IProcessorPolicy
 
 ### Optimizations
 
-**`OptimizationId`** - a `readonly struct` with validation. Accepts only `[a-z0-9.-]`, length 1..128. The constructor throws on invalid input, `TryParse` - does not throw (for parsing user input). `default(OptimizationId)` is the only invalid value (`IsValid == false`, `Value == null`). Comparison - `StringComparison.Ordinal` (`Equals`, `CompareTo` via `String.CompareOrdinal`). Culture does not affect - WASM-safe.
+**`OptimizationId`** - a `readonly struct` with validation. Accepts only `[a-z0-9.-]`, length 1..128. The constructor throws on invalid input, `TryParse` - does not throw (for parsing user input). `default(OptimizationId)` is the only invalid value (`IsValid == false`, `Value == null`). Comparison - `StringComparison.Ordinal` (`Equals`, `CompareTo` via `String.CompareOrdinal`). Culture does not affect - WAsm-safe.
 
 **`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. XML on the struct and `<param>` on `Pass`/`Message` exists. The summary wording ("Optimization log with protection against being overwritten by new logs") describes the motivation, not the type itself (see [What to fix](#what-to-fix), item 6. *(Note: the "What to fix" section was not present in the provided source.)*).
 
@@ -117,7 +117,7 @@ public interface IProcessorPolicy
 
 **`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML on the struct and `<param>` exists. `Name` is `string?`; in `Common` there is `NameDeviceToken` (string cache, `IsUnknown`, Ordinal comparison) - the choice of `string?` is not documented (see [What to fix](#what-to-fix), item 7. *(Note: the "What to fix" section was not present in the provided source.)*).
 
-**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint]: byte`. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WASM](#wasm--cross-platform)).
+**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint]: byte`. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WAsm](#wasm--cross-platform)).
 
 **`TimeSimulationResult`** - `Elapsed: TimeSpan`, `Steps: long`. A read-only snapshot of measurements.
 
@@ -215,11 +215,11 @@ foreach (OptimizationLogEntry e in entries)
 
 ## How close the module is to the user
 
-Medium. Contracts are what the extension author and the `VmApplication` user see, but not what a MiniC program author writes.
+Medium. Contracts are what the extension author and the `VmApplication` user see, but not what a Nantuc C program author writes.
 
 - The extension author (custom device, disassembler, debugger) implements `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - and this is their main entry into the platform.
 - The optimization compiler author works with `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- A MiniC/NANASM program author does not import this module - they work through `VmApplication`.
+- A Nantuc C/Nanasm program author does not import this module - they work through `VmApplication`.
 
 **What you should do:**
 - Implement `IPortUse` (not `IPortBus`) for your own devices; `IPortBus` is the bus, not a device.
@@ -237,16 +237,16 @@ Medium. Contracts are what the extension author and the `VmApplication` user see
 
 ## Special information
 
-### WASM / cross-platform
+### WAsm / cross-platform
 
 | Aspect | Status | Comment |
 |---|---|---|
-| Building for WASM | - | No `unsafe`, `DllImport`, `LibraryImport`. All types are `interface`/`readonly struct`. Builds for `browser-wasm` without csproj changes. |
+| Building for WAsm | - | No `unsafe`, `DllImport`, `LibraryImport`. All types are `interface`/`readonly struct`. Builds for `browser-wasm` without csproj changes. |
 | `Interlocked` / `Volatile` | - | Not used. `IProcessorPolicy.Default` is a `static` property with a cached instance (static initializer). |
 | `Regex` / trimming | - | Regex is not used; there is no reflection, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. `OptimizationId` validates the string character by character (`foreach (char c in value)`, without `Regex`). Trimming-compatible. |
 | AOT | - | No `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. `in ProcessorFault` - AOT-friendly. |
 
-**Bottom line:** the contracts are fully compatible with WASM (interpreter and AOT) and trimming.
+**Bottom line:** the contracts are fully compatible with WAsm (interpreter and AOT) and trimming.
 
 ### `OptimizationId` format
 

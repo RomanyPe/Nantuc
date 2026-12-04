@@ -1,4 +1,4 @@
-﻿using Xunit.Abstractions;
+using Xunit.Abstractions;
 
 namespace Nantuc.Tests.Compiler;
 
@@ -138,4 +138,144 @@ public class PointerTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
     }
     """, 185)]
     public void Pointer_Operations(string program, ulong res) => RunCompile(program, res);
+
+    // ============================================================
+    // Указатель на указатель: *p / **p / ***p
+    // ============================================================
+    [Theory]
+
+    // ---- чтение и запись через два уровня ----
+    [InlineData("""
+    int main() { int a[1] = { 77 }; int *p = a; int **pp = &p; return **pp; }
+    """, 77)]
+    [InlineData("""
+    int main() { int a[1] = { 0 }; int *p = a; int **pp = &p; **pp = 42; return a[0]; }
+    """, 42)]
+    [InlineData("""
+    int main() { int a[1] = { 7 }; int *p = a; int **pp = &p; **pp += 3; return a[0]; }
+    """, 10)]
+    [InlineData("""
+    int main() { int a[1] = { 7 }; int *p = a; int **pp = &p; (**pp)++; return a[0]; }
+    """, 8)]
+    [InlineData("""
+    int main() { int a[1] = { 1 }; int *p = a; int **pp = &p; int ***ppp = &pp; return (***ppp) + 2; }
+    """, 3)]
+
+    // ---- запись по указателю: *pp = q (8 байт, не 4) ----
+    [InlineData("""
+    int main() {
+        int a[1] = { 10 }; int b[1] = { 20 };
+        int *p = a; int *q = b; int **pp = &p;
+        *pp = q;
+        return **pp;   // 20
+    }
+    """, 20)]
+
+    // ---- арифметика: шаг для int** равен 8, а не 4 ----
+    [InlineData("""
+    int main() {
+        int a[1] = { 5 }; int b[1] = { 9 };
+        int *v[2]; v[0] = a; v[1] = b;
+        int **pp = v;
+        pp++;
+        return **pp;   // 9
+    }
+    """, 9)]
+    [InlineData("""
+    int main() {
+        int a[1] = { 5 }; int b[1] = { 9 };
+        int *v[2]; v[0] = a; v[1] = b;
+        int **pp = v;
+        return *pp[1];   // 9
+    }
+    """, 9)]
+
+    // ---- sizeof: ** = 8, *(*p) = 8, **(*p) = 4 ----
+    [InlineData("""
+    int main() { int *v[2]; int **pp = v; return sizeof(*pp); }
+    """, 8)]
+    [InlineData("""
+    int main() { int a[1] = { 1 }; int *p = a; int **pp = &p; return sizeof(**pp); }
+    """, 4)]
+    [InlineData("""
+    int main() { return sizeof(int**); }
+    """, 8)]
+
+    // ---- приведение и глобальный указатель на указатель ----
+    [InlineData("""
+    int main() { int a[1] = { 5 }; int *p = a; int **pp = (int**)&p; return **pp; }
+    """, 5)]
+    [InlineData("""
+    int main() {
+        int a[1] = { 0 }; int *p = a; int **pp = &p;
+        char *cp = (char*)*pp;
+        cp[0] = 65;
+        return a[0];   // 65
+    }
+    """, 65)]
+    [InlineData("""
+    int main() { int a[1] = { 44 }; int *p = a; int **gpp; gpp = &p; return **gpp; }
+    """, 44)]
+
+    // ---- out-параметры: int** в функцию ----
+    [InlineData("""
+    void set(int **pp) { **pp = 42; }
+    int main() { int a[1] = { 0 }; int *p = a; set(&p); return a[0]; }
+    """, 42)]
+    [InlineData("""
+    void swap(int **a, int **b) { int *t = *a; *a = *b; *b = t; }
+    int main() {
+        int x[1] = { 10 }; int y[1] = { 20 };
+        int *p = x; int *q = y;
+        swap(&p, &q);
+        return *p;   // 20
+    }
+    """, 20)]
+
+    // ---- шаг для указателя, лежащего за указателем: sizeof(**pp) ----
+    [InlineData("""
+    int main() { int a[3] = { 10, 20, 30 }; int *p = a; int **pp = &p; (*pp)++; return **pp; }
+    """, 20)]
+    [InlineData("""
+    int main() { int a[3] = { 10, 20, 30 }; int *p = a; int **pp = &p; *pp += 1; return **pp; }
+    """, 20)]
+    [InlineData("""
+    int main() {
+        int a[3] = { 10, 20, 30 };
+        int *v[1]; v[0] = a;
+        int **pp = v;
+        pp[0]++;
+        return *v[0];   // 20, а не 11 (шаг 4, не 1)
+    }
+    """, 20)]
+
+    // ---- структуры через указатель на указатель ----
+    [InlineData("""
+    struct P { int x; int y; };
+    int main() {
+        struct P a[1];
+        struct P *p = a; struct P **pp = &p;
+        (*pp)->x = 33;
+        return a[0].x;   // 33
+    }
+    """, 33)]
+    [InlineData("""
+    struct P { int x; int y; };
+    int main() {
+        struct P a[1];
+        struct P *p = a;
+        (*p).x = 7;
+        return a[0].x;   // 7
+    }
+    """, 7)]
+    public void Pointer_To_Pointer(string program, ulong res) => RunCompile(program, res);
+
+    [Theory]
+    [InlineData("""
+    int main() { int *p; int x = **p; return x; }
+    """)]
+    [InlineData("""
+    int main() { int a = 5; int *p = &a; return **p; }
+    """)]
+    public void Pointer_To_Pointer_Requires_Pointer(string program) => RunCompile_Error(program);
 }

@@ -2,11 +2,11 @@
 
 [Русская версия](README.ru.md)
 
-> A platform for executing bytecode with its own MiniC language (almost full C), NANASM assembler, compiler, virtual machine, and public API for embedding.
+> A platform for executing bytecode with its own Nantuc C language (almost full C), Nanasm assembler, compiler, virtual machine, and public API for embedding.
 > **Project version:** specified in `CHANGELOG.md`, semver guaranteed.
 > Written in C# (.NET 10). Compiler and runtime are separated into layers, `unsafe` code is isolated in the core, and the public API is a thin facade with safe `Try*` methods and `IdState` diagnostics.
 
-> **Live Demo (WebAssembly AOT):** Try the MiniC compiler, virtual machine, and playable Snake game directly in your browser without installation: **[romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/)**
+> **Live Demo (WebAssembly AOT):** Try the Nantuc C compiler, virtual machine, and playable Snake game directly in your browser without installation: **[romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/)**
 
 > [!IMPORTANT]
 > Due to WebAssembly limitations, the multithreading flag must be enabled in the project file (`.csproj`) when using the synchronous `Device` (`AsyncDevice` does not have this issue); otherwise, a `PlatformNotSupportedException` will be thrown at runtime when working with threads and locks:
@@ -18,9 +18,9 @@
 
 Here is the combined description:
 
-**Nantuc** is a mini-framework and safe low-level scripting engine for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like MiniC language and the NANASM assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
+**Nantuc** is a mini-framework and safe low-level scripting engine for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like Nantuc C language and the Nanasm assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
 
-The repository contains: Hello world in MiniC, a playable snake game (console and browser), an allocator test, a WASM demo (Blazor WebAssembly), and two VM benchmarks.
+The repository contains: Hello world in Nantuc C, a playable snake game (console and browser), an allocator test, a WAsm demo (Blazor WebAssembly), and two VM benchmarks.
 
 ## Contents
 - [Quick start](#quick-start)
@@ -38,7 +38,7 @@ The repository contains: Hello world in MiniC, a playable snake game (console an
 
 ## Quick start
 
-Minimal example - compiling and running `Hello world` in MiniC with output via UART:
+Minimal example - compiling and running `Hello world` in Nantuc C with output via UART:
 
 ```csharp
 using Nantuc.Common;
@@ -46,17 +46,17 @@ using Nantuc.VmApplication.Extensions.Host;
 
 const string source =
     """
-    #include "print.minic"
+    #include "print.nc"
     char str[] = "Hello world";
-    void main() { print16(str); }
+    void main() { print(str); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
-var result = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out);
+var result = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
 
 if (!result.Success)
     Console.Error.WriteLine(string.Join("\n", result.Diagnostics));
@@ -74,15 +74,15 @@ using Nantuc.VmApplication.Extensions.StdLibraries;
 
 const string source =
     """
-    #include "print.minic"
+    #include "print.nc"
     char str[] = "Hello world";
-    void main() { print16(str); }
+    void main() { print(str); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
-host.Project.SaveFileProject("main.minic", source);
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileProject("main.nc", source);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var vmState = host.Emulator.TryRegisterDevice(
     DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM"),
@@ -132,15 +132,15 @@ nantuc run -p ./bin/program.bin -ram 8MB -l 500000 -t
 nantuc disasm -f ./bin/program.bin -cs 128 -s ./out
 
 # Add include from file and check its presence
-nantuc lib add -p ./print.minic
-nantuc lib exist print.minic
+nantuc lib add -p ./print.nc
+nantuc lib exist print.nc
 ```
 
 Help for all commands - `nantuc help`. Details - in [`src/Nantuc.CLI/README.md`](src/Nantuc.CLI/README.md).
 
 ## Key features
 
-- **Two languages**: MiniC (C-like: structures, pointers, arrays, `const`, `sizeof`, inline `asm`, `extern`, `#include`) and NANASM (assembler with labels and size suffixes). Specifications - in [`src/Nantuc.Compiler/README.md`](src/Nantuc.Compiler/README.md).
+- **Two languages**: Nantuc C (C-like: structures, pointers, arrays, `const`, `sizeof`, inline `asm`, `extern`, `#include`) and Nanasm (assembler with labels and size suffixes). Specifications - in [`src/Nantuc.Compiler/README.md`](src/Nantuc.Compiler/README.md).
 - **Compiler from scratch**: lexer, recursive descent parser, AST, greedy register allocation, 32-bit bytecode code generation, `const`-correctness.
 - **VM with isolated `unsafe`**: native RAM via `NativeMemory`, registers in `InlineArray` (no allocations per step), port bus with `address -> (device, offset)` routing.
 - **Safe API**: `TryRegisterDevice`/`TryGetDeviceContext` instead of `id < 0` + `!`, `IdState` instead of magic `-1..-4`, `ProcessorFault` from `Run`/`DebugRun`, `TryLoadProgram` instead of exceptions, `Pause()`/`Resume()` for control from another thread.
@@ -148,9 +148,9 @@ Help for all commands - `nantuc help`. Details - in [`src/Nantuc.CLI/README.md`]
 - **Public API without hacks**: `VmHost` / `DeviceContext` / `VmHostProject` - all unsafe and native buffers are hidden in `Nantuc.Kernel`.
 - **Disassembler and debugger**: code/data sections, text and structural output; `Debugger` on top of `DeviceContext` with `Step`/`StepOver`/`StepOut`/`Continue`/`RunToEnd`, breakpoints, `RequestStop` from another thread, best-effort call stack, RAM reading.
 - **CLI `nantuc`**: thin wrapper over the public API (`compile`, `run`, `disasm`, `lib`, `help`), without its own compilation/execution logic; installed as a .NET global tool (`Nantuc.CLI`).
-- **WASM sample (`Nantuc.Samples.InWeb`)**: Blazor WebAssembly app with two pages - a universal MiniC program runner (`/`) and an interactive snake game on `<canvas>` (`/snake`). Demonstrates `RunStepMode`+`BatchStep` with cooperative yield via `SnakeCommander`, `MonochromeMonitor` 32×16, JS Interop, and `SynchronousIOStream` via `StringWriter`.
+- **WAsm sample (`Nantuc.Samples.InWeb`)**: Blazor WebAssembly app with two pages - a universal Nantuc C program runner (`/`) and an interactive snake game on `<canvas>` (`/snake`). Demonstrates `RunStepMode`+`BatchStep` with cooperative yield via `SnakeCommander`, `MonochromeMonitor` 32×16, JS Interop, and `SynchronousIOStream` via `StringWriter`.
 - **Optimizations**: infrastructure for custom (AST and IR) rules.
-- **Two benchmarks**: manual `Nantuc.Benchmarks` (MIPS, stability, percentiles, CV, JIT-impact) and `Nantuc.Benchmarks.BenchmarkDotNet` on **14 MiniC cases**. Next to them - `OtherLangs`: the same 14 cases in Python, Lua, LuaJIT, Ruby, JS, C, C++, C#, Java, and Rust (separate runner, [`benchmarks/OtherLangs/README.md`](benchmarks/OtherLangs/README.md)).
+- **Two benchmarks**: manual `Nantuc.Benchmarks` (MIPS, stability, percentiles, CV, JIT-impact) and `Nantuc.Benchmarks.BenchmarkDotNet` on **14 Nantuc C cases**. Next to them - `OtherLangs`: the same 14 cases in Python, Lua, LuaJIT, Ruby, JS, C, C++, C#, Java, and Rust (separate runner, [`benchmarks/OtherLangs/README.md`](benchmarks/OtherLangs/README.md)).
 
 ## Safe API
 
@@ -193,8 +193,8 @@ The layers go bottom-up. Each subsequent layer depends only on the previous ones
               │                                │
 ┌──────────────────────────┐    ┌──────────────────────────────────────────────────┐
 │  Nantuc.Compiler         │    │  Nantuc.Kernel                                   │
-│  (MiniC + NANASM)        │    │  (Processor, MemoryBus, PortBus,                 │
-│  Assembler / IRAssembler │    │   Device, ManagerDevices)                        │
+│  (Nantuc C + Nanasm)        │    │  (Processor, MemoryBus, PortBus,                 │
+│  DirectAssembler / IRAssembler │    │   Device, ManagerDevices)                        │
 └──────────────────────────┘    └──────────────────────────────────────────────────┘
               │                                │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -214,7 +214,7 @@ Key invariants:
 - **The compiler does not depend on the runtime** - `Nantuc.Compiler` knows only `Common` + `Contracts` + `Diagnostics`.
 - **`VmApplication` is the only module that knows both the compiler and the runtime**; it glues together "compile" and "run". The debugger, disassembler, and benchmarks live higher in the layers.
 - **`Nantuc.CLI` is the top layer**: it contains no logic of its own, only parses arguments and calls `VmApplication`/`Extensions`.
-- **`Nantuc.Samples.InWeb` is the top layer** (Blazor WebAssembly): it contains no VM logic of its own, only `VmHost` + `DeviceContext` + custom `IPortController` (`MonochromeMonitor`, `SnakeCommander`) and JS Interop for `<canvas>`.
+- **`Nantuc.Samples.InWeb` is the top layer** (Blazor WebAssembly): it contains no VM logic of its own, only `VmHost` + `AsyncDeviceContext` + custom `IPortController` (`MonochromeMonitor`, `SnakeCommander`) and JS Interop for `<canvas>`.
 
 ## Modules and NuGet
 
@@ -226,7 +226,7 @@ All modules are published as NuGet packages on [nuget.org](https://www.nuget.org
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.md) |
 | `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.md) |
-| `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `Assembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.md) |
+| `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `DirectAssembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.md) |
 | `Nantuc.VmApplication` | `VmHost`, `DeviceContext`, `VmEmulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `VmHostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.VmApplication/README.md) |
 | `Nantuc.VmApplication.Extensions` | Disassembler, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.VmApplication.Extension/README.md) |
 | `Nantuc.CLI` | CLI `nantuc`: `compile`, `run`, `disasm`, `lib`, `help`; installed as a .NET global tool | [README](src/Nantuc.CLI/README.md) |
@@ -236,7 +236,7 @@ All modules are published as NuGet packages on [nuget.org](https://www.nuget.org
 **What to install for your scenario:**
 
 ```bash
-# Run a MiniC program (the rest will be pulled in transitively)
+# Run a Nantuc C program (the rest will be pulled in transitively)
 dotnet add package Nantuc.VmApplication
 dotnet add package Nantuc.VmApplication.Extensions
 
@@ -253,14 +253,14 @@ dotnet tool install --global Nantuc.CLI
 nantuc help
 ```
 
-> `Nantuc.Common`, `Nantuc.Contracts`, `Nantuc.Diagnostics` do not pull in `unsafe`/`NativeMemory`/`Regex` - they can be used in WASM/AOT projects and in environments where `unsafe` is prohibited.
+> `Nantuc.Common`, `Nantuc.Contracts`, `Nantuc.Diagnostics` do not pull in `unsafe`/`NativeMemory`/`Regex` - they can be used in WAsm/AOT projects and in environments where `unsafe` is prohibited.
 
 ## Requirements
 
 - **.NET 10 SDK** (all projects target `net10.0`).
 - **C# 14**: `extension` blocks, `[InlineArray]`, `params ReadOnlySpan`, `field` keyword, `FrozenDictionary`/`FrozenSet`, primary constructors.
 - **Windows / Linux / macOS / AoT** (other platforms have not been tested, but Nantuc is not tied to a specific platform).
-- **WASM**: `Common`/`Contracts`/`Diagnostics` are fully WASM-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` have limitations (blocking calls, linear memory limits, single-threaded browser). A working WASM example - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `VmHost` + `DeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. For WASM, `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` are not used - instead, `RunStepMode`+`BatchStep` and cooperative yield through a port.
+- **WAsm**: `Common`/`Contracts`/`Diagnostics` are fully WAsm-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` have limitations (blocking calls, linear memory limits, single-threaded browser). A working WAsm example - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `VmHost` + `AsyncDeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. For WAsm, `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` are not used - instead, `RunStepMode`+`BatchStep` and cooperative yield through a port.
 
 ## Build and run
 
@@ -277,7 +277,7 @@ dotnet run --project Nantuc.Samples.Scratch -c Release -snake 150
 # Allocator test (default in Samples.Scratch)
 dotnet run --project Nantuc.Samples.Scratch -c Release
 
-# Snake + universal MiniC runner in the browser (Blazor WebAssembly)
+# Snake + universal Nantuc C runner in the browser (Blazor WebAssembly)
 # after startup open http://localhost:5xxx/  (runner) or http://localhost:5xxx/snake  (game)
 dotnet run --project Nantuc.Samples.InWeb -c Release
 # or
@@ -301,22 +301,22 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 | Example | What it shows | README |
 |---|---|---|
 | `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorFault`, ports `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.md) |
-| `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE loop, ANSI rendering; allocator test (`Libraries.alloc_minic`) | [README](samples/Nantuc.Samples.Scratch/README.md) |
-| `Nantuc.Samples.InWeb` | **[Live Demo](https://romanype.github.io/Nantuc/)** (Blazor WebAssembly AOT): `/` - compile and run MiniC in the browser (UART, syntax highlighting), `/snake` - snake on `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, double frame buffering) | [README](samples/Nantuc.Samples.InWeb/README.md) |
-| `Nantuc.Benchmarks` | Manual benchmark of 14 MiniC cases: MIPS, stability, percentiles, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.md) |
-| `Nantuc.Benchmarks.BenchmarkDotNet` | BenchmarkDotNet benchmark of 14 MiniC cases: time, allocations, statistics, artifacts | [README](benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/README.md) |
-| `OtherLangs` | Comparison with 10 other languages on the same 14 MiniC cases: separate process, separate runner, summary `results.json`/`results.csv` | [README](benchmarks/OtherLangs/README.md) |
+| `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE loop, ANSI rendering; allocator test (`Libraries.alloc_nc`) | [README](samples/Nantuc.Samples.Scratch/README.md) |
+| `Nantuc.Samples.InWeb` | **[Live Demo](https://romanype.github.io/Nantuc/)** (Blazor WebAssembly AOT): `/` - compile and run Nantuc C in the browser (UART, syntax highlighting), `/snake` - snake on `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, double frame buffering) | [README](samples/Nantuc.Samples.InWeb/README.md) |
+| `Nantuc.Benchmarks` | Manual benchmark of 14 Nantuc C cases: MIPS, stability, percentiles, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.md) |
+| `Nantuc.Benchmarks.BenchmarkDotNet` | BenchmarkDotNet benchmark of 14 Nantuc C cases: time, allocations, statistics, artifacts | [README](benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/README.md) |
+| `OtherLangs` | Comparison with 10 other languages on the same 14 Nantuc C cases: separate process, separate runner, summary `results.json`/`results.csv` | [README](benchmarks/OtherLangs/README.md) |
 | `Nantuc.CLI` | `nantuc`: `compile`/`run`/`disasm`/`lib`/`help`, installation as a .NET global tool | [README](src/Nantuc.CLI/README.md) |
 
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
-## Metrics and quality
-- **Test coverage (xUnit):** **527 automated tests** in two projects (`Nantuc.Tests` - 491, `Nantuc.CLI.Tests` - 36); the full run takes ~3 seconds:
-  - **Compiler (292):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structures, arrays, and overflows.
-  - **Diagnostics (90):** error message providers (50), AOT-safe diagnostic data (20), exception handling and compiler error checks.
-  - **VM and host (52):** memory isolation and safety (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), `HALT/WAKE` loop and language spec divergence control.
-  - **Utilities and CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
-  - **Consistency checks (5):** verify that all system `enum` members have their own `MaxValue` and `AsText`.
+## Metrics & Quality
+- **Test Coverage (xUnit):** **557 automated tests** across two projects (`Nantuc.Tests` - 521, `Nantuc.CLI.Tests` - 36), with a full run taking ~3 seconds:
+  - **Compiler (321):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
+  - **Diagnostics (90):** error message providers (50), AOT-safe diagnostic data (20), exception handling, and compiler error checks.
+  - **VM & Host (52):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, and language specification drift checks.
+  - **Utilities & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
+  - **Compliance Checks (5):** ensuring all system `enum` elements have their corresponding `MaxValue` and `AsText`.
 - Full metrics table - [docs/METRICS.md](docs/METRICS.md).
 
 **In progress / plans:**
@@ -329,7 +329,7 @@ Additional examples (full cycle with diagnostics, step-by-step debugging, custom
 
 The project is open to issues and pull requests.
 
-- **Found a bug** - issue with a minimal example (MiniC/NANASM + expected/actual behavior).
+- **Found a bug** - issue with a minimal example (Nantuc C/Nanasm + expected/actual behavior).
 - **Want a feature** - issue describing the scenario (what you are doing, what is blocking you).
 - **Change** - fork -> branch -> PR. For large changes, start with an issue (discuss the design).
 - **Style**: follow the style of neighboring files; `Nullable=enable`, `ImplicitUsings=enable`; `unsafe` - only in `Nantuc.Kernel`.
@@ -349,12 +349,12 @@ See [`LICENSE`](LICENSE) in the repository root.
 
 - GitHub: [RomanyPe/Nantuc](https://github.com/RomanyPe/Nantuc)
 - Author's NuGet profile: [nuget.org/profiles/RomanyPe](https://www.nuget.org/profiles/RomanyPe)
-- Live Demo (`Nantuc.Samples.InWeb`): [romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/) - interactive showcase of the project's capabilities and an example of full WASM/AOT compatibility in the browser
+- Live Demo (`Nantuc.Samples.InWeb`): [romanype.github.io/Nantuc](https://romanype.github.io/Nantuc/) - interactive showcase of the project's capabilities and an example of full WAsm/AOT compatibility in the browser
 - Changelog: [`CHANGELOG.md`](CHANGELOG.md)
 - Bytecode specification: [`docs/bytecode.md`](docs/bytecode.md)
 - Error code reference: [`docs/error-codes.md`](docs/error-codes.md)
 - Metrics: [`docs/METRICS.md`](docs/METRICS.md) and separate metrics for each module [`docs/Metrics`](docs/Metrics)
-- Built-in MiniC/NANASM libraries: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.md)
+- Built-in Nantuc C/Nanasm libraries: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.md)
 - CLI: [`src/Nantuc.CLI/README.md`](src/Nantuc.CLI/README.md)
 - Comparison with other languages (OtherLangs): [`benchmarks/OtherLangs/README.md`](benchmarks/OtherLangs/README.md)
 - Sample READMEs: [`samples/Nantuc.Samples.Minimal/README.md`](samples/Nantuc.Samples.Minimal/README.md), [`samples/Nantuc.Samples.Scratch/README.md`](samples/Nantuc.Samples.Scratch/README.md), [`samples/Nantuc.Samples.InWeb/README.md`](samples/Nantuc.Samples.InWeb/README.md)

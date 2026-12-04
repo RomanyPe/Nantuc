@@ -8,7 +8,7 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
 
 # Nantuc.Samples.InWeb - README
 
-> A demo module of the Nantuc platform, built as a **Blazor WebAssembly** application and running **in the browser**. It contains two pages: `/` - a universal runner for MiniC programs (compilation + execution in WASM, output via UART) and `/snake` - an interactive "Snake" game with a monochrome 32×16 monitor, controlled by keyboard arrows.
+> A demo module of the Nantuc platform, built as a **Blazor WebAssembly** application and running **in the browser**. It contains two pages: `/` - a universal runner for Nantuc C programs (compilation + execution in WAsm, output via UART) and `/snake` - an interactive "Snake" game with a monochrome 32×16 monitor, controlled by keyboard arrows.
 > Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (transitively - `VmApplication`, `Compiler`, `Kernel`).
 > Related to the console sample: [`Nantuc.Samples.Scratch`](../Nantuc.Samples.Scratch/README.ru.md) - the same snake "engine", but without a browser.
 > [← Root](../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
@@ -33,11 +33,11 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
 
 ## About this module
 
-`Nantuc.Samples.InWeb` is **two independent scenarios in one WASM build**, each on its own Blazor page:
+`Nantuc.Samples.InWeb` is **two independent scenarios in one WAsm build**, each on its own Blazor page:
 
-1. **`/` (`pages/Home.razor`) - "Nantuc VM in the browser".** A universal runner: a text editor for MiniC code with syntax highlighting, and a "Compile and run" button. When pressed:
+1. **`/` (`pages/Home.razor`) - "Nantuc VM in the browser".** A universal runner: a text editor for Nantuc C code with syntax highlighting, and a "Compile and run" button. When pressed:
    - `VmHostFactory.CreateDefault()`;
-   - `main.minic` + include libraries `io.nanasm` / `print.minic` are written into the project;
+   - `main.nc` + include libraries `io.Nanasm` / `print.nc` are written into the project;
    - `TryRegisterDevice` (`DeviceSpec.Create(RamSize.MB16, ...)`) on `sector 0` - VM;
    - `TryRegisterDevice` (`SynchronousIOStream` over `StringWriter`, `PortCharEncoding.Utf16`) on `sector 1` - UART/console;
    - `host.Project.CompileToIR(baseAddress: 0, optimize: true).Build()`;
@@ -49,7 +49,7 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
 2. **`/snake` (`pages/Snake.razor`) - "Snake" in the browser.** A full-fledged game:
    - the CPU/VM on `sector 0` is registered via `RegisterAsyncDevice` and works through `AsyncDeviceContext`;
    - `MonochromeMonitor` 32×16 on `sector 1`, `SnakeCommander` on `sector 2`;
-   - `CompileToIR(0, optimize: false)` compiles `LibCode.snake_minic` (with `monitor.nanasm` and `commander.nanasm`);
+   - `CompileToIR(0, optimize: false)` compiles `LibCode.snake_nc` (with `monitor.Nanasm` and `commander.Nanasm`);
    - `_ctx.RunStepMode(startAddress: 0)` - the VM is switched into **step mode** (not `Run()`), because the game works cooperatively;
    - the game loop `GameLoopAsync` - an `async` loop with `Task.Delay`, `FixedDtMs = 150`, `FrameBudgetMs = 8`, `StepChunk = 1000`, `MaxStepsPerTick = 200_000`;
    - every 150 ms: `_commander.SignalTick()` -> `await _ctx.BatchStep(StepChunk)` in a loop -> `_commander.ConsumeYielded()` -> `break`;
@@ -57,9 +57,9 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
    - keyboard input: `@onkeydown` on `div[tabindex=0]` -> `ConcurrentQueue<byte>` -> `_commander.SetInput(code)`;
    - Game Over: a 900 ms overlay, then `_showGameOver = false` (but see [What to fix, item 3](#what-to-fix)).
 
-   In this version, `snake_minic` **does not use `Halt()`** - waiting for a tick is implemented via busy-poll `CmdWaitTick()` through `SnakeCommander.ReadPort(R_TICK_READY)`. This is a fundamental difference from `Nantuc.Samples.Scratch`: there `Halt()` + `WakeProcessor`, here - a cooperative pause through the port.
+   In this version, `snake_nc` **does not use `Halt()`** - waiting for a tick is implemented via busy-poll `CmdWaitTick()` through `SnakeCommander.ReadPort(R_TICK_READY)`. This is a fundamental difference from `Nantuc.Samples.Scratch`: there `Halt()` + `WakeProcessor`, here - a cooperative pause through the port.
 
-**How to run (WASM):**
+**How to run (WAsm):**
 
 ```bash
 # from the project directory
@@ -70,7 +70,7 @@ dotnet run
 
 `dotnet publish` produces a static site - `wwwroot` can be served by any static server.
 
-**How to run (dev-loop):** `dotnet watch run` - rebuild on changes to `.razor`/`.cs`/`snake_minic`.
+**How to run (dev-loop):** `dotnet watch run` - rebuild on changes to `.razor`/`.cs`/`snake_nc`.
 
 **What the module demonstrates:**
 - how to integrate `VmApplication` into the browser (without threads, without `Console`, without `Thread.Sleep`);
@@ -87,32 +87,32 @@ Namespace `Nantuc.Samples.InWeb` (all page classes are in `Nantuc.Samples.InWeb.
 ```
 Nantuc.Samples.InWeb/
 ├── Nantuc.Samples.InWeb.csproj       # net10.0, Blazor WebAssembly, ref -> VmApplication.Extensions
-├── Program.cs                        # WASM entry point: CreateDefault + RootComponents
+├── Program.cs                        # WAsm entry point: CreateDefault + RootComponents
 ├── App.razor                         # Router: Found / NotFound
 ├── _Imports.razor                    # @using Microsoft.AspNetCore.Components.Web
 ├── pages/
-│   ├── Home.razor                    # VM demo: compile+run MiniC, UART output, syntax highlighting
+│   ├── Home.razor                    # VM demo: compile+run Nantuc C, UART output, syntax highlighting
 │   ├── Snake.razor                   # game: AsyncDeviceContext, step mode, JS canvas, input, game over
-│   ├── LibCode.cs                    # const string: monitor_nanasm, commander_nanasm, snake_minic
+│   ├── LibCode.cs                    # const string: monitor_Nanasm, commander_Nanasm, snake_nc
 │   ├── SnakeCommander.cs             # PortControlBase: tick/input/yield/gameover/score
 │   └── MonochromeMonitor.cs          # PortControlBase: 32×16 framebuffer, 7 ports
 └── wwwroot/
-    ├── index.html                    # Blazor WASM template (+ loading-progress)
-    ├── css/app.css                   # app + .loading-progress-* (Blazor WASM boot)
+    ├── index.html                    # Blazor WAsm template (+ loading-progress)
+    ├── css/app.css                   # app + .loading-progress-* (Blazor WAsm boot)
     └── js/snake.js                   # draw(canvas, b64, w, h) -> Canvas 2D
 ```
 
 Organization notes:
 - `MonochromeMonitor` and `SnakeCommander` are almost copies of `Nantuc.Samples.Scratch`, but with a refined contract (see below). The logic is almost the same - this is deliberate duplication so that the samples are independent.
-- `LibCode.snake_minic` in InWeb **differs significantly** from Scratch: `Halt()` is replaced by `CmdWaitTick()`, `commander_nanasm` is added, `CmdSetScore`/`CmdGameOver`/`CmdYield` are added, and death "right inside `tick()`" is removed (instead of `resetGame` from `tick`, `1` is returned, and `main` decides what to do).
-- `wwwroot/index.html` - the standard template with Blazor-WASM loading-progress (the variables `--blazor-load-percentage` and `--blazor-load-percentage-text` are set by the boot script `_framework/blazor.webassembly.js`).
-- `Pages/LibCode.cs` contains **three** sources: `monitor_nanasm`, `commander_nanasm`, `snake_minic` - as in Scratch, but `input_nanasm`/`halt_nanasm` are absent (their role is performed by `commander_nanasm`).
+- `LibCode.snake_nc` in InWeb **differs significantly** from Scratch: `Halt()` is replaced by `CmdWaitTick()`, `commander_Nanasm` is added, `CmdSetScore`/`CmdGameOver`/`CmdYield` are added, and death "right inside `tick()`" is removed (instead of `resetGame` from `tick`, `1` is returned, and `main` decides what to do).
+- `wwwroot/index.html` - the standard template with Blazor-WAsm loading-progress (the variables `--blazor-load-percentage` and `--blazor-load-percentage-text` are set by the boot script `_framework/blazor.webassembly.js`).
+- `Pages/LibCode.cs` contains **three** sources: `monitor_Nanasm`, `commander_Nanasm`, `snake_nc` - as in Scratch, but `input_Nanasm`/`halt_Nanasm` are absent (their role is performed by `commander_Nanasm`).
 
 ## API
 
-There is no public API - this is a WASM application (`OutputType=Exe`, `Microsoft.NET.Sdk.BlazorWebAssembly`).
+There is no public API - this is a WAsm application (`OutputType=Exe`, `Microsoft.NET.Sdk.BlazorWebAssembly`).
 
-### `Program.cs` - WASM entry point
+### `Program.cs` - WAsm entry point
 
 ```csharp
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -138,9 +138,9 @@ The key method is `RunNantucVm(string source)`:
 
 ```csharp
 using var host = VmHostFactory.CreateDefault();
-host.Project.SaveFileProject("main.minic", source);
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileProject("main.nc", source);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 if (host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM"), 0, out int vmId) != IdState.Valid)
     return $"[ERROR] register vm: ...";
@@ -166,14 +166,14 @@ return wr.ToString();
 
 Features:
 - **The new API** `TryRegisterDevice`/`TryGetDeviceContext`/`IdState` is used - this is the right way, see `Nantuc.Samples.Scratch` [What to fix item 2](../Nantuc.Samples.Scratch/README.ru.md#what-to-fix).
-- `SynchronousIOStream(wr, PortCharEncoding.Utf16)` - UART writes `char` into `StringWriter`. `Utf16` is chosen because `print16` prints 16-bit characters.
+- `SynchronousIOStream(wr, PortCharEncoding.Utf16)` - UART writes `char` into `StringWriter`. `Utf16` is chosen because `print` prints 16-bit characters.
 - `vm.Run()` (not StepMode) - the page blocks during execution. For small programs this is fine; for large ones - UI lag (see [What to fix, item 11](#what-to-fix)).
 
 **Syntax highlighting** - `TokenRegex`:
 
 ```csharp
 new Regex(
-    $@"(?<string>""(?:\\.|[^""\\])*"")|(?<directive>#include\b)|(?<keyword>(?:{VmHostProject.MiniCKeyword}))",
+    $@"(?<string>""(?:\\.|[^""\\])*"")|(?<directive>#include\b)|(?<keyword>(?:{VmHostProject.NantucCKeyword}))",
     RegexOptions.Compiled);
 ```
 
@@ -204,7 +204,7 @@ State fields:
 
 `StartAsync`:
 1. `_host = VmHostFactory.CreateDefault()`.
-2. `SaveFileProject` + `SaveFileInclude` for `monitor.nanasm` and `commander.nanasm`.
+2. `SaveFileProject` + `SaveFileInclude` for `monitor.Nanasm` and `commander.Nanasm`.
 3. `_frameBuffer = new byte[W*H]`, `_monitor = new MonochromeMonitor(W, H, OnFrameProduced)`, `_commander = new SnakeCommander()`.
 4. `RegisterAsyncDevice(DeviceSpec.Create(RamSize.MB16, ...), 0)` - CPU/VM; `RegisterDevice(_monitor, 1)`, `RegisterDevice(_commander, 2)`; `_ctx = GetAsyncDeviceContext(cpuId)` with a `null` check.
    The **non-`Try*` API** is used for CPU registration, and the old `RegisterDevice` for monitor/commander, see [What to fix, item 1](#what-to-fix) and [item 17](#what-to-fix).
@@ -302,7 +302,7 @@ public sealed class SnakeCommander : PortControlBase
 }
 ```
 
-- Registered on `sector 2`. With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) the base = `2 * 16 = 0x20`. Offsets `0x00..0x03` -> addresses `0x20..0x23` - matching `commander_nanasm`.
+- Registered on `sector 2`. With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) the base = `2 * 16 = 0x20`. Offsets `0x00..0x03` -> addresses `0x20..0x23` - matching `commander_Nanasm`.
 - `R_INPUT` and `W_YIELD` are the same offset `0x00`, but with **different directions** (read vs write). In `SnakeCommander` this is separated via `ReadPort`/`WritePort`.
 - `SetInput` deliberately does not write `0` - "no press" and "no new press" are different states. Resetting `_pendingInput` happens **on read** of `R_INPUT` (`ConsumeInput`).
 - `Score` is `int`, but `W_SCORE` is `byte`, so the score is effectively limited to `0..255` (see [What to fix, item 2](#what-to-fix)).
@@ -346,25 +346,25 @@ public sealed class MonochromeMonitor : PortControlBase
 ```csharp
 public static class LibCode
 {
-    public const string monitor_nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
-    public const string commander_nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
-    public const string snake_minic;      // #include monitor/commander + game
+    public const string monitor_Nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
+    public const string commander_Nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
+    public const string snake_nc;      // #include monitor/commander + game
 }
 ```
 
-`monitor_nanasm` (ports via `0x10..0x13`):
+`monitor_Nanasm` (ports via `0x10..0x13`):
 - `MonClear` - `OUT 1` to `0x13` (`CMD_CLEAR`), `OUT 4` (`CMD_HOME`).
 - `MonFlush` - `OUT 3` to `0x13` (`CMD_FLUSH`).
 - `MonPlot(r0=x, r1=y, r2=v)` - `OUT r0, 0x10` (`REG_CURSOR_X`), `OUT r1, 0x11` (`REG_CURSOR_Y`), `OUT r2, 0x12` (`REG_PIXEL`).
 
-`commander_nanasm` (ports via `0x20..0x23`):
+`commander_Nanasm` (ports via `0x20..0x23`):
 - `CmdWaitTick` - busy-poll `IN 0x21` (`R_TICK_READY`) until `1`.
 - `CmdReadInput` - `IN 0x20` (`R_INPUT`) - consume-on-read.
 - `CmdYield` - `OUT 1 -> 0x20` (`W_YIELD`).
 - `CmdGameOver` - `OUT 1 -> 0x22` (`W_GAME_OVER`).
 - `CmdSetScore(r0)` - `OUT r0 -> 0x23` (`W_SCORE`).
 
-`snake_minic` - the game:
+`snake_nc` - the game:
 - state (`sx[256]`, `sy[256]`, `slen`, `dir`, `foodX`, `foodY`, `rngState`) - in **globals** (legacy from the old `FunctionGenerator.GenerateFunction` bug, see `Nantuc.Samples.Scratch` [Special information](../Nantuc.Samples.Scratch/README.ru.md#special-information));
 - `rng()` - LCG `state * 1103515245 + 12345`;
 - `spawnFood`, `resetGame`, `render` - almost as in Scratch;
@@ -403,14 +403,14 @@ export function draw(canvas, b64, w, h) {
 
 ### `wwwroot/index.html` / `wwwroot/css/app.css`
 
-- The standard WASM template + Blazor loading-progress (`<svg class="loading-progress">` with two `<circle>`, `stroke-dasharray: calc(3.141 * var(--blazor-load-percentage) * 0.8)`), the text - `var(--blazor-load-percentage-text)`.
+- The standard WAsm template + Blazor loading-progress (`<svg class="loading-progress">` with two `<circle>`, `stroke-dasharray: calc(3.141 * var(--blazor-load-percentage) * 0.8)`), the text - `var(--blazor-load-percentage-text)`.
 - `<script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>` - fingerprinting, set by the publish target.
 - `<link rel="preload" id="webassembly" />` - a placeholder that the Blazor boot script fills with `href` to the `.wasm`.
 - `#blazor-error-ui` - a yellow bar at the bottom, shown on unhandled Blazor exceptions. Ours is standard.
 
 ## API examples
 
-**Run the WASM demo:**
+**Run the WAsm demo:**
 
 ```bash
 dotnet run
@@ -423,34 +423,34 @@ dotnet run
 Default code:
 
 ```c
-#include "print.minic"
+#include "print.nc"
 
-char str[] = "Hello world from WASM! Привет мир из WASM!";
+char str[] = "Hello world from WAsm! Привет мир из WAsm!";
 
 void main() {
-    print16(str);
+    print(str);
 }
 ```
 
-Click "Compile and run" - the same string appears in the `<pre>` below the button (the UTF-16 string went through `print16` -> UART -> `StringWriter` -> Blazor).
+Click "Compile and run" - the same string appears in the `<pre>` below the button (the UTF-16 string went through `print` -> UART -> `StringWriter` -> Blazor).
 
 **Change the program on `/`:**
 
 Replace with:
 
 ```c
-#include "print.minic"
+#include "print.nc"
 
 void main() {
-    print16("Nantuc in WASM");
+    print("Nantuc in WAsm");
 }
 ```
 
-and click the button - you get `Nantuc in WASM`.
+and click the button - you get `Nantuc in WAsm`.
 
 **Play the snake:**
 
-1. Open `/snake`, press **Start** - compilation of `snake_minic` begins, then `RunStepMode` and the game loop.
+1. Open `/snake`, press **Start** - compilation of `snake_nc` begins, then `RunStepMode` and the game loop.
 2. Controls: **arrows** (Up/Down/Left/Right), exit - **Q** / **Escape**.
 3. **Stop** - stops the VM (`await EndStepMode()`) and releases `_host`.
 4. **Start** after Stop - a new `VmHost`, a new VM, score from 0.
@@ -475,9 +475,9 @@ Create `pages/MyDemo.razor`:
     void Run()
     {
         using var host = VmHostFactory.CreateDefault();
-        host.Project.SaveFileProject("main.minic", "#include \"print.minic\"\nvoid main(){ print16(\"hi\"); }");
-        host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-        host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+        host.Project.SaveFileProject("main.nc", "#include \"print.nc\"\nvoid main(){ print(\"hi\"); }");
+        host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+        host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
         host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), 0, out int vmId);
         using var wr = new StringWriter();
@@ -499,7 +499,7 @@ For an asynchronous CPU variant, see `Snake.razor`: `RegisterAsyncDevice` + `Get
 **Add your own port to the monitor:**
 
 1. In `pages/MonochromeMonitor.cs` - a new `REG_*` and a branch in `ReadPort`/`WritePort`.
-2. In `pages/LibCode.cs` - a wrapper in `monitor_nanasm` (account for `sector 1 -> base 0x10`).
+2. In `pages/LibCode.cs` - a wrapper in `monitor_Nanasm` (account for `sector 1 -> base 0x10`).
 3. In `pages/Snake.razor` - nothing, if the port is read/written only from the VM.
 
 ## How close the module is to the user
@@ -566,21 +566,21 @@ This makes `MonochromeMonitor` safe with a **synchronous** renderer. If tomorrow
 
 ### Ports are hard-wired to `B16`
 
-`monitor_nanasm` uses `0x10..0x13`, `commander_nanasm` - `0x20..0x23`. This works as long as `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
+`monitor_Nanasm` uses `0x10..0x13`, `commander_Nanasm` - `0x20..0x23`. This works as long as `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
 
 - `sector 1` (monitor) -> base `0x10`;
 - `sector 2` (commander) -> base `0x20`.
 
-If `portsPerDevice` is changed in `VmHostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
+If `portsPerDevice` is changed in `VmHostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_Nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
 
-### `commander_nanasm`: `R_INPUT` and `W_YIELD` - one offset
+### `commander_Nanasm`: `R_INPUT` and `W_YIELD` - one offset
 
 In `SnakeCommander`:
 
 - `ReadPort(0x00)` -> `ConsumeInput()` (reads `_pendingInput`, resets to 0);
 - `WritePort(0x00, v)` -> if `v != 0`, `_yielded = true`.
 
-This allows `input_nanasm`/`commander_nanasm` to use **one** address `0x20` for both reading and writing. `OUT r0, r1` with `r1 = 0x20` is never confused with `IN r0, r1` with the same `r1` - they are different bus operations.
+This allows `input_Nanasm`/`commander_Nanasm` to use **one** address `0x20` for both reading and writing. `OUT r0, r1` with `r1 = 0x20` is never confused with `IN r0, r1` with the same `r1` - they are different bus operations.
 
 ### `SetInput` and "last press wins"
 
@@ -588,7 +588,7 @@ This allows `input_nanasm`/`commander_nanasm` to use **one** address `0x20` for 
 
 ### Game Over: reset **before** showing the overlay
 
-In `snake_minic`:
+In `snake_nc`:
 
 ```
 if (tick()) {
@@ -601,13 +601,13 @@ if (tick()) {
 
 `resetGame` is called **after** `CmdYield`. This means that by the time `ConsumeYielded` and `_score = _commander.Score` run (in `GameLoopAsync`), the VM **has already** been reset: the score is already 0. And `_showGameOver = true` shows the overlay for 900 ms. During this time `GameLoopAsync` will manage ~6 more ticks (900/150) - and the new game is already running. The player sees: "GAME OVER" for 900 ms, score 0, then the overlay disappears - and the snake has already moved 6 cells. Not a bug, but a UX quirk. See [What to fix, item 3](#what-to-fix).
 
-### `Home.razor`: `RegexOptions.Compiled` in WASM - a no-op
+### `Home.razor`: `RegexOptions.Compiled` in WAsm - a no-op
 
-`TokenRegex` is declared with `RegexOptions.Compiled`. In WASM (AOT) `Reflection.Emit` is unavailable, so `Compiled` is silently ignored (the interpreter is used). For a 220px editor this is fine, but there is no optimization. If desired - `RegexOptions.NonBacktracking` or source-generated `[GeneratedRegex]` in .NET 7+.
+`TokenRegex` is declared with `RegexOptions.Compiled`. In WAsm (AOT) `Reflection.Emit` is unavailable, so `Compiled` is silently ignored (the interpreter is used). For a 220px editor this is fine, but there is no optimization. If desired - `RegexOptions.NonBacktracking` or source-generated `[GeneratedRegex]` in .NET 7+.
 
 ### `Home.razor`: `vm.Run()` blocks the UI
 
-`RunNantucVm` is synchronous: `CompileToIR` + `vm.Run()` execute on the Blazor WASM UI thread. For `Hello world` - milliseconds, for a 100k-instruction program - a noticeable freeze. In WASM there are no real threads, `Task.Run` won't help - only splitting `vm.Run()` into `RunStepMode`/`BatchStep` and `await Task.Delay(0)` between chunks, as in `Snake.razor`. Right now it is a conscious compromise in favor of simplicity.
+`RunNantucVm` is synchronous: `CompileToIR` + `vm.Run()` execute on the Blazor WAsm UI thread. For `Hello world` - milliseconds, for a 100k-instruction program - a noticeable freeze. In WAsm there are no real threads, `Task.Run` won't help - only splitting `vm.Run()` into `RunStepMode`/`BatchStep` and `await Task.Delay(0)` between chunks, as in `Snake.razor`. Right now it is a conscious compromise in favor of simplicity.
 
 ### `@onkeydown:preventDefault="true"` on `<div tabindex="0">`
 
@@ -638,7 +638,7 @@ In descending order of severity.
 
 3. **`Snake.razor.GameLoopAsync` - Game Over: the new game is already running under the overlay.**
    File: `pages/Snake.razor`, the block `if (_commander.ConsumeGameOver()) { _showGameOver = true; try { await Task.Delay(900, ct); } catch { break; } _showGameOver = false; }`.
-   `resetGame()` in `snake_minic` executes immediately after `CmdYield()`, and the VM keeps ticking in the next iterations of `GameLoopAsync`. During the 900 ms overlay the VM manages to do ~6 ticks.
+   `resetGame()` in `snake_nc` executes immediately after `CmdYield()`, and the VM keeps ticking in the next iterations of `GameLoopAsync`. During the 900 ms overlay the VM manages to do ~6 ticks.
    Fix: during `_showGameOver`, **do not** call `_commander.SignalTick()` - then the VM will stay in `CmdWaitTick` until the end of the overlay. Or move `resetGame()` in `main` after the next `CmdWaitTick` tick.
 
 4. **`Snake.razor.StartAsync` - `catch (Exception)` does not release `_host`.**
@@ -670,11 +670,11 @@ In descending order of severity.
 
 10. **`Snake.razor.GameLoopAsync` - `await BatchStep` when the VM is `Halted` spins empty iterations.**
     File: `pages/Snake.razor`, `while (total < MaxStepsPerTick && _running) { await _ctx!.BatchStep(StepChunk); ... }`.
-    If the VM reached `HALT` (not present in `snake_minic`, but possible in other programs), `BatchStep` returns quickly, and the loop will do `200_000 / 1000 = 200` empty iterations.
+    If the VM reached `HALT` (not present in `snake_nc`, but possible in other programs), `BatchStep` returns quickly, and the loop will do `200_000 / 1000 = 200` empty iterations.
     Fix: check `_ctx.IsHalted` (if such an API exists) and exit the loop.
 
 11. **`Home.razor` - `vm.Run()` is synchronous, blocks the UI.**
-    File: `pages/Home.razor`, `RunNantucVm`. For long programs - a Blazor WASM freeze (animation, input).
+    File: `pages/Home.razor`, `RunNantucVm`. For long programs - a Blazor WAsm freeze (animation, input).
     Fix: switch to `RunStepMode` + `BatchStep` with `await Task.Delay(0)` between chunks (as in `Snake.razor`), or leave it as is and show a warning "running...".
 
 12. **`Home.razor` - `HasError` is determined by the `Output` prefix.**
@@ -691,18 +691,18 @@ In descending order of severity.
     Fix: `if (_frameBuffer is null || _frameBuffer.Length < fb.Length) return;` - and `_frameBuffer = new byte[fb.Length]`.
 
 15. **`Snake.razor` - `_score`/`_showGameOver`/`_status` are not `volatile`.**
-    File: `pages/Snake.razor`. In single-threaded WASM - safe. When ported to Server/Blazor Hybrid with a background thread - a race.
+    File: `pages/Snake.razor`. In single-threaded WAsm - safe. When ported to Server/Blazor Hybrid with a background thread - a race.
     Fix (preventively): either document the "single-threaded assumption", or use `volatile` / `lock`.
 
-16. **`LibCode.input_nanasm` - a race of two presses (not in InWeb, but in Scratch).**
-    In InWeb, `snake_minic` uses `commander_nanasm`, not `input_nanasm`. But `SnakeCommander.SetInput` still loses intermediate presses (see item 5).
+16. **`LibCode.input_Nanasm` - a race of two presses (not in InWeb, but in Scratch).**
+    In InWeb, `snake_nc` uses `commander_Nanasm`, not `input_Nanasm`. But `SnakeCommander.SetInput` still loses intermediate presses (see item 5).
 
 17. **`Snake.razor` - `MonochromeMonitor` and `SnakeCommander` are registered via `RegisterDevice` without checks.**
     File: `pages/Snake.razor`, `_host.Emulator.RegisterDevice(_monitor, name: "monitor", sector: 1);` - without an `out` parameter and without checking `IdState.Valid`. If `sector 1` is occupied - the error is not checked. Same for `sector 2`.
     Fix: `TryRegisterDevice(_monitor, "monitor", 1, out _)` + check `IdState.Valid`.
 
 18. **`pages/Home.razor` - `char str[]` in the default string contains `Привет мир` (UTF-8 in the source).**
-    File: `pages/Home.razor`, `SourceCode`. If the MiniC compiler does not support non-Russian string literals in UTF-8, the program won't compile. In the current version it does compile (UTF-8 in WASM works), but this is worth checking on CI.
+    File: `pages/Home.razor`, `SourceCode`. If the Nantuc C compiler does not support non-Russian string literals in UTF-8, the program won't compile. In the current version it does compile (UTF-8 in WAsm works), but this is worth checking on CI.
 
 19. **`pages/Snake.razor` - no pause.**
     File: `pages/Snake.razor`. Only Start/Stop. "Pause" is implemented as Stop+Start (recreating `VmHost` and the VM, the score is lost). For debugging - inconvenient.
@@ -727,7 +727,7 @@ In descending order of severity.
 | CPU registration | `RegisterDevice` + `!` (legacy) | `RegisterAsyncDevice` + `GetAsyncDeviceContext` (Snake); `TryRegisterDevice`/`TryGetDeviceContext` (Home) |
 | Port registration | `RegisterDevice` + `!` | Home - `Try*`; Snake - `RegisterDevice` without `Try*` |
 | Timer | `System.Threading.Timer` | `Task.Delay` in an `async` loop |
-| `Halt` | present (`halt_nanasm`) | absent (`commander_nanasm`) |
-| `keyboard.nanasm` | present (unused) | absent (input via `SnakeCommander`) |
+| `Halt` | present (`halt_Nanasm`) | absent (`commander_Nanasm`) |
+| `keyboard.Nanasm` | present (unused) | absent (input via `SnakeCommander`) |
 
 Both samples are about the same game, but with **different transport layers**. Scratch is useful as "how to quickly run the VM in the console", InWeb - as "how to embed the VM in a browser UI".

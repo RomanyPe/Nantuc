@@ -2,7 +2,7 @@
 
 > Format version: 1
 > Target platform: `Nantuc.Common` / `Nantuc.Compiler`
-> Status: implemented in the reference interpreter (`Processor.Step`, `InstructionDecoder`) and in the MiniC/NANASM code generator.
+> Status: implemented in the reference interpreter (`Processor.Step`, `InstructionDecoder`) and in the Nantuc C/Nanasm code generator.
 
 ---
 
@@ -230,7 +230,7 @@ Both instructions:
 - **4 bytes**, no immediate
 - Use only `Reg1` and `DataSize`
 - Do not change `rFL` or other registers
-- Are used by the MiniC code generator to implement **narrow type overflow** (see Appendix A)
+- Are used by the Nantuc C code generator to implement **narrow type overflow** (see Appendix A)
 
 ### 5.3. Arithmetic (unsigned, 64-bit, wrap-around)
 
@@ -455,9 +455,9 @@ Important: `_lastFaultData` is set inside the handler before returning the statu
 
 ---
 
-## 10. Assembler syntax
+## 10. DirectAssembler syntax
 
-Implemented in `AssemblerParser` (NANASM-compatible text). **Case-insensitive** for mnemonics and registers.
+Implemented in `AssemblerParser` (Nanasm-compatible text). **Case-insensitive** for mnemonics and registers.
 
 ### 10.1. Registers
 
@@ -575,7 +575,7 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 3. **`InstructionLOAD`/`InstructionSTORE` do not return `AlignmentFault` for an invalid `OpCodeSize`** (there `default` -> `SegmentationFault` for LOAD and `AlignmentFault` for STORE); in practice `OpCodeSize` has exactly 4 values - `default` is unreachable.
 4. **`InstructionDecoder.HasNeed64IntData` validates `opCode` against `OpCodeExtension.LastValue` (`JB`) and throws `ArgumentOutOfRangeException` for larger values.** Byte values outside the enum are therefore the consumer's concern: the disassembler, the snapshot and the bytecode scanner must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
 5. **`AssemblerParser` is not thread-safe.** The fields `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` are instance-level. `StatementGenerator.GenerateInlineAsm` creates `new AssemblerParser()` for each `asm` block, but the contract is not documented.
-6. **`EmitInstruction64WithLabel` validates `HasNeed64IntData`** in both `Assembler` and `IRAssembler`; passing a non-immediate opcode is an `Asm_InvalidInstruction` error.
+6. **`EmitInstruction64WithLabel` validates `HasNeed64IntData`** in both `DirectAssembler` and `IRAssembler`; passing a non-immediate opcode is an `Asm_InvalidInstruction` error.
 7. **`Processor.CurrentProcessorSnapshot` is non-throwing.** It reads through `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, which do not touch `_lastStatus`/`_faultData`, and guards unknown opcodes against `OpCodeExtension.LastValue`; a read failure becomes `FetchStatus`/`DataFault` in the snapshot instead of an exception.
 
 ---
@@ -598,7 +598,7 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 
 ---
 
-## Appendix A. Integer type overflow model in MiniC
+## Appendix A. Integer type overflow model in Nantuc C
 
 ### A.1. Canonical form
 
@@ -615,7 +615,7 @@ After any write to a variable or register, the value is reduced to the canonical
 | `long` | S64 | yes | `−2^63 .. 2^63−1` |
 | `ulong` | S64 | no | `0 .. 2^64−1` |
 
-> **`char` in MiniC is a 16-bit signed type (`S16`)**, not 8-bit as in standard C. Consequences:
+> **`char` in Nantuc C is a 16-bit signed type (`S16`)**, not 8-bit as in standard C. Consequences:
 > - `sizeof(char) == 2`
 > - `char c = 120; c += 100;` -> `c == 220` (no wrap, fits in `int16`)
 > - `char c = 32767; c += 1;` -> `c == −32768` (wraps at `S16`)

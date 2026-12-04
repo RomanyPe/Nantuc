@@ -1,5 +1,5 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.DeviceCtx;
 using Nantuc.VmApplication.Extensions.Emulator.IO;

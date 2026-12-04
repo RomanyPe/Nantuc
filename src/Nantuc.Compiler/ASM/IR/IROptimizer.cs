@@ -1,6 +1,6 @@
 ﻿using Nantuc.Contracts;
 
-namespace Nantuc.Compiler.ASM.IR;
+namespace Nantuc.Compiler.Asm.IR;
 
 
 public class IROptimizer

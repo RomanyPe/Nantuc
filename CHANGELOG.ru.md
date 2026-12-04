@@ -5,10 +5,80 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/).
 
 Порядок разделов внутри версии:
-**Добавлено -> Изменено -> Устарело -> Удалено -> Исправлено -> Документация**.
+**Добавлено -> Изменено -> Устарело -> Удалено -> Исправлено -> Известные ограничения**.
 
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
+
+## [0.31.0] - 2026-12-04
+
+### Добавлено
+- тесты на "Запись через разыменование приведённого указателя"
+- `ErrorCode.Parser_NestingTooDeep` ошибка переполнения разрешенного стека, вызывается если глубина выражения слишком большая
+- `Parser` теперь проверяет глубину вложенности вызовов, если лимит достигнут вызывает ошибку `Parser_NestingTooDeep`; текущая глубина константа: 256
+- поддержка указателя на указатель: `int **pp`, `int ***ppp` и глубже - в объявлениях (локальные, параметры, глобальные, `extern`), в приведениях `(int**)`, в `sizeof(int**)`, в чтении/записи `**pp`/`***ppp`; `&p` для `int *p` даёт `int**`
+- `sizeof` для многоуровневых указателей: `sizeof(*pp) == 8`, `sizeof(**pp) == 4` для `int **pp`, `sizeof(*sp) == sizeof(struct S)` для `struct S *sp`; `sizeof` теперь понимает `&expr`, касты и вызовы функций
+- member access через разыменование: `(*p).x`, `(*pp)->x`, `(**ppp)->x`
+- `&` для не-идентификаторов: `&*e` (тождественно `e`), `&arr[i]`, `&obj.f`, `&p->f`
+- `CodeGenUtils.IsPointerTypeName` / `PeelPointer` / `PointerLevel` / `MakePointer` - работа с именами типов вида `"int*"`/`"int**"`; `GetSizeForType("int**") == S64`
+- `ExpressionGenerator.GetLValueStepBytes` / `GetIndexedElemStepBytes` - шаг `++`/`--`/`+=`/`-=` для lvalue, значение которого само указатель (`(*pp)++`, `pp[i]++`)
+- `CastNode.PointerLevel` и `SizeofTypeNode.PointerLevel` вместо `bool IsPointer`; `VarLocation.Type` - базовое имя типа без звёзд
+- `PointerTests.Pointer_To_Pointer` - 21 позитивный кейс и `PointerTests.Pointer_To_Pointer_Requires_Pointer` - 2 негативных (`**` от не-указателя): чтение/запись `**pp`, `***ppp`, `*pp = q`, шаг арифметики 8, `sizeof(*pp)`/`sizeof(**pp)`, каст `(int**)`, глобальный `int**`, `int**` в параметре и `swap`, `(*pp)->x`, `(*p).x`, `(*pp)++`, `*pp += 1`, `pp[0]++`
+
+### Изменено
+- **BREAKING:** переименование: `namespace`: `Nantuc.Compiler.ASM` -> `Nantuc.Compiler.Asm`
+- **BREAKING:** переименование: `class`: `Assembler` -> `DirectAssembler`
+- **BREAKING:** переименование: понятие `MiniC` -> `Nantuc C`, для избежания путаницы диалекта, все классы `MiniC*` -> `NantucC*`
+- **BREAKING:** `CastNode(string typeName, bool isPointer, ASTNode operand)` -> `CastNode(string typeName, int pointerLevel, ASTNode operand)`, `SizeofTypeNode(string typeName, bool isPointer)` -> `SizeofTypeNode(string typeName, int pointerLevel)`; `IsPointer` теперь вычисляемое свойство (`PointerLevel > 0`)
+- `ExpressionGenerator.PointerOps.cs` - резолвер pointed-типа переведён с пары `(size, signed)` на имя типа в C-нотации:
+	- `TryResolveExprType(expr)` -> `"int"`, `"int*"`, `"int**"`, `"S"` (идентификатор, `*`, `&`, каст, `p + i`, `arr[i]`, поле, вызов функции)
+	- `TryResolvePointedType(expr)` = тот же тип минус один `*`, поэтому `**p` разворачивается в `*(*p)` без потери типа: для `int **p` `PointedType == "int*"`, `*p` грузит 8 байт, `**p` - 4
+	- `void*` разыменовывается как байт только у выражений с приведением (`*(void*)e`), `void *v; *v` - по-прежнему ошибка
+- `Parser.Declarations.cs` - `ParseDeclSpec` возвращает `(type, pointerLevel, prefixConst, ptrConst)` и принимает любое число `*` (с `const` на каждом уровне); `DeclaratorShape(type, level)` собирает `IsPointer`/`PointedType`; `ParsePointerStars` переиспользуется в `ParseCast`/`ParseSizeofTypeInParens`; обновлены все call-site'ы (`Parser.TopLevel.cs`, `Parser.Statements.cs`)
+- `StatementTypeResolver.cs` - делегирование резолверу
+- `VariableAccessor.cs` - защита от `null` (defense in depth)
+- `ExpressionGenerator.Assignment.cs` - `CheckConstTarget` - больше не вызывает: `_varAccessor.*(null)`, для `DereferenceNode` исчет "корневой указатель" внутри сложного операнда; поддержаны цепочки `**pp = ...` и `*arr[i] = ...`
+- `Lexer.Operators.cs` - `**` и `!!` больше не единые токены: в C это две подряд идущие операции (без этого не парсились ни `int **p`, ни `**p`, ни `!!x`)
+- `ExpressionGenerator.Increment.cs` / `StatementGenerator.CompoundAssignments.cs` - `++`/`--`/`+=`/`-=` для lvalue-указателя шагают на `sizeof` элемента: `(*pp)++` для `int **pp` двигает `int*` на 4 байта, а не на 1
+- `ExpressionGenerator.Sizeof.cs` - `InferExprTypeSize` добирает тип через резолвер (`&`, касты, `sizeof`, `p + i`)
+- `ExpressionGenerator.Signedness.cs` - приведение к указателю больше не считается signed (`(int*)a < (int*)b` - беззнаковое сравнение)
+- `ExpressionGenerator.MemberAccess.cs` / `StatementTypeResolver.cs` - `TryInferStructTypeFromPointerExpr` снимает все уровни указателя, `DereferenceNode` в member access больше не "not implemented"
+- README компилятора (`README.md`/`README.ru.md`) - раздел "Указатели любой глубины", обновлены таблица AST и пайплайн
+- поддержка выражений вида: 
+	```c
+	int x = 0;
+	byte *bp = (byte*)&x;
+	*bp = 0xFF;
+	return x;   // 255
+	```
+	
+	```c
+	int x = 0x11223344;
+	byte *bp = (byte*)&x;
+	*(bp + 1) = 0xAA;
+	return x;   // 0x1122AA44
+	```
+
+	```c
+	int x = 0x12345678;
+	return *(byte*)&x; // 120
+	```
+
+### Исправлено
+- `**p`/`***p` не компилировались: `int **p` падал на разборе объявления, `**p` - на резолве pointed-типа
+- `(*pp)++`, `pp[i]++`, `*pp += 1` прибавляли 1 байт вместо `sizeof(**pp)` - указатель съезжал на 1 байт вместо 4 (8 для `int***`)
+- `sizeof(*p)` для `int **p` и `sizeof` от не-идентификаторов (`&x`, каст, вызов) не разрешались
+- сравнение указателей после приведения (`(int*)p`) шло как signed
+- разыменование указателя на структуру давало `CodeGen_UnknownTypeSize`, теперь - `CodeGen_DirectStructLoadStore` с именем типа
+- `Lexer`: исторический баг "`**`/`!!` как один оператор" закрыт (см. "Известные ограничения" версии 0.15.0)
+
+### Известные ограничения
+- Поля-указатели в структурах (`struct node *next`) не поддерживаются: объявление поля принимает только простой тип, `FieldInfo` не хранит уровень указателя, `StructLayout.Resolve` не разрешает self-reference. Нужен отдельный шаг (поле-указатель = 8 байт, разыменование цепочек `p->next->x`)
+- const-уровни не моделируются: `IsPointedConst` - `bool`, поэтому `int const **` и `int * const *` не различаются, а для `**pp` проверяется только корневой указатель
+- `(*f)()` для указателя на функцию, лежащего в `void*`, остался ошибкой компиляции (как и было) - в языке нет типа "указатель на функцию", поэтому отличить его от `void*` нельзя.
+- Многомерные массивы и индексация не-идентификатора `((p+1)[0])` - вне области
+- `*(func())` - `FunctionCallNode`-операнд не разворачивается
+- Compound-присваивания (`*ptr op= rv`, `arr[i] op= rv`, `obj.f op= rv`) в statement-позиции не проходят `CheckConstTarget` - `StatementGenerator.CompoundAssignments.GenerateCompoundAssignment` его не вызывает.
 
 ## [0.30.0] - 2026-12-03
 
@@ -28,7 +98,7 @@
 	- `FaultData` больше не протухает: `ipBefore`, `_lastFaultData = 0` после фиксации
 	-  `InstructionPointer` = адрес сбойной инструкции (`ipBefore`)
 	- гонка флагов очередей закрыта: флаг сбрасывается до опустошения и возвращается, если очередь непуста
-	- добавлен `OF`, `JG`/`JL` учитывают переполнение, `JA`/`JB` — именованные предикаты
+	- добавлен `OF`, `JG`/`JL` учитывают переполнение, `JA`/`JB` - именованные предикаты
 	- `ManagerDevices` переведён на словарь, ODE после `Dispose`, идемпотентный `Dispose` под `Lock`
 	- `TryAddDevice(null)` -> `ArgumentNullException`
 	- при любом отказе `device` освобождается (контракт стал симметричным)
@@ -37,15 +107,15 @@
 - частично выполнено:
 	- `CurrentBiosStatus` переименован в `FetchStatus`, побочные эффекты убраны; семантика "статус выборки, а не последнего сбоя" осталась (задокументирована)
 	- `NativeMemoryBuffer.LoadProgram` теперь ODE, `IsDisposed` корректен; `Read*`/`Write*`/индексатор после `Dispose` по-прежнему UB, `Clear` молча пропускает
-	- финализатор и идемпотентность есть, но `Device.Dispose` не ждёт завершения Run в другом потоке (use-after-free) — оставлено в списке п.1 нового README
-	— `Device.Dispose` проверка _scope добавлена; остальные методы после `Dispose` дают NRE (см. новый п.3)
-	— `Run`/`DebugRun`/`BatchStep` валидируют отрицательные аргументы, но после `GlobalInit` (процессор остаётся запущенным); новый п.30
-	— контракт `onStep` задокументирован как "до шага", код не менял.
-	— XML `Device.Run`/`BreakPointerLaunchDevice`/`Dispose` вычищен; `ManagerDevices.TryAddDevice` всё ещё неполный (нет param для `name`/`sector`/`id`, `returns`)
-	— `WakeProcessor` описан как "любой адрес в секторе";
-	- (`Reset`) — `_stackBase` сбрасывается; гонка `Reset` с `Enqueue*` осталась
-	— `Step` разгружен (`CommandFetch`), но dispatch всё ещё большой
-	— лишние `using` убраны; опечатки (adress) и разные статусы `default` в `LOAD`/`STORE` остались
+	- финализатор и идемпотентность есть, но `Device.Dispose` не ждёт завершения Run в другом потоке (use-after-free) - оставлено в списке п.1 нового README
+	- `Device.Dispose` проверка _scope добавлена; остальные методы после `Dispose` дают NRE (см. новый п.3)
+	- `Run`/`DebugRun`/`BatchStep` валидируют отрицательные аргументы, но после `GlobalInit` (процессор остаётся запущенным); новый п.30
+	- контракт `onStep` задокументирован как "до шага", код не менял.
+	- XML `Device.Run`/`BreakPointerLaunchDevice`/`Dispose` вычищен; `ManagerDevices.TryAddDevice` всё ещё неполный (нет param для `name`/`sector`/`id`, `returns`)
+	- `WakeProcessor` описан как "любой адрес в секторе";
+	- (`Reset`) - `_stackBase` сбрасывается; гонка `Reset` с `Enqueue*` осталась
+	- `Step` разгружен (`CommandFetch`), но dispatch всё ещё большой
+	- лишние `using` убраны; опечатки (adress) и разные статусы `default` в `LOAD`/`STORE` остались
 - в планах:
 	- единый `Volatile`/`Interlocked` для `_isRunning`/`_isSleeping`/`_faultData` (только документировано).
 
@@ -59,13 +129,13 @@
 - `AssemblerParser.TryAddStringData`: поддержка `\xNN` escape-последовательностей.
 - `AssemblerParser.TryAddIntegerData`: поддержка директивы `.quad <label>`.
 - `CheckConstTarget`: поддержка проверки для `MemberAccessNode`.
-- структура: `public readonly record struct DataRelocation(int Offset, string Label);` в `Nantuc.Compiler.ASM.Base`
+- структура: `public readonly record struct DataRelocation(int Offset, string Label);` в `Nantuc.Compiler.Asm.Base`
 
 ### Изменено
 - замена `Stopwatch.StartNew` на `Stopwatch.GetTimestamp` в `Device.Run` и `AsyncDevice.Run`, убрана аллокация объекта `Stopwatch`
 - закрытие задач TODO для `Compiler`:
 	- сравнения `&&` и `||` не генерируют лишний `MOV`
-	- структуры `MiniC` обзавелись `bool IsConst` и `bool IsPointedConst`
+	- структуры `Nantuc C` обзавелись `bool IsConst` и `bool IsPointedConst`
 	- добавлена маршрутная карта для `Ast` узлов в файл `ASTNode.cs` (описывает только что есть и за что отвечают - не показывают как устроены внутри)
 	- удален dead-code
 	- `AssemblerParser` распознает метки для `Load`/`Store` 
@@ -305,7 +375,7 @@
   - Дублированная логика выравнивания вынесена в общие хелперы `Align(offset, alignment)` и `AdvanceInstructionOffset(instr, offset)` - единая точка для обоих проходов. Изменение выравнивания (например, 16-байтовая граница для SSE-подобных инструкций в будущем) - одна правка вместо двух.
   - `EmitItem` разложен по типу item'а: `EmitInstructionItem` (плоский, с ранним `return` при `!HasImmediate && !IsJump` вместо двух вложенных `if`), `EmitDataItem`, `PadTo`. Разрешение метки перехода - `ResolveJumpTarget`.
   - Padding-буфер `new byte[7]` (heap-аллокация на каждый `Build()`) -> `stackalloc byte[7]` (zero-alloc). Размер 7 рассчитан на alignment ≤ 8 - все текущие вызовы `EmitData` используют 1 или 8. Латентное ограничение сохранено (см. "Известные ограничения").
-- **BREAKING:** перемещен в `ASM/Parser`.**`AssemblerParser`** разбит на 5 partial-файлов: `.cs` (API + поля), `.Lexing.cs` (строки, комментарии, секции), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (директивы данных), `.Numbers.cs` (числовые и регистровые хелперы). `_regMap` / `_opMap` (85 строк ручных словарей) перенесены в `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - единый source of truth с `FrozenSet` для регексов. `ProcessLines` (70 строк) разложен на `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*`-методы используют общий `RequireOperands` вместо 3×повтора `if (tokens.Length < N) Throw`. Удалена мёртвая строка `line.IndexOf(';')` (разделитель `;` уже съеден `Split`). Исправлена опечатка `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND`.
+- **BREAKING:** перемещен в `Asm/Parser`.**`AssemblerParser`** разбит на 5 partial-файлов: `.cs` (API + поля), `.Lexing.cs` (строки, комментарии, секции), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (директивы данных), `.Numbers.cs` (числовые и регистровые хелперы). `_regMap` / `_opMap` (85 строк ручных словарей) перенесены в `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - единый source of truth с `FrozenSet` для регексов. `ProcessLines` (70 строк) разложен на `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*`-методы используют общий `RequireOperands` вместо 3×повтора `if (tokens.Length < N) Throw`. Удалена мёртвая строка `line.IndexOf(';')` (разделитель `;` уже съеден `Split`). Исправлена опечатка `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND`.
 
 ## [0.15.0] - 2026-11-15
 
@@ -316,7 +386,7 @@
 - `ConstantEvaluator` - свёртка констант в инициализаторах вынесена из `FunctionGenerator`.
 - `VariableAccessAnalyzer` - оба AST-walker'а из `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
 - `GreedyGraphColorer` - жадная раскраска графа интерференции вынесена из `RegisterAllocator` (`Color(graph, availableRegs)`).
-- `WordRegexBuilder` - общий builder `\b(...)\b`-паттерна из `FrozenSet<string>`; используется `MiniCLanguageDefinition` и `AsmLanguageDefinition`.
+- `WordRegexBuilder` - общий builder `\b(...)\b`-паттерна из `FrozenSet<string>`; используется `NantucCLanguageDefinition` и `AsmLanguageDefinition`.
 - `LanguageDefinitionDriftTests` - regression-тесты на согласованность `Regex` и `FrozenSet` в языковых определениях, в т.ч. на исторический баг с `"new"`.
 - автоматизировано снятие метрик кода для всех модулей
 
@@ -325,23 +395,23 @@
 - **BREAKING:** `FunctionContext`, `SaveDepthEstimator`, `VariableLayoutBuilder` перемещены в `Nantuc.Compiler.C.CodeGenerator.FunctionCtx`.
 - **BREAKING:** `FunctionGenerator`, `LocalVarCollector`, `ConstantEvaluator` перемещены в `Nantuc.Compiler.C.CodeGenerator.FunctionGen`.
 - **BREAKING:** `RegisterAllocator`, `VariableAccessAnalyzer`, `GreedyGraphColorer`, `RegisterAllocationResult` перемещены в `Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`.
-- **BREAKING:** `MiniCLanguageDefinition.GetKeywordRegex()` заменён свойством `KeywordRegex`.
+- **BREAKING:** `NantucCLanguageDefinition.GetKeywordRegex()` заменён свойством `KeywordRegex`.
 - **BREAKING:** в `AsmLanguageDefinition` `GetMnemonicRegex()` / `GetRegisterRegex()` заменены свойствами `MnemonicRegex` / `RegisterRegex`; `Mnemonics` / `Registers` теперь `FrozenSet<string>` properties вместо `public static readonly` полей.
 - `Lexer` разбит на 4 partial-файла: `.cs`, `.Trivia.cs`, `.Literals.cs`, `.Operators.cs`; `ReadOperator` переведён на табличный разбор (`Operators` - массив, порядок = приоритет); устранены 13 повторов `_position++; _column++;` через `Advance()` / `AdvanceTrackingLine()`.
 - `FunctionContext.ComputeMaxBinaryDepth` - магические `+1` заменены именованной константой `SaveSlot`; вложенные `Math.Max(a, Math.Max(b, c))` заменены на `Max(a, b, c)`; сложные кейсы (`Assignment`, `FunctionCall`, `IndirectCall`) вынесены в именованные методы с комментариями.
 - `FunctionContext.Create` разбит на 5 фаз: `CollectVariables` -> `BuildVarNodeMap` -> `AllocateRegisters` -> `BuildVarMap` -> `ConfigureReturnInfo`; дубли `IsSigned` и `ContainsKey(type)` вынесены в `ComputeIsSigned` / `CanUseRegister`.
 - `FunctionGenerator` разбит на 4 partial-файла: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` разложен на `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; маршалинг параметров - `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` приведён к полю `_erRep`.
 - `RegisterAllocator` разбит на 2 partial-файла: `.cs`, `.Interference.cs`; `BuildInterferenceGraph` разложен на `ComputeLiveRanges` + `Overlaps`; `AddDef` + `AddUse` объединены в `AddEvent`.
-- `MiniCLanguageDefinition` - `KeywordRegex` строится из `Keywords` через `WordRegexBuilder`; удалён `[GeneratedRegex]` и хардкоженный `KeywordPattern`.
-- `AsmLanguageDefinition` - приведён к форме `MiniCLanguageDefinition`: property getters, `XxxRegex`-нейминг, `WordRegexBuilder`; удалён статический конструктор.
+- `NantucCLanguageDefinition` - `KeywordRegex` строится из `Keywords` через `WordRegexBuilder`; удалён `[GeneratedRegex]` и хардкоженный `KeywordPattern`.
+- `AsmLanguageDefinition` - приведён к форме `NantucCLanguageDefinition`: property getters, `XxxRegex`-нейминг, `WordRegexBuilder`; удалён статический конструктор.
 
 ### Удалено
 - `FunctionGenerator.EvaluateConstant(ASTNode)` - перегрузка без `structTable`, ни одного вызова (dead-code).
-- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - источник drift-бага.
+- `NantucCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - источник drift-бага.
 - Дублирование `allVars` ↔ `allVarNodes` в `FunctionContext.Create`.
 
 ### Исправлено
-- `MiniCLanguageDefinition`: `"new"` присутствовал в `KeywordPattern`, но отсутствовал в `Keywords`; вызывало расхождение между `Lexer` (использует `Keywords`) и внешним tooling'ом (использовал `GetKeywordRegex()`). Теперь `KeywordRegex` строится из `Keywords` - drift невозможен как класс ошибки.
+- `NantucCLanguageDefinition`: `"new"` присутствовал в `KeywordPattern`, но отсутствовал в `Keywords`; вызывало расхождение между `Lexer` (использует `Keywords`) и внешним tooling'ом (использовал `GetKeywordRegex()`). Теперь `KeywordRegex` строится из `Keywords` - drift невозможен как класс ошибки.
 - `FunctionGenerator.GenerateGlobalInit`: `dummyCtx.VarMap` был `null!`; глобальный инициализатор вида `int x = y;` привёл бы к `NullReferenceException` в `VariableAccessor.LoadToRegister`. Теперь `VarMap = []`.
 
 ### Известные ограничения
@@ -410,7 +480,7 @@
 
 ### Добавлено
 - `ROADMAP.md`
-- бенчмарки сравнения `Nantuc MiniC` и `Nantuc VM` с другими языками и их скоростью вычислений
+- бенчмарки сравнения `Nantuc Nantuc C` и `Nantuc VM` с другими языками и их скоростью вычислений
 
 ## [0.10.0] - 2026-11-08
 
@@ -469,8 +539,8 @@
 - новый `ErrorCode` - `Parser_IncludeNotFound = 1209`,
 - добавлены соотсветсвующие записи в `error-codes.md`
 - добавлен соотсветсвующий элемент в `DefaultErrorMessageProvider`
-- добавлены новые кейсы в [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
-- исходные файлы для бенчмарков находятся в отдельном файле [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
+- добавлены новые кейсы в [`Nantuc.Benchmarks/SourceCasesNantucC.cs`](Nantuc.Benchmarks/SourceCasesNantucC.cs)
+- исходные файлы для бенчмарков находятся в отдельном файле [`Nantuc.Benchmarks/SourceCasesNantucC.cs`](Nantuc.Benchmarks/SourceCasesNantucC.cs)
 - добавлен новый проект [`Nantuc.Benchmarks.BenchmarkDotNet`](Nantuc.Benchmarks.BenchmarkDotNet) - проект использующий фреймворк `BenchmarkDotNet` 
 
 ### Изменено
@@ -582,9 +652,9 @@
 ## [0.7.0] - 2026-10-29
 
 ### Добавлено
-- Компилятор NANASM различает сегменты `.data` и `.code`.
+- Компилятор Nanasm различает сегменты `.data` и `.code`.
 - `Nantuc.VmApplication.Unsafe` - новые классы для получения объектов `Kernel`.
-- Полная поддержка WASM и AOT Native.
+- Полная поддержка WAsm и AOT Native.
 - Новые тесты:
   - проверка, что ID, приходящий при неверных данных, невалиден;
   - проверка, что `PortControllerBase` безопасен при двойном `Dispose`;

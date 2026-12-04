@@ -4,7 +4,7 @@
 
 # Nantuc.VmApplication.Extensions - README
 
-Расширения для основного API: дизассемблер, отладчик, устройства ввода-вывода, асинхронное устройство, стандартные оптимизации (AST и IR), утилиты компиляции "в одну строку", встроенные библиотеки MiniC/NANASM.
+Расширения для основного API: дизассемблер, отладчик, устройства ввода-вывода, асинхронное устройство, стандартные оптимизации (AST и IR), утилиты компиляции "в одну строку", встроенные библиотеки Nantuc C/Nanasm.
 
 Зависит от `[Nantuc.VmApplication]` (транзитивно от `Diagnostics`, `Kernel`, `Contracts`, `Common`; напрямую из `Common` использует `OpCode`, `AlignUp`, `InstructionDecoder`).
 
@@ -30,8 +30,8 @@
 - **Отладчик** (`Debugger`): пошаговое выполнение поверх `DeviceContext` - `Step` / `StepOver` / `StepOut` / `Continue` / `ContinueTo` / `RunToEnd`, точки останова, попытка восстановления стека вызовов (best-effort), чтение оперативной памяти (`ReadUInt16/32/64`, `ReadCString`), дизассемблирование текущей инструкции через `StringDisassembler`. Не использует `AsRawDevice` или `unsafe` - только публичный API `DeviceContext` / `ProcessorSnapshot`.
 - **Устройства ввода-вывода** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): вывод байтов/UTF-8/UTF-16 из ВМ в `TextWriter`. Плюс `PortCharEncoding` и `OutputPortLayout` (макет 8-байтового окна).
 - **Асинхронное устройство** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): устройство ВМ с собственной оперативной памятью, процессором и блоком портов ввода-вывода; асинхронные `Run` / `DebugRun` / `Step` / `StepDebug`, поддержка HALT/пробуждения, режимы Step/Continuous, вспомогательные методы регистрации и утилиты для работы с памятью. Пространство имен - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
-- **Утилиты компиляции** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.MiniC)` и `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - одна строка вместо конвейера - плюс их асинхронные аналоги `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, построенные на базе `AsyncDeviceContext`. Все варианты могут регистрировать UART через `QueuedIOStream`, если передан параметр `output`.
-- **Встроенные библиотеки** (`Libraries`): строковые константы `heap_nanasm`, `alloc_minic`, `io_nanasm`, `print_minic`, `imath_minic`, `bitops_minic`, `ovf_minic` для `#include`. Подробности см. в [STDLIBRARIES.md](STDLIBRARIES.md).
+- **Утилиты компиляции** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` и `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - одна строка вместо конвейера - плюс их асинхронные аналоги `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, построенные на базе `AsyncDeviceContext`. Все варианты могут регистрировать UART через `QueuedIOStream`, если передан параметр `output`.
+- **Встроенные библиотеки** (`Libraries`): строковые константы `heap_Nanasm`, `alloc_nc`, `io_Nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` для `#include`. Подробности см. в [STDLIBRARIES.md](STDLIBRARIES.md).
 - **Утилиты для работы с оперативной памятью** (`DeviceContextExtensions`, плюс тот же набор для `AsyncDeviceContext`): `GetRamAsNewArray` / `GetAllRamAsNewArray`, `CopyRamTo` в `Span<byte>` / `byte[]` / `Memory<byte>` / `Stream`, `ReadRam<T>` / `CopyRamTo<T>` для `unmanaged` типов, `TryCopyRamTo` без исключений - чтение памяти **остановленной** ВМ (все, кроме `TryCopyRamTo`, выбрасывают `InvalidOperationException`, если `ctx.IsRunning`).
 - **Утилиты для работы с байт-кодом** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` - статический анализ `CompilationResult.Program` на наличие `*_UNSAFE` опкодов (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) и их локализация (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Полезно для проверки ненадежного кода перед запуском.
 
@@ -78,7 +78,7 @@ Nantuc.VmApplication.Extensions/
  │   ├── HostExtensions.cs                     # RunOutcome + AsyncRunOutcome + RunAndKeep / RunAndCleanup / RunOnce + AsyncRunAndKeep / AsyncRunAndCleanup / AsyncRunOnce (+ UART через QueuedIOStream, если output != null)
  │   └── ProjectExtension.cs                   # Compile/CompileToIR из строки/строк + SaveFileInclude/SaveFileProject
  ├── StdLibraries/
- │   └── Libraries.cs                          # static class Libraries: heap_nanasm, alloc_minic, io_nanasm, print_minic, imath_minic, bitops_minic, ovf_minic
+ │   └── Libraries.cs                          # static class Libraries: heap_Nanasm, alloc_nc, io_Nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
  └── Optimizations/
      ├── OptimizationIdExtension.cs            # WithIRPrefix / WithRule / WithASTNodePrefix
      └── IRLog.cs                              # IRLog : IRogOptimization - форматирование логов оптимизации
@@ -212,14 +212,14 @@ public class IRLog(OptimizationId id) : IRogOptimization
 
 ### Встроенные библиотеки
 - `Libraries` - `static class` со строковыми константами (пространство имен `Nantuc.VmApplication.Extensions.StdLibraries`):
-  - `heap_nanasm` - функции работы с кучей.
-  - `alloc_minic` - аллокатор first-fit с разделением и объединением.
-  - `io_nanasm` - `func_In`, `func_Out`.
-  - `print_minic` - функции печати через `io_nanasm`.
-  - `imath_minic` - математические функции (`imin`, `imax`, `igcd`, `ipow`, `uisqrt` и т.д.).
-  - `bitops_minic` - битовые операции (`upopcount`, `uclz`, `rotl64`, `unext_pow2` и т.д.).
-  - `ovf_minic` - проверки переполнения для 32-битных знаковых и 64-битных беззнаковых операций.
-  - **Важно**: ошибка `FunctionGenerator.GenerateFunction` (асимметричные push/pop сохраняемых регистров, которая ломала `alloc_minic` с 3-4 локальными переменными) исправлена. Поэтому обходной путь "хранить состояние в глобальных переменных" больше не нужен: в следующей итерации `alloc_minic` можно (и нужно) переписать с использованием локальных переменных. Текущий код все еще хранит состояние в глобальных переменных как наследие.
+  - `heap_Nanasm` - функции работы с кучей.
+  - `alloc_nc` - аллокатор first-fit с разделением и объединением.
+  - `io_Nanasm` - `func_In`, `func_Out`.
+  - `print_nc` - функции печати через `io_Nanasm`.
+  - `imath_nc` - математические функции (`imin`, `imax`, `igcd`, `ipow`, `uisqrt` и т.д.).
+  - `bitops_nc` - битовые операции (`upopcount`, `uclz`, `rotl64`, `unext_pow2` и т.д.).
+  - `ovf_nc` - проверки переполнения для 32-битных знаковых и 64-битных беззнаковых операций.
+  - **Важно**: ошибка `FunctionGenerator.GenerateFunction` (асимметричные push/pop сохраняемых регистров, которая ломала `alloc_nc` с 3-4 локальными переменными) исправлена. Поэтому обходной путь "хранить состояние в глобальных переменных" больше не нужен: в следующей итерации `alloc_nc` можно (и нужно) переписать с использованием локальных переменных. Текущий код все еще хранит состояние в глобальных переменных как наследие.
 
 ### Утилиты для работы с оперативной памятью (RAM)
 - `DeviceContextExtensions` - расширение для `DeviceContext`. Все методы читают RAM через `NativeReadOnlyBuffer`; ни один не использует `unsafe`/`AsRawDevice`.
@@ -307,13 +307,13 @@ dbg.ContinueTo(address: 0x200);                    // временная точ�
 **Запуск в одну строку с диагностикой (синхронно):**
 ```csharp
 using var host = VmHostFactory.CreateDefault();
-bool ok = host.RunAndCleanup("int main() { return 0; }", SourceLanguage.MiniC);
+bool ok = host.RunAndCleanup("int main() { return 0; }", SourceLanguage.NantucC);
 var outcome = host.RunAndKeep("""
     int main() {
         int x = 42;
         return x;
     }
-    """, SourceLanguage.MiniC);
+    """, SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var regs = outcome.Device!.GetRegistersSnapshot();
@@ -326,7 +326,7 @@ if (outcome.Success)
 
 **Запуск с выводом в консоль через UART (синхронно):**
 ```csharp
-var outcome = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out);
+var outcome = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
 // UART регистрируется на sector + 1, кодировка по умолчанию - Utf16.
 // Для Utf8 - передайте encoding: PortCharEncoding.Utf8.
 ```
@@ -335,17 +335,17 @@ var outcome = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out)
 ```csharp
 using var host = VmHostFactory.CreateDefault();
 bool ok = await host.AsyncRunAndCleanup(
-    "int main() { return 0; }", SourceLanguage.MiniC);
+    "int main() { return 0; }", SourceLanguage.NantucC);
 var outcome = await host.AsyncRunAndKeep("""
     int main() {
         int x = 42;
         return x;
     }
-    """, SourceLanguage.MiniC);
+    """, SourceLanguage.NantucC);
 // ... проверка outcome ...
 // Долгий запуск с отменой:
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-var fault = await host.AsyncRunAndKeep(source, SourceLanguage.MiniC, token: cts.Token);
+var fault = await host.AsyncRunAndKeep(source, SourceLanguage.NantucC, token: cts.Token);
 ```
 
 **Асинхронное устройство: регистрация, загрузка, прямой запуск (низкий уровень):**
@@ -408,12 +408,12 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 host.Project.SaveFileProject("main.c", "int main() { return 0; }");
-host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
+host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
 ```
 
 **Чтение RAM после запуска (синхронно):**
 ```csharp
-var outcome = host.RunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.MiniC);
+var outcome = host.RunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var ram = outcome.Device!.GetRamAsNewArray(0, 256);
@@ -422,7 +422,7 @@ if (outcome.Success)
 
 **Чтение RAM после запуска (асинхронно):**
 ```csharp
-var outcome = await host.AsyncRunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.MiniC);
+var outcome = await host.AsyncRunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var ram = outcome.Device!.GetRamAsNewArray(0, 256);
@@ -467,7 +467,7 @@ switch (comp.GetOpCodeSafety())
 - Для отладки - `Debugger` поверх `DeviceContext`: `dbg.Load(program)` -> `dbg.Step()` / `StepOver()` / `StepOut()` / `Continue()`, `dbg.AddBreakpoint(addr)`, `dbg.CurrentInstruction`, `dbg.GetCallStack()`. Чтобы остановить долгий запуск - `dbg.RequestStop()` из другого потока.
 - Для отладки в IDE - подпишитесь на `dbg.Stopped`, чтобы обновлять панель регистров/стека/RAM при каждой остановке.
 - Для "запуска до конца" (например, в CI) - используйте `dbg.RunToEnd(stepLimit: N)`, а не `Continue` (последний застрянет на первой точке останова).
-- Для типичных целочисленных операций и проверок переполнения - используйте `imath_minic`, `bitops_minic`, `ovf_minic` вместо рукописных реализаций.
+- Для типичных целочисленных операций и проверок переполнения - используйте `imath_nc`, `bitops_nc`, `ovf_nc` вместо рукописных реализаций.
 - Для ненадежного кода - проверяйте `comp.GetOpCodeSafety()` и/или перечисляйте `comp.GetUnsafeOpCodes()` перед загрузкой ВМ; это дешевая статическая проверка (`*_UNSAFE` опкоды), но не замена песочнице.
 - Для вывода из ВМ в консоль/файл без ручной регистрации UART - `host.RunAndKeep(source, lang, output: writer)` (UART будет зарегистрирован на `sector + 1`, кодировка по умолчанию - `Utf16`).
 - Для устройства с собственной RAM/процессором - `host.Emulator.TryRegisterAsyncDevice(...)` / `TryGetAsyncDeviceContext(...)`, затем `AsyncDeviceContext.Run` / `DebugRun` / `RunStepMode`; или однострочники `host.AsyncRunAndKeep` / `host.AsyncRunOnce` / `host.AsyncRunAndCleanup`.
@@ -483,7 +483,7 @@ switch (comp.GetOpCodeSafety())
 - Использовать `RunAndKeep` для ненадежного кода - он регистрирует ВМ на указанном секторе без песочницы.
 - Ожидать, что `RunOutcome.Success` / `AsyncRunOutcome.Success` отражают только факт запуска - `Success == (fault.Status == BiosStatus.EndProgram)`. Ошибки времени выполнения видны как в `Success`, так и в `FaultInfo`.
 - Ожидать, что UART, зарегистрированный через `RunAndKeep`, останется доступным после возврата - текущая реализация отменяет его регистрацию перед возвратом.
-- Использовать `Libraries.alloc_minic` как "эталон" - он все еще использует глобальные переменные как наследие, и в `free` есть ошибка (см. [Что необходимо исправить](#что-необходимо-исправить), пункт 13).
+- Использовать `Libraries.alloc_nc` как "эталон" - он все еще использует глобальные переменные как наследие, и в `free` есть ошибка (см. [Что необходимо исправить](#что-необходимо-исправить), пункт 13).
 - Вызывать `Step`/`Continue`/`Load` из разных потоков для одного `Debugger` - он не является потокобезопасным (кроме `RequestStop`).
 - Ожидать точного стека вызовов от `GetCallStack()` - ВМ не хранит указатель кадра, восстановление эвристическое; возможны ложные срабатывания.
 - Полагаться на `stop.Snapshot.IsSleeping` в `Continue` - флаг сна приходит только из `_stepSnapshot` (после `StepDebug`); при остановке через `RequestStop` он может быть `false`, даже если ВМ в `HALT`. Для обнаружения `HALT` более надежен `stop.Reason == Sleeping`.
@@ -530,7 +530,7 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 **Отладчик: `GetCallStack` - эвристика, а не точный стек**
 ВМ не хранит указатель кадра и не ведет отдельный стек вызовов. `GetCallStack` сканирует `[rSP, RamSize)` на наличие 8-байтовых значений в диапазоне `[ProgramStart, ProgramEnd)`, выровненных по 4. Это находит адреса возврата, помещенные в стек командой `CALL`, но:
 - Ложные срабатывания - локальные `ulong`, значения которых случайно попадают в диапазон кода.
-- Пропуски - если `CALL` был косвенным (`CALL_IND`), адрес возврата также в стеке; но если программа использует собственный ручной стек вызовов (как `print_minic`/`alloc_minic`), `rSP` может указывать в другое место.
+- Пропуски - если `CALL` был косвенным (`CALL_IND`), адрес возврата также в стеке; но если программа использует собственный ручной стек вызовов (как `print_nc`/`alloc_nc`), `rSP` может указывать в другое место.
 - Порядок - `frames[0]` - самый верхний (ближайший к текущему `rSP`), `frames[N]` - самый глубокий.
 Точный стек требует указателя кадра (которого у ВМ нет) или отдельного стека вызовов в `Processor` (не реализовано). В отладчике - только best-effort.
 
@@ -545,7 +545,7 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 - `RunStep(ulong? start, Action? onLaunch)` сбрасывает процессор и запускает его по адресу `start ?? 0` (выровненному до 8). XML-комментарий говорит, что `null` означает "конец RAM", но текущий код использует `0`; передавайте явный начальный адрес.
 - `AsyncDeviceContext.Stop()` в режиме `Step` выполняет `_device.Stop()`, а затем `await _device.StepDebug(null)`, чтобы процессор мог наблюдать `BiosStatus.HostStopped`; если процессор уже не работает, `StepDebug` не делает ничего.
 
-**`Libraries.alloc_minic`**
+**`Libraries.alloc_nc`**
 Макет блока:
 ```text
 +0..7    : size | FREE_BIT(бит 0)       - заголовок
@@ -555,13 +555,13 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 ```
 `payload` начинается с `+8`. Минимальный блок - 24 байта. `HDR_FTR = 16` (8 заголовок + 8 footer) добавляется к выровненному `payload` в `alloc`: `need = ((size + 7) & ~7) + HDR_FTR`, но не менее `MIN_BLOCK`. При освобождении: `blkMark(b, size, 1)` -> `mergeRight(b)` -> `mergeLeft(b)` -> `blkPush(b)`. При выделении: first-fit по `heapFreeList`, если размер достаточен - `split` (если `csz - need >= MIN_BLOCK`), иначе `blkMark(curr, csz, 0)` (без разделения); иначе выделение через `GetSP()`.
 **Известная ошибка в текущей версии**: в начале `free` есть строка `if (blkFree(b)) return;` **до** объявления `ulong b = ptr - 8;` - ссылка на необъявленную переменную. См. [Что необходимо исправить](#что-необходимо-исправить), пункт 13.
-**Историческая справка**: ранее `alloc_minic` хранил все состояние в глобальных переменных из-за ошибки `FunctionGenerator.GenerateFunction` в компиляторе (асимметричные push/pop сохраняемых регистров с 3-4 локальными переменными). Ошибка исправлена - обходной путь больше не нужен, но текущий код еще не мигрирован на локальные переменные.
+**Историческая справка**: ранее `alloc_nc` хранил все состояние в глобальных переменных из-за ошибки `FunctionGenerator.GenerateFunction` в компиляторе (асимметричные push/pop сохраняемых регистров с 3-4 локальными переменными). Ошибка исправлена - обходной путь больше не нужен, но текущий код еще не мигрирован на локальные переменные.
 
-**`Libraries.imath_minic`, `Libraries.bitops_minic`, `Libraries.ovf_minic`**
-Три независимые библиотеки на базе стандартных операторов MiniC - без `#include` и без оберток на ассемблере:
-- `imath_minic` - `imin` / `imax` / `umin` / `umax`, `iclamp` / `uclamp`, `iabs`, `igcd` / `ugcd`, `ipow`, `uisqrt`, `idiv_floor` / `idiv_ceil` / `udiv_round_up`.
-- `bitops_minic` - `upopcount` (Керниган), `uclz` / `uctz` (`0..64`, `64` для нуля), `rotl64` / `rotr64` (`n & 63`), `urev64`, `unext_pow2` (`0` - переполнение для `x > 2^63`).
-- `ovf_minic` - `add_ovf_i32` / `sub_ovf_i32` / `mul_ovf_i32` (для знаковых 32-битных; `INT_MAX = 2147483647`, `INT_MIN = -2147483647 - 1`), `add_ovf_u64` / `sub_ovf_u64` / `mul_ovf_u64` (для беззнаковых 64-битных). Все возвращают `1` при переполнении и `0` в противном случае.
+**`Libraries.imath_nc`, `Libraries.bitops_nc`, `Libraries.ovf_nc`**
+Три независимые библиотеки на базе стандартных операторов Nantuc C - без `#include` и без оберток на ассемблере:
+- `imath_nc` - `imin` / `imax` / `umin` / `umax`, `iclamp` / `uclamp`, `iabs`, `igcd` / `ugcd`, `ipow`, `uisqrt`, `idiv_floor` / `idiv_ceil` / `udiv_round_up`.
+- `bitops_nc` - `upopcount` (Керниган), `uclz` / `uctz` (`0..64`, `64` для нуля), `rotl64` / `rotr64` (`n & 63`), `urev64`, `unext_pow2` (`0` - переполнение для `x > 2^63`).
+- `ovf_nc` - `add_ovf_i32` / `sub_ovf_i32` / `mul_ovf_i32` (для знаковых 32-битных; `INT_MAX = 2147483647`, `INT_MIN = -2147483647 - 1`), `add_ovf_u64` / `sub_ovf_u64` / `mul_ovf_u64` (для беззнаковых 64-битных). Все возвращают `1` при переполнении и `0` в противном случае.
 
 **`HostExtensions` и `sector`**
 `RunAndKeep` / `RunOnce` / `RunAndCleanup` и их асинхронные аналоги принимают `sector` (по умолчанию `0`). Если `sector` занят другим устройством, `TryRegisterDevice` / `TryRegisterAsyncDevice` возвращает `IdState`, отличный от `Valid`, и результат имеет `Success == false` с диагностикой `"register vm: {state}"` в `Diagnostics` - без NRE (используется безопасный API). Если `output != null`, UART регистрируется на `sector + 1`; при ошибке регистрации UART ВМ откатывается через `UnregisterDevice`, и возвращается результат с `Success == false`, `Device == null`, диагностикой `"register uart: {state}"`.
@@ -583,11 +583,11 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
 
 **Ограничения платформы**
 - `net10.0`, `<AllowUnsafeBlocks>` не включен.
-- `Thread.Sleep(1)` в `QueuedIOStream.Flush` - в WASM это либо no-op, либо `PlatformNotSupportedException`. Для WASM используйте `SynchronousIOStream`.
-- `Channel<byte>` и `Task.Run(DrainAsync)` - работают в WASM, но фоновые задачи могут не выполняться до явного `await`.
-- `ImmutableArray<T>` - работает в AOT/WASM, но каждая мутация через `CreateBuilder` выделяет память. Для больших программ (10k+ инструкций) `DisassemblyResult` может занимать много памяти. Для потоковой обработки используйте `StringDisassembler.Disassemble`.
-- `Debugger` - `StepDebug` работает в WASM (одна инструкция - синхронно), но `Continue` / `StepOver` / `StepOut` / `GetCallStack` - это синхронные циклы, блокирующие текущий поток. В браузерном WASM (однопоточном) это блокирует UI. Для IDE в браузере - перенесите в Web Worker или используйте `Task.Run` с `RequestStop`.
-- `AsyncDevice` - асинхронные циклы используют `ValueTask`, `Task.Yield()` и `ReusableWakeSignal`; `Run` / `DebugRun` / `Step` ожидаемы (awaitable), но само устройство/контекст не являются потокобезопасными. В браузерном WASM длинные циклы `Run` все равно занимают единственный поток между `await`; используйте `Stop`/отмену и явные точки `await`.
+- `Thread.Sleep(1)` в `QueuedIOStream.Flush` - в WAsm это либо no-op, либо `PlatformNotSupportedException`. Для WAsm используйте `SynchronousIOStream`.
+- `Channel<byte>` и `Task.Run(DrainAsync)` - работают в WAsm, но фоновые задачи могут не выполняться до явного `await`.
+- `ImmutableArray<T>` - работает в AOT/WAsm, но каждая мутация через `CreateBuilder` выделяет память. Для больших программ (10k+ инструкций) `DisassemblyResult` может занимать много памяти. Для потоковой обработки используйте `StringDisassembler.Disassemble`.
+- `Debugger` - `StepDebug` работает в WAsm (одна инструкция - синхронно), но `Continue` / `StepOver` / `StepOut` / `GetCallStack` - это синхронные циклы, блокирующие текущий поток. В браузерном WAsm (однопоточном) это блокирует UI. Для IDE в браузере - перенесите в Web Worker или используйте `Task.Run` с `RequestStop`.
+- `AsyncDevice` - асинхронные циклы используют `ValueTask`, `Task.Yield()` и `ReusableWakeSignal`; `Run` / `DebugRun` / `Step` ожидаемы (awaitable), но само устройство/контекст не являются потокобезопасными. В браузерном WAsm длинные циклы `Run` все равно занимают единственный поток между `await`; используйте `Stop`/отмену и явные точки `await`.
 
 ---
 
@@ -606,14 +606,14 @@ Load -> Continue (сработала точка на 0x00) -> Continue (проп
    - **Исправление:** либо проверять `_isStepping` (флаг "выполняется `StepDebug`"), либо явно задокументировать это в `<remarks>` (сейчас только в README).
 
 6. **[API/XML] `Debugger.StepOut` - эвристика на основе `rSP`.**
-   - **Файл:** `Debugging/Debugger.cs`. Семантика "`rSP` стал больше, чем был" нарушается, если функция использует `PUSH`/`POP` для временных значений (типично для `print_minic` / `alloc_minic`). В таких случаях `StepOut` может выйти из функции раньше ожидаемого.
+   - **Файл:** `Debugging/Debugger.cs`. Семантика "`rSP` стал больше, чем был" нарушается, если функция использует `PUSH`/`POP` для временных значений (типично для `print_nc` / `alloc_nc`). В таких случаях `StepOut` может выйти из функции раньше ожидаемого.
    - **Исправление:** либо задокументировать ограничение, либо добавить "глубину вызова" через `GetCallStack` (количество кадров) вместо `rSP` - но это более затратно.
 
 7. **[API] `Debugger.GetCallStack` - best-effort, возможны ложные срабатывания.**
    - **Файл:** `Debugging/Debugger.cs`. ВМ не хранит указатель кадра; стек восстанавливается сканированием `[rSP, RamSize)` на наличие 8-байтовых значений в диапазоне кода. Локальные `ulong`, случайно попавшие в этот диапазон, создадут ложные кадры.
    - **Исправление:** либо `<remarks>` с явным предупреждением (сейчас только в README), либо реализация указателя кадра в `Processor` (критическое изменение для байт-кода).
 
-8. **[API] `alloc_minic.free` - ссылка на `b` до ее объявления.**
+8. **[API] `alloc_nc.free` - ссылка на `b` до ее объявления.**
    - **Файл:** `StdLibraries/Libraries.cs`. В начале `free(ulong ptr)` есть строка `if (blkFree(b)) return;`, но `b` объявляется ниже (`ulong b = ptr - 8;`). Это ошибка - ссылка на необъявленную переменную.
    - **Исправление:** удалить лишнюю строку `if (blkFree(b)) return;` (двойное освобождение все равно не поддерживается, и проверка `if (ptr == 0) return;` уже есть), либо переместить ее **после** объявления `b`: `ulong b = ptr - 8; if (blkFree(b)) return;`.
 

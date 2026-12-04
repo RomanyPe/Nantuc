@@ -1,4 +1,5 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.CodeGenerator;
 using Nantuc.Compiler.C.Lexer;
 using Nantuc.Diagnostics;
 
@@ -24,13 +25,13 @@ public partial class Parser
     }
 
     /// <summary>
-    /// Полная спецификация: [const] type [const] [* [const]]
+    /// Полная спецификация: [const] type [const] [* [const]]...
+    /// Уровень указателя - количество звёзд: int p / int *p / int **p.
     /// </summary>
-    private (string type, bool isPointer, string? pointedType,
-             bool prefixConst, bool ptrConst) ParseDeclSpec()
+    private (string type, int pointerLevel, bool prefixConst, bool ptrConst) ParseDeclSpec()
     {
         bool prefixConst = false;
-        if (Current.Type == TokenType.Keyword && Current.Value == "const")
+        if (IsConstKeyword())
         {
             prefixConst = true;
             Advance();
@@ -39,30 +40,54 @@ public partial class Parser
         string type = ParseType();
 
         // int const x  ≡  const int x
-        if (Current.Type == TokenType.Keyword && Current.Value == "const")
+        if (IsConstKeyword())
         {
             prefixConst = true;
             Advance();
         }
 
-        bool isPointer = false;
+        int level = 0;
         bool ptrConst = false;
-        string? pointedType = null;
 
-        if (Current.Value == "*")
+        while (IsStar())
         {
-            isPointer = true;
-            pointedType = type;
             Advance();
-            if (Current.Type == TokenType.Keyword && Current.Value == "const")
+            level++;
+            if (IsConstKeyword())
             {
                 ptrConst = true;
                 Advance();
             }
         }
 
-        return (type, isPointer, pointedType, prefixConst, ptrConst);
+        return (type, level, prefixConst, ptrConst);
     }
+
+    private bool IsConstKeyword()
+        => Current.Type == TokenType.Keyword && Current.Value == "const";
+
+    private bool IsStar()
+        => Current.Type == TokenType.Operator && Current.Value == "*";
+
+    /// <summary>Съедает последовательность '*' (с необязательными const) и возвращает уровень.</summary>
+    private int ParsePointerStars()
+    {
+        int level = 0;
+        while (IsStar())
+        {
+            level++;
+            Advance();
+            if (IsConstKeyword()) Advance();
+        }
+        return level;
+    }
+
+    /// <summary>
+    /// Форма декларатора по уровню указателя:
+    /// int *p  -> (true, "int");  int **p -> (true, "int*").
+    /// </summary>
+    private static (bool isPointer, string? pointedType) DeclaratorShape(string type, int level)
+        => level <= 0 ? (false, null) : (true, CodeGenUtils.MakePointer(type, level - 1));
 
     private string ParseType()
     {
@@ -88,7 +113,8 @@ public partial class Parser
         {
             while (true)
             {
-                var (paramType, paramIsPtr, paramPointed, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
+                var (paramType, paramLevel, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
+                var (paramIsPtr, paramPointed) = DeclaratorShape(paramType, paramLevel);
                 string paramName = Expect(TokenType.Identifier).Value;
 
                 parameters.Add(new ParameterNode(paramType, paramName)
@@ -130,16 +156,14 @@ public partial class Parser
         {
             Advance();
 
-            bool isPtr = false;
+            int level = 0;
             bool ptrConst = false;
-            string? pointed = null;
 
-            if (Current.Type == TokenType.Operator && Current.Value == "*")
+            while (IsStar())
             {
-                isPtr = true;
-                pointed = type;
+                level++;
                 Advance();
-                if (Current.Type == TokenType.Keyword && Current.Value == "const")
+                if (IsConstKeyword())
                 {
                     ptrConst = true;
                     Advance();
@@ -147,6 +171,7 @@ public partial class Parser
             }
 
             string name = Expect(TokenType.Identifier).Value;
+            var (isPtr, pointed) = DeclaratorShape(type, level);
             // prefixConst применяется к каждому декларатору: const int *a, b; -> b тоже const
             result.Add(ParseVariableTail(type, name, isPtr, pointed, firstPrefixConst, ptrConst));
         }

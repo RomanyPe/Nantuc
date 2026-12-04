@@ -1,6 +1,6 @@
 ﻿# Nantuc.Benchmarks - README
 
-> Console benchmark for the Nantuc virtual machine: measures MIPS (million instructions per second), stability, JIT/warmup impact, and statistics over a series of runs on typical workloads (memory, ALU, calls, stack, bit operations, multiplication, branches, recursion, pointers, structs, sorting) using **MiniC** sources.  
+> Console benchmark for the Nantuc virtual machine: measures MIPS (million instructions per second), stability, JIT/warmup impact, and statistics over a series of runs on typical workloads (memory, ALU, calls, stack, bit operations, multiplication, branches, recursion, pointers, structs, sorting) using **Nantuc C** sources.  
 > Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively on `VmApplication`, `Compiler`, `Kernel`).  
 > [← Root](../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
@@ -19,7 +19,7 @@
 
 1. Prints a progress bar (`PrintProgress`) and writes a full log to `logs/result_Benchmark_Logs_YYYY-MM-DD_HH-mm-ss.txt`.
 2. Creates a `VmHost` via `VmHostFactory.CreateDefault` and registers one `Device` (RAM 64 MiB) at `sector 0`.
-3. Runs **14 fixed MiniC programs** (`internal static class SourceCasesMiniC` in `SourceCasesMiniC.cs`), each `WarmupRuns=5` + `Runs=20` times.
+3. Runs **14 fixed Nantuc C programs** (`internal static class SourceCasesNantucC` in `SourceCasesNantucC.cs`), each `WarmupRuns=5` + `Runs=20` times.
 4. Collects MIPS, elapsed, and steps for each run, and computes statistics (`Stats`/`StatsResult`): mean, median, trimmed mean, percentiles, CV, skewness, JIT impact.
 5. Accepts `-r` (number of test runs) and `-w` (number of warmup runs) command-line arguments.
 
@@ -27,7 +27,7 @@ The module is an example of **how to use `VmApplication` for measurements**: it 
 
 Key roles:
 - **`Program.cs`** - entry point + case array + output formatting.
-- **`SourceCasesMiniC.cs`** - all 14 MiniC programs as `public const string ...Mc` (`callMc`, `mathMc`, `aluTput1Mc`, `aluTput4Mc`, `aluTputMixedMc`, `memoryMc`, `bitOpsMc`, `mulMc`, `branchMc`, `divModMc`, `recursionMc`, `pointerMc`, `structMc`, `sortMc`).
+- **`SourceCasesNantucC.cs`** - all 14 Nantuc C programs as `public const string ...Mc` (`callMc`, `mathMc`, `aluTput1Mc`, `aluTput4Mc`, `aluTputMixedMc`, `memoryMc`, `bitOpsMc`, `mulMc`, `branchMc`, `divModMc`, `recursionMc`, `pointerMc`, `structMc`, `sortMc`).
 - **`BenchRunner`** - runner for one `BenchCase`: preparation (`TryPrepare`), warmup, `RunOnce`, log accumulation, and computation of `PeakMips`/`StepsOnce`/`StepsVariance`.
 - **`BenchCase`** - `record` with name, program text, number of runs, and (unused) `ExpectedInstructions`.
 - **`Stats`** / **`StatsResult`** - statistics: mean, median, percentiles, IQR, CV, trimmed mean, geometric mean, skewness, half-means.
@@ -40,7 +40,7 @@ Namespace - `Nantuc.Benchmarks` (all files in one folder):
 Nantuc.Benchmarks/
 ├── Nantuc.Benchmarks.csproj            # net10.0, Exe, ref -> VmApplication.Extensions
 ├── Program.cs                          # Main + BenchCase[] array + output/progress
-├── SourceCasesMiniC.cs                 # all 14 MiniC sources (callMc...sortMc)
+├── SourceCasesNantucC.cs                 # all 14 Nantuc C sources (callMc...sortMc)
 ├── BenchRunner.cs                      # BenchRunner + ListExtensions.ComputeVariance
 ├── BenchCase.cs                        # record BenchCase(Name, ProgramText, Runs, WarmupRuns, ExpectedInstructions?)
 ├── Stats.cs                            # static class Stats
@@ -49,7 +49,7 @@ Nantuc.Benchmarks/
 
 Organization notes:
 - `BenchRunner.cs` contains both `BenchRunner` and a file-local `ListExtensions` (the `ComputeVariance` extension). This is inconvenient for navigation (grepping `ComputeVariance` leads to a file with a different name).
-- `Program.cs` is no longer a "monolith with sources": all MiniC programs have been moved to `SourceCasesMiniC.cs`. What remains is `Main` + `PrintTestHeader` / `PrintProgress` / `AppendStatsExtended` / `AppendIterations`. Further case expansion should be done via `SourceCasesMiniC` + an entry in the `cases` array.
+- `Program.cs` is no longer a "monolith with sources": all Nantuc C programs have been moved to `SourceCasesNantucC.cs`. What remains is `Main` + `PrintTestHeader` / `PrintProgress` / `AppendStatsExtended` / `AppendIterations`. Further case expansion should be done via `SourceCasesNantucC` + an entry in the `cases` array.
 
 ## API
 
@@ -65,7 +65,7 @@ The project is an `Exe` and has no public API. Below is the internal structure u
 4. For each case: `new BenchRunner(host, deviceId, case)`, `TryPrepare()`, warmup, runs, statistics collection.
 5. `File.WriteAllText` to `logs/`, `Console.WriteLine`, `Console.ReadLine()`.
 
-Test programs (`public const string` in `SourceCasesMiniC.cs`):
+Test programs (`public const string` in `SourceCasesNantucC.cs`):
 
 | Constant | Case | What it measures |
 |---|---|---|
@@ -99,7 +99,7 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     public double StepsVariance { get; }    // variance of StepsLogs (extension)
     public CompilationResult? Program { get; private set; }
 
-    public bool TryPrepare();        // CompileToIR(SourceLanguage.MiniC, optimize: true) -> TryLoadProgram
+    public bool TryPrepare();        // CompileToIR(SourceLanguage.NantucC, optimize: true) -> TryLoadProgram
     public void RunOnce();           // Launch(MipsLogs, ElapsedLog, StepsLogs, ctx)
     public void Warmup();            // Launch([], [], [], ctx) - log discarded
     public static void Launch(List<double> mips, List<double> elapsed,
@@ -107,7 +107,7 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
 }
 ```
 
-`TryPrepare` uses `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. Loading into the device is done via `ctx.TryLoadProgram(res.Program, 0, out string? errorMath)`. The IR optimizer is not applied (see [Special notes](#special-notes)).
+`TryPrepare` uses `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.NantucC).Build()`. Loading into the device is done via `ctx.TryLoadProgram(res.Program, 0, out string? errorMath)`. The IR optimizer is not applied (see [Special notes](#special-notes)).
 
 `Launch` runs `ctx.Run(new LaunchOptions(ShowTimer: true, OnEnd: ...))`. In `OnEnd`, `Mips = Steps / Elapsed.TotalSeconds / 1e6` is computed and added to three lists.
 
@@ -161,10 +161,10 @@ public record struct StatsResult(
 
 ## Examples for the API
 
-**Add your own case via `SourceCasesMiniC`:**
+**Add your own case via `SourceCasesNantucC`:**
 
 ```csharp
-// SourceCasesMiniC.cs
+// SourceCasesNantucC.cs
 public const string myNewMc =
 """
 int main() {
@@ -179,7 +179,7 @@ int main() {
 """;
 
 // Program.cs, in the cases array:
-new BenchCase("XorSelf", SourceCasesMiniC.myNewMc, Runs: _runs, WarmupRuns: _runsWarmup)
+new BenchCase("XorSelf", SourceCasesNantucC.myNewMc, Runs: _runs, WarmupRuns: _runsWarmup)
 ```
 
 **Use `BenchRunner` in your own code (not through `Program.Main`):**
@@ -190,7 +190,7 @@ int deviceId = host.Emulator.RegisterDevice(
     DeviceSpec.Create(RamSize.MB64, "Bench"), sector: 0);
 
 var runner = new BenchRunner(host, deviceId,
-    new BenchCase("MyCase", SourceCasesMiniC.myNewMc, Runs: 10, WarmupRuns: 3));
+    new BenchCase("MyCase", SourceCasesNantucC.myNewMc, Runs: 10, WarmupRuns: 3));
 
 if (!runner.TryPrepare()) return;
 
@@ -221,26 +221,26 @@ if (runner.Program is { } comp)
 
 ## Closeness to the user
 
-**Medium.** This is not a library but a "product" - an example of usage and a tool for evaluating VM performance. End users do not need a MiniC benchmark; core/compiler authors find it useful for regressions.
+**Medium.** This is not a library but a "product" - an example of usage and a tool for evaluating VM performance. End users do not need a Nantuc C benchmark; core/compiler authors find it useful for regressions.
 
 **What you should do:**
 - Run it on an **isolated machine** (or at least without load) - otherwise affinity/priority will not help.
 - On Linux, `PriorityClass.High` requires `sudo`; otherwise you will get a `[Warning]` and normal priority.
 - Read logs from `logs/` - the console may truncate output (`PrintProgress` writes to a single line with `\r`).
-- Extend the case set via `BenchCase` + `SourceCasesMiniC`, not by forking `BenchRunner`.
+- Extend the case set via `BenchCase` + `SourceCasesNantucC`, not by forking `BenchRunner`.
 - To compare "with optimizations vs without", add an `optimize` flag to `BenchCase` and pass it through to `BenchRunner.TryPrepare` instead of the hardcoded `true`.
 
 **What you should not do:**
 - Run the benchmark in CI/headless - `Console.ReadLine()` at the end of `Main` will block the process, and `Console.Clear()` may throw.
 - Compare MIPS across machines - core affinity, frequency, JIT, GC, and thermal throttling have a strong impact. Compare only within one session.
-- Expect `optimize: true` in `BenchRunner.TryPrepare` to have the same effect as AST optimizations + IR for ASM: for MiniC, `optimize: true` no-op.
+- Expect `optimize: true` in `BenchRunner.TryPrepare` to have the same effect as AST optimizations + IR for Asm: for Nantuc C, `optimize: true` no-op.
 - Use `PeakMips` as the only metric - it takes `Min(Elapsed)`, which is sensitive to outliers. `TrimmedMean10` from `MipsLogs` is more reliable.
 
 ## Special notes
 
-### `optimize: true` for MiniC
+### `optimize: true` for Nantuc C
 
-`BenchRunner.TryPrepare` calls `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.MiniC).Build()`. For MiniC sources, `optimize: true` no-op.
+`BenchRunner.TryPrepare` calls `_host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, SourceLanguage.NantucC).Build()`. For Nantuc C sources, `optimize: true` no-op.
 
 ### `Stats` - why several metrics
 

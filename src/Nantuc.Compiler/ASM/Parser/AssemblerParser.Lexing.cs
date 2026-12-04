@@ -1,6 +1,6 @@
 ﻿using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM.Parser;
+namespace Nantuc.Compiler.Asm.Parser;
 
 public partial class AssemblerParser
 {
@@ -113,7 +113,7 @@ public partial class AssemblerParser
         {
             if (!_allowDataSection)
                 _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
-                    DiagnosticData.Of(".data section is not allowed in this context (inline asm)"));
+                    DiagnosticData.Of(".data section is not allowed in this context (inline Asm)"));
             _inDataSection = true;
             return true;
         }

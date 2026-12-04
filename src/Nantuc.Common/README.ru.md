@@ -15,7 +15,7 @@
 
 ## Об этом модуле
 
-`Nantuc.Common` - это слой разделяемых примитивов платформы. Здесь нет ни логики процессора, ни шин, ни устройств: только типы, которые нужны одновременно ядру, компилятору MiniC, ассемблеру NANASM, дизассемблеру и расширениям. Это словарь ISA и единицы измерения памяти и портов - то, что должно быть согласовано у всех участников платформы.
+`Nantuc.Common` - это слой разделяемых примитивов платформы. Здесь нет ни логики процессора, ни шин, ни устройств: только типы, которые нужны одновременно ядру, компилятору Nantuc C, ассемблеру Nanasm, дизассемблеру и расширениям. Это словарь ISA и единицы измерения памяти и портов - то, что должно быть согласовано у всех участников платформы.
 
 Модуль не содержит интерфейсов - только `enum`, `readonly struct`, `record struct` и `static class` с чистыми функциями. Это делает его безопасным для горячих путей процессора (нулевые аллокации) и удобным для сравнения и сериализации.
 
@@ -369,9 +369,9 @@ int down    = addr.AlignDown(8);  // 8
 
 Низкая. Это внутренний фундамент платформы, а не пользовательский API.
 
-- Пользователь, который пишет программы на MiniC или NANASM, не должен импортировать `Nantuc.Common` напрямую - он работает через `VmApplication` / `Kernel`.
+- Пользователь, который пишет программы на Nantuc C или Nanasm, не должен импортировать `Nantuc.Common` напрямую - он работает через `VmApplication` / `Kernel`.
 - Автор расширений (дизассемблер, отладчик, кастомные устройства, собственные backend'ы) будет использовать этот модуль постоянно - здесь лежат опкоды, регистры и единицы измерения.
-- Автор компилятора (frontend MiniC -> NANASM) обязан согласовывать генерацию с `OpCode` и `HasNeed64IntData`.
+- Автор компилятора (frontend Nantuc C -> Nanasm) обязан согласовывать генерацию с `OpCode` и `HasNeed64IntData`.
 
 **Что стоит делать:**
 - Использовать фабрики `RamSize`/`PortSize`/`DevicePortSize` - не "магические" числа.
@@ -418,19 +418,19 @@ int down    = addr.AlignDown(8);  // 8
 - `rHP` - heap pointer. Инициализируется через `Processor.InitRegHP`; используется для обнаружения коллизии "стек ↔ куча".
 - `rIP` - instruction pointer. В начале `Processor.Step` читается 32-битное слово по `rIP`, после чего `rIP += 4`. Immediate-операнды читаются отдельно с выравниванием по 8 байт.
 
-### WASM / кроссплатформенность
+### WAsm / кроссплатформенность
 
 | Аспект | Статус | Комментарий |
 |---|---|---|
-| Сборка в WASM | - | Нет `unsafe`, `DllImport`, `LibraryImport`. Все типы - managed. Собирается под `browser-wasm` без правок csproj. |
+| Сборка в WAsm | - | Нет `unsafe`, `DllImport`, `LibraryImport`. Все типы - managed. Собирается под `browser-wasm` без правок csproj. |
 | `NativeMemory` | - | Не используется. `Bytes` - managed-сдвиг `1UL << Log2`. |
-| `stackalloc` / `InlineArray` | - | `stackalloc` не используется. `[InlineArray(32)]` - compile-time атрибут, AOT-friendly, WASM-safe. |
+| `stackalloc` / `InlineArray` | - | `stackalloc` не используется. `[InlineArray(32)]` - compile-time атрибут, AOT-friendly, WAsm-safe. |
 | `Interlocked` / `Volatile` | - | Не используются. Shared-состояние - единственное `static readonly ImmutableArray<bool> _has` в `InstructionDecoder.cs`, инициализируется один раз. |
 | `IFileService` | n/a | В этой партии файлов интерфейса нет. |
 | `Regex` / trimming | - | Regex не используется; нет рефлексии, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. Trimming-совместимо. |
 | AOT | - | Нет `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. Generic math (`IBinaryInteger<T>`) моноформируется под каждый `T`. C# 14 `extension`-блоки - compile-time. |
 
-**Итог:** код полностью совместим с WASM (interpreter и AOT) и trimming.
+**Итог:** код полностью совместим с WAsm (interpreter и AOT) и trimming.
 
 ### `HasNeed64IntData` как контракт
 
@@ -441,8 +441,8 @@ int down    = addr.AlignDown(8);  // 8
 ### Ограничения платформ
 
 - Целевой framework: `net10.0`. Используются C# 14 `extension`-блоки - старые тулчейны не соберут.
-- `unsafe`-кода в этом модуле нет - безопасен для WASM/AOT.
-- `[MethodImpl(AggressiveInlining)]` - оптимизация под JIT. В AOT/WASM инлайнер ведёт себя иначе; профилируйте на целевой платформе.
+- `unsafe`-кода в этом модуле нет - безопасен для WAsm/AOT.
+- `[MethodImpl(AggressiveInlining)]` - оптимизация под JIT. В AOT/WAsm инлайнер ведёт себя иначе; профилируйте на целевой платформе.
 - `[Conditional("DEBUG")]` в `AlignmentExtensions`: в **Release** проверка `alignment` на степень двойки не выполняется.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 
@@ -450,7 +450,7 @@ int down    = addr.AlignDown(8);  // 8
 
 - Не содержит интерфейсов - они в `Contracts`.
 - Не содержит логики процессора, шин, устройств - это `Kernel`.
-- Не знает про компилятор MiniC и ассемблер NANASM - только предоставляет им `OpCode`/`RegType`/`OpCodeSize`.
+- Не знает про компилятор Nantuc C и ассемблер Nanasm - только предоставляет им `OpCode`/`RegType`/`OpCodeSize`.
 - Не сериализует байткод - формат `.bin`/`.nanas` определяется в `Kernel`/`Extensions`.
 
 Правило "куда положить тип": примитив без поведения -> `Common`; интерфейс/контракт -> `Contracts`; всё, что исполняет или хранит состояние -> `Kernel`.

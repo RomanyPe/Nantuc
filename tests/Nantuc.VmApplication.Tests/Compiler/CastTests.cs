@@ -165,5 +165,59 @@ public class CastTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
         return addr1 == addr + 4;   // 1
     }
     """, 1)]
+    // ---- Разыменование после приведения через промежуточную переменную ----
+    [InlineData("""
+int main() {
+    int x = 0x12345678;
+    byte *bp = (byte*)&x;
+    return *bp;   // little-endian: младший байт 0x78 = 120
+}
+""", 0x78)]
+
+    [InlineData("""
+int main() {
+    int x = 0x12345678;
+    ushort *sp = (ushort*)&x;
+    return *sp;   // little-endian: младшие 2 байта 0x5678 = 22136
+}
+""", 0x5678)]
+
+    [InlineData("""
+int main() {
+    int a[2] = { 10, 20 };
+    void *v = (void*)a;
+    int *p = (int*)v;
+    return *(p + 1);   // 20
+}
+""", 20)]
+
+    // ---- Запись через разыменование приведённого указателя ----
+    [InlineData("""
+int main() {
+    int x = 0;
+    byte *bp = (byte*)&x;
+    *bp = 0xFF;
+    return x;   // 255
+}
+""", 255)]
+
+    [InlineData("""
+int main() {
+    int x = 0x11223344;
+    byte *bp = (byte*)&x;
+    *(bp + 1) = 0xAA;
+    return x;   // 0x1122AA44
+}
+""", 0x1122AA44)]
+
+    // ---- Прямое разыменование без промежуточной переменной *(T*)ptr ----
+    // В README отмечено как известное ограничение парсера - тест покажет,
+    // поддерживается ли это сейчас или падает на этапе парсинга.
+    [InlineData("""
+int main() {
+    int x = 0x12345678;
+    return *(byte*)&x;
+}
+""", 0x78)]
     public void Casts(string program, ulong res) => RunCompile(program, res);
 }

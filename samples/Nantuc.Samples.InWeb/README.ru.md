@@ -4,7 +4,7 @@
 
 # Nantuc.Samples.InWeb - README
 
-> Демонстрационный модуль платформы Nantuc, собранный как **Blazor WebAssembly**-приложение и работающий **в браузере**. Содержит две страницы: `/` - универсальный запуск MiniC-программ (компиляция + исполнение в WASM, вывод через UART) и `/snake` - интерактивная "Змейка" с монохромным монитором 32×16, управляемая стрелками клавиатуры.
+> Демонстрационный модуль платформы Nantuc, собранный как **Blazor WebAssembly**-приложение и работающий **в браузере**. Содержит две страницы: `/` - универсальный запуск Nantuc C-программ (компиляция + исполнение в WAsm, вывод через UART) и `/snake` - интерактивная "Змейка" с монохромным монитором 32×16, управляемая стрелками клавиатуры.
 > Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - `VmApplication`, `Compiler`, `Kernel`).
 > Связан с консольным сэмплом: [`Nantuc.Samples.Scratch`](../Nantuc.Samples.Scratch/README.ru.md) - тот же "движок" змейки, но без браузера.
 > [← Корень](../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
@@ -29,11 +29,11 @@
 
 ## Об этом модуле
 
-`Nantuc.Samples.InWeb` - это **два независимых сценария на одной WASM-сборке**, каждый на своей странице Blazor:
+`Nantuc.Samples.InWeb` - это **два независимых сценария на одной WAsm-сборке**, каждый на своей странице Blazor:
 
-1. **`/` (`pages/Home.razor`) - "Nantuc VM в браузере".** Универсальный раннер: текстовый редактор MiniC-кода с подсветкой синтаксиса, кнопка "Скомпилировать и запустить". При нажатии:
+1. **`/` (`pages/Home.razor`) - "Nantuc VM в браузере".** Универсальный раннер: текстовый редактор Nantuc C-кода с подсветкой синтаксиса, кнопка "Скомпилировать и запустить". При нажатии:
    - `VmHostFactory.CreateDefault()`;
-   - в проект пишется `main.minic` + include-библиотеки `io.nanasm` / `print.minic`;
+   - в проект пишется `main.nc` + include-библиотеки `io.Nanasm` / `print.nc`;
    - `TryRegisterDevice` (`DeviceSpec.Create(RamSize.MB16, ...)`) на `sector 0` - VM;
    - `TryRegisterDevice` (`SynchronousIOStream` поверх `StringWriter`, `PortCharEncoding.Utf16`) на `sector 1` - UART/console;
    - `host.Project.CompileToIR(baseAddress: 0, optimize: true).Build()`;
@@ -45,7 +45,7 @@
 2. **`/snake` (`pages/Snake.razor`) - "Змейка" в браузере.** Полноценная игра:
    - CPU/VM на `sector 0` регистрируется через `RegisterAsyncDevice` и работает через `AsyncDeviceContext`;
    - `MonochromeMonitor` 32×16 на `sector 1`, `SnakeCommander` на `sector 2`;
-   - `CompileToIR(0, optimize: false)` компилирует `LibCode.snake_minic` (с `monitor.nanasm` и `commander.nanasm`);
+   - `CompileToIR(0, optimize: false)` компилирует `LibCode.snake_nc` (с `monitor.Nanasm` и `commander.Nanasm`);
    - `_ctx.RunStepMode(startAddress: 0)` - VM переводится в **step-режим** (не `Run()`), потому что игра работает кооперативно;
    - игровой цикл `GameLoopAsync` - `async`-цикл с `Task.Delay`, `FixedDtMs = 150`, `FrameBudgetMs = 8`, `StepChunk = 1000`, `MaxStepsPerTick = 200_000`;
    - каждые 150 мс: `_commander.SignalTick()` -> `await _ctx.BatchStep(StepChunk)` в цикле -> `_commander.ConsumeYielded()` -> `break`;
@@ -53,9 +53,9 @@
    - ввод с клавиатуры: `@onkeydown` на `div[tabindex=0]` -> `ConcurrentQueue<byte>` -> `_commander.SetInput(code)`;
    - Game Over: оверлей 900 мс, затем `_showGameOver = false` (но см. [Что исправить, п.3](#что-исправить)).
 
-   `snake_minic` в этой версии **не использует `Halt()`** - ожидание тика реализовано busy-poll'ом `CmdWaitTick()` через `SnakeCommander.ReadPort(R_TICK_READY)`. Это принципиальное отличие от `Nantuc.Samples.Scratch`: там `Halt()` + `WakeProcessor`, здесь - кооперативная пауза через порт.
+   `snake_nc` в этой версии **не использует `Halt()`** - ожидание тика реализовано busy-poll'ом `CmdWaitTick()` через `SnakeCommander.ReadPort(R_TICK_READY)`. Это принципиальное отличие от `Nantuc.Samples.Scratch`: там `Halt()` + `WakeProcessor`, здесь - кооперативная пауза через порт.
 
-**Как запустить (WASM):**
+**Как запустить (WAsm):**
 
 ```bash
 # из каталога проекта
@@ -66,7 +66,7 @@ dotnet run
 
 `dotnet publish` даёт статический сайт - `wwwroot` можно раздавать любым статик-сервером.
 
-**Как запустить (dev-loop):** `dotnet watch run` - пересборка при изменении `.razor`/`.cs`/`snake_minic`.
+**Как запустить (dev-loop):** `dotnet watch run` - пересборка при изменении `.razor`/`.cs`/`snake_nc`.
 
 **Что показывает модуль:**
 - как интегрировать `VmApplication` в браузер (без потоков, без `Console`, без `Thread.Sleep`);
@@ -83,32 +83,32 @@ Namespace `Nantuc.Samples.InWeb` (все классы страниц - в `Nantu
 ```
 Nantuc.Samples.InWeb/
 ├── Nantuc.Samples.InWeb.csproj       # net10.0, Blazor WebAssembly, ref -> VmApplication.Extensions
-├── Program.cs                        # WASM entry point: CreateDefault + RootComponents
+├── Program.cs                        # WAsm entry point: CreateDefault + RootComponents
 ├── App.razor                         # Router: Found / NotFound
 ├── _Imports.razor                    # @using Microsoft.AspNetCore.Components.Web
 ├── pages/
-│   ├── Home.razor                    # VM demo: compile+run MiniC, UART-вывод, подсветка синтаксиса
+│   ├── Home.razor                    # VM demo: compile+run Nantuc C, UART-вывод, подсветка синтаксиса
 │   ├── Snake.razor                   # игра: AsyncDeviceContext, step-режим, JS-канвас, ввод, game over
-│   ├── LibCode.cs                    # const string: monitor_nanasm, commander_nanasm, snake_minic
+│   ├── LibCode.cs                    # const string: monitor_Nanasm, commander_Nanasm, snake_nc
 │   ├── SnakeCommander.cs             # PortControlBase: тик/ввод/yield/gameover/score
 │   └── MonochromeMonitor.cs          # PortControlBase: 32×16 framebuffer, 7 портов
 └── wwwroot/
-    ├── index.html                    # шаблон Blazor WASM (+ loading-progress)
-    ├── css/app.css                   # app + .loading-progress-* (Blazor WASM boot)
+    ├── index.html                    # шаблон Blazor WAsm (+ loading-progress)
+    ├── css/app.css                   # app + .loading-progress-* (Blazor WAsm boot)
     └── js/snake.js                   # draw(canvas, b64, w, h) -> Canvas 2D
 ```
 
 Замечания по организации:
 - `MonochromeMonitor` и `SnakeCommander` - почти копии `Nantuc.Samples.Scratch`, но с уточнённым контрактом (см. ниже). Логика почти та же - это осознанная дубликация, чтобы сэмплы были независимы.
-- `LibCode.snake_minic` в InWeb **сильно отличается** от Scratch: `Halt()` заменён на `CmdWaitTick()`, добавлен `commander_nanasm`, добавлены `CmdSetScore`/`CmdGameOver`/`CmdYield`, убрана смерть "прямо в `tick()`" (вместо `resetGame` из `tick` возвращается `1`, `main` сам решает, что делать).
-- `wwwroot/index.html` - стандартный шаблон с Blazor-WASM loading-progress (переменные `--blazor-load-percentage` и `--blazor-load-percentage-text` устанавливает boot-скрипт `_framework/blazor.webassembly.js`).
-- `Pages/LibCode.cs` содержит **три** исходника: `monitor_nanasm`, `commander_nanasm`, `snake_minic` - как и в Scratch, но `input_nanasm`/`halt_nanasm` отсутствуют (их роль выполняет `commander_nanasm`).
+- `LibCode.snake_nc` в InWeb **сильно отличается** от Scratch: `Halt()` заменён на `CmdWaitTick()`, добавлен `commander_Nanasm`, добавлены `CmdSetScore`/`CmdGameOver`/`CmdYield`, убрана смерть "прямо в `tick()`" (вместо `resetGame` из `tick` возвращается `1`, `main` сам решает, что делать).
+- `wwwroot/index.html` - стандартный шаблон с Blazor-WAsm loading-progress (переменные `--blazor-load-percentage` и `--blazor-load-percentage-text` устанавливает boot-скрипт `_framework/blazor.webassembly.js`).
+- `Pages/LibCode.cs` содержит **три** исходника: `monitor_Nanasm`, `commander_Nanasm`, `snake_nc` - как и в Scratch, но `input_Nanasm`/`halt_Nanasm` отсутствуют (их роль выполняет `commander_Nanasm`).
 
 ## API
 
-Публичного API нет - это WASM-приложение (`OutputType=Exe`, `Microsoft.NET.Sdk.BlazorWebAssembly`).
+Публичного API нет - это WAsm-приложение (`OutputType=Exe`, `Microsoft.NET.Sdk.BlazorWebAssembly`).
 
-### `Program.cs` - WASM-точка входа
+### `Program.cs` - WAsm-точка входа
 
 ```csharp
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -134,9 +134,9 @@ await builder.Build().RunAsync();
 
 ```csharp
 using var host = VmHostFactory.CreateDefault();
-host.Project.SaveFileProject("main.minic", source);
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileProject("main.nc", source);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 if (host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM"), 0, out int vmId) != IdState.Valid)
     return $"[ERROR] register vm: ...";
@@ -162,14 +162,14 @@ return wr.ToString();
 
 Особенности:
 - **Используется новый API** `TryRegisterDevice`/`TryGetDeviceContext`/`IdState` - так и надо, см. `Nantuc.Samples.Scratch` [Что исправить п.2](../Nantuc.Samples.Scratch/README.ru.md#что-исправить).
-- `SynchronousIOStream(wr, PortCharEncoding.Utf16)` - UART пишет `char` в `StringWriter`. `Utf16` выбран потому, что `print16` печатает 16-битные символы.
+- `SynchronousIOStream(wr, PortCharEncoding.Utf16)` - UART пишет `char` в `StringWriter`. `Utf16` выбран потому, что `print` печатает 16-битные символы.
 - `vm.Run()` (не StepMode) - страница блокируется на время исполнения. Для маленьких программ это нормально, для больших - лаг UI (см. [Что исправить, п.11](#что-исправить)).
 
 **Подсветка синтаксиса** - `TokenRegex`:
 
 ```csharp
 new Regex(
-    $@"(?<string>""(?:\\.|[^""\\])*"")|(?<directive>#include\b)|(?<keyword>(?:{VmHostProject.MiniCKeyword}))",
+    $@"(?<string>""(?:\\.|[^""\\])*"")|(?<directive>#include\b)|(?<keyword>(?:{VmHostProject.NantucCKeyword}))",
     RegexOptions.Compiled);
 ```
 
@@ -200,7 +200,7 @@ new Regex(
 
 `StartAsync`:
 1. `_host = VmHostFactory.CreateDefault()`.
-2. `SaveFileProject` + `SaveFileInclude` для `monitor.nanasm` и `commander.nanasm`.
+2. `SaveFileProject` + `SaveFileInclude` для `monitor.Nanasm` и `commander.Nanasm`.
 3. `_frameBuffer = new byte[W*H]`, `_monitor = new MonochromeMonitor(W, H, OnFrameProduced)`, `_commander = new SnakeCommander()`.
 4. `RegisterAsyncDevice(DeviceSpec.Create(RamSize.MB16, ...), 0)` - CPU/VM; `RegisterDevice(_monitor, 1)`, `RegisterDevice(_commander, 2)`; `_ctx = GetAsyncDeviceContext(cpuId)` с проверкой на `null`.
    Используется **не `Try*` API** для регистрации CPU и старый `RegisterDevice` для monitor/commander, см. [Что исправить, п.1](#что-исправить) и [п.17](#что-исправить).
@@ -298,7 +298,7 @@ public sealed class SnakeCommander : PortControlBase
 }
 ```
 
-- Регистрируется на `sector 2`. При дефолтном `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) база = `2 * 16 = 0x20`. Смещения `0x00..0x03` -> адреса `0x20..0x23` - совпадает с `commander_nanasm`.
+- Регистрируется на `sector 2`. При дефолтном `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) база = `2 * 16 = 0x20`. Смещения `0x00..0x03` -> адреса `0x20..0x23` - совпадает с `commander_Nanasm`.
 - `R_INPUT` и `W_YIELD` - один и тот же offset `0x00`, но **разные направления** (чтение vs запись). В `SnakeCommander` это разведено через `ReadPort`/`WritePort`.
 - `SetInput` намеренно не пишет `0` - "нет нажатия" и "нет нового нажатия" - разные состояния. Сброс `_pendingInput` происходит **на чтении** `R_INPUT` (`ConsumeInput`).
 - `Score` - `int`, но `W_SCORE` - `byte`, поэтому счёт фактически ограничен `0..255` (см. [Что исправить, п.2](#что-исправить)).
@@ -342,25 +342,25 @@ public sealed class MonochromeMonitor : PortControlBase
 ```csharp
 public static class LibCode
 {
-    public const string monitor_nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
-    public const string commander_nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
-    public const string snake_minic;      // #include monitor/commander + игра
+    public const string monitor_Nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
+    public const string commander_Nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
+    public const string snake_nc;      // #include monitor/commander + игра
 }
 ```
 
-`monitor_nanasm` (порты через `0x10..0x13`):
+`monitor_Nanasm` (порты через `0x10..0x13`):
 - `MonClear` - `OUT 1` в `0x13` (`CMD_CLEAR`), `OUT 4` (`CMD_HOME`).
 - `MonFlush` - `OUT 3` в `0x13` (`CMD_FLUSH`).
 - `MonPlot(r0=x, r1=y, r2=v)` - `OUT r0, 0x10` (`REG_CURSOR_X`), `OUT r1, 0x11` (`REG_CURSOR_Y`), `OUT r2, 0x12` (`REG_PIXEL`).
 
-`commander_nanasm` (порты через `0x20..0x23`):
+`commander_Nanasm` (порты через `0x20..0x23`):
 - `CmdWaitTick` - busy-poll `IN 0x21` (`R_TICK_READY`) пока не `1`.
 - `CmdReadInput` - `IN 0x20` (`R_INPUT`) - consume-on-read.
 - `CmdYield` - `OUT 1 -> 0x20` (`W_YIELD`).
 - `CmdGameOver` - `OUT 1 -> 0x22` (`W_GAME_OVER`).
 - `CmdSetScore(r0)` - `OUT r0 -> 0x23` (`W_SCORE`).
 
-`snake_minic` - игра:
+`snake_nc` - игра:
 - состояние (`sx[256]`, `sy[256]`, `slen`, `dir`, `foodX`, `foodY`, `rngState`) - в **глобалах** (легаси от старого бага `FunctionGenerator.GenerateFunction`, см. `Nantuc.Samples.Scratch` [Особенная информация](../Nantuc.Samples.Scratch/README.ru.md#особенная-информация));
 - `rng()` - LCG `state * 1103515245 + 12345`;
 - `spawnFood`, `resetGame`, `render` - почти как в Scratch;
@@ -399,14 +399,14 @@ export function draw(canvas, b64, w, h) {
 
 ### `wwwroot/index.html` / `wwwroot/css/app.css`
 
-- Стандартный WASM-шаблон + Blazor loading-progress (`<svg class="loading-progress">` с двумя `<circle>`, `stroke-dasharray: calc(3.141 * var(--blazor-load-percentage) * 0.8)`), текст - `var(--blazor-load-percentage-text)`.
+- Стандартный WAsm-шаблон + Blazor loading-progress (`<svg class="loading-progress">` с двумя `<circle>`, `stroke-dasharray: calc(3.141 * var(--blazor-load-percentage) * 0.8)`), текст - `var(--blazor-load-percentage-text)`.
 - `<script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>` - fingerprinting, ставится publish-таргетом.
 - `<link rel="preload" id="webassembly" />` - плейсхолдер, который boot-скрипт Blazor заполняет `href` на `.wasm`.
 - `#blazor-error-ui` - жёлтая панель снизу, показывается при необработанных исключениях Blazor. У нас - стандартная.
 
 ## Примеры для API
 
-**Запустить WASM-демо:**
+**Запустить WAsm-демо:**
 
 ```bash
 dotnet run
@@ -419,34 +419,34 @@ dotnet run
 Код по умолчанию:
 
 ```c
-#include "print.minic"
+#include "print.nc"
 
-char str[] = "Hello world from WASM! Привет мир из WASM!";
+char str[] = "Hello world from WAsm! Привет мир из WAsm!";
 
 void main() {
-    print16(str);
+    print(str);
 }
 ```
 
-Нажмите "Скомпилировать и запустить" - в `<pre>` под кнопкой появится та же строка (UTF-16-строка прошла через `print16` -> UART -> `StringWriter` -> Blazor).
+Нажмите "Скомпилировать и запустить" - в `<pre>` под кнопкой появится та же строка (UTF-16-строка прошла через `print` -> UART -> `StringWriter` -> Blazor).
 
 **Изменить программу на `/`:**
 
 Замените на:
 
 ```c
-#include "print.minic"
+#include "print.nc"
 
 void main() {
-    print16("Nantuc in WASM");
+    print("Nantuc in WAsm");
 }
 ```
 
-и нажмите кнопку - получите `Nantuc in WASM`.
+и нажмите кнопку - получите `Nantuc in WAsm`.
 
 **Сыграть в змейку:**
 
-1. Откройте `/snake`, нажмите **Start** - начнётся компиляция `snake_minic`, затем `RunStepMode` и игровой цикл.
+1. Откройте `/snake`, нажмите **Start** - начнётся компиляция `snake_nc`, затем `RunStepMode` и игровой цикл.
 2. Управление: **стрелки** (Up/Down/Left/Right), выход - **Q** / **Escape**.
 3. **Stop** - остановит VM (`await EndStepMode()`) и освободит `_host`.
 4. **Start** после Stop - новый `VmHost`, новая VM, счёт с 0.
@@ -471,9 +471,9 @@ void main() {
     void Run()
     {
         using var host = VmHostFactory.CreateDefault();
-        host.Project.SaveFileProject("main.minic", "#include \"print.minic\"\nvoid main(){ print16(\"hi\"); }");
-        host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-        host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+        host.Project.SaveFileProject("main.nc", "#include \"print.nc\"\nvoid main(){ print(\"hi\"); }");
+        host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+        host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
         host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), 0, out int vmId);
         using var wr = new StringWriter();
@@ -495,7 +495,7 @@ void main() {
 **Добавить свой порт в монитор:**
 
 1. В `pages/MonochromeMonitor.cs` - новый `REG_*` и ветка в `ReadPort`/`WritePort`.
-2. В `pages/LibCode.cs` - обёртка в `monitor_nanasm` (учесть `sector 1 -> base 0x10`).
+2. В `pages/LibCode.cs` - обёртка в `monitor_Nanasm` (учесть `sector 1 -> base 0x10`).
 3. В `pages/Snake.razor` - ничего, если порт читается/пишется только из VM.
 
 ## Приближенность модуля к пользователю
@@ -562,21 +562,21 @@ void main() {
 
 ### Порты жёстко привязаны к `B16`
 
-`monitor_nanasm` использует `0x10..0x13`, `commander_nanasm` - `0x20..0x23`. Это работает, пока `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
+`monitor_Nanasm` использует `0x10..0x13`, `commander_Nanasm` - `0x20..0x23`. Это работает, пока `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
 
 - `sector 1` (monitor) -> база `0x10`;
 - `sector 2` (commander) -> база `0x20`.
 
-При смене `portsPerDevice` в `VmHostFactory.CreateDefault(...)` (например, на `B32`) база `sector 1` станет `0x20`, и `monitor_nanasm` начнёт писать в **sector 2** (commander) вместо монитора. Это хрупкое место, унаследованное от Scratch.
+При смене `portsPerDevice` в `VmHostFactory.CreateDefault(...)` (например, на `B32`) база `sector 1` станет `0x20`, и `monitor_Nanasm` начнёт писать в **sector 2** (commander) вместо монитора. Это хрупкое место, унаследованное от Scratch.
 
-### `commander_nanasm`: `R_INPUT` и `W_YIELD` - один offset
+### `commander_Nanasm`: `R_INPUT` и `W_YIELD` - один offset
 
 В `SnakeCommander`:
 
 - `ReadPort(0x00)` -> `ConsumeInput()` (читает `_pendingInput`, сбрасывает в 0);
 - `WritePort(0x00, v)` -> если `v != 0`, `_yielded = true`.
 
-Это позволяет `input_nanasm`/`commander_nanasm` использовать **один** адрес `0x20` и для чтения, и для записи. `OUT r0, r1` с `r1 = 0x20` никогда не путается с `IN r0, r1` с тем же `r1` - на шине разные операции.
+Это позволяет `input_Nanasm`/`commander_Nanasm` использовать **один** адрес `0x20` и для чтения, и для записи. `OUT r0, r1` с `r1 = 0x20` никогда не путается с `IN r0, r1` с тем же `r1` - на шине разные операции.
 
 ### `SetInput` и "последнее нажатие выигрывает"
 
@@ -584,7 +584,7 @@ void main() {
 
 ### Game Over: сброс **до** показа оверлея
 
-В `snake_minic`:
+В `snake_nc`:
 
 ```
 if (tick()) {
@@ -597,13 +597,13 @@ if (tick()) {
 
 `resetGame` вызывается **после** `CmdYield`. Это значит, что к моменту `ConsumeYielded` и `_score = _commander.Score` (в `GameLoopAsync`) VM **уже** сброшена: счёт уже 0. А `_showGameOver = true` покажет оверлей на 900 мс. За это время `GameLoopAsync` успеет сделать ещё ~6 тиков (900/150) - и новая игра уже будет идти. Игрок увидит: "GAME OVER" 900 мс, счёт 0, затем оверлей исчезает - а змейка уже сдвинулась на 6 клеток. Не баг, но UX-особенность. См. [Что исправить, п.3](#что-исправить).
 
-### `Home.razor`: `RegexOptions.Compiled` в WASM - no-op
+### `Home.razor`: `RegexOptions.Compiled` в WAsm - no-op
 
-`TokenRegex` объявлен с `RegexOptions.Compiled`. В WASM (AOT) `Reflection.Emit` недоступен, поэтому `Compiled` молча игнорируется (используется интерпретатор). Для 220px-редактора это нормально, но оптимизации нет. При желании - `RegexOptions.NonBacktracking` или source-generated `[GeneratedRegex]` в .NET 7+.
+`TokenRegex` объявлен с `RegexOptions.Compiled`. В WAsm (AOT) `Reflection.Emit` недоступен, поэтому `Compiled` молча игнорируется (используется интерпретатор). Для 220px-редактора это нормально, но оптимизации нет. При желании - `RegexOptions.NonBacktracking` или source-generated `[GeneratedRegex]` в .NET 7+.
 
 ### `Home.razor`: `vm.Run()` блокирует UI
 
-`RunNantucVm` синхронный: `CompileToIR` + `vm.Run()` выполняются в UI-потоке Blazor WASM. Для `Hello world` - миллисекунды, для программы на 100k инструкций - заметный фриз. В WASM нет реальных потоков, `Task.Run` не поможет - только разбивать `vm.Run()` на `RunStepMode`/`BatchStep` и `await Task.Delay(0)` между чанками, как в `Snake.razor`. Сейчас - сознательный компромисс в пользу простоты.
+`RunNantucVm` синхронный: `CompileToIR` + `vm.Run()` выполняются в UI-потоке Blazor WAsm. Для `Hello world` - миллисекунды, для программы на 100k инструкций - заметный фриз. В WAsm нет реальных потоков, `Task.Run` не поможет - только разбивать `vm.Run()` на `RunStepMode`/`BatchStep` и `await Task.Delay(0)` между чанками, как в `Snake.razor`. Сейчас - сознательный компромисс в пользу простоты.
 
 ### `@onkeydown:preventDefault="true"` на `<div tabindex="0">`
 
@@ -634,7 +634,7 @@ if (tick()) {
 
 3. **`Snake.razor.GameLoopAsync` - Game Over: новая игра уже идёт под оверлеем.**
    Файл: `pages/Snake.razor`, блок `if (_commander.ConsumeGameOver()) { _showGameOver = true; try { await Task.Delay(900, ct); } catch { break; } _showGameOver = false; }`.
-   `resetGame()` в `snake_minic` выполняется сразу после `CmdYield()`, и VM продолжает тикать в следующих итерациях `GameLoopAsync`. За 900 мс оверлея VM успевает сделать ~6 тиков.
+   `resetGame()` в `snake_nc` выполняется сразу после `CmdYield()`, и VM продолжает тикать в следующих итерациях `GameLoopAsync`. За 900 мс оверлея VM успевает сделать ~6 тиков.
    Фикс: на время `_showGameOver` **не** вызывать `_commander.SignalTick()` - тогда VM останется в `CmdWaitTick` до конца оверлея. Либо перенести `resetGame()` в `main` после `CmdWaitTick`-следующего-тика.
 
 4. **`Snake.razor.StartAsync` - `catch (Exception)` не освобождает `_host`.**
@@ -666,11 +666,11 @@ if (tick()) {
 
 10. **`Snake.razor.GameLoopAsync` - `await BatchStep` при `Halted` VM крутит пустые итерации.**
     Файл: `pages/Snake.razor`, `while (total < MaxStepsPerTick && _running) { await _ctx!.BatchStep(StepChunk); ... }`.
-    Если VM дошла до `HALT` (в `snake_minic` этого нет, но в других программах возможно), `BatchStep` вернётся быстро, а цикл сделает `200_000 / 1000 = 200` пустых итераций.
+    Если VM дошла до `HALT` (в `snake_nc` этого нет, но в других программах возможно), `BatchStep` вернётся быстро, а цикл сделает `200_000 / 1000 = 200` пустых итераций.
     Фикс: проверять `_ctx.IsHalted` (если такое API есть) и выходить из цикла.
 
 11. **`Home.razor` - `vm.Run()` синхронный, блокирует UI.**
-    Файл: `pages/Home.razor`, `RunNantucVm`. Для длинных программ - фриз Blazor WASM (анимация, ввод).
+    Файл: `pages/Home.razor`, `RunNantucVm`. Для длинных программ - фриз Blazor WAsm (анимация, ввод).
     Фикс: перейти на `RunStepMode` + `BatchStep` с `await Task.Delay(0)` между чанками (как в `Snake.razor`), либо оставить как есть и показать предупреждение "выполняется...".
 
 12. **`Home.razor` - `HasError` определяется по префиксу `Output`.**
@@ -687,18 +687,18 @@ if (tick()) {
     Фикс: `if (_frameBuffer is null || _frameBuffer.Length < fb.Length) return;` - и `_frameBuffer = new byte[fb.Length]`.
 
 15. **`Snake.razor` - `_score`/`_showGameOver`/`_status` не `volatile`.**
-    Файл: `pages/Snake.razor`. В WASM single-threaded - безопасно. При переносе на Server/Blazor Hybrid с фоновым потоком - гонка.
+    Файл: `pages/Snake.razor`. В WAsm single-threaded - безопасно. При переносе на Server/Blazor Hybrid с фоновым потоком - гонка.
     Фикс (профилактически): либо задокументировать "single-threaded assumption", либо `volatile` / `lock`.
 
-16. **`LibCode.input_nanasm` - гонка двух нажатий (нет в InWeb, но есть в Scratch).**
-    В InWeb `snake_minic` использует `commander_nanasm`, а не `input_nanasm`. Но `SnakeCommander.SetInput` всё равно теряет промежуточные нажатия (см. п.5).
+16. **`LibCode.input_Nanasm` - гонка двух нажатий (нет в InWeb, но есть в Scratch).**
+    В InWeb `snake_nc` использует `commander_Nanasm`, а не `input_Nanasm`. Но `SnakeCommander.SetInput` всё равно теряет промежуточные нажатия (см. п.5).
 
 17. **`Snake.razor` - `MonochromeMonitor` и `SnakeCommander` регистрируются через `RegisterDevice` без проверки.**
     Файл: `pages/Snake.razor`, `_host.Emulator.RegisterDevice(_monitor, name: "monitor", sector: 1);` - без `out`-параметра и проверки `IdState.Valid`. Если `sector 1` занят - ошибка не проверяется. То же для `sector 2`.
     Фикс: `TryRegisterDevice(_monitor, "monitor", 1, out _)` + проверка `IdState.Valid`.
 
 18. **`pages/Home.razor` - `char str[]` в строке по умолчанию содержит `Привет мир` (UTF-8 в исходнике).**
-    Файл: `pages/Home.razor`, `SourceCode`. Если компилятор MiniC не поддерживает нерусские строковые литералы в UTF-8 - программа не скомпилируется. В текущей версии - компилируется (UTF-8 в WASM работает), но это стоит проверить на CI.
+    Файл: `pages/Home.razor`, `SourceCode`. Если компилятор Nantuc C не поддерживает нерусские строковые литералы в UTF-8 - программа не скомпилируется. В текущей версии - компилируется (UTF-8 в WAsm работает), но это стоит проверить на CI.
 
 19. **`pages/Snake.razor` - нет паузы.**
     Файл: `pages/Snake.razor`. Только Start/Stop. "Пауза" реализуется как Stop+Start (пересоздание `VmHost` и VM, счёт теряется). Для отладки - неудобно.
@@ -723,7 +723,7 @@ if (tick()) {
 | Регистрация CPU | `RegisterDevice` + `!` (легаси) | `RegisterAsyncDevice` + `GetAsyncDeviceContext` (Snake); `TryRegisterDevice`/`TryGetDeviceContext` (Home) |
 | Регистрация портов | `RegisterDevice` + `!` | Home - `Try*`; Snake - `RegisterDevice` без `Try*` |
 | Таймер | `System.Threading.Timer` | `Task.Delay` в `async`-цикле |
-| `Halt` | есть (`halt_nanasm`) | нет (`commander_nanasm`) |
-| `keyboard.nanasm` | есть (не используется) | нет (ввод через `SnakeCommander`) |
+| `Halt` | есть (`halt_Nanasm`) | нет (`commander_Nanasm`) |
+| `keyboard.Nanasm` | есть (не используется) | нет (ввод через `SnakeCommander`) |
 
 Оба сэмпла - про одну и ту же игру, но с **разными транспортными слоями**. Scratch полезен как "как быстро запустить VM в консоли", InWeb - как "как встроить VM в браузерный UI".

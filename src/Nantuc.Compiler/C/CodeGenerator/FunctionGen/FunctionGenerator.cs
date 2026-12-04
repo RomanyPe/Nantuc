@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.Expression;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
@@ -23,11 +23,11 @@ namespace Nantuc.Compiler.C.CodeGenerator.FunctionGen;
 //   - ConstantEvaluator    - свёртка констант в инициализаторах
 // ============================================================
 public partial class FunctionGenerator(
-	AssemblerBase asm,
+	AssemblerBase Asm,
 	Dictionary<string, StructLayout> structTable,
 	ErrorReporter errorReporter)
 {
-	private readonly AssemblerBase _asm = asm;
+	private readonly AssemblerBase _asm = Asm;
 	private readonly Dictionary<string, StructLayout> _structTable = structTable;
 	private readonly ErrorReporter _erRep = errorReporter;
 	private readonly Dictionary<string, FunctionNode> _functionTable = [];

@@ -1,8 +1,8 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM.Parser;
+namespace Nantuc.Compiler.Asm.Parser;
 
 public partial class AssemblerParser
 {

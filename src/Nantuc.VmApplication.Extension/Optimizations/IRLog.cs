@@ -1,5 +1,5 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.IR;
+using Nantuc.Compiler.Asm.IR;
 using Nantuc.Compiler.C.Optimizations;
 using Nantuc.Contracts;
 using System.Text;

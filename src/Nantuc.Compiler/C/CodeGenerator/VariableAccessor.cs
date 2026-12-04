@@ -1,8 +1,9 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
 using Nantuc.Diagnostics;
+using System.Xml.Linq;
 
 
 namespace Nantuc.Compiler.C.CodeGenerator;
@@ -15,6 +16,10 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
     public void LoadToRegister(string varName, RegType targetReg)
     {
+        if (string.IsNullOrEmpty(varName))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UndefinedVariable,
+                DiagnosticData.Of(varName));
+
         if (TryGetRegister(varName, out var locReg))
         {
             if (locReg != targetReg) _asm.EmitMov(targetReg, locReg);
@@ -46,6 +51,7 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
     }
     public bool IsConst(string name)
     {
+        if (string.IsNullOrEmpty(name)) return false;
         if (_funcCtx.VarMap != null && _funcCtx.VarMap.TryGetValue(name, out var loc))
             return loc.IsConst;
         if (_globalMem.Contains(name))
@@ -55,6 +61,7 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
     public bool IsPointedConst(string name)
     {
+        if (string.IsNullOrEmpty(name)) return false;
         if (_funcCtx.VarMap != null && _funcCtx.VarMap.TryGetValue(name, out var loc))
             return loc.IsPointedConst;
         if (_globalMem.Contains(name))
@@ -64,6 +71,10 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
     public void StoreFromRegister(string varName, RegType sourceReg, bool alreadyCanonical = false)
     {
+        if (string.IsNullOrEmpty(varName))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UndefinedVariable,
+                DiagnosticData.Of(varName));
+
         if (TryGetRegister(varName, out var locReg))
         {
             if (locReg != sourceReg) _asm.EmitMov(locReg, sourceReg);
@@ -94,6 +105,10 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
     public void LoadAddressToRegister(string varName, RegType targetReg)
     {
+        if (string.IsNullOrEmpty(varName))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UndefinedVariable,
+                DiagnosticData.Of(varName));
+
         if (_funcCtx.VarMap.TryGetValue(varName, out var loc))
         {
             if (loc.IsRegister)
@@ -117,6 +132,7 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
     public bool TryGetRegister(string varName, out RegType reg)
     {
+        if (string.IsNullOrEmpty(varName)) { reg = default; return false; }
         if (_funcCtx.VarMap.TryGetValue(varName, out var loc) && loc.IsRegister)
         {
             reg = loc.Register;

@@ -15,7 +15,7 @@ public partial class Device
     }
 
     /// <summary>
-    /// Записывает байт в блок портов устройства (вне диапазона — игнорируется).
+    /// Записывает байт в блок портов устройства (вне диапазона - игнорируется).
     /// </summary>
     public void WritePort(ulong offset, byte value)
     {

@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using System.Text;
 using Nantuc.Compiler.C.Lexer;
 
@@ -17,7 +17,8 @@ public partial class Parser
         {
             if (IsTypeSpecifier())
             {
-                var (type, isPointer, pointedType, prefixConst, ptrConst) = ParseDeclSpec();
+                var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
+                var (isPointer, pointedType) = DeclaratorShape(type, level);
                 string name = Expect(TokenType.Identifier).Value;
                 var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst);
                 block.Statements.AddRange(varNodes);
@@ -34,18 +35,21 @@ public partial class Parser
 
     private BlockNode ParseBody()
     {
-        if (Current.Value == "{")
+        EnterRecursion();
+        try
         {
-            Expect(TokenType.Punctuation, "{");
-            return ParseBlock();
+            if (Current.Value == "{")
+            {
+                Expect(TokenType.Punctuation, "{");
+                return ParseBlock();
+            }
+
+            var block = new BlockNode();
+            block.Statements.Add(ParseBlockType(Current.Value));
+            return block;
         }
-
-        // Однострочное тело
-        var block = new BlockNode();
-        block.Statements.Add(ParseBlockType(Current.Value));
-        return block;
+        finally { ExitRecursion(); }
     }
-
     private ASTNode ParseBlockType(string text) => text switch
     {
         "if" => ParseIf(),
@@ -99,7 +103,8 @@ public partial class Parser
         {
             if (IsTypeSpecifier())
             {
-                var (type, isPointer, pointedType, prefixConst, ptrConst) = ParseDeclSpec();
+                var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
+                var (isPointer, pointedType) = DeclaratorShape(type, level);
                 string name = Expect(TokenType.Identifier).Value;
                 var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst);
 

@@ -7,16 +7,16 @@ using Nantuc.VmApplication.Extensions.StdLibraries;
 
 const string source =
     """
-    #include "print.minic"
+    #include "print.nc"
     char str[] = "Hello world. Привет мир";
-    void main() { print16(str); }
+    void main() { print(str); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileProject("main.minic", source);
-host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
-host.Project.SaveFileInclude("print.minic", Libraries.print_minic);
+host.Project.SaveFileProject("main.nc", source);
+host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 // 1) Регистрация VM - через TryRegisterDevice, IdState вместо int < 0
 var vmState = host.Emulator.TryRegisterDevice(

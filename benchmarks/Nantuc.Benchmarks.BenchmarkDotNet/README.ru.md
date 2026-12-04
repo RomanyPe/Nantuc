@@ -1,6 +1,6 @@
 ﻿# Nantuc.Benchmarks.BenchmarkDotNet - README
 
-> Бенчмарк виртуальной машины Nantuc на базе **BenchmarkDotNet**: измеряет MIPS, стабильность и аллокации на 14 типовых MiniC-программах (вызовы, ALU, память, битовые операции, умножение, ветвления, деление, рекурсия, указатели, структуры, сортировка).  
+> Бенчмарк виртуальной машины Nantuc на базе **BenchmarkDotNet**: измеряет MIPS, стабильность и аллокации на 14 типовых Nantuc C-программах (вызовы, ALU, память, битовые операции, умножение, ветвления, деление, рекурсия, указатели, структуры, сортировка).  
 > Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - от `VmApplication`, `Compiler`, `Kernel`).  
 > [← Корень](../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
 
@@ -20,13 +20,13 @@
 Модуль:
 
 1. Создаёт `VmHost` через `VmHostFactory.CreateDefault` и регистрирует одну `Device` (RAM 64 MiB) на `sector 0`.
-2. Компилирует и загружает MiniC-программу в `GlobalSetup` - **вне замера**.
-3. Для каждого из 14 кейсов (`SourceCasesMiniC.AllCases`) выполняет `[Benchmark]`-метод `RunVm`, который запускает ВМ один раз (`ctx.Run`) и возвращает число выполненных шагов.
+2. Компилирует и загружает Nantuc C-программу в `GlobalSetup` - **вне замера**.
+3. Для каждого из 14 кейсов (`SourceCasesNantucC.AllCases`) выполняет `[Benchmark]`-метод `RunVm`, который запускает ВМ один раз (`ctx.Run`) и возвращает число выполненных шагов.
 4. Выводит стандартный отчёт BenchmarkDotNet (время, аллокации, статистика) и сохраняет артефакты в `BenchmarkDotNet.Artifacts/`.
 
 Ключевые роли:
 - **`NantucBenchmarks.cs`** - класс бенчмарка с `[ShortRunJob]`, `[MemoryDiagnoser]`, `[ParamsSource]`, `GlobalSetup`/`GlobalCleanup` и `[Benchmark] RunVm`. Здесь же определён `record BenchCase`.
-- **`SourceCasesMiniC.cs`** - тексты 14 MiniC-программ и статическое свойство `AllCases`, возвращающее `IEnumerable<BenchCase>`.
+- **`SourceCasesNantucC.cs`** - тексты 14 Nantuc C-программ и статическое свойство `AllCases`, возвращающее `IEnumerable<BenchCase>`.
 - **`Program.cs`** - точка входа: `BenchmarkRunner.Run<NantucBenchmarks>()`.
 
 Модуль - образец того, **как использовать `VmApplication` совместно с BenchmarkDotNet**: он не трогает `Kernel` напрямую, только через `VmHost`/`DeviceContext`, и показывает, что публичного API хватает для бенчмарка без хаков.
@@ -40,12 +40,12 @@ Nantuc.Benchmarks.BenchmarkDotNet/
 ├── Nantuc.Benchmarks.BenchmarkDotNet.csproj  # net10.0, Exe, BenchmarkDotNet 0.15.2, VSDiagnostics
 ├── Program.cs                                # BenchmarkRunner.Run<NantucBenchmarks>()
 ├── NantucBenchmarks.cs                       # класс бенчмарка + record BenchCase
-└── SourceCasesMiniC.cs                       # 14 MiniC-программ + AllCases
+└── SourceCasesNantucC.cs                       # 14 Nantuc C-программ + AllCases
 ```
 
 Замечания по организации:
 - `BenchCase` определён в `NantucBenchmarks.cs`, хотя логичнее вынести его в отдельный файл (как в ручном бенчмарке `Nantuc.Benchmarks`).
-- `SourceCasesMiniC.AllCases` создаёт новый список при каждом обращении; для BenchmarkDotNet это не критично (вызывается один раз при построении параметров), но можно закэшировать.
+- `SourceCasesNantucC.AllCases` создаёт новый список при каждом обращении; для BenchmarkDotNet это не критично (вызывается один раз при построении параметров), но можно закэшировать.
 - Поля `Runs` и `WarmupRuns` в `BenchCase` не используются BenchmarkDotNet - это наследие ручного бенчмарка (см. [Что исправить, п.1](#что-исправить)).
 
 ## API
@@ -72,7 +72,7 @@ public class NantucBenchmarks
     [ParamsSource(nameof(Cases))]
     public BenchCase Case { get; set; }
 
-    public static IEnumerable<BenchCase> Cases => SourceCasesMiniC.AllCases;
+    public static IEnumerable<BenchCase> Cases => SourceCasesNantucC.AllCases;
 
     [GlobalSetup]    public void GlobalSetup();
     [GlobalCleanup]  public void GlobalCleanup();
@@ -84,10 +84,10 @@ public class NantucBenchmarks
 
 - `[ShortRunJob]` - быстрый режим (мало итераций). Для точных цифр замените на `[MediumRunJob]` или `[LongRunJob]`.
 - `[MemoryDiagnoser]` - показывает аллокации managed-памяти.
-- `[ParamsSource]` - BenchmarkDotNet переберёт все кейсы из `SourceCasesMiniC.AllCases`.
+- `[ParamsSource]` - BenchmarkDotNet переберёт все кейсы из `SourceCasesNantucC.AllCases`.
 - `GlobalSetup`:
   - создаёт `VmHost` и регистрирует устройство;
-  - компилирует `Case.ProgramText` через `CompileToIR(..., optimize: true, SourceLanguage.MiniC)`;
+  - компилирует `Case.ProgramText` через `CompileToIR(..., optimize: true, SourceLanguage.NantucC)`;
   - при ошибке компиляции бросает `InvalidOperationException` с перечнем ошибок;
   - загружает программу через `ctx.TryLoadProgram(res.Program, 0, out error)`;
   - вызывает `GC.Collect(2, GCCollectionMode.Forced, true)` и `GC.WaitForPendingFinalizers()`.
@@ -113,10 +113,10 @@ public record BenchCase(
 
 `Runs` и `WarmupRuns` **не используются** BenchmarkDotNet (он сам управляет итерациями). Оставлены для совместимости с ручным бенчмарком. `ToString()` возвращает `Name` - это то, что BenchmarkDotNet покажет в отчёте как имя параметра.
 
-### `SourceCasesMiniC`
+### `SourceCasesNantucC`
 
 ```csharp
-internal static class SourceCasesMiniC
+internal static class SourceCasesNantucC
 {
     public const string callMc = """...""";
     // ... mathMc, aluTput1Mc, aluTput4Mc, aluTputMixedMc,
@@ -165,7 +165,7 @@ internal static class SourceCasesMiniC
 **Добавить свой кейс:**
 
 ```csharp
-// в SourceCasesMiniC.cs
+// в SourceCasesNantucC.cs
 public const string myCaseMc =
 """
 int main() {
@@ -213,7 +213,7 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 ## Приближенность модуля к пользователю
 
-**Средняя.** Это инструмент для авторов ядра/компилятора VM, а не для конечных пользователей MiniC. BenchmarkDotNet даёт готовую статистику и отчёты, но требует понимания его модели (Job, Warmup, Iteration, Params).
+**Средняя.** Это инструмент для авторов ядра/компилятора VM, а не для конечных пользователей Nantuc C. BenchmarkDotNet даёт готовую статистику и отчёты, но требует понимания его модели (Job, Warmup, Iteration, Params).
 
 **Что стоит делать:**
 - Запускать в **Release**-конфигурации: `dotnet run -c Release`.
@@ -237,9 +237,9 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 `GlobalSetup` компилирует и загружает программу **один раз** на кейс. Затем `RunVm` вызывает `ctx.Run(opt)` многократно на одном и том же `DeviceContext`. Это значит, что память устройства **не сбрасывается** между итерациями. Для кейсов, которые модифицируют память (`Memory`, `Pointer`, `Struct`, `Sort`), результаты могут зависеть от предыдущих прогонов (например, массив уже заполнен). Это соответствует поведению ручного бенчмарка `Nantuc.Benchmarks` (там тоже `RunOnce` вызывался многократно на одном контексте). Если нужна изоляция - добавляйте сброс состояния в начало программы или используйте отдельный `DeviceContext` на итерацию (но это уже за пределами `[Benchmark]`).
 
-### `optimize: true` для MiniC
+### `optimize: true` для Nantuc C
 
-В отличие от ASM-бенчмарка, здесь `CompileToIR(..., optimize: true, SourceLanguage.MiniC)` действительно включает AST-оптимизации, так как язык - C (MiniC). Это корректно.
+В отличие от Asm-бенчмарка, здесь `CompileToIR(..., optimize: true, SourceLanguage.NantucC)` действительно включает AST-оптимизации, так как язык - C (Nantuc C). Это корректно.
 
 ### `GC.Collect` в `GlobalSetup`
 
@@ -290,8 +290,8 @@ BenchmarkDotNet сохраняет результаты в `BenchmarkDotNet.Arti
    Для сравнения версий VM `ShortRunJob` слишком неточен.  
    Фикс: заменить на `[MediumRunJob]` (или `[LongRunJob]`) либо оставить `ShortRunJob` с комментарием "для быстрой проверки, для точных цифр - MediumRunJob".
 
-5. **`SourceCasesMiniC.AllCases` создаёт новый список при каждом обращении.**  
-   Файл: `SourceCasesMiniC.cs`.  
+5. **`SourceCasesNantucC.AllCases` создаёт новый список при каждом обращении.**  
+   Файл: `SourceCasesNantucC.cs`.  
    BenchmarkDotNet вызывает `ParamsSource` один раз, но если кто-то будет использовать `AllCases` в цикле - лишние аллокации.  
    Фикс: закэшировать в `static readonly IReadOnlyList<BenchCase>`.
 

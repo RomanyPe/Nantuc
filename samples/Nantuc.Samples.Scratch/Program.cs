@@ -10,7 +10,7 @@ using Nantuc.VmApplication.Project;
 
 const string source1 =
     """
-    #include "alloc.minic"
+    #include "alloc.nc"
 
     int main() {
         ulong a = alloc(16);
@@ -59,12 +59,12 @@ if (args.Length >= 2 && args[0] == "-snake")
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
-host.Project.SaveFileInclude("alloc.minic", Libraries.alloc_minic);
+host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);
 
 var outcome = host.RunAndKeep(
     source: source1,
-    lang: SourceLanguage.MiniC, // при необходимости уточните имя константы в enum
+    lang: SourceLanguage.NantucC, // при необходимости уточните имя константы в enum
     ram: RamSize.KB128,
     optimize: true,
     deviceName: "ConsoleVM",

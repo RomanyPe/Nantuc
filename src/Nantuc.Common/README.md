@@ -15,7 +15,7 @@
 
 ## About This Module
 
-`Nantuc.Common` is the platform's layer of shared primitives. There is no processor logic, no buses, no devices here: only types that are needed simultaneously by the core, the MiniC compiler, the NANASM assembler, the disassembler, and extensions. It is the ISA dictionary and the units of measurement for memory and ports - something that must be agreed upon by all platform participants.
+`Nantuc.Common` is the platform's layer of shared primitives. There is no processor logic, no buses, no devices here: only types that are needed simultaneously by the core, the Nantuc C compiler, the Nanasm assembler, the disassembler, and extensions. It is the ISA dictionary and the units of measurement for memory and ports - something that must be agreed upon by all platform participants.
 
 The module contains no interfaces - only `enum`, `readonly struct`, `record struct`, and `static class` with pure functions. This makes it safe for processor hot paths (zero allocations) and convenient for comparison and serialization.
 
@@ -368,9 +368,9 @@ int down    = addr.AlignDown(8);  // 8
 
 Low. This is the platform's internal foundation, not a user-facing API.
 
-- A user who writes programs in MiniC or NANASM should not import `Nantuc.Common` directly - they work through `VmApplication` / `Kernel`.
+- A user who writes programs in Nantuc C or Nanasm should not import `Nantuc.Common` directly - they work through `VmApplication` / `Kernel`.
 - An extension author (disassembler, debugger, custom devices, custom backends) will use this module constantly - opcodes, registers, and units of measurement live here.
-- A compiler author (MiniC frontend -> NANASM) must coordinate generation with `OpCode` and `HasNeed64IntData`.
+- A compiler author (Nantuc C frontend -> Nanasm) must coordinate generation with `OpCode` and `HasNeed64IntData`.
 
 **What to do:**
 - Use the factories `RamSize`/`PortSize`/`DevicePortSize` - not "magic" numbers.
@@ -417,19 +417,19 @@ Fixed in `<remarks>` of `RegType`:
 - `rHP` - heap pointer. Initialized via `Processor.InitRegHP`; used to detect the "stack ↔ heap" collision.
 - `rIP` - instruction pointer. At the start of `Processor.Step`, a 32-bit word is read at `rIP`, then `rIP += 4`. Immediate operands are read separately with 8-byte alignment.
 
-### WASM / Cross-platform
+### WAsm / Cross-platform
 
 | Aspect | Status | Comment |
 |---|---|---|
-| Building to WASM | - | No `unsafe`, `DllImport`, `LibraryImport`. All types - managed. Builds for `browser-wasm` without csproj changes. |
+| Building to WAsm | - | No `unsafe`, `DllImport`, `LibraryImport`. All types - managed. Builds for `browser-wasm` without csproj changes. |
 | `NativeMemory` | - | Not used. `Bytes` - managed shift `1UL << Log2`. |
-| `stackalloc` / `InlineArray` | - | `stackalloc` not used. `[InlineArray(32)]` - compile-time attribute, AOT-friendly, WASM-safe. |
+| `stackalloc` / `InlineArray` | - | `stackalloc` not used. `[InlineArray(32)]` - compile-time attribute, AOT-friendly, WAsm-safe. |
 | `Interlocked` / `Volatile` | - | Not used. Shared state - the only `static readonly ImmutableArray<bool> _has` in `InstructionDecoder.cs`, initialized once. |
 | `IFileService` | n/a | No such interface in this batch of files. |
 | `Regex` / trimming | - | Regex not used; no reflection, `Type.GetType`, `Activator.CreateInstance`, `dynamic`. Trimming-compatible. |
 | AOT | - | No `Expression.Compile`, `MakeGenericMethod`/`MakeGenericType`. Generic math (`IBinaryInteger<T>`) is monomorphized per `T`. C# 14 `extension` blocks - compile-time. |
 
-**Summary:** the code is fully compatible with WASM (interpreter and AOT) and trimming.
+**Summary:** the code is fully compatible with WAsm (interpreter and AOT) and trimming.
 
 ### `HasNeed64IntData` as a Contract
 
@@ -440,8 +440,8 @@ Fixed in `<remarks>` of `RegType`:
 ### Platform Limitations
 
 - Target framework: `net10.0`. C# 14 `extension` blocks are used - older toolchains will not build.
-- No `unsafe` code in this module - safe for WASM/AOT.
-- `[MethodImpl(AggressiveInlining)]` - JIT optimization. In AOT/WASM the inliner behaves differently; profile on the target platform.
+- No `unsafe` code in this module - safe for WAsm/AOT.
+- `[MethodImpl(AggressiveInlining)]` - JIT optimization. In AOT/WAsm the inliner behaves differently; profile on the target platform.
 - `[Conditional("DEBUG")]` in `AlignmentExtensions`: in **Release** the `alignment` power-of-two check is not performed.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 
@@ -449,7 +449,7 @@ Fixed in `<remarks>` of `RegType`:
 
 - Does not contain interfaces - they are in `Contracts`.
 - Does not contain processor, bus, or device logic - that is `Kernel`.
-- Does not know about the MiniC compiler or NANASM assembler - it only provides them with `OpCode`/`RegType`/`OpCodeSize`.
+- Does not know about the Nantuc C compiler or Nanasm assembler - it only provides them with `OpCode`/`RegType`/`OpCodeSize`.
 - Does not serialize bytecode - the `.bin`/`.nanas` format is defined in `Kernel`/`Extensions`.
 
 Rule for "where to put a type": primitive without behavior -> `Common`; interface/contract -> `Contracts`; anything that executes or stores state -> `Kernel`.

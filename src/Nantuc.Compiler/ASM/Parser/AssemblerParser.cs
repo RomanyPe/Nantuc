@@ -1,10 +1,10 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Base;
+using Nantuc.Compiler.Asm.Base;
 using Nantuc.Diagnostics;
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 
-namespace Nantuc.Compiler.ASM.Parser;
+namespace Nantuc.Compiler.Asm.Parser;
 
 /// <remarks>
 /// Экземпляры класса не являются потокобезопасными (not thread-safe) и хранят состояние текущего разбора.
@@ -26,7 +26,7 @@ public partial class AssemblerParser
 
     public byte[] Assemble(string code, ulong baseAddress, ErrorReporter errorReporter)
     {
-        var asm = new Assembler(baseAddress, errorReporter);
+        var asm = new DirectAssembler(baseAddress, errorReporter);
         Assemble(code, asm, allowDataSection: true);
         return asm.Build();
     }

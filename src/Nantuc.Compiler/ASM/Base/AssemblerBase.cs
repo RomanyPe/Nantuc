@@ -1,6 +1,6 @@
 ﻿using Nantuc.Diagnostics;
 
-namespace Nantuc.Compiler.ASM.Base;
+namespace Nantuc.Compiler.Asm.Base;
 
 public abstract class AssemblerBase(ulong baseAddress, ErrorReporter ErrorReporter)
 {

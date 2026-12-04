@@ -1,6 +1,6 @@
 # Nantuc.VmApplication.Extensions - README
 
-Extensions for the core API: disassembler, debugger, I/O devices, async device, standard optimizations (AST and IR), one-line compilation utilities, built-in MiniC/NANASM libraries.
+Extensions for the core API: disassembler, debugger, I/O devices, async device, standard optimizations (AST and IR), one-line compilation utilities, built-in Nantuc C/Nanasm libraries.
 
 Depends on `[Nantuc.VmApplication]` (transitively on `Diagnostics`, `Kernel`, `Contracts`, `Common`; directly from `Common` it uses `OpCode`, `AlignUp`, `InstructionDecoder`).
 
@@ -26,8 +26,8 @@ Depends on `[Nantuc.VmApplication]` (transitively on `Diagnostics`, `Kernel`, `C
 - **Debugger** (`Debugger`): step-by-step execution on top of `DeviceContext` - `Step` / `StepOver` / `StepOut` / `Continue` / `ContinueTo` / `RunToEnd`, breakpoints, best-effort call stack recovery, RAM reading (`ReadUInt16/32/64`, `ReadCString`), disassembling the current instruction via `StringDisassembler`. It does not use `AsRawDevice` or `unsafe` - only the public API of `DeviceContext` / `ProcessorSnapshot`.
 - **I/O devices** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): output bytes/UTF-8/UTF-16 from the VM to a `TextWriter`. Plus `PortCharEncoding` and `OutputPortLayout` (8-byte window layout).
 - **Async device** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): a VM device with its own RAM, processor, and I/O port block; asynchronous `Run` / `DebugRun` / `Step` / `StepDebug`, HALT/wake support, Step/Continuous modes, helper registration methods, and memory utilities. Namespace - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
-- **Compilation utilities** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.MiniC)` and `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - one line instead of a pipeline - plus their async counterparts `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, built on `AsyncDeviceContext`. All variants can register UART via `QueuedIOStream` if the `output` parameter is passed.
-- **Built-in libraries** (`Libraries`): string constants `heap_nanasm`, `alloc_minic`, `io_nanasm`, `print_minic`, `imath_minic`, `bitops_minic`, `ovf_minic` for `#include`. See [STDLIBRARIES.md](STDLIBRARIES.md) for details.
+- **Compilation utilities** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` and `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - one line instead of a pipeline - plus their async counterparts `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, built on `AsyncDeviceContext`. All variants can register UART via `QueuedIOStream` if the `output` parameter is passed.
+- **Built-in libraries** (`Libraries`): string constants `heap_Nanasm`, `alloc_nc`, `io_Nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` for `#include`. See [STDLIBRARIES.md](STDLIBRARIES.md) for details.
 - **RAM utilities** (`DeviceContextExtensions`, plus the same set for `AsyncDeviceContext`): `GetRamAsNewArray` / `GetAllRamAsNewArray`, `CopyRamTo` to `Span<byte>` / `byte[]` / `Memory<byte>` / `Stream`, `ReadRam<T>` / `CopyRamTo<T>` for `unmanaged` types, `TryCopyRamTo` without exceptions - reading memory of a **stopped** VM (all except `TryCopyRamTo` throw `InvalidOperationException` if `ctx.IsRunning`).
 - **Bytecode utilities** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` - static analysis of `CompilationResult.Program` for `*_UNSAFE` opcodes (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) and their locations (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Useful for checking untrusted code before running.
 
@@ -74,7 +74,7 @@ Nantuc.VmApplication.Extensions/
  │   ├── HostExtensions.cs                     # RunOutcome + AsyncRunOutcome + RunAndKeep / RunAndCleanup / RunOnce + AsyncRunAndKeep / AsyncRunAndCleanup / AsyncRunOnce (+ UART via QueuedIOStream if output != null)
  │   └── ProjectExtension.cs                   # Compile/CompileToIR from string/strings + SaveFileInclude/SaveFileProject
  ├── StdLibraries/
- │   └── Libraries.cs                          # static class Libraries: heap_nanasm, alloc_minic, io_nanasm, print_minic, imath_minic, bitops_minic, ovf_minic
+ │   └── Libraries.cs                          # static class Libraries: heap_Nanasm, alloc_nc, io_Nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
  └── Optimizations/
      ├── OptimizationIdExtension.cs            # WithIRPrefix / WithRule / WithASTNodePrefix
      └── IRLog.cs                              # IRLog : IRogOptimization - optimization log formatting
@@ -208,14 +208,14 @@ public class IRLog(OptimizationId id) : IRogOptimization
 
 ### Built-in libraries
 - `Libraries` - `static class` with string constants (namespace `Nantuc.VmApplication.Extensions.StdLibraries`):
-  - `heap_nanasm` - heap functions.
-  - `alloc_minic` - first-fit allocator with splitting and coalescing.
-  - `io_nanasm` - `func_In`, `func_Out`.
-  - `print_minic` - printing functions via `io_nanasm`.
-  - `imath_minic` - math functions (`imin`, `imax`, `igcd`, `ipow`, `uisqrt`, etc.).
-  - `bitops_minic` - bit operations (`upopcount`, `uclz`, `rotl64`, `unext_pow2`, etc.).
-  - `ovf_minic` - overflow checks for 32-bit signed and 64-bit unsigned operations.
-  - **Important**: the bug in `FunctionGenerator.GenerateFunction` (asymmetric push/pop of saved registers, which broke `alloc_minic` with 3–4 local variables) has been fixed. Therefore the workaround "store state in global variables" is no longer needed: in the next iteration `alloc_minic` can (and should) be rewritten using local variables. The current code still stores state in global variables as legacy.
+  - `heap_Nanasm` - heap functions.
+  - `alloc_nc` - first-fit allocator with splitting and coalescing.
+  - `io_Nanasm` - `func_In`, `func_Out`.
+  - `print_nc` - printing functions via `io_Nanasm`.
+  - `imath_nc` - math functions (`imin`, `imax`, `igcd`, `ipow`, `uisqrt`, etc.).
+  - `bitops_nc` - bit operations (`upopcount`, `uclz`, `rotl64`, `unext_pow2`, etc.).
+  - `ovf_nc` - overflow checks for 32-bit signed and 64-bit unsigned operations.
+  - **Important**: the bug in `FunctionGenerator.GenerateFunction` (asymmetric push/pop of saved registers, which broke `alloc_nc` with 3–4 local variables) has been fixed. Therefore the workaround "store state in global variables" is no longer needed: in the next iteration `alloc_nc` can (and should) be rewritten using local variables. The current code still stores state in global variables as legacy.
 
 ### RAM utilities
 - `DeviceContextExtensions` - extension for `DeviceContext`. All methods read RAM via `NativeReadOnlyBuffer`; none uses `unsafe`/`AsRawDevice`.
@@ -303,13 +303,13 @@ dbg.ContinueTo(address: 0x200);                    // temporary breakpoint at 0x
 **One-line run with diagnostics (synchronous):**
 ```csharp
 using var host = VmHostFactory.CreateDefault();
-bool ok = host.RunAndCleanup("int main() { return 0; }", SourceLanguage.MiniC);
+bool ok = host.RunAndCleanup("int main() { return 0; }", SourceLanguage.NantucC);
 var outcome = host.RunAndKeep("""
     int main() {
         int x = 42;
         return x;
     }
-    """, SourceLanguage.MiniC);
+    """, SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var regs = outcome.Device!.GetRegistersSnapshot();
@@ -322,7 +322,7 @@ if (outcome.Success)
 
 **Run with console output via UART (synchronous):**
 ```csharp
-var outcome = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out);
+var outcome = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
 // UART is registered at sector + 1, default encoding is Utf16.
 // For Utf8, pass encoding: PortCharEncoding.Utf8.
 ```
@@ -331,17 +331,17 @@ var outcome = host.RunAndKeep(source, SourceLanguage.MiniC, output: Console.Out)
 ```csharp
 using var host = VmHostFactory.CreateDefault();
 bool ok = await host.AsyncRunAndCleanup(
-    "int main() { return 0; }", SourceLanguage.MiniC);
+    "int main() { return 0; }", SourceLanguage.NantucC);
 var outcome = await host.AsyncRunAndKeep("""
     int main() {
         int x = 42;
         return x;
     }
-    """, SourceLanguage.MiniC);
+    """, SourceLanguage.NantucC);
 // ... check outcome ...
 // Long run with cancellation:
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-var fault = await host.AsyncRunAndKeep(source, SourceLanguage.MiniC, token: cts.Token);
+var fault = await host.AsyncRunAndKeep(source, SourceLanguage.NantucC, token: cts.Token);
 ```
 
 **Async device: register, load, direct run (low level):**
@@ -404,12 +404,12 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 host.Project.SaveFileProject("main.c", "int main() { return 0; }");
-host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
+host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
 ```
 
 **Reading RAM after a run (synchronous):**
 ```csharp
-var outcome = host.RunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.MiniC);
+var outcome = host.RunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var ram = outcome.Device!.GetRamAsNewArray(0, 256);
@@ -418,7 +418,7 @@ if (outcome.Success)
 
 **Reading RAM after a run (asynchronous):**
 ```csharp
-var outcome = await host.AsyncRunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.MiniC);
+var outcome = await host.AsyncRunAndKeep("int main() { int x = 42; return x; }", SourceLanguage.NantucC);
 if (outcome.Success)
 {
     var ram = outcome.Device!.GetRamAsNewArray(0, 256);
@@ -463,7 +463,7 @@ Medium-high. This is an optional layer on top of the core API.
 - For debugging - `Debugger` on top of `DeviceContext`: `dbg.Load(program)` -> `dbg.Step()` / `StepOver()` / `StepOut()` / `Continue()`, `dbg.AddBreakpoint(addr)`, `dbg.CurrentInstruction`, `dbg.GetCallStack()`. To stop a long run - `dbg.RequestStop()` from another thread.
 - For IDE debugging - subscribe to `dbg.Stopped` to update the registers/stack/RAM panel on every stop.
 - For "run to the end" (for example, in CI) - use `dbg.RunToEnd(stepLimit: N)`, not `Continue` (the latter will get stuck on the first breakpoint).
-- For typical integer operations and overflow checks - use `imath_minic`, `bitops_minic`, `ovf_minic` instead of hand-written implementations.
+- For typical integer operations and overflow checks - use `imath_nc`, `bitops_nc`, `ovf_nc` instead of hand-written implementations.
 - For untrusted code - check `comp.GetOpCodeSafety()` and/or enumerate `comp.GetUnsafeOpCodes()` before loading the VM; this is a cheap static check (`*_UNSAFE` opcodes), but not a sandbox replacement.
 - To output from the VM to console/file without manually registering UART - `host.RunAndKeep(source, lang, output: writer)` (UART will be registered at `sector + 1`, default encoding - `Utf16`).
 - For a device with its own RAM/processor - `host.Emulator.TryRegisterAsyncDevice(...)` / `TryGetAsyncDeviceContext(...)`, then `AsyncDeviceContext.Run` / `DebugRun` / `RunStepMode`; or the one-liners `host.AsyncRunAndKeep` / `host.AsyncRunOnce` / `host.AsyncRunAndCleanup`.
@@ -479,7 +479,7 @@ Medium-high. This is an optional layer on top of the core API.
 - Use `RunAndKeep` for untrusted code - it registers the VM on the specified sector without a sandbox.
 - Expect `RunOutcome.Success` / `AsyncRunOutcome.Success` to reflect only the fact of launch - `Success == (fault.Status == BiosStatus.EndProgram)`. Runtime errors are visible in both `Success` and `FaultInfo`.
 - Expect UART registered via `RunAndKeep` to remain available after return - the current implementation unregisters it before returning.
-- Use `Libraries.alloc_minic` as a "reference" - it still uses global variables as legacy, and there is a bug in `free` (see [What needs to be fixed](#what-needs-to-be-fixed), item 13).
+- Use `Libraries.alloc_nc` as a "reference" - it still uses global variables as legacy, and there is a bug in `free` (see [What needs to be fixed](#what-needs-to-be-fixed), item 13).
 - Call `Step`/`Continue`/`Load` from different threads for one `Debugger` - it is not thread-safe (except `RequestStop`).
 - Expect an exact call stack from `GetCallStack()` - the VM does not store a frame pointer; recovery is heuristic; false positives are possible.
 - Rely on `stop.Snapshot.IsSleeping` in `Continue` - the sleep flag comes only from `_stepSnapshot` (after `StepDebug`); when stopping via `RequestStop`, it may be `false` even if the VM is in `HALT`. To detect `HALT`, `stop.Reason == Sleeping` is more reliable.
@@ -526,7 +526,7 @@ In the `Continue` branch where the stop occurs before a step (checking the initi
 **Debugger: `GetCallStack` is a heuristic, not an exact stack**
 The VM does not store a frame pointer and does not maintain a separate call stack. `GetCallStack` scans `[rSP, RamSize)` for 8-byte values in the range `[ProgramStart, ProgramEnd)` aligned to 4. This finds return addresses pushed onto the stack by the `CALL` instruction, but:
 - False positives - local `ulong` values that accidentally fall into the code range.
-- Misses - if `CALL` was indirect (`CALL_IND`), the return address is also on the stack; but if the program uses its own manual call stack (like `print_minic`/`alloc_minic`), `rSP` may point elsewhere.
+- Misses - if `CALL` was indirect (`CALL_IND`), the return address is also on the stack; but if the program uses its own manual call stack (like `print_nc`/`alloc_nc`), `rSP` may point elsewhere.
 - Order - `frames[0]` is the topmost (closest to the current `rSP`), `frames[N]` is the deepest.
 An exact stack requires a frame pointer (which the VM does not have) or a separate call stack in `Processor` (not implemented). The debugger provides only best-effort.
 
@@ -541,7 +541,7 @@ For `CALL` (direct), the instruction length is 12 bytes (4 + 4 padding + 8 immed
 - `RunStep(ulong? start, Action? onLaunch)` resets the processor and launches it at `start ?? 0` (aligned to 8). The XML comment says `null` means "end of RAM", but the current code uses `0`; pass an explicit start address.
 - `AsyncDeviceContext.Stop()` in `Step` mode performs `_device.Stop()`, then `await _device.StepDebug(null)` so the processor can observe `BiosStatus.HostStopped`; if the processor is no longer running, `StepDebug` does nothing.
 
-**`Libraries.alloc_minic`**
+**`Libraries.alloc_nc`**
 Block layout:
 ```text
 +0..7    : size | FREE_BIT(bit 0)       - header
@@ -551,13 +551,13 @@ Block layout:
 ```
 `payload` starts at `+8`. Minimum block is 24 bytes. `HDR_FTR = 16` (8 header + 8 footer) is added to the aligned `payload` in `alloc`: `need = ((size + 7) & ~7) + HDR_FTR`, but at least `MIN_BLOCK`. On free: `blkMark(b, size, 1)` -> `mergeRight(b)` -> `mergeLeft(b)` -> `blkPush(b)`. On allocation: first-fit over `heapFreeList`, if size is sufficient - `split` (if `csz - need >= MIN_BLOCK`), otherwise `blkMark(curr, csz, 0)` (no split); otherwise allocate via `GetSP()`.
 **Known bug in the current version**: at the beginning of `free` there is a line `if (blkFree(b)) return;` **before** the declaration `ulong b = ptr - 8;` - a reference to an undeclared variable. See [What needs to be fixed](#what-needs-to-be-fixed), item 13.
-**Historical note**: previously `alloc_minic` stored all state in global variables due to a bug in `FunctionGenerator.GenerateFunction` in the compiler (asymmetric push/pop of saved registers with 3–4 local variables). The bug has been fixed - the workaround is no longer needed, but the current code has not yet been migrated to local variables.
+**Historical note**: previously `alloc_nc` stored all state in global variables due to a bug in `FunctionGenerator.GenerateFunction` in the compiler (asymmetric push/pop of saved registers with 3–4 local variables). The bug has been fixed - the workaround is no longer needed, but the current code has not yet been migrated to local variables.
 
-**`Libraries.imath_minic`, `Libraries.bitops_minic`, `Libraries.ovf_minic`**
-Three independent libraries based on standard MiniC operators - no `#include` and no assembly wrappers:
-- `imath_minic` - `imin` / `imax` / `umin` / `umax`, `iclamp` / `uclamp`, `iabs`, `igcd` / `ugcd`, `ipow`, `uisqrt`, `idiv_floor` / `idiv_ceil` / `udiv_round_up`.
-- `bitops_minic` - `upopcount` (Kernighan), `uclz` / `uctz` (`0..64`, `64` for zero), `rotl64` / `rotr64` (`n & 63`), `urev64`, `unext_pow2` (`0` - overflow for `x > 2^63`).
-- `ovf_minic` - `add_ovf_i32` / `sub_ovf_i32` / `mul_ovf_i32` (for signed 32-bit; `INT_MAX = 2147483647`, `INT_MIN = -2147483647 - 1`), `add_ovf_u64` / `sub_ovf_u64` / `mul_ovf_u64` (for unsigned 64-bit). All return `1` on overflow and `0` otherwise.
+**`Libraries.imath_nc`, `Libraries.bitops_nc`, `Libraries.ovf_nc`**
+Three independent libraries based on standard Nantuc C operators - no `#include` and no assembly wrappers:
+- `imath_nc` - `imin` / `imax` / `umin` / `umax`, `iclamp` / `uclamp`, `iabs`, `igcd` / `ugcd`, `ipow`, `uisqrt`, `idiv_floor` / `idiv_ceil` / `udiv_round_up`.
+- `bitops_nc` - `upopcount` (Kernighan), `uclz` / `uctz` (`0..64`, `64` for zero), `rotl64` / `rotr64` (`n & 63`), `urev64`, `unext_pow2` (`0` - overflow for `x > 2^63`).
+- `ovf_nc` - `add_ovf_i32` / `sub_ovf_i32` / `mul_ovf_i32` (for signed 32-bit; `INT_MAX = 2147483647`, `INT_MIN = -2147483647 - 1`), `add_ovf_u64` / `sub_ovf_u64` / `mul_ovf_u64` (for unsigned 64-bit). All return `1` on overflow and `0` otherwise.
 
 **`HostExtensions` and `sector`**
 `RunAndKeep` / `RunOnce` / `RunAndCleanup` and their async counterparts accept `sector` (default `0`). If `sector` is occupied by another device, `TryRegisterDevice` / `TryRegisterAsyncDevice` returns an `IdState` other than `Valid`, and the result has `Success == false` with diagnostics `"register vm: {state}"` in `Diagnostics` - without NRE (the safe API is used). If `output != null`, UART is registered at `sector + 1`; if UART registration fails, the VM is rolled back via `UnregisterDevice`, and a result is returned with `Success == false`, `Device == null`, diagnostics `"register uart: {state}"`.
@@ -579,11 +579,11 @@ Reason: `Program` is a `byte[]`, and truncation means either `Program` is corrup
 
 **Platform limitations**
 - `net10.0`, `<AllowUnsafeBlocks>` is not enabled.
-- `Thread.Sleep(1)` in `QueuedIOStream.Flush` - in WASM this is either a no-op or `PlatformNotSupportedException`. For WASM, use `SynchronousIOStream`.
-- `Channel<byte>` and `Task.Run(DrainAsync)` - work in WASM, but background tasks may not execute until an explicit `await`.
-- `ImmutableArray<T>` - works in AOT/WASM, but every mutation via `CreateBuilder` allocates memory. For large programs (10k+ instructions), `DisassemblyResult` can consume a lot of memory. For streaming, use `StringDisassembler.Disassemble`.
-- `Debugger` - `StepDebug` works in WASM (one instruction synchronously), but `Continue` / `StepOver` / `StepOut` / `GetCallStack` are synchronous loops that block the current thread. In browser WASM (single-threaded), this blocks the UI. For an in-browser IDE, move it to a Web Worker or use `Task.Run` with `RequestStop`.
-- `AsyncDevice` - async loops use `ValueTask`, `Task.Yield()`, and `ReusableWakeSignal`; `Run` / `DebugRun` / `Step` are awaitable, but the device/context itself is not thread-safe. In browser WASM, long `Run` loops still occupy the single thread between `await`s; use `Stop`/cancellation and explicit `await` points.
+- `Thread.Sleep(1)` in `QueuedIOStream.Flush` - in WAsm this is either a no-op or `PlatformNotSupportedException`. For WAsm, use `SynchronousIOStream`.
+- `Channel<byte>` and `Task.Run(DrainAsync)` - work in WAsm, but background tasks may not execute until an explicit `await`.
+- `ImmutableArray<T>` - works in AOT/WAsm, but every mutation via `CreateBuilder` allocates memory. For large programs (10k+ instructions), `DisassemblyResult` can consume a lot of memory. For streaming, use `StringDisassembler.Disassemble`.
+- `Debugger` - `StepDebug` works in WAsm (one instruction synchronously), but `Continue` / `StepOver` / `StepOut` / `GetCallStack` are synchronous loops that block the current thread. In browser WAsm (single-threaded), this blocks the UI. For an in-browser IDE, move it to a Web Worker or use `Task.Run` with `RequestStop`.
+- `AsyncDevice` - async loops use `ValueTask`, `Task.Yield()`, and `ReusableWakeSignal`; `Run` / `DebugRun` / `Step` are awaitable, but the device/context itself is not thread-safe. In browser WAsm, long `Run` loops still occupy the single thread between `await`s; use `Stop`/cancellation and explicit `await` points.
 
 ---
 
@@ -602,14 +602,14 @@ Reason: `Program` is a `byte[]`, and truncation means either `Program` is corrup
    - **Fix:** either check `_isStepping` (a flag "`StepDebug` is executing"), or explicitly document this in `<remarks>` (currently only in the README).
 
 6. **[API/XML] `Debugger.StepOut` - heuristic based on `rSP`.**
-   - **File:** `Debugging/Debugger.cs`. The semantics "`rSP` became greater than it was" is violated if the function uses `PUSH`/`POP` for temporary values (typical for `print_minic` / `alloc_minic`). In such cases, `StepOut` may exit the function earlier than expected.
+   - **File:** `Debugging/Debugger.cs`. The semantics "`rSP` became greater than it was" is violated if the function uses `PUSH`/`POP` for temporary values (typical for `print_nc` / `alloc_nc`). In such cases, `StepOut` may exit the function earlier than expected.
    - **Fix:** either document the limitation, or add "call depth" via `GetCallStack` (number of frames) instead of `rSP` - but that is more expensive.
 
 7. **[API] `Debugger.GetCallStack` - best-effort, false positives possible.**
    - **File:** `Debugging/Debugger.cs`. The VM does not store a frame pointer; the stack is recovered by scanning `[rSP, RamSize)` for 8-byte values in the code range. Local `ulong`s that accidentally fall into this range will create false frames.
    - **Fix:** either `<remarks>` with an explicit warning (currently only in the README), or implement a frame pointer in `Processor` (a breaking change for bytecode).
 
-8. **[API] `alloc_minic.free` - reference to `b` before its declaration.**
+8. **[API] `alloc_nc.free` - reference to `b` before its declaration.**
    - **File:** `StdLibraries/Libraries.cs`. At the beginning of `free(ulong ptr)` there is a line `if (blkFree(b)) return;`, but `b` is declared below (`ulong b = ptr - 8;`). This is a bug - a reference to an undeclared variable.
    - **Fix:** remove the extra line `if (blkFree(b)) return;` (double free is not supported anyway, and the check `if (ptr == 0) return;` already exists), or move it **after** the declaration of `b`: `ulong b = ptr - 8; if (blkFree(b)) return;`.
 

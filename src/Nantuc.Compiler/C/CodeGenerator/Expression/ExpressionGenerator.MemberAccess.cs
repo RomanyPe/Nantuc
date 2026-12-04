@@ -1,5 +1,5 @@
-﻿using Nantuc.Common;
-using Nantuc.Compiler.ASM.Utils;
+using Nantuc.Common;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 
@@ -23,10 +23,12 @@ public partial class ExpressionGenerator
 
             case MemberAccessNode inner: GenerateMemberAddress(inner, targetReg); break;
             case ArrayAccessNode arrAcc: ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, targetReg); break;
-            case DereferenceNode:
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownStructType,
-                    DiagnosticData.Of("Dereference member access not implemented yet"));
-                return;
+            case DereferenceNode deref:
+                // (*p).f  -> базовый адрес = p
+                // (*pp)->f -> *pp уже указатель, его значение и есть адрес
+                if (node.IsArrow) GenerateExpression(node.Object, targetReg);
+                else GenerateExpression(deref.Operand, targetReg);
+                break;
             default: GenerateExpression(node.Object, targetReg); break;
         }
 
@@ -58,8 +60,12 @@ public partial class ExpressionGenerator
                 return;
 
             case DereferenceNode:
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownStructType,
-                    DiagnosticData.Of("Dereference member access not implemented yet"));
+                // (*p).f / (*pp)->f: сначала адрес поля (с учётом базы), потом загрузка
+                GenerateMemberAddress(node, targetReg);
+                var (_, fieldDeref, _) = ResolveMemberAccessType(node);
+                OpCodeSize fieldDerefSize = CodeGenUtils.GetSizeForType(fieldDeref.Type, _asm.ErrorReporter);
+                _asm.EmitLoadInd(targetReg, targetReg, fieldDerefSize);
+                _asm.EmitCastToType(targetReg, fieldDerefSize, CodeGenUtils.IsSignedType(fieldDeref.Type));
                 return;
 
             case ArrayAccessNode arrAcc:
@@ -146,8 +152,7 @@ public partial class ExpressionGenerator
             IdentifierNode id => ResolveIdentifierStructType(id.Name),
             MemberAccessNode inner => ResolveMemberAccessType(inner).fieldType,
             ArrayAccessNode arrAcc => ResolveArrayStructType(arrAcc.ArrayName),
-            DereferenceNode => _asm.ErrorReporter.Throw<string>(
-                ErrorCode.CodeGen_UnknownStructType, DiagnosticData.Of("Dereference in member access not yet supported")),
+            DereferenceNode => TryInferStructTypeFromPointerExpr(node.Object),
             BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-" =>
                 TryInferStructTypeFromPointerExpr(bin) ?? _asm.ErrorReporter.Throw<string>(
                     ErrorCode.CodeGen_UnknownStructType, DiagnosticData.Of("Cannot determine struct type from pointer arithmetic")),
@@ -169,33 +174,18 @@ public partial class ExpressionGenerator
         return (layout, field, field.Type);
     }
 
+    /// <summary>
+    /// Определяет имя структуры по выражению-указателю (или значению структуры):
+    /// p, *p, arr + i, &amp;s, (**pp) - снимаем все уровни указателя.
+    /// </summary>
     public string? TryInferStructTypeFromPointerExpr(ASTNode expr)
     {
-        switch (expr)
-        {
-            case IdentifierNode id:
-                if (_funcCtx.VarMap.TryGetValue(id.Name, out var loc))
-                {
-                    if (loc.StructTypeName != null) return loc.StructTypeName;
-                    if (loc.IsPointer && loc.PointedType != null && _structTable.ContainsKey(loc.PointedType))
-                        return loc.PointedType;
-                }
-                if (_globalMem.Contains(id.Name))
-                {
-                    var g = _globalMem.GetInfo(id.Name)!.Value;
-                    if (_structTable.ContainsKey(g.Type)) return g.Type;
-                    if (g.IsPointer && g.PointedType != null && _structTable.ContainsKey(g.PointedType))
-                        return g.PointedType;
-                }
-                return null;
-            case BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-":
-                return TryInferStructTypeFromPointerExpr(bin.Left)
-                    ?? TryInferStructTypeFromPointerExpr(bin.Right);
-            case ArrayAccessNode arrAcc:
-                return ResolveArrayStructType(arrAcc.ArrayName);
-            default:
-                return null;
-        }
+        if (!TryResolveExprType(expr, out string typeName)) return null;
+
+        while (CodeGenUtils.IsPointerTypeName(typeName))
+            typeName = CodeGenUtils.PeelPointer(typeName);
+
+        return _structTable.ContainsKey(typeName) ? typeName : null;
     }
 
     public string? ResolveArrayStructType(string arrayName)

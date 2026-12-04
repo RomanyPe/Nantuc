@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.ASM.IR;
+﻿namespace Nantuc.Compiler.Asm.IR;
 
 public sealed class AsmLabel(string name) : AsmItem
 {

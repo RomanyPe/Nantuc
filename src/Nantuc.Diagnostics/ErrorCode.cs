@@ -114,6 +114,11 @@ public enum ErrorCode
     /// </summary>
     Parser_IncludeNotFound = 1209,
 
+    /// <summary>
+    /// 
+    /// </summary>
+    Parser_NestingTooDeep = 1210,
+
     // Генератор кода (CodeGen)
 
     /// <summary>

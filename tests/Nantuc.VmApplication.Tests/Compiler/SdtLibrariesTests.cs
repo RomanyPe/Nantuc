@@ -8,7 +8,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     [Theory]
     [InlineData(
         """
-        #include "alloc.minic"
+        #include "alloc.nc"
 
         int main() {
             ulong a = alloc(16);
@@ -45,13 +45,13 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
         """, 10)]
     public void AllocatorTest(string content, ulong value) 
         => RunCompile_WithLibs(content, value, 
-            [("alloc.minic", Libraries.alloc_minic),
-            ("heap.nanasm", Libraries.heap_nanasm)]);
+            [("alloc.nc", Libraries.alloc_nc),
+            ("heap.Nanasm", Libraries.heap_Nanasm)]);
 
     [Theory]
     [InlineData(
         """
-        #include "imath.minic"
+        #include "imath.nc"
 
         int main() {
             int a = imin(5, 10);         // 5
@@ -70,12 +70,12 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
         """, 1040)]
     public void MathTest(string content, ulong value)
         => RunCompile_WithLibs(content, value,
-            [("imath.minic", Libraries.imath_minic)]);
+            [("imath.nc", Libraries.imath_nc)]);
 
     [Theory]
     [InlineData(
         """
-        #include "bitops.minic"
+        #include "bitops.nc"
 
         int main() {
             ulong x = 0xAAAA; // 43690 (в бинарном виде 1010101010101010)
@@ -100,13 +100,13 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
         """, 113)]
     public void BitOpsTest(string content, ulong value)
         => RunCompile_WithLibs(content, value,
-            [("bitops.minic", Libraries.bitops_minic)]);
+            [("bitops.nc", Libraries.bitops_nc)]);
 
     [Theory]
     // ============ add_ovf_i32 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         // 2_000_000_000 + 2_000_000_000 переполняет int32
@@ -117,7 +117,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         int r = add_ovf_i32(10, 20, &out);
@@ -132,7 +132,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     // ============ sub_ovf_i32 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         // -2_000_000_000 - 2_000_000_000 переполняет int32
@@ -143,7 +143,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         int r = sub_ovf_i32(50, 20, &out);
@@ -158,7 +158,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     // ============ mul_ovf_i32 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         // 100_000 * 100_000 = 10_000_000_000 (переполнение int32)
@@ -169,7 +169,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         // INT_MIN * -1 переполняет int32 (специальная проверка из библиотеки)
@@ -180,7 +180,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         int out;
         int r = mul_ovf_i32(15, 2, &out);
@@ -195,7 +195,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     // ============ add_ovf_u64 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong max_u64 = 0;
         max_u64 = max_u64 - 1; // Получаем 0xFFFFFFFFFFFFFFFF
@@ -207,7 +207,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong out;
         int r = add_ovf_u64(10, 20, &out);
@@ -222,7 +222,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     // ============ sub_ovf_u64 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong out;
         int r = sub_ovf_u64(0, 1, &out);
@@ -232,7 +232,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong out;
         int r = sub_ovf_u64(50, 20, &out);
@@ -247,7 +247,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     // ============ mul_ovf_u64 ============
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong out;
         ulong max_u64 = 0;
@@ -259,7 +259,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
     """
-    #include "ovf.minic"
+    #include "ovf.nc"
     int main() {
         ulong out;
         int r = mul_ovf_u64(6, 5, &out);
@@ -273,7 +273,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
 
     [InlineData(
         """
-        #include "ovf.minic"
+        #include "ovf.nc"
 
         int main() {
             int out1;
@@ -301,7 +301,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
         """, 34)]
     public void OverflowTest(string content, ulong value)
         => RunCompile_WithLibs(content, value,
-            [("ovf.minic", Libraries.ovf_minic)]);
+            [("ovf.nc", Libraries.ovf_nc)]);
 
    
 }

@@ -19,12 +19,12 @@ public class NantucBenchmarks
     private BenchCase _case = null!;
 
     /// <summary>
-    /// BDN переберёт все кейсы из SourceCasesMiniC.AllCases.
+    /// BDN переберёт все кейсы из SourceCasesNantucC.AllCases.
     /// </summary>
     [ParamsSource(nameof(Cases))]
     public BenchCase Case { get; set; } = null!;
 
-    public static IEnumerable<BenchCase> Cases => SourceCasesMiniC.AllCases;
+    public static IEnumerable<BenchCase> Cases => SourceCasesNantucC.AllCases;
 
     [GlobalSetup]
     public void GlobalSetup()
@@ -38,7 +38,7 @@ public class NantucBenchmarks
 
         // Компиляция и загрузка - вне замера
         var res = _host.Project
-            .CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, SourceLanguage.MiniC)
+            .CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, SourceLanguage.NantucC)
             .Build();
 
         if (!res.Success)

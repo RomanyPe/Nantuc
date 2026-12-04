@@ -18,13 +18,13 @@ public interface IProjectFilesConfig
     /// </summary>
     string IncludePath { get; }
     /// <summary>
-    /// Поддерживаемые расширения для nanasm
+    /// Поддерживаемые расширения для Nanasm
     /// </summary>
     IReadOnlyList<string> ExtensionsAsm { get; }
     /// <summary>
-    /// Поддерживаемые расширения для MiniC
+    /// Поддерживаемые расширения для Nantuc C
     /// </summary>
-    IReadOnlyList<string> ExtensionsMiniC { get; }
+    IReadOnlyList<string> ExtensionsNantucC { get; }
 
     /// <summary>
     /// Стандартная конфигурация
@@ -36,8 +36,8 @@ public interface IProjectFilesConfig
         public string BaseDirectory { get; } = AppContext.BaseDirectory;
         public string ProjectPath { get; } = Path.Combine(AppContext.BaseDirectory, "project");
         public string IncludePath { get; } = Path.Combine(AppContext.BaseDirectory, "include");
-        public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".nanasm"]);
-        public IReadOnlyList<string> ExtensionsMiniC { get; } = Array.AsReadOnly([".c", ".minic"]);
+        public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".Nanasm"]);
+        public IReadOnlyList<string> ExtensionsNantucC { get; } = Array.AsReadOnly([".c", ".nc"]);
     }
 }
 

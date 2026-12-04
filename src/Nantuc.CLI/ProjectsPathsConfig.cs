@@ -7,6 +7,6 @@ public class ProjectsPathsConfig(string includePath) : IProjectFilesConfig
     public string BaseDirectory => Directory.GetCurrentDirectory();
     public string ProjectPath => BaseDirectory;
     public string IncludePath => includePath;
-    public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".nanasm"]);
-    public IReadOnlyList<string> ExtensionsMiniC { get; } = Array.AsReadOnly([".c", ".minic"]);
+    public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".Nanasm"]);
+    public IReadOnlyList<string> ExtensionsNantucC { get; } = Array.AsReadOnly([".c", ".nc"]);
 }

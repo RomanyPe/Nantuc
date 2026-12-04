@@ -1,15 +1,14 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 
 namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
 // ============================================================
-// AST-анализ переменных. Два независимых прохода:
-//   • CollectAddressTakenVars - имена x, к которым применён &x
-//   • CollectVarEvents        - позиции def/use в линейном обходе
+// AST-анализ переменных: CollectAddressTakenVars - имена x,
+// к которым применён &x (такие переменные не участвуют в
+// регистровой раскраске).
 //
-// ВАЖНО: проходы НЕ объединены, потому что по-разному обходят
-// AssignmentNode (CollectVarEvents не заходит в LValue/IndexExpr).
-// Это влияет на liveness - сохраняем текущее поведение бит-в-бит.
+// Def/use-анализ выполняется в CfgBuilder по базовым блокам,
+// поэтому отдельного линейного прохода здесь больше нет.
 // ============================================================
 internal static class VariableAccessAnalyzer
 {

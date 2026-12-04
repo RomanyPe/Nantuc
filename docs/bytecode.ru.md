@@ -2,7 +2,7 @@
 
 > Версия формата: 1
 > Целевая платформа: `Nantuc.Common` / `Nantuc.Compilerss`
-> Статус: реализовано в эталонном интерпретаторе (`Processor.Step`, `InstructionDecoder`) и в кодогенераторе MiniC/NANASM.
+> Статус: реализовано в эталонном интерпретаторе (`Processor.Step`, `InstructionDecoder`) и в кодогенераторе Nantuc C/Nanasm.
 
 ---
 
@@ -230,7 +230,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 - **4 байта**, без immediate
 - Используют только `Reg1` и `DataSize`
 - Не меняют `rFL` и другие регистры
-- Используются кодогенератором MiniC для реализации **переполнения узких типов** (см. Приложение A)
+- Используются кодогенератором Nantuc C для реализации **переполнения узких типов** (см. Приложение A)
 
 ### 5.3. Арифметика (беззнаковая, 64-бит, wrap-around)
 
@@ -457,7 +457,7 @@ ProcessorFault(BiosStatus Status,
 
 ## 10. Ассемблерный синтаксис
 
-Реализован в `AssemblerParser` (NANASM-совместимый текст). **Регистронезависимо** для мнемоник и регистров.
+Реализован в `AssemblerParser` (Nanasm-совместимый текст). **Регистронезависимо** для мнемоник и регистров.
 
 ### 10.1. Регистры
 
@@ -575,7 +575,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 3. **`InstructionLOAD`/`InstructionSTORE` не возвращают `AlignmentFault` для невалидного `OpCodeSize`** (там `default` -> `SegmentationFault` у LOAD и `AlignmentFault` у STORE); на практике `OpCodeSize` имеет ровно 4 значения - `default` недостижим.
 4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `OpCodeExtension.LastValue` (`JB`) и бросает `ArgumentOutOfRangeException` для больших значений.** Поэтому произвольные байты - забота потребителя: дизассемблер, снимок и сканер байткода обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
 5. **`AssemblerParser` не потокобезопасен.** Поля `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` - instance-level. `StatementGenerator.GenerateInlineAsm` создаёт `new AssemblerParser()` на каждый `asm`-блок, но контракт не задокументирован.
-6. **`EmitInstruction64WithLabel` валидирует `HasNeed64IntData`** и в `Assembler`, и в `IRAssembler`; неподходящий опкод - ошибка `Asm_InvalidInstruction`.
+6. **`EmitInstruction64WithLabel` валидирует `HasNeed64IntData`** и в `DirectAssembler`, и в `IRAssembler`; неподходящий опкод - ошибка `Asm_InvalidInstruction`.
 7. **`Processor.CurrentProcessorSnapshot` не бросает.** Чтение идёт через `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, которые не трогают `_lastStatus`/`_faultData`, а неизвестные опкоды отсекаются по `OpCodeExtension.LastValue`; сбой чтения попадает в `FetchStatus`/`DataFault` снимка, а не в исключение.
 
 ---
@@ -598,7 +598,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 
 ---
 
-## Приложение A. Модель переполнения целых типов в MiniC
+## Приложение A. Модель переполнения целых типов в Nantuc C
 
 ### A.1. Каноническая форма
 
@@ -615,7 +615,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 | `long` | S64 | да | `−2^63 .. 2^63−1` |
 | `ulong` | S64 | нет | `0 .. 2^64−1` |
 
-> **`char` в MiniC - 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия:
+> **`char` в Nantuc C - 16-битный знаковый (`S16`)**, не 8-битный как в стандартном C. Следствия:
 > - `sizeof(char) == 2`
 > - `char c = 120; c += 100;` -> `c == 220` (обёртки нет, влезает в `int16`)
 > - `char c = 32767; c += 1;` -> `c == −32768` (обёртка `S16`)

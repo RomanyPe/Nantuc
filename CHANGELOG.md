@@ -5,10 +5,80 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Order of sections within a version:
-**Added -> Changed -> Deprecated -> Removed -> Fixed -> Documentation**.
+**Added -> Changed -> Deprecated -> Removed -> Fixed -> Known limitations**.
 
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
+
+## [0.31.0] - 2026-12-04
+
+### Added
+- Tests for "Writing through dereferencing a cast pointer".
+- `ErrorCode.Parser_NestingTooDeep` error for allowed stack overflow, triggered when expression nesting depth is too high.
+- `Parser` now checks call nesting depth and throws `Parser_NestingTooDeep` if the limit is reached (current depth constant: 256).
+- Pointer-to-pointer support: `int **pp`, `int ***ppp`, and deeper — in declarations (local, parameters, global, `extern`), casts `(int**)`, `sizeof(int**)`, and reads/writes `**pp`/`***ppp`; `&p` for `int *p` yields `int**`.
+- `sizeof` for multi-level pointers: `sizeof(*pp) == 8`, `sizeof(**pp) == 4` for `int **pp`, `sizeof(*sp) == sizeof(struct S)` for `struct S *sp`; `sizeof` now supports `&expr`, casts, and function calls.
+- Member access via dereference: `(*p).x`, `(*pp)->x`, `(**ppp)->x`.
+- `&` operator for non-identifiers: `&*e` (equivalent to `e`), `&arr[i]`, `&obj.f`, `&p->f`.
+- `CodeGenUtils.IsPointerTypeName` / `PeelPointer` / `PointerLevel` / `MakePointer` — handling type names like `"int*"`/`"int**"`; `GetSizeForType("int**") == S64`.
+- `ExpressionGenerator.GetLValueStepBytes` / `GetIndexedElemStepBytes` — step calculation for `++`/`--`/`+=`/`-=` on an lvalue that is itself a pointer (`(*pp)++`, `pp[i]++`).
+- `CastNode.PointerLevel` and `SizeofTypeNode.PointerLevel` replacing `bool IsPointer`; `VarLocation.Type` now stores the base type name without asterisks.
+- `PointerTests.Pointer_To_Pointer` (21 positive test cases) and `PointerTests.Pointer_To_Pointer_Requires_Pointer` (2 negative test cases for `**` on a non-pointer): reading/writing `**pp`, `***ppp`, `*pp = q`, arithmetic step size 8, `sizeof(*pp)`/`sizeof(**pp)`, cast `(int**)`, global `int**`, `int**` in parameters and `swap`, `(*pp)->x`, `(*p).x`, `(*pp)++`, `*pp += 1`, `pp[0]++`.
+
+### Changed
+- **BREAKING:** Renamed `namespace` from `Nantuc.Compiler.ASM` to `Nantuc.Compiler.Asm`.
+- **BREAKING:** Renamed `class` from `Assembler` to `DirectAssembler`.
+- **BREAKING:** Renamed the concept `MiniC` to `Nantuc C` to avoid dialect confusion; all `MiniC*` classes renamed to `NantucC*`.
+- **BREAKING:** `CastNode(string typeName, bool isPointer, ASTNode operand)` -> `CastNode(string typeName, int pointerLevel, ASTNode operand)`, `SizeofTypeNode(string typeName, bool isPointer)` -> `SizeofTypeNode(string typeName, int pointerLevel)`; `IsPointer` is now a computed property (`PointerLevel > 0`).
+- `ExpressionGenerator.PointerOps.cs` — refactored the pointed-type resolver from a `(size, signed)` pair to a C-notation type name:
+	- `TryResolveExprType(expr)` -> `"int"`, `"int*"`, `"int**"`, `"S"` (identifiers, `*`, `&`, casts, `p + i`, `arr[i]`, fields, function calls).
+	- `TryResolvePointedType(expr)` = the same type minus one `*`, allowing `**p` to unwrap into `*(*p)` without losing type info: for `int **p`, `PointedType == "int*"`, `*p` loads 8 bytes, and `**p` loads 4 bytes.
+	- `void*` is dereferenced as a byte only for cast expressions (`*(void*)e`); `void *v; *v` remains a compile error.
+- `Parser.Declarations.cs` — `ParseDeclSpec` returns `(type, pointerLevel, prefixConst, ptrConst)` and accepts any number of `*` (with `const` at each level); `DeclaratorShape(type, level)` builds `IsPointer`/`PointedType`; `ParsePointerStars` is reused in `ParseCast`/`ParseSizeofTypeInParens`; updated all call sites (`Parser.TopLevel.cs`, `Parser.Statements.cs`).
+- `StatementTypeResolver.cs` — delegated type resolution to the resolver.
+- `VariableAccessor.cs` — added `null` guards (defense in depth).
+- `ExpressionGenerator.Assignment.cs` — `CheckConstTarget` no longer calls `_varAccessor.*(null)` and now locates the "root pointer" inside complex operands for `DereferenceNode`; added support for chains like `**pp = ...` and `*arr[i] = ...`.
+- `Lexer.Operators.cs` — `**` and `!!` are no longer single tokens: in C, these are two consecutive operators (previously prevented parsing `int **p`, `**p`, and `!!x`).
+- `ExpressionGenerator.Increment.cs` / `StatementGenerator.CompoundAssignments.cs` — `++`/`--`/`+=`/`-=` for an lvalue pointer now step by `sizeof` the element: `(*pp)++` for `int **pp` advances `int*` by 4 bytes instead of 1.
+- `ExpressionGenerator.Sizeof.cs` — `InferExprTypeSize` resolves types via the resolver (`&`, casts, `sizeof`, `p + i`).
+- `ExpressionGenerator.Signedness.cs` — casting to a pointer is no longer treated as signed (`(int*)a < (int*)b` performs an unsigned comparison).
+- `ExpressionGenerator.MemberAccess.cs` / `StatementTypeResolver.cs` — `TryInferStructTypeFromPointerExpr` strips all pointer levels; `DereferenceNode` in member access is no longer "not implemented".
+- Compiler README (`README.md`/`README.ru.md`) — added the "Pointers of Any Depth" section and updated the AST table and pipeline.
+- Added support for expressions such as:
+	```c
+	int x = 0;
+	byte *bp = (byte*)&x;
+	*bp = 0xFF;
+	return x;   // 255
+	```
+	
+	```c
+	int x = 0x11223344;
+	byte *bp = (byte*)&x;
+	*(bp + 1) = 0xAA;
+	return x;   // 0x1122AA44
+	```
+
+	```c
+	int x = 0x12345678;
+	return *(byte*)&x; // 120
+	```
+
+### Fixed
+- `**p`/`***p` failed to compile: `int **p` crashed during declaration parsing, and `**p` failed during pointed-type resolution.
+- `(*pp)++`, `pp[i]++`, `*pp += 1` incremented by 1 byte instead of `sizeof(**pp)`, shifting the pointer by 1 byte instead of 4 (or 8 for `int***`).
+- `sizeof(*p)` for `int **p` and `sizeof` on non-identifiers (`&x`, casts, function calls) failed to resolve.
+- Pointer comparisons after a cast (`(int*)p`) were evaluated as signed.
+- Dereferencing a pointer to a struct threw `CodeGen_UnknownTypeSize`; it now emits `CodeGen_DirectStructLoadStore` with the type name.
+- `Lexer`: resolved the legacy bug where `**`/`!!` were tokenized as single operators (see "Known Limitations" in version 0.15.0).
+
+### Known Limitations
+- Pointer fields in structs (`struct node *next`) are not supported: field declarations only accept simple types, `FieldInfo` does not store pointer levels, and `StructLayout.Resolve` does not handle self-references. Requires a separate pass (8-byte pointer fields, dereferencing chains like `p->next->x`).
+- Const levels are not modeled: `IsPointedConst` is a `bool`, so `int const **` and `int * const *` are indistinguishable, and only the root pointer is checked for `**pp`.
+- `(*f)()` for a function pointer stored in `void*` remains a compile error (as before) — the language lacks a function pointer type, making it indistinguishable from `void*`.
+- Multidimensional arrays and non-identifier indexing (`((p+1)[0])`) are out of scope.
+- `*(func())` — `FunctionCallNode` operands are not unwrapped.
+- Compound assignments (`*ptr op= rv`, `arr[i] op= rv`, `obj.f op= rv`) in statement position bypass `CheckConstTarget` because `StatementGenerator.CompoundAssignments.GenerateCompoundAssignment` does not invoke it.
 
 ## [0.30.0] - 2026-12-03
 
@@ -37,13 +107,13 @@ Short labels:
 - Partially completed:
   - `CurrentBiosStatus` renamed to `FetchStatus`, side effects removed; "fetch status, not last fault" semantics preserved (documented)
   - `NativeMemoryBuffer.LoadProgram` now throws `ObjectDisposedException`, `IsDisposed` is accurate; `Read*`/`Write*`/indexer after `Dispose` still cause UB, `Clear` silently skips
-  - Finalizer and idempotency are implemented, but `Device.Dispose` does not wait for `Run` to finish on another thread (use-after-free) — kept in item #1 of the new README
+  - Finalizer and idempotency are implemented, but `Device.Dispose` does not wait for `Run` to finish on another thread (use-after-free) - kept in item #1 of the new README
   - `_scope` check added to `Device.Dispose`; other methods throw `NullReferenceException` after `Dispose` (see new item #3)
   - `Run`/`DebugRun`/`BatchStep` validate negative arguments, but after `GlobalInit` (processor remains running); new item #30
   - `onStep` contract documented as "before step", code unchanged
   - XML docs for `Device.Run`/`BreakPointerLaunchDevice`/`Dispose` cleaned up; `ManagerDevices.TryAddDevice` is still incomplete (missing `<param>` tags for `name`/`sector`/`id`, `<returns>`)
   - `WakeProcessor` documented as "any address within the sector"
-  - (`Reset`) — `_stackBase` is reset; race condition between `Reset` and `Enqueue*` remains
+  - (`Reset`) - `_stackBase` is reset; race condition between `Reset` and `Enqueue*` remains
   - `Step` offloaded (`CommandFetch`), though dispatch is still large
   - Unused `using` directives removed; typos (`adress`) and inconsistent `default` statuses in `LOAD`/`STORE` remain
 - Planned:
@@ -59,13 +129,13 @@ Short labels:
 - `AssemblerParser.TryAddStringData`: support for `\xNN` escape sequences.
 - `AssemblerParser.TryAddIntegerData`: support for the `.quad <label>` directive.
 - `CheckConstTarget`: added validation support for `MemberAccessNode`.
-- Added struct `public readonly record struct DataRelocation(int Offset, string Label);` in `Nantuc.Compiler.ASM.Base`.
+- Added struct `public readonly record struct DataRelocation(int Offset, string Label);` in `Nantuc.Compiler.Asm.Base`.
 
 ### Changed
 - Replaced `Stopwatch.StartNew` with `Stopwatch.GetTimestamp` in `Device.Run` and `AsyncDevice.Run`, eliminating `Stopwatch` object allocations.
 - Resolved TODO tasks for `Compiler`:
 	- `&&` and `||` comparisons no longer generate a redundant `MOV`.
-	- `MiniC` structs now include `bool IsConst` and `bool IsPointedConst`.
+	- `Nantuc C` structs now include `bool IsConst` and `bool IsPointedConst`.
 	- Added a roadmap for `AST` nodes in `ASTNode.cs` (describes only what nodes exist and their responsibilities without exposing internal implementation details).
 	- Removed dead code.
 	- `AssemblerParser` now recognizes labels for `Load`/`Store` instructions.
@@ -307,7 +377,7 @@ Short labels:
   - Duplicated alignment logic was extracted into shared helpers `Align(offset, alignment)` and `AdvanceInstructionOffset(instr, offset)` - a single point for both passes. Changing alignment (e.g., a 16-byte boundary for SSE-like instructions in the future) becomes one edit instead of two.
   - `EmitItem` was decomposed by item type: `EmitInstructionItem` (flat, with an early `return` when `!HasImmediate && !IsJump` instead of two nested `if`s), `EmitDataItem`, `PadTo`. Jump label resolution - `ResolveJumpTarget`.
   - Padding buffer `new byte[7]` (heap allocation on every `Build()`) -> `stackalloc byte[7]` (zero-alloc). The size 7 is calculated for alignment ≤ 8 - all current `EmitData` calls use 1 or 8. The latent limitation is preserved (see "Known Limitations").
-- **BREAKING:** moved to `ASM/Parser`. **`AssemblerParser`** was split into 5 partial files: `.cs` (API + fields), `.Lexing.cs` (strings, comments, sections), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (data directives), `.Numbers.cs` (numeric and register helpers). `_regMap` / `_opMap` (85 lines of manually maintained dictionaries) were moved to `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - a single source of truth with `FrozenSet` for regexes. `ProcessLines` (70 lines) was decomposed into `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*` methods use a shared `RequireOperands` instead of 3× repetition of `if (tokens.Length < N) Throw`. The dead line `line.IndexOf(';')` was removed (the `;` delimiter is already consumed by `Split`). The typo `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND` was fixed.
+- **BREAKING:** moved to `Asm/Parser`. **`AssemblerParser`** was split into 5 partial files: `.cs` (API + fields), `.Lexing.cs` (strings, comments, sections), `.Instructions.cs` (`ParseInstruction` + `Format*`), `.DataSection.cs` (data directives), `.Numbers.cs` (numeric and register helpers). `_regMap` / `_opMap` (85 lines of manually maintained dictionaries) were moved to `AsmLanguageDefinition.MnemonicMap` / `RegisterMap` - a single source of truth with `FrozenSet` for regexes. `ProcessLines` (70 lines) was decomposed into `ProcessSectionDirective` / `ProcessDataLine` / `ProcessCodeLine`. `Format*` methods use a shared `RequireOperands` instead of 3× repetition of `if (tokens.Length < N) Throw`. The dead line `line.IndexOf(';')` was removed (the `;` delimiter is already consumed by `Split`). The typo `FormateLOAD_IND__STORE_IND` -> `FormatLOAD_IND_STORE_IND` was fixed.
 
 ## [0.15.0] - 2026-11-15
 
@@ -318,7 +388,7 @@ Short labels:
 - `ConstantEvaluator` - constant folding in initializers moved out of `FunctionGenerator`.
 - `VariableAccessAnalyzer` - both AST walkers from `RegisterAllocator` (`CollectAddressTakenVars`, `CollectVarEvents`).
 - `GreedyGraphColorer` - greedy interference graph coloring moved out of `RegisterAllocator` (`Color(graph, availableRegs)`).
-- `WordRegexBuilder` - shared builder of the `\b(...)\b` pattern from `FrozenSet<string>`; used by `MiniCLanguageDefinition` and `AsmLanguageDefinition`.
+- `WordRegexBuilder` - shared builder of the `\b(...)\b` pattern from `FrozenSet<string>`; used by `NantucCLanguageDefinition` and `AsmLanguageDefinition`.
 - `LanguageDefinitionDriftTests` - regression tests for consistency between `Regex` and `FrozenSet` in language definitions, including for the historical bug with `"new"`.
 - Automated code metrics collection for all modules.
 
@@ -327,23 +397,23 @@ Short labels:
 - **BREAKING:** `FunctionContext`, `SaveDepthEstimator`, `VariableLayoutBuilder` moved to `Nantuc.Compiler.C.CodeGenerator.FunctionCtx`.
 - **BREAKING:** `FunctionGenerator`, `LocalVarCollector`, `ConstantEvaluator` moved to `Nantuc.Compiler.C.CodeGenerator.FunctionGen`.
 - **BREAKING:** `RegisterAllocator`, `VariableAccessAnalyzer`, `GreedyGraphColorer`, `RegisterAllocationResult` moved to `Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`.
-- **BREAKING:** `MiniCLanguageDefinition.GetKeywordRegex()` replaced with the `KeywordRegex` property.
+- **BREAKING:** `NantucCLanguageDefinition.GetKeywordRegex()` replaced with the `KeywordRegex` property.
 - **BREAKING:** in `AsmLanguageDefinition`, `GetMnemonicRegex()` / `GetRegisterRegex()` replaced with the `MnemonicRegex` / `RegisterRegex` properties; `Mnemonics` / `Registers` are now `FrozenSet<string>` properties instead of `public static readonly` fields.
 - `Lexer` split into 4 partial files: `.cs`, `.Trivia.cs`, `.Literals.cs`, `.Operators.cs`; `ReadOperator` converted to table-driven parsing (`Operators` is an array, order = precedence); 13 repetitions of `_position++; _column++;` eliminated via `Advance()` / `AdvanceTrackingLine()`.
 - `FunctionContext.ComputeMaxBinaryDepth` - magic `+1`s replaced with the named constant `SaveSlot`; nested `Math.Max(a, Math.Max(b, c))` replaced with `Max(a, b, c)`; complex cases (`Assignment`, `FunctionCall`, `IndirectCall`) moved into named methods with comments.
 - `FunctionContext.Create` split into 5 phases: `CollectVariables` -> `BuildVarNodeMap` -> `AllocateRegisters` -> `BuildVarMap` -> `ConfigureReturnInfo`; duplicates of `IsSigned` and `ContainsKey(type)` moved into `ComputeIsSigned` / `CanUseRegister`.
 - `FunctionGenerator` split into 4 partial files: `.cs`, `.DataSection.cs`, `.Prologue.cs`, `.Epilogue.cs`; `GenerateFunction` decomposed into `EmitPrologue` -> `GenerateBlock` -> `EmitEpilogue`; parameter marshalling - `EmitRegisterParam` / `EmitStackParam`; `ErrorReporter` changed to the `_erRep` field.
 - `RegisterAllocator` split into 2 partial files: `.cs`, `.Interference.cs`; `BuildInterferenceGraph` decomposed into `ComputeLiveRanges` + `Overlaps`; `AddDef` + `AddUse` merged into `AddEvent`.
-- `MiniCLanguageDefinition` - `KeywordRegex` is built from `Keywords` via `WordRegexBuilder`; `[GeneratedRegex]` and the hardcoded `KeywordPattern` removed.
-- `AsmLanguageDefinition` - aligned with the form of `MiniCLanguageDefinition`: property getters, `XxxRegex` naming, `WordRegexBuilder`; static constructor removed.
+- `NantucCLanguageDefinition` - `KeywordRegex` is built from `Keywords` via `WordRegexBuilder`; `[GeneratedRegex]` and the hardcoded `KeywordPattern` removed.
+- `AsmLanguageDefinition` - aligned with the form of `NantucCLanguageDefinition`: property getters, `XxxRegex` naming, `WordRegexBuilder`; static constructor removed.
 
 ### Removed
 - `FunctionGenerator.EvaluateConstant(ASTNode)` - overload without `structTable`, no calls (dead code).
-- `MiniCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - source of the drift bug.
+- `NantucCLanguageDefinition.[GeneratedRegex]` + `KeywordPattern` - source of the drift bug.
 - Duplication of `allVars` ↔ `allVarNodes` in `FunctionContext.Create`.
 
 ### Fixed
-- `MiniCLanguageDefinition`: `"new"` was present in `KeywordPattern` but absent from `Keywords`; this caused a discrepancy between `Lexer` (which uses `Keywords`) and external tooling (which used `GetKeywordRegex()`). Now `KeywordRegex` is built from `Keywords` - drift is impossible as a class of error.
+- `NantucCLanguageDefinition`: `"new"` was present in `KeywordPattern` but absent from `Keywords`; this caused a discrepancy between `Lexer` (which uses `Keywords`) and external tooling (which used `GetKeywordRegex()`). Now `KeywordRegex` is built from `Keywords` - drift is impossible as a class of error.
 - `FunctionGenerator.GenerateGlobalInit`: `dummyCtx.VarMap` was `null!`; a global initializer of the form `int x = y;` would cause a `NullReferenceException` in `VariableAccessor.LoadToRegister`. Now `VarMap = []`.
 
 ### Known limitations
@@ -412,7 +482,7 @@ Short labels:
 
 ### Added
 - `ROADMAP.md`
-- benchmarks comparing `Nantuc MiniC` and `Nantuc VM` against other languages and their computation speed
+- benchmarks comparing `Nantuc Nantuc C` and `Nantuc VM` against other languages and their computation speed
 
 ## [0.10.0] - 2026-11-08
 
@@ -471,8 +541,8 @@ Short labels:
 - new `ErrorCode` - `Parser_IncludeNotFound = 1209`,
 - added corresponding entries in `error-codes.md`
 - added a corresponding entry in `DefaultErrorMessageProvider`
-- added new cases in [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
-- source files for the benchmarks are located in a separate file [`Nantuc.Benchmarks/SourceCasesMiniC.cs`](Nantuc.Benchmarks/SourceCasesMiniC.cs)
+- added new cases in [`Nantuc.Benchmarks/SourceCasesNantucC.cs`](Nantuc.Benchmarks/SourceCasesNantucC.cs)
+- source files for the benchmarks are located in a separate file [`Nantuc.Benchmarks/SourceCasesNantucC.cs`](Nantuc.Benchmarks/SourceCasesNantucC.cs)
 - added a new project [`Nantuc.Benchmarks.BenchmarkDotNet`](Nantuc.Benchmarks.BenchmarkDotNet) - a project using the `BenchmarkDotNet` framework
 
 ### Changed
@@ -584,9 +654,9 @@ Short labels:
 ## [0.7.0] - 2026-10-29
 
 ### Added
-- The NANASM compiler distinguishes `.data` and `.code` segments.
+- The Nanasm compiler distinguishes `.data` and `.code` segments.
 - `Nantuc.VmApplication.Unsafe` - new classes for obtaining `Kernel` objects.
-- Full support for WASM and Native AOT.
+- Full support for WAsm and Native AOT.
 - New tests:
   - check that the ID returned with invalid data is invalid;
   - check that `PortControllerBase` is safe on double `Dispose`;

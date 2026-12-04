@@ -2,7 +2,7 @@
 
 public static class LibCode
 {
-    public const string monitor_nanasm =
+    public const string monitor_Nanasm =
         """
         func_MonClear:
             LDI r1, 0x13
@@ -30,7 +30,7 @@ public static class LibCode
             RET
         """;
 
-    public const string commander_nanasm =
+    public const string commander_Nanasm =
         """
         func_CmdWaitTick:
             LDI r1, 0x21
@@ -64,10 +64,10 @@ public static class LibCode
             RET
         """;
 
-    public const string snake_minic =
+    public const string snake_nc =
         """
-        #include "monitor.nanasm"
-        #include "commander.nanasm"
+        #include "monitor.Nanasm"
+        #include "commander.Nanasm"
 
         extern void MonClear();
         extern void MonFlush();

@@ -1,7 +1,7 @@
-﻿using Nantuc.Compiler.ASM;
-using Nantuc.Compiler.ASM.Base;
-using Nantuc.Compiler.ASM.IR;
-using Nantuc.Compiler.ASM.IR.Emitеer;
+﻿using Nantuc.Compiler.Asm;
+using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.IR;
+using Nantuc.Compiler.Asm.IR.Emitеer;
 using Nantuc.Compiler.C;
 using Nantuc.Diagnostics;
 using System.Text.RegularExpressions;
@@ -23,23 +23,23 @@ public sealed class VmHostProject(CompilerContext ctx)
     private readonly CompilerContext _ctx = ctx;
 
     /// <summary>
-    /// Регулярное выражение мнемоник NANASM.
+    /// Регулярное выражение мнемоник Nanasm.
     /// </summary>
     public static Regex AsmMnemonics => AsmLanguageDefinition.MnemonicRegex;
 
     /// <summary>
-    /// Регулярное выражение регистров NANASM.
+    /// Регулярное выражение регистров Nanasm.
     /// </summary>
     public static Regex AsmRegisters => AsmLanguageDefinition.RegisterRegex;
 
     /// <summary>
-    /// Регулярное выражение ключевых слов (не мнемоник) MiniC.
+    /// Регулярное выражение ключевых слов (не мнемоник) Nantuc C.
     /// </summary>
     /// <remarks>
-    /// Метод <see cref="MiniCLanguageDefinition.GetKeywordRegex"/>
+    /// Метод <see cref="NantucCLanguageDefinition.GetKeywordRegex"/>
     /// возвращает регулярное выражение ключевых слов языка, а не мнемоник.
     /// </remarks>
-    public static Regex MiniCKeyword => MiniCLanguageDefinition.KeywordRegex;
+    public static Regex NantucCKeyword => NantucCLanguageDefinition.KeywordRegex;
 
     /// <summary>
     /// Оптимизатор, связанный с текущим контекстом компилятора.
@@ -161,7 +161,7 @@ public sealed class VmHostProject(CompilerContext ctx)
         if (res.Errors is { Count: > 0 })
             return res;
 
-        var asm = res.Assembler;
+        var asm = res.DirectAssembler;
         if (asm is null)
             return res;
 
@@ -237,7 +237,7 @@ public sealed class VmHostProject(CompilerContext ctx)
             baseAddress,
             optimize,
             files,
-            baseAddr => new Assembler(baseAddr, ThrowCompilerPolicy),
+            baseAddr => new DirectAssembler(baseAddr, ThrowCompilerPolicy),
             static (assembler, log, errors) =>
                 errors == null
                     ? new CompilationResult(assembler, log)

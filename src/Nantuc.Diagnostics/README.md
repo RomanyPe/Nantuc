@@ -17,7 +17,7 @@
 
 ## About this module
 
-`Nantuc.Diagnostics` is a standalone diagnostics module that serves the MiniC compiler, the NANASM assembler, and potentially any other backends/extensions. Despite `Kernel` in the namespace name, this project does not depend on any other Nantuc project - there is not a single `ProjectReference` in the `.csproj`. This is intentional: a compiler author should not have to pull in the kernel (`Processor`, `MemoryBus`, native buffers, unsafe) just to throw meaningful errors with codes.
+`Nantuc.Diagnostics` is a standalone diagnostics module that serves the Nantuc C compiler, the Nanasm assembler, and potentially any other backends/extensions. Despite `Kernel` in the namespace name, this project does not depend on any other Nantuc project - there is not a single `ProjectReference` in the `.csproj`. This is intentional: a compiler author should not have to pull in the kernel (`Processor`, `MemoryBus`, native buffers, unsafe) just to throw meaningful errors with codes.
 
 Key roles:
 - `ErrorCode` - a single enum of error codes, grouped by subsystem (Lexer, Parser, CodeGen, Asm).
@@ -295,10 +295,10 @@ var throwerB = new ErrorReporter(provider: null);   // -> Default (English)
 
 ## How close the module is to the user
 
-Medium. For the end user (the one who writes in MiniC/NANASM) the module is invisible - errors arrive as `CodeException` with a ready message. For the compiler/assembler/extension author, it is the main diagnostic tool.
+Medium. For the end user (the one who writes in Nantuc C/Nanasm) the module is invisible - errors arrive as `CodeException` with a ready message. For the compiler/assembler/extension author, it is the main diagnostic tool.
 
 - Language user: sees `ex.Message` in the console. If the language is localized via `thrower.ErrorMessageProvider` - sees it in their language. They do not need to import this module.
-- Compiler author (MiniC, NANASM, third-party): creates `ErrorReporter` with the desired provider and uses `thrower.Throw` + `ErrorCode`. Can replace the provider via the constructor.
+- Compiler author (Nantuc C, Nanasm, third-party): creates `ErrorReporter` with the desired provider and uses `thrower.Throw` + `ErrorCode`. Can replace the provider via the constructor.
 - Host application author (IDE, REPL, CI): catches `CodeException`, parses `ErrorCode`/`NumericCode`. Can create a `ErrorReporter` with their own provider per request/session.
 - Kernel author - should not use this module for internal errors. The kernel works with `BiosStatus`/`ProcessorFault` (`Common`), not with `CodeException`.
 
@@ -387,10 +387,10 @@ This is a C# 11+ static interface member with a default implementation. It is no
 ### Platform limitations
 
 - `net10.0`. `params ReadOnlySpan<DiagnosticData>`, `FrozenDictionary`, `ReadOnlyDictionary`, `[DoesNotReturn]`, primary constructors, `readonly record struct` - all present. On `net8.0`/`net9.0` some parts will not build.
-- No `unsafe` - the module is safe for WASM/AOT and environments where `unsafe` is prohibited.
+- No `unsafe` - the module is safe for WAsm/AOT and environments where `unsafe` is prohibited.
 - `FrozenDictionary` - works in AOT, but initialization is slightly more expensive than a regular `Dictionary`. Once per process - fine.
 - Localization - `DefaultErrorMessageProvider` does not use `CultureInfo.CurrentUICulture`; messages are always in English. If you need localization via `ResourceManager` - implement your own `IErrorMessageProvider`.
-- **`ErrorReporter` - instance:** for WASM/AOT this is even better than static mutable state: there is no global field that needs to be synchronized between requests.
+- **`ErrorReporter` - instance:** for WAsm/AOT this is even better than static mutable state: there is no global field that needs to be synchronized between requests.
 
 ### What this module does not do
 
