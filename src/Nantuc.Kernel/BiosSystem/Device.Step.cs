@@ -19,7 +19,7 @@ public partial class Device
         }
         else if (_scope.Processor.IsRunning)
         {
-            Interlocked.Increment(ref _stepCounter);
+            Volatile.Write(ref _stepCounter, _stepCounter + 1);
         }
     }
 
