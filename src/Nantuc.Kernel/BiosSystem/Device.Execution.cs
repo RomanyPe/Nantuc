@@ -91,8 +91,7 @@ public partial class Device
     private TimeSimulationResult CreateTimeSimulationResult(long? startTimestamp)
     {
         return startTimestamp != null
-            ? new(Stopwatch.GetElapsedTime(startTimestamp.Value),
-                  Interlocked.Read(ref _stepCounter))
+            ? new(Stopwatch.GetElapsedTime(startTimestamp.Value), _stepCounter)
             : new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
     }
 
@@ -106,7 +105,7 @@ public partial class Device
     {
         while (_scope.Processor.IsRunning)
         {
-            if (Interlocked.Read(ref _stepCounter) >= limit)
+            if (_stepCounter >= limit)
             {
                 _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _scope.Processor.Step();
@@ -125,7 +124,7 @@ public partial class Device
         while (_scope.Processor.IsRunning)
         {
             onStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
-            if (Interlocked.Read(ref _stepCounter) >= stepLimit)
+            if (_stepCounter >= limit)
             {
                 _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _scope.Processor.Step();
