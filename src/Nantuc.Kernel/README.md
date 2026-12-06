@@ -429,7 +429,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 ### Tests and performance
 
-26. **Kernel tests now live in `tests/Nantuc.VmApplication.Tests/Kernel`** (`ProcessorTests`, `MemoryBusTests`, `PortBusTests`, `ManagerDevicesTests`, `DeviceTests`). They cover instruction execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, sector math, ids/slot reuse, and dispose contracts. Still uncovered: `NativeMemoryBuffer` finalizer, `Processor.Reset`/`Dispose` races, and WAsm/AOT behavior.
+26. **Kernel tests now live in `tests/Nantuc.VmApplication.Tests/Kernel`** (`ProcessorTests`, `MemoryBusTests`, `PortBusTests`, `ManagerDevicesTests`, `DeviceTests`), plus `NanasmEncoderCompatibilityTests`, which checks byte-for-byte parity between `ProgramBuilder` and the textual nanasm assembler. They cover instruction execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, sector math, ids/slot reuse, and dispose contracts. Still uncovered: `NativeMemoryBuffer` finalizer, `Processor.Reset`/`Dispose` races, and WAsm/AOT behavior.
 
 27. **`Processor.Step` is the riskiest member** (cyclomatic 55, MI 27.4 per `docs/Metrics/METRICS-Nantuc.Kernel.md`): `CommandFetch` is extracted, but the dispatch is still large; watch the metric and coverage.
 

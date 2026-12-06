@@ -14,6 +14,7 @@ Short labels:
 
 ### Added
 - Kernel tests in `tests/Nantuc.VmApplication.Tests/Kernel`: processor execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port-bus sector math, device registry ids/slot reuse, and `Dispose` contracts.
+- `NanasmEncoderCompatibilityTests`: byte-for-byte parity between the test `ProgramBuilder` and the textual nanasm assembler.
 
 ### Changed
 - **BREAKING:** Renamed namespace `Nantuc.Kernel.BiosSystem` -> `Nantuc.Kernel.DeviceSystem`.
@@ -26,6 +27,9 @@ Short labels:
 - `NativeReadOnlyView.Length` now throws `ObjectDisposedException` after `Dispose`, matching the indexer.
 - `Device.TryLoadProgram` now throws `ObjectDisposedException` after `Dispose` instead of returning `false`.
 - `Nantuc.Kernel` README (`README.md`/`README.ru.md`) updated for the 0.32.0 API and namespace changes.
+
+### Fixed
+- `Processor.CurrentProcessorSnapshot` now reads the 64-bit immediate at `(rIP + 4).AlignUp(8)`, matching `Get64IntData`; previously a snapshot taken with an 8-byte-aligned `rIP` returned the instruction word instead of the immediate.
 
 ## [0.31.0] - 2026-12-04
 

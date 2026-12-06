@@ -47,8 +47,8 @@ public class ProcessorTests
         const ulong value = 0x1122_3344_5566_7788;
         const ulong address = 0x100;
         var program = new ProgramBuilder()
-            .EmitImm(OpCode.STORE, address, RegType.r0, size: OpCodeSize.S64)
             .EmitImm(OpCode.LDI, value, RegType.r0)
+            .EmitImm(OpCode.STORE, address, RegType.r0, size: OpCodeSize.S64)
             .EmitImm(OpCode.LOAD, address, RegType.r1, size: OpCodeSize.S64)
             .Emit(OpCode.END)
             .ToArray();
@@ -334,7 +334,9 @@ public class ProcessorTests
 
         ProcessorSnapshot snapshot = processor.CurrentProcessorSnapshot;
 
-        Assert.Equal(KernelTestHelpers.Encode(OpCode.LDI, RegType.r0), snapshot.RawInstruction);
+        Assert.Equal(
+            KernelTestHelpers.Encode(OpCode.LDI, RegType.r0, size: OpCodeSize.S64),
+            snapshot.RawInstruction);
         Assert.Equal(OpCode.LDI, snapshot.OpCode);
         Assert.Equal(RegType.r0, snapshot.FirstRegister);
         Assert.Equal(0x1234UL, snapshot.DataByInstruction);
@@ -383,7 +385,7 @@ public class ProcessorTests
         var processor = CreateProcessor(ram);
 
         Assert.Throws<ArgumentException>(() => processor.CopyRegisters(new ulong[31]));
-        Assert.Throws<ArgumentException>(() => processor.CopyRegisters(Span<ulong>.Empty));
+        Assert.Throws<ArgumentException>(() => processor.CopyRegisters([]));
 
         Span<ulong> registers = stackalloc ulong[32];
         processor.CopyRegisters(registers);

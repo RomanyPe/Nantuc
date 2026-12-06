@@ -13,7 +13,8 @@
 ## [0.32.0] - 2026-12-06
 
 ### Добавлено
-- тесты Kernel в `tests/Nantuc.VmApplication.Tests/Kernel`: исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math шины портов, id/переиспользование слотов реестра устройств и контракты `Dispose`.
+- тесты Kernel в `tests/Nantuc.VmApplication.Tests/Kernel`: исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math шины портов, id/переиспользование слотов реестра устройств и контракты `Dispose`;
+- `NanasmEncoderCompatibilityTests` - побайтовая сверка `ProgramBuilder` с текстовым nanasm.
 
 ### Изменено
 - **BREAKING:** переименование: `namespace`: `*.Kernel.BiosSystem` -> `*.Kernel.DeviceSystem`
@@ -26,6 +27,9 @@
 - `NativeReadOnlyView.Length` после `Dispose` теперь бросает `ObjectDisposedException`, как и индексатор.
 - `Device.TryLoadProgram` после `Dispose` теперь бросает `ObjectDisposedException` вместо возврата `false`.
 - README `Nantuc.Kernel` (`README.md`/`README.ru.md`) обновлён под API и namespace-изменения 0.32.0.
+
+### Исправлено
+- `Processor.CurrentProcessorSnapshot` теперь читает 64-битный immediate по адресу `(rIP + 4).AlignUp(8)`, как и `Get64IntData`; раньше снимок при `rIP`, выровненном по 8, возвращал слово инструкции вместо immediate.
 
 ## [0.31.0] - 2026-12-04
 

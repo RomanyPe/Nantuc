@@ -84,7 +84,7 @@ internal sealed class ProgramBuilder
         ulong value,
         RegType reg1 = RegType.r0,
         RegType reg2 = RegType.r0,
-        OpCodeSize size = OpCodeSize.S8)
+        OpCodeSize size = OpCodeSize.S64)
     {
         EmitImmOffset(op, value, reg1, reg2, size);
         return this;
@@ -99,7 +99,7 @@ internal sealed class ProgramBuilder
         ulong value,
         RegType reg1 = RegType.r0,
         RegType reg2 = RegType.r0,
-        OpCodeSize size = OpCodeSize.S8)
+        OpCodeSize size = OpCodeSize.S64)
     {
         Emit(op, reg1, reg2, size);
         Align(8);

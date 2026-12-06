@@ -429,7 +429,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 ### Тесты и производительность
 
-26. **Тесты Kernel теперь лежат в `tests/Nantuc.VmApplication.Tests/Kernel`** (`ProcessorTests`, `MemoryBusTests`, `PortBusTests`, `ManagerDevicesTests`, `DeviceTests`). Покрыты исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math, id/переиспользование слотов и контракты `Dispose`. Не покрыты: финализатор `NativeMemoryBuffer`, гонки `Processor.Reset`/`Dispose`, поведение WAsm/AOT.
+26. **Тесты Kernel теперь лежат в `tests/Nantuc.VmApplication.Tests/Kernel`** (`ProcessorTests`, `MemoryBusTests`, `PortBusTests`, `ManagerDevicesTests`, `DeviceTests`), плюс `NanasmEncoderCompatibilityTests` - побайтовая сверка `ProgramBuilder` с текстовым nanasm. Покрыты исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math, id/переиспользование слотов и контракты `Dispose`. Не покрыты: финализатор `NativeMemoryBuffer`, гонки `Processor.Reset`/`Dispose`, поведение WAsm/AOT.
 
 27. **`Processor.Step` - самый рискованный член** (cyclomatic 55, MI 27.4 по `docs/Metrics/METRICS-Nantuc.Kernel.md`): `CommandFetch` вынесен, но dispatch остаётся большим; следить метрикой и покрытием.
 

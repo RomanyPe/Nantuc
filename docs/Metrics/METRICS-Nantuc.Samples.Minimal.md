@@ -42,5 +42,5 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 1 of 1 membe
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Minimal\Program.cs | 8 | <top-level> | <main> | 8 | 8 | 32 | 2 | 0 | 44.0 |
+| samples/Nantuc.Samples.Minimal/Program.cs | 8 | <top-level> | <main> | 8 | 8 | 32 | 2 | 0 | 44.0 |
 

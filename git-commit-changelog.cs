@@ -162,15 +162,43 @@ static class Program
         // ---------- генерация метрик по проектам ----------
         Directory.CreateDirectory("docs/Metrics");
 
+        // Получаем полный путь к корню репозитория с завершающим слешем
+        string rootDir = Path.GetFullPath(Directory.GetCurrentDirectory())
+                             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                         + Path.DirectorySeparatorChar;
+
+        // Также готовим URI-вариант на случай ссылок вида file:///C:/...
+        string rootUri = new Uri(rootDir).AbsoluteUri;
+
+        void NormalizePaths(string markdownPath)
+        {
+            if (!File.Exists(markdownPath))
+                return;
+
+            string content = File.ReadAllText(markdownPath);
+
+            // 1. Заменяем URI-пути (если codemetrics формирует кликабельные ссылки)
+            content = content.Replace(rootUri, string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            // 2. Заменяем обычные абсолютные пути к корню решения
+            content = content.Replace(rootDir, string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            // 3. Приводим обратные слеши Windows к прямым (для единообразия в Git)
+            content = content.Replace('\\', '/');
+
+            File.WriteAllText(markdownPath, content);
+        }
+
         int mrc = RunVisible("codemetrics", "Nantuc.slnx", "--format", "markdown", "--output", "docs/METRICS.md");
         if (mrc != 0)
         {
             Console.Error.WriteLine("error: codemetrics failed for Nantuc.slnx");
             return mrc;
         }
+        NormalizePaths("docs/METRICS.md");
 
-        var projects = new[]
-        {
+        string[] projects =
+        [
             "src/Nantuc.CLI/Nantuc.CLI.csproj",
             "src/Nantuc.Common/Nantuc.Common.csproj",
             "src/Nantuc.Compiler/Nantuc.Compiler.csproj",
@@ -186,14 +214,22 @@ static class Program
             "benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj",
             "tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj",
             "tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj",
-        };
+        ];
+
         foreach (var proj in projects)
         {
             string name = Path.GetFileNameWithoutExtension(proj);
+            string outputPath = $"docs/Metrics/METRICS-{name}.md";
+
             int rc = RunVisible("codemetrics", proj, "--format", "markdown",
-                                "--output", $"docs/Metrics/METRICS-{name}.md");
+                                "--output", outputPath);
             if (rc != 0)
+            {
                 Console.Error.WriteLine($"warning: не удалось сгенерировать метрики для {proj}");
+                continue;
+            }
+
+            NormalizePaths(outputPath);
         }
 
         // ---------- stage / commit ----------

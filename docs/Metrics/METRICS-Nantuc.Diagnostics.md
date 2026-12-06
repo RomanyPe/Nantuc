@@ -42,18 +42,18 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 14 of 14 mem
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DefaultErrorMessageProvider.cs | 103 | DefaultErrorMessageProvider | GetMessage | 2 | 4 | 8 | 1 | 2 | 62.6 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DefaultErrorMessageProvider.cs | 83 | DefaultErrorMessageProvider | MergeTemplates | 2 | 3 | 6 | 1 | 2 | 66.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DefaultErrorMessageProvider.cs | 98 | DefaultErrorMessageProvider | TryGetTemplate | 1 | 2 | 1 | 1 | 1 | 88.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 15 | DiagnosticData | Of | 1 | 2 | 1 | 1 | 1 | 90.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 22 | DiagnosticData | Of | 0 | 3 | 1 | 0 | 1 | 88.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 11 | DiagnosticData | DiagnosticData.ctor | 0 | 2 | 1 | 0 | 1 | 90.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 17 | DiagnosticData | Of | 0 | 2 | 1 | 0 | 1 | 92.3 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\CodeException.cs | 17 | CodeException | NumericCode | 0 | 1 | 1 | 0 | 0 | 95.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DefaultErrorMessageProvider.cs | 67 | DefaultErrorMessageProvider | DefaultTemplates | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DefaultErrorMessageProvider.cs | 72 | DefaultErrorMessageProvider | Templates | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 13 | DiagnosticData | ToString | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\DiagnosticData.cs | 19 | DiagnosticData | Of | 0 | 1 | 1 | 0 | 1 | 89.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\ThrowCompiler.cs | 56 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Diagnostics\ThrowCompiler.cs | 82 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
+| src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 103 | DefaultErrorMessageProvider | GetMessage | 2 | 4 | 8 | 1 | 2 | 62.6 |
+| src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 83 | DefaultErrorMessageProvider | MergeTemplates | 2 | 3 | 6 | 1 | 2 | 66.1 |
+| src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 98 | DefaultErrorMessageProvider | TryGetTemplate | 1 | 2 | 1 | 1 | 1 | 88.4 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 15 | DiagnosticData | Of | 1 | 2 | 1 | 1 | 1 | 90.7 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 22 | DiagnosticData | Of | 0 | 3 | 1 | 0 | 1 | 88.4 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 11 | DiagnosticData | DiagnosticData.ctor | 0 | 2 | 1 | 0 | 1 | 90.1 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 17 | DiagnosticData | Of | 0 | 2 | 1 | 0 | 1 | 92.3 |
+| src/Nantuc.Diagnostics/CodeException.cs | 17 | CodeException | NumericCode | 0 | 1 | 1 | 0 | 0 | 95.1 |
+| src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 67 | DefaultErrorMessageProvider | DefaultTemplates | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 72 | DefaultErrorMessageProvider | Templates | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 13 | DiagnosticData | ToString | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| src/Nantuc.Diagnostics/DiagnosticData.cs | 19 | DiagnosticData | Of | 0 | 1 | 1 | 0 | 1 | 89.8 |
+| src/Nantuc.Diagnostics/ThrowCompiler.cs | 56 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
+| src/Nantuc.Diagnostics/ThrowCompiler.cs | 82 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
 

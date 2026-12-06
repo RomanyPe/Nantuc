@@ -28,7 +28,9 @@ public sealed partial class Processor
             var op = GetOpCode(inst);
             if (op <= OpCodeExtension.LastValue && HasNeed64IntData(op))
             {
-                ulong dataIp = ip.AlignUp(8UL);
+                // Непосредственный операнд лежит сразу за 4-байтным словом
+                // инструкции, выровненным вверх по 8 байт (см. Get64IntData).
+                ulong dataIp = (ip + 4).AlignUp(8UL);
                 fetchStatus = _ram.TryPeekInt64LE(dataIp, out data);
                 if (fetchStatus != BiosStatus.Success)
                 {

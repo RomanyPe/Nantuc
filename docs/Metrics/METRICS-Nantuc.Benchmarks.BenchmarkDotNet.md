@@ -42,10 +42,10 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 6 of 6 membe
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\NantucBenchmarks.cs | 29 | NantucBenchmarks | GlobalSetup | 2 | 4 | 13 | 1 | 0 | 55.3 |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\NantucBenchmarks.cs | 55 | NantucBenchmarks | GlobalCleanup | 0 | 2 | 1 | 0 | 0 | 93.4 |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\BenchCase.cs | 7 | BenchCase | ToString | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\NantucBenchmarks.cs | 27 | NantucBenchmarks | Cases | 0 | 1 | 1 | 0 | 0 | 93.5 |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\NantucBenchmarks.cs | 64 | NantucBenchmarks | RunVm | 0 | 1 | 7 | 1 | 0 | 65.8 |
-| C:\Users\xity4\source\repos\Nantuc\benchmarks\Nantuc.Benchmarks.BenchmarkDotNet\Program.cs | 4 | <top-level> | <main> | 0 | 1 | 1 | 0 | 0 | 90.2 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/NantucBenchmarks.cs | 29 | NantucBenchmarks | GlobalSetup | 2 | 4 | 13 | 1 | 0 | 55.3 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/NantucBenchmarks.cs | 55 | NantucBenchmarks | GlobalCleanup | 0 | 2 | 1 | 0 | 0 | 93.4 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/BenchCase.cs | 7 | BenchCase | ToString | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/NantucBenchmarks.cs | 27 | NantucBenchmarks | Cases | 0 | 1 | 1 | 0 | 0 | 93.5 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/NantucBenchmarks.cs | 64 | NantucBenchmarks | RunVm | 0 | 1 | 7 | 1 | 0 | 65.8 |
+| benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Program.cs | 4 | <top-level> | <main> | 0 | 1 | 1 | 0 | 0 | 90.2 |
 

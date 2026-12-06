@@ -42,19 +42,19 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 15 of 15 mem
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 37 | SnakeCommander | WritePort | 5 | 6 | 4 | 2 | 2 | 70.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\MonochromeMonitor.cs | 50 | MonochromeMonitor | WritePort | 3 | 9 | 28 | 2 | 2 | 48.1 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\MonochromeMonitor.cs | 29 | MonochromeMonitor | MonochromeMonitor.ctor | 2 | 6 | 6 | 1 | 3 | 65.7 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\MonochromeMonitor.cs | 39 | MonochromeMonitor | ReadPort | 1 | 7 | 8 | 1 | 1 | 63.6 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 30 | SnakeCommander | ReadPort | 1 | 3 | 4 | 1 | 1 | 74.3 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 24 | SnakeCommander | SetInput | 1 | 2 | 1 | 1 | 1 | 90.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 26 | SnakeCommander | ConsumeYielded | 1 | 2 | 1 | 1 | 0 | 89.6 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 27 | SnakeCommander | ConsumeGameOver | 1 | 2 | 1 | 1 | 0 | 89.6 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 49 | SnakeCommander | ConsumeTick | 1 | 2 | 3 | 1 | 0 | 79.0 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\MonochromeMonitor.cs | 86 | MonochromeMonitor | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 23 | SnakeCommander | SignalTick | 0 | 1 | 1 | 0 | 0 | 93.5 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 28 | SnakeCommander | Score | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 47 | SnakeCommander | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Pages\SnakeCommander.cs | 56 | SnakeCommander | ConsumeInput | 0 | 1 | 3 | 0 | 0 | 79.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.InWeb\Program.cs | 5 | <top-level> | <main> | 0 | 1 | 4 | 0 | 0 | 71.9 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 37 | SnakeCommander | WritePort | 5 | 6 | 4 | 2 | 2 | 70.9 |
+| samples/Nantuc.Samples.InWeb/Pages/MonochromeMonitor.cs | 50 | MonochromeMonitor | WritePort | 3 | 9 | 28 | 2 | 2 | 48.1 |
+| samples/Nantuc.Samples.InWeb/Pages/MonochromeMonitor.cs | 29 | MonochromeMonitor | MonochromeMonitor.ctor | 2 | 6 | 6 | 1 | 3 | 65.7 |
+| samples/Nantuc.Samples.InWeb/Pages/MonochromeMonitor.cs | 39 | MonochromeMonitor | ReadPort | 1 | 7 | 8 | 1 | 1 | 63.6 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 30 | SnakeCommander | ReadPort | 1 | 3 | 4 | 1 | 1 | 74.3 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 24 | SnakeCommander | SetInput | 1 | 2 | 1 | 1 | 1 | 90.9 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 26 | SnakeCommander | ConsumeYielded | 1 | 2 | 1 | 1 | 0 | 89.6 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 27 | SnakeCommander | ConsumeGameOver | 1 | 2 | 1 | 1 | 0 | 89.6 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 49 | SnakeCommander | ConsumeTick | 1 | 2 | 3 | 1 | 0 | 79.0 |
+| samples/Nantuc.Samples.InWeb/Pages/MonochromeMonitor.cs | 86 | MonochromeMonitor | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 23 | SnakeCommander | SignalTick | 0 | 1 | 1 | 0 | 0 | 93.5 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 28 | SnakeCommander | Score | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 47 | SnakeCommander | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
+| samples/Nantuc.Samples.InWeb/Pages/SnakeCommander.cs | 56 | SnakeCommander | ConsumeInput | 0 | 1 | 3 | 0 | 0 | 79.9 |
+| samples/Nantuc.Samples.InWeb/Program.cs | 5 | <top-level> | <main> | 0 | 1 | 4 | 0 | 0 | 71.9 |
 

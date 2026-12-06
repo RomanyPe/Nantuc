@@ -42,17 +42,17 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 13 of 13 mem
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\SnakeGameOnNantuc.cs | 15 | SnakeGameOnNantuc | Run | 18 | 16 | 52 | 3 | 0 | 36.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\Program.cs | 11 | <top-level> | <main> | 11 | 9 | 69 | 2 | 0 | 35.4 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\SnakeGameOnNantuc.cs | 104 | SnakeGameOnNantuc | RenderToConsole | 7 | 5 | 13 | 3 | 3 | 56.7 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\MonochromeMonitor.cs | 50 | MonochromeMonitor | WritePort | 3 | 9 | 28 | 2 | 2 | 48.1 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\MonochromeMonitor.cs | 29 | MonochromeMonitor | MonochromeMonitor.ctor | 2 | 6 | 6 | 1 | 3 | 65.7 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 37 | KeyboardDevice | WritePort | 2 | 3 | 1 | 1 | 2 | 88.4 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\MonochromeMonitor.cs | 39 | MonochromeMonitor | ReadPort | 1 | 7 | 8 | 1 | 1 | 63.6 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 23 | KeyboardDevice | ReadPort | 1 | 3 | 4 | 1 | 1 | 75.0 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 30 | KeyboardDevice | ConsumeNew | 1 | 2 | 3 | 1 | 0 | 79.0 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 19 | KeyboardDevice | Press | 0 | 1 | 1 | 0 | 1 | 91.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 21 | KeyboardDevice | Rel | 0 | 1 | 1 | 0 | 1 | 92.4 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\KeyboardDevice.cs | 42 | KeyboardDevice | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
-| C:\Users\xity4\source\repos\Nantuc\samples\Nantuc.Samples.Scratch\SnakeGame\MonochromeMonitor.cs | 86 | MonochromeMonitor | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/SnakeGameOnNantuc.cs | 15 | SnakeGameOnNantuc | Run | 18 | 16 | 52 | 3 | 0 | 36.9 |
+| samples/Nantuc.Samples.Scratch/Program.cs | 11 | <top-level> | <main> | 11 | 9 | 69 | 2 | 0 | 35.4 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/SnakeGameOnNantuc.cs | 104 | SnakeGameOnNantuc | RenderToConsole | 7 | 5 | 13 | 3 | 3 | 56.7 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/MonochromeMonitor.cs | 50 | MonochromeMonitor | WritePort | 3 | 9 | 28 | 2 | 2 | 48.1 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/MonochromeMonitor.cs | 29 | MonochromeMonitor | MonochromeMonitor.ctor | 2 | 6 | 6 | 1 | 3 | 65.7 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 37 | KeyboardDevice | WritePort | 2 | 3 | 1 | 1 | 2 | 88.4 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/MonochromeMonitor.cs | 39 | MonochromeMonitor | ReadPort | 1 | 7 | 8 | 1 | 1 | 63.6 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 23 | KeyboardDevice | ReadPort | 1 | 3 | 4 | 1 | 1 | 75.0 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 30 | KeyboardDevice | ConsumeNew | 1 | 2 | 3 | 1 | 0 | 79.0 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 19 | KeyboardDevice | Press | 0 | 1 | 1 | 0 | 1 | 91.9 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 21 | KeyboardDevice | Rel | 0 | 1 | 1 | 0 | 1 | 92.4 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/KeyboardDevice.cs | 42 | KeyboardDevice | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
+| samples/Nantuc.Samples.Scratch/SnakeGame/MonochromeMonitor.cs | 86 | MonochromeMonitor | WakeProcessor | 0 | 1 | 1 | 0 | 0 | 99.9 |
 

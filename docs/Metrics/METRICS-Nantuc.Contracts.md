@@ -42,22 +42,22 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 18 of 18 mem
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 64 | OptimizationId | IsValidId | 9 | 11 | 8 | 2 | 1 | 62.0 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 82 | OptimizationId | Equals | 2 | 2 | 2 | 0 | 1 | 83.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 40 | OptimizationId | OptimizationId.ctor | 1 | 2 | 6 | 1 | 1 | 68.9 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 53 | OptimizationId | TryParse | 1 | 2 | 5 | 1 | 2 | 72.2 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 85 | OptimizationId | GetHashCode | 0 | 3 | 2 | 0 | 0 | 84.0 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 91 | OptimizationId | ToString | 0 | 2 | 2 | 0 | 0 | 86.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\IProcessorPolicy.cs | 13 | IProcessorPolicy.DefaultProcessorPolicy | ShouldContinue | 0 | 1 | 1 | 0 | 1 | 90.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\IProcessorPolicy.cs | 15 | IProcessorPolicy | SleepWaitTimeout | 0 | 1 | 1 | 0 | 0 | 92.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\IProcessorPolicy.cs | 16 | IProcessorPolicy | AllowUnsafeOpCodes | 0 | 1 | 1 | 0 | 0 | 97.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 34 | OptimizationId | IsValid | 0 | 1 | 1 | 0 | 0 | 92.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 79 | OptimizationId | Equals | 0 | 1 | 2 | 0 | 1 | 82.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 88 | OptimizationId | CompareTo | 0 | 1 | 2 | 0 | 1 | 84.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 98 | OptimizationId | operator == | 0 | 1 | 1 | 0 | 2 | 92.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 99 | OptimizationId | operator != | 0 | 1 | 1 | 0 | 2 | 91.5 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 100 | OptimizationId | operator < | 0 | 1 | 1 | 0 | 2 | 90.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 101 | OptimizationId | operator > | 0 | 1 | 1 | 0 | 2 | 90.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 102 | OptimizationId | operator <= | 0 | 1 | 1 | 0 | 2 | 90.8 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Contracts\OptimizationId.cs | 103 | OptimizationId | operator >= | 0 | 1 | 1 | 0 | 2 | 90.8 |
+| src/Nantuc.Contracts/OptimizationId.cs | 64 | OptimizationId | IsValidId | 9 | 11 | 8 | 2 | 1 | 62.0 |
+| src/Nantuc.Contracts/OptimizationId.cs | 82 | OptimizationId | Equals | 2 | 2 | 2 | 0 | 1 | 83.7 |
+| src/Nantuc.Contracts/OptimizationId.cs | 40 | OptimizationId | OptimizationId.ctor | 1 | 2 | 6 | 1 | 1 | 68.9 |
+| src/Nantuc.Contracts/OptimizationId.cs | 53 | OptimizationId | TryParse | 1 | 2 | 5 | 1 | 2 | 72.2 |
+| src/Nantuc.Contracts/OptimizationId.cs | 85 | OptimizationId | GetHashCode | 0 | 3 | 2 | 0 | 0 | 84.0 |
+| src/Nantuc.Contracts/OptimizationId.cs | 91 | OptimizationId | ToString | 0 | 2 | 2 | 0 | 0 | 86.8 |
+| src/Nantuc.Contracts/IProcessorPolicy.cs | 13 | IProcessorPolicy.DefaultProcessorPolicy | ShouldContinue | 0 | 1 | 1 | 0 | 1 | 90.4 |
+| src/Nantuc.Contracts/IProcessorPolicy.cs | 15 | IProcessorPolicy | SleepWaitTimeout | 0 | 1 | 1 | 0 | 0 | 92.4 |
+| src/Nantuc.Contracts/IProcessorPolicy.cs | 16 | IProcessorPolicy | AllowUnsafeOpCodes | 0 | 1 | 1 | 0 | 0 | 97.8 |
+| src/Nantuc.Contracts/OptimizationId.cs | 34 | OptimizationId | IsValid | 0 | 1 | 1 | 0 | 0 | 92.4 |
+| src/Nantuc.Contracts/OptimizationId.cs | 79 | OptimizationId | Equals | 0 | 1 | 2 | 0 | 1 | 82.7 |
+| src/Nantuc.Contracts/OptimizationId.cs | 88 | OptimizationId | CompareTo | 0 | 1 | 2 | 0 | 1 | 84.1 |
+| src/Nantuc.Contracts/OptimizationId.cs | 98 | OptimizationId | operator == | 0 | 1 | 1 | 0 | 2 | 92.4 |
+| src/Nantuc.Contracts/OptimizationId.cs | 99 | OptimizationId | operator != | 0 | 1 | 1 | 0 | 2 | 91.5 |
+| src/Nantuc.Contracts/OptimizationId.cs | 100 | OptimizationId | operator < | 0 | 1 | 1 | 0 | 2 | 90.8 |
+| src/Nantuc.Contracts/OptimizationId.cs | 101 | OptimizationId | operator > | 0 | 1 | 1 | 0 | 2 | 90.8 |
+| src/Nantuc.Contracts/OptimizationId.cs | 102 | OptimizationId | operator <= | 0 | 1 | 1 | 0 | 2 | 90.8 |
+| src/Nantuc.Contracts/OptimizationId.cs | 103 | OptimizationId | operator >= | 0 | 1 | 1 | 0 | 2 | 90.8 |
 

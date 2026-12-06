@@ -311,11 +311,12 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Metrics & Quality
-- **Test Coverage (xUnit):** **557 automated tests** across two projects (`Nantuc.Tests` - 521, `Nantuc.CLI.Tests` - 36), with a full run taking ~3 seconds:
+- **Test Coverage (xUnit):** **633 automated tests** across two projects (`Nantuc.Tests` - 597, `Nantuc.CLI.Tests` - 36), with a full run taking ~3 seconds:
   - **Compiler (321):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
-  - **Diagnostics (90):** error message providers (50), AOT-safe diagnostic data (20), exception handling, and compiler error checks.
-  - **VM & Host (52):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, and language specification drift checks.
-  - **Managers & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
+  - **Diagnostics (91):** error message providers (39 `ErrorCode` cases + 52 direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
+  - **VM & Host (64):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.
+  - **Kernel (76):** processor execution, flags and branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port bus, device registry, `Dispose` contracts, and nanasm byte-parity.
+  - **Utilities & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
   - **Compliance Checks (5):** ensuring all system `enum` elements have their corresponding `MaxValue` and `AsText`.
 - Full metrics table - [docs/METRICS.md](docs/METRICS.md).
 
