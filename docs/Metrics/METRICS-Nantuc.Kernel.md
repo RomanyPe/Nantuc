@@ -12,7 +12,7 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | C# classes | 24 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 924 |
+| Analysed LOC | 919 |
 | Cognitive avg | 1.1 |
 | Cognitive median | 1 |
 | Cognitive p90 | 3 |
@@ -45,19 +45,19 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 194 me
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Memory.cs | 87 | Processor | InstructionBodyLOAD | 9 | 9 | 33 | 2 | 3 | 44.9 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Memory.cs | 134 | Processor | InstructionBodySTORE | 9 | 9 | 29 | 2 | 3 | 46.6 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Step.cs | 9 | Processor | Step | 7 | 52 | 67 | 2 | 0 | 28.4 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Utilities\ManagerDevices.cs | 173 | ManagerDevices | TryAddDevice | 7 | 8 | 39 | 1 | 4 | 43.5 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.Execution.cs | 120 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.5 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.Step.cs | 42 | Device | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.4 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Managers\ManagerDevices.cs | 166 | ManagerDevices | TryAddDevice | 7 | 8 | 39 | 1 | 4 | 43.5 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\DeviceSystem\Device.Execution.cs | 121 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.9 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\DeviceSystem\Device.Step.cs | 42 | Device | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.4 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Interrupts.cs | 45 | Processor | ProcessSimulationStatusSlow | 5 | 5 | 9 | 2 | 0 | 60.9 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Snapshot.cs | 14 | Processor | CurrentProcessorSnapshot.get | 5 | 5 | 14 | 2 | 0 | 55.0 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Interrupts.cs | 13 | Processor | CommandFetch | 5 | 4 | 6 | 2 | 0 | 68.7 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\DeviceSystem\Device.Execution.cs | 20 | Device | Run | 4 | 5 | 11 | 1 | 5 | 59.8 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.ControlFlow.cs | 128 | Processor | InstructionBodyCALL | 4 | 5 | 15 | 1 | 1 | 54.5 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.Interrupts.cs | 27 | Processor | ProcessExternalCommandsSlow | 4 | 4 | 7 | 2 | 0 | 65.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Utilities\ManagerDevices.cs | 80 | ManagerDevices | Count.get | 4 | 4 | 8 | 2 | 0 | 64.9 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Utilities\ManagerDevices.cs | 279 | ManagerDevices | Dispose | 3 | 5 | 14 | 1 | 0 | 56.7 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.Execution.cs | 21 | Device | Run | 3 | 4 | 10 | 1 | 5 | 61.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\BiosSystem\Device.Program.cs | 25 | Device | TryLoadProgram | 3 | 4 | 8 | 1 | 2 | 63.1 |
-| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ControllersData\PortBus.cs | 38 | PortBus | PortBus.ctor | 3 | 4 | 11 | 1 | 2 | 59.6 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Managers\ManagerDevices.cs | 272 | ManagerDevices | Dispose | 3 | 5 | 14 | 1 | 0 | 56.7 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Managers\ManagerDevices.cs | 97 | ManagerDevices | FindEntry | 3 | 4 | 2 | 1 | 1 | 79.2 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\Managers\ManagerDevices.cs | 254 | ManagerDevices | ChangeSector | 3 | 4 | 8 | 1 | 2 | 63.6 |
+| C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\PortBusSystem\PortBus.cs | 38 | PortBus | PortBus.ctor | 3 | 4 | 11 | 1 | 2 | 59.6 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.ControlFlow.cs | 23 | Processor | InstructionJZ | 3 | 4 | 6 | 1 | 0 | 66.4 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.ControlFlow.cs | 35 | Processor | InstructionJNZ | 3 | 4 | 6 | 1 | 0 | 66.3 |
 | C:\Users\xity4\source\repos\Nantuc\src\Nantuc.Kernel\ProcessorSystem\Processor.ControlFlow.cs | 47 | Processor | InstructionJL | 3 | 4 | 6 | 1 | 0 | 66.2 |

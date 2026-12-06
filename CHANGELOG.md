@@ -10,6 +10,23 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.32.0] - 2026-12-06
+
+### Added
+- Kernel tests in `tests/Nantuc.VmApplication.Tests/Kernel`: processor execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port-bus sector math, device registry ids/slot reuse, and `Dispose` contracts.
+
+### Changed
+- **BREAKING:** Renamed namespace `Nantuc.Kernel.BiosSystem` -> `Nantuc.Kernel.DeviceSystem`.
+- **BREAKING:** Renamed namespace `Nantuc.Kernel.ControllersData` -> `Nantuc.Kernel.PortBusSystem`.
+- **BREAKING:** Renamed namespace `Nantuc.Kernel.Utilities` -> `Nantuc.Kernel.Managers`.
+- **BREAKING:** `Processor(MemoryBus, IPortBus, IProcessorPolicy)` -> `Processor(MemoryBus, PortBus, IProcessorPolicy)`; the processor now depends on the concrete `PortBus`.
+- `Device.Run`/`DebugRun` validate their arguments before `GlobalInit`.
+- `Device.Step` increments `StepCount` with `Volatile.Write(_stepCounter + 1)` instead of `Interlocked.Increment`.
+- `ManagerDevices.Count` is maintained as a live counter; the cached `_isDirty` recount was removed.
+- `NativeReadOnlyView.Length` now throws `ObjectDisposedException` after `Dispose`, matching the indexer.
+- `Device.TryLoadProgram` now throws `ObjectDisposedException` after `Dispose` instead of returning `false`.
+- `Nantuc.Kernel` README (`README.md`/`README.ru.md`) updated for the 0.32.0 API and namespace changes.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
@@ -254,7 +271,7 @@ Short labels:
 ### Changed
 - Refactored the `PortBus` class: replaced its 6 fields with properties that return bit-shift results
 - Slightly rewrote the condition in `Device.LoadProgram` and `Device.TryLoadProgram` for a safer and more predictable behavior
-- **BREAKING:** Renamed namespace `Nantuc.Kernel.Utilies` (`Utilies` -> `Utilities`)
+- **BREAKING:** Renamed namespace `Nantuc.Kernel.Utilies` (`Utilies` -> `Managers`)
 - **BREAKING:** Renamed method `VmEmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
 - **BREAKING:** Replaced the primary constructor `ManagerDevices(PortBus)` with `ManagerDevices(PortSize, DevicePortSize)` in `ManagerDevices`
 - **BREAKING:** Fixed a typo in the class name `VmPojectUnsafeExtension` -> `VmProjectUnsafeExtension`

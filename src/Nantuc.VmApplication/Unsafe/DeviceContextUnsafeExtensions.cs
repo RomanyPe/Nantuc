@@ -1,4 +1,4 @@
-﻿using Nantuc.Kernel.BiosSystem;
+﻿using Nantuc.Kernel.DeviceSystem;
 using Nantuc.VmApplication.Emulator;
 
 namespace Nantuc.VmApplication.Unsafe;

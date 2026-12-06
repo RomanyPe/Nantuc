@@ -1,8 +1,8 @@
 ﻿using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.BiosSystem;
-using Nantuc.Kernel.ControllersData;
-using Nantuc.Kernel.Utilities;
+using Nantuc.Kernel.DeviceSystem;
+using Nantuc.Kernel.PortBusSystem;
+using Nantuc.Kernel.Managers;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Nantuc.VmApplication.Emulator;

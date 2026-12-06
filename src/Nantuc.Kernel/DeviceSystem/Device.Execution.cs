@@ -1,9 +1,8 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.ControllersData;
 using System.Diagnostics;
 
-namespace Nantuc.Kernel.BiosSystem;
+namespace Nantuc.Kernel.DeviceSystem;
 
 public partial class Device
 {
@@ -19,18 +18,20 @@ public partial class Device
     /// Запускает программу в блокирующем режиме до завершения или сбоя.
     /// </summary>
     public ProcessorFault Run(ulong startIndex,
-                              long? limit,
+                              long? stepLimit,
                               bool showTimer,
                               Action? onLaunch,
                               Action<TimeSimulationResult>? onEnd)
     {
+        if (stepLimit.HasValue)
+            ArgumentOutOfRangeException.ThrowIfNegative(stepLimit.Value);
+
         GlobalInit(onLaunch, startIndex);
 
         long? startTimestamp = showTimer ? Stopwatch.GetTimestamp() : null;
-        if (limit.HasValue)
+        if (stepLimit.HasValue)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(limit.Value);
-            RunSimulationLoopWithLimit(limit.Value);
+            RunSimulationLoopWithLimit(stepLimit.Value);
         }
         else
         {
@@ -53,9 +54,10 @@ public partial class Device
                                    Action<ProcessorSnapshot>? onStep,
                                    Action? onEnd)
     {
-        GlobalInit(onLaunch, start);
         ArgumentOutOfRangeException.ThrowIfNegative(stepLimit);
         ArgumentOutOfRangeException.ThrowIfNegative(delay);
+
+        GlobalInit(onLaunch, start);
         bool useSleepMode = delay != 0;
         RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep);
 
@@ -92,7 +94,7 @@ public partial class Device
     {
         return startTimestamp != null
             ? new(Stopwatch.GetElapsedTime(startTimestamp.Value), _stepCounter)
-            : new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
+            : new(TimeSpan.Zero, Volatile.Read(ref _stepCounter));
     }
 
     private void RunSimulationLoop()
@@ -101,11 +103,11 @@ public partial class Device
             Step();
     }
 
-    private void RunSimulationLoopWithLimit(long limit)
+    private void RunSimulationLoopWithLimit(long stepLimit)
     {
         while (_scope.Processor.IsRunning)
         {
-            if (_stepCounter >= limit)
+            if (_stepCounter >= stepLimit)
             {
                 _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _scope.Processor.Step();
@@ -124,7 +126,7 @@ public partial class Device
         while (_scope.Processor.IsRunning)
         {
             onStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
-            if (_stepCounter >= limit)
+            if (_stepCounter >= stepLimit)
             {
                 _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _scope.Processor.Step();

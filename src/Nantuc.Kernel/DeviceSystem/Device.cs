@@ -1,10 +1,10 @@
 using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.ControllersData;
+using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.ProcessorSystem;
 using Nantuc.Kernel.RamSystem;
 
-namespace Nantuc.Kernel.BiosSystem;
+namespace Nantuc.Kernel.DeviceSystem;
 
 /// <summary>
 /// Вычислительное устройство: собственные ОЗУ и процессор, плюс блок портов ввода-вывода.
@@ -32,15 +32,18 @@ public sealed partial class Device : IPortController
 
         public void Dispose()
         {
-            _processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
-            _processor = null;
+            var processor = Interlocked.Exchange(ref _processor, null);
+            processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
 
-            _wakeSignal?.Set();
-            _wakeSignal?.Dispose();
-            _wakeSignal = null;
+            var wakeSignal = Interlocked.Exchange(ref _wakeSignal, null);
+            if (wakeSignal is not null)
+            {
+                wakeSignal.Set();
+                wakeSignal.Dispose();
+            }
 
-            _ram?.Dispose();
-            _ram = null;
+            var ram = Interlocked.Exchange(ref _ram, null);
+            ram?.Dispose();
         }
     }
 
@@ -53,7 +56,7 @@ public sealed partial class Device : IPortController
     public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _scope.Ram.NativeReadOnlyBuffer;
     public bool IsRunning => _scope.Processor.IsRunning;
     public ulong MaxRamSize => _scope.Ram.Length;
-    public long StepCount => Interlocked.Read(ref _stepCounter);
+    public long StepCount => Volatile.Read(ref _stepCounter);
 
     public Device(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
     {

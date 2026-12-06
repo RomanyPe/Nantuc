@@ -1,6 +1,6 @@
 using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.ControllersData;
+using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.RamSystem;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
@@ -25,7 +25,7 @@ namespace Nantuc.Kernel.ProcessorSystem;
 /// <param name="ram">Шина ОЗУ.</param>
 /// <param name="portBus">Шина портов ввода-вывода.</param>
 /// <param name="processorPolicy">Политика, определяющая, продолжать ли исполнение после сбоя.</param>
-public sealed partial class Processor(MemoryBus ram, IPortBus portBus, IProcessorPolicy processorPolicy)
+public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessorPolicy processorPolicy)
 {
     [InlineArray(CountReg)]
     private struct ArrayRegisters { public ulong _element0; }
@@ -38,7 +38,7 @@ public sealed partial class Processor(MemoryBus ram, IPortBus portBus, IProcesso
     private readonly ConcurrentQueue<BiosStatus> _statusFromSimulation = [];
     private readonly IProcessorPolicy _processorPolicy = processorPolicy;
     private readonly MemoryBus _ram = ram;
-    private readonly IPortBus _portBus = portBus;
+    private readonly PortBus _portBus = portBus;
 
     private ulong _stackBase;
     private bool _isRunning;

@@ -1,20 +1,39 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-	<OutputType>Exe</OutputType>
-	<TargetFramework>net10.0</TargetFramework>
-	<ImplicitUsings>enable</ImplicitUsings>
-	<Nullable>enable</Nullable>
-	<PackAsTool>true</PackAsTool>
-	<ToolCommandName>nantuc</ToolCommandName>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>nantuc</ToolCommandName>
+	</PropertyGroup>
 
-  <ItemGroup>
-	<PackageReference Include="Testably.Abstractions" Version="10.4.0" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="Testably.Abstractions" Version="10.4.0" />
+		<!-- ThisAssembly больше не нужен -->
+	</ItemGroup>
 
-  <ItemGroup>
-	<ProjectReference Include="..\Nantuc.VmApplication.Extension\Nantuc.VmApplication.Extensions.csproj" />
-  </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\Nantuc.VmApplication.Extension\Nantuc.VmApplication.Extensions.csproj" />
+	</ItemGroup>
+
+	<!-- Генерация константы версии на этапе сборки -->
+	<Target Name="GenerateVersionInfo" BeforeTargets="CoreCompile">
+		<PropertyGroup>
+			<_VersionInfoFile>$(IntermediateOutputPath)VersionInfo.g.cs</_VersionInfoFile>
+		</PropertyGroup>
+
+		<WriteLinesToFile
+		  File="$(_VersionInfoFile)"
+		  Lines="namespace Nantuc.CLI%3B%0A%0Ainternal static class BuildInfo%0A{%0A    public const string PackageVersion = &quot;$(PackageVersion)&quot;%3B%0A}"
+		  Overwrite="true"
+		  Encoding="UTF-8" />
+
+		<ItemGroup>
+			<Compile Include="$(_VersionInfoFile)" />
+			<FileWrites Include="$(_VersionInfoFile)" />
+		</ItemGroup>
+	</Target>
 
 </Project>

@@ -30,6 +30,7 @@ public sealed class CliApplication
 
         return command switch
         {
+            "--version" or "version" => PrintVersion(),
             "compile" or "nancl" or "build"=> RunCompile(rest),
             "run" => RunRun(rest),
             "disasm" => RunDisassemble(rest),
@@ -100,6 +101,13 @@ public sealed class CliApplication
     private int PrintHelp()
     {
         _out.WriteLine(CliMessages.UsageText);
+        return 0;
+    }
+
+    private int PrintVersion()
+    {
+        // BuildInfo.PackageVersion — const string, сгенерированный MSBuild-таргетом.
+        _out.WriteLine($"nantuc {BuildInfo.PackageVersion}");
         return 0;
     }
     private int Unknown(ReadOnlySpan<string> args)

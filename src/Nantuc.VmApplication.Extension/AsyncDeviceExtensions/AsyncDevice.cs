@@ -1,10 +1,10 @@
 ﻿using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.ControllersData;
+using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.ProcessorSystem;
 using Nantuc.Kernel.RamSystem;
 using System.Diagnostics;
-using static Nantuc.Kernel.BiosSystem.Device;
+using static Nantuc.Kernel.DeviceSystem.Device;
 
 namespace Nantuc.VmApplication.Extensions.AsyncDeviceExtensions;
 

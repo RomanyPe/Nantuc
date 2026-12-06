@@ -335,12 +335,8 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
-
-        if (_memory != null)
-        {
-            _memory.Dispose();
-            _memory = null!;
-        }
+        var mem = Interlocked.Exchange(ref _memory!, null);
+        mem?.Dispose();
 
         GC.SuppressFinalize(this);
     }

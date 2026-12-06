@@ -55,7 +55,7 @@ Nantuc.VmApplication/
 │   ├── DeviceContext.cs                # окно к Device: Run/Step/Load/Ports/Registers/GetLastFault/Pause/Resume
 │   ├── LaunchOptions.cs                # LaunchOptions / LaunchOptionsDebug
 │   ├── SnapshotRegisters.cs            # readonly struct с InlineArray[32]
-│   ├── VmEmulator.cs                   # обёртка Utilities.ManagerDevices + DeviceSpec
+│   ├── VmEmulator.cs                   # обёртка Managers.ManagerDevices + DeviceSpec
 │   └── VmEmulatorBuilder.cs            # fluent: WithPortBusSize / WithPortsPerDevice
 ├── Project/                            (namespace Nantuc.VmApplication.Project)
 │   ├── CompilationResult.cs            # byte[] + метрики секций + ошибки
@@ -111,12 +111,12 @@ using var host = VmHostFactory.CreateDefault();
 - `portBusSize` - размер порт-пространства (`PortSize.KB64`).
 - `portsPerDevice` - размер блока портов на устройство (`DevicePortSize.B16`).
 
-`VmHost.Dispose()` освобождает только `ManagerDevices` (внутри - `Utilities.ManagerDevices.Dispose`), но не `Project` - `VmHostProject` не `IDisposable`.
+`VmHost.Dispose()` освобождает только `ManagerDevices` (внутри - `Managers.ManagerDevices.Dispose`), но не `Project` - `VmHostProject` не `IDisposable`.
 
 ### VmEmulator и VmEmulatorBuilder - исполнение
 
 ```csharp
-public sealed class VmEmulator(Utilities.ManagerDevices emulator) : IDisposable
+public sealed class VmEmulator(Managers.ManagerDevices emulator) : IDisposable
 {
     public IPortBus GetPortBus();
     public bool ChangeDeviceSector(int id, uint newSector);
@@ -155,7 +155,7 @@ public class VmEmulatorBuilder
 
 Два способа регистрации:
 - `RegisterDevice` - возвращает `int` (ID при успехе, `-1..-4` при ошибке). Для кода, который уже работает с `int`.
-- `TryRegisterDevice` - возвращает `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) и `out int id`. **Рекомендуемый способ** для нового кода.
+- `TryRegisterDevice` - возвращает `IdState` (`Valid`/`NotAssigned`/`SectorBusy`/`NoFreeSlot`/`Rejected`) и `out int id`. **Рекомендуемый способ** для нового кода.
 
 `TryGetDeviceContext` - безопасный вариант `GetDeviceContext` без `!`: возвращает `bool` и `[NotNullWhen(true)] out DeviceContext?`.
 
@@ -406,7 +406,7 @@ public static class VmEmulatorUnsafeExtension
     extension(VmEmulator vm)
     {
         public PortBus GetRawPortBus();
-        public Kernel.Utilities.ManagerDevices GetRawManagerDevices();
+        public Kernel.Managers.ManagerDevices GetRawManagerDevices();
     }
 }
 
@@ -657,7 +657,7 @@ var project = new VmHostProjectBuilder()
 
 ### Почему VM - это устройство
 
-`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `BiosSystem.Device` и регистрирует его как `IPortController` в `PortBus`. `Device` реализует `IPortController` (для внешней port-шины) и держит собственный `PortBus` (внутренняя шина VM). Внешняя VM может слать `OUT`/`IN` по сектору внутренней VM - и наоборот. `DeviceContext.ReadPort(offset)` читает собственные порты VM.
+`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` создаёт `DeviceSystem.Device` и регистрирует его как `IPortController` в `PortBus`. `Device` реализует `IPortController` (для внешней port-шины) и держит собственный `PortBus` (внутренняя шина VM). Внешняя VM может слать `OUT`/`IN` по сектору внутренней VM - и наоборот. `DeviceContext.ReadPort(offset)` читает собственные порты VM.
 
 ### Режимы `DeviceContext`
 

@@ -1,5 +1,5 @@
-﻿using Nantuc.Kernel.ControllersData;
-using Nantuc.Kernel.Utilities;
+﻿using Nantuc.Kernel.PortBusSystem;
+using Nantuc.Kernel.Managers;
 using Nantuc.VmApplication.Emulator;
 
 namespace Nantuc.VmApplication.Unsafe;

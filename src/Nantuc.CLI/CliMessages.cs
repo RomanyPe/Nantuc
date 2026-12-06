@@ -44,6 +44,8 @@ public class CliMessages
           exist <name>               Check whether a library exists (exit code 0/1)
           list                       List all libraries
 
+        --version, version:          Print version and exit
+
         Examples:
           nantuc compile -s bin -o
           nantuc run -p bin/program.bin -ram 4MB -l 100000

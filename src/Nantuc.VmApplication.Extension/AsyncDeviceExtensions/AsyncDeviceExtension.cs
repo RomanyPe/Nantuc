@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.Utilities;
+using Nantuc.Kernel.Managers;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Unsafe;
 using System.Diagnostics.CodeAnalysis;

@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Kernel.BiosSystem;
+﻿namespace Nantuc.Kernel.DeviceSystem;
 
 public partial class Device
 {
@@ -24,8 +24,7 @@ public partial class Device
     /// </summary>
     public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
     {
-        if (Volatile.Read(ref _disposed) != 0) return false;
-
+        ThrowIfDisposed();
         ulong ramLength = _scope.Ram.Length;
         ulong programLength = (ulong)program.Length;
 

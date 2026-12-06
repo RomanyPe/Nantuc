@@ -1,7 +1,7 @@
 using Nantuc.Common;
 using Nantuc.Contracts;
 
-namespace Nantuc.Kernel.ControllersData;
+namespace Nantuc.Kernel.PortBusSystem;
 
 
 /// <summary>

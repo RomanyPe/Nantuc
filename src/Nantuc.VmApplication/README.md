@@ -55,7 +55,7 @@ Nantuc.VmApplication/
 │   ├── DeviceContext.cs                # window to Device: Run/Step/Load/Ports/Registers/GetLastFault/Pause/Resume
 │   ├── LaunchOptions.cs                # LaunchOptions / LaunchOptionsDebug
 │   ├── SnapshotRegisters.cs            # readonly struct with InlineArray[32]
-│   ├── VmEmulator.cs                   # wrapper over Utilities.ManagerDevices + DeviceSpec
+│   ├── VmEmulator.cs                   # wrapper over Managers.ManagerDevices + DeviceSpec
 │   └── VmEmulatorBuilder.cs            # fluent: WithPortBusSize / WithPortsPerDevice
 ├── Project/                            (namespace Nantuc.VmApplication.Project)
 │   ├── CompilationResult.cs            # byte[] + section metrics + errors
@@ -112,12 +112,12 @@ Optional parameters:
 - `portBusSize` - port-space size (`PortSize.KB64`).
 - `portsPerDevice` - size of the port block per device (`DevicePortSize.B16`).
 
-`VmHost.Dispose()` disposes only the `ManagerDevices` (inside - `Utilities.ManagerDevices.Dispose`), but not the `Project` - `VmHostProject` is not `IDisposable`.
+`VmHost.Dispose()` disposes only the `ManagerDevices` (inside - `Managers.ManagerDevices.Dispose`), but not the `Project` - `VmHostProject` is not `IDisposable`.
 
 ### VmEmulator and VmEmulatorBuilder - execution
 
 ```csharp
-public sealed class VmEmulator(Utilities.ManagerDevices emulator) : IDisposable
+public sealed class VmEmulator(Managers.ManagerDevices emulator) : IDisposable
 {
     public IPortBus GetPortBus();
     public bool ChangeDeviceSector(int id, uint newSector);
@@ -156,7 +156,7 @@ public class VmEmulatorBuilder
 
 Two registration methods:
 - `RegisterDevice` - returns `int` (ID on success, `-1..-4` on error). For code that already works with `int`.
-- `TryRegisterDevice` - returns `IdState` (`Valid`/`NotAssigned`/`OutOfRange`/`NoFreeSlot`/`Rejected`) and `out int id`. **The recommended method** for new code.
+- `TryRegisterDevice` - returns `IdState` (`Valid`/`NotAssigned`/`SectorBusy`/`NoFreeSlot`/`Rejected`) and `out int id`. **The recommended method** for new code.
 
 `TryGetDeviceContext` - a safe variant of `GetDeviceContext` without `!`: returns `bool` and `[NotNullWhen(true)] out DeviceContext?`.
 
@@ -407,7 +407,7 @@ public static class VmEmulatorUnsafeExtension
     extension(VmEmulator vm)
     {
         public PortBus GetRawPortBus();
-        public Kernel.Utilities.ManagerDevices GetRawManagerDevices();
+        public Kernel.Managers.ManagerDevices GetRawManagerDevices();
     }
 }
 
@@ -658,7 +658,7 @@ Maximum. This is the platform's primary API. After compilation, the Nantuc C/Nan
 
 ### Why the VM is a device
 
-`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` creates `BiosSystem.Device` and registers it as an `IPortController` in `PortBus`. `Device` implements `IPortController` (for the external port bus) and holds its own `PortBus` (the VM's internal bus). An external VM can send `OUT`/`IN` to the sector of an internal VM - and vice versa. `DeviceContext.ReadPort(offset)` reads the VM's own ports.
+`VmEmulator.TryRegisterDevice(DeviceSpec, sector)` creates `DeviceSystem.Device` and registers it as an `IPortController` in `PortBus`. `Device` implements `IPortController` (for the external port bus) and holds its own `PortBus` (the VM's internal bus). An external VM can send `OUT`/`IN` to the sector of an internal VM - and vice versa. `DeviceContext.ReadPort(offset)` reads the VM's own ports.
 
 ### `DeviceContext` modes
 

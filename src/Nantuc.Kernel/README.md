@@ -27,7 +27,7 @@ Key roles of the module:
 
 The module depends on `Common` (ISA types) and `Contracts` (interfaces). It does not depend on `VmApplication`/`Extension` - the dependency arrow always points inward.
 
-> **0.29.1 state.** Instruction fetch and immediates go through checked `MemoryBus.ReadInt32LE`/`ReadInt64LE` (instead of `*UnSafe`), `NativeMemoryBuffer` gained a finalizer and a correct `IsDisposed`, `ProcessorSnapshot.CurrentBiosStatus` was renamed to `FetchStatus`, `rFL` gained an Overflow bit (JG/JL now account for overflow), `ManagerDevices` moved to a dictionary and throws `ObjectDisposedException`, and `Device` was split into partials and got `RunStep` instead of `BreakPointerLaunchDevice`. Some old defects are closed - see the end of [What to fix](#what-to-fix).
+> **0.32.0 state.** The Kernel namespaces were renamed: `BiosSystem` -> `DeviceSystem`, `ControllersData` -> `PortBusSystem`, `Utilities` -> `Managers`. `Processor` now accepts the concrete `PortBus` instead of `IPortBus` (breaking change). `NativeReadOnlyView.Length` now throws `ObjectDisposedException` after `Dispose`, matching the indexer; `ManagerDevices.Count` is a live counter; `Device.TryLoadProgram` throws `ObjectDisposedException` after `Dispose`; `Device.Run`/`DebugRun` validate their arguments before initialization; and `Device.Step` increments `StepCount` with `Volatile.Write` instead of `Interlocked.Increment`. See the root `CHANGELOG.md` for the full list.
 
 ## Local project tree
 
@@ -36,33 +36,33 @@ Namespaces by layer, files are flat within them:
 ```
 Nantuc.Kernel/
 ├── Nantuc.Kernel.csproj               # net10.0, AllowUnsafeBlocks=true, refs Common+Contracts
-├── RamSystem/
-│   ├── MemoryBus.cs                   # checked/unchecked RAM bus + TryPeek*
-│   ├── NativeMemoryBuffer.cs          # unsafe, NativeMemory, byte*, ReadUnaligned, finalizer
-│   └── NativeReadOnlyView.cs          # IReadOnlyNativeBuffer, bounds/Dispose checks
-├── ProcessorSystem/
-│   ├── Processor.cs                       - fields, ctor, public API, Reset/Launch/InitHeap
-│   ├── Processor.Step.cs                  - the main switch
-│   ├── Processor.Arithmetic.cs            - ADD/SUB/INC/DEC/MULT/SHR/SHL/DIV/MOD/AND/OR/XOR/NOT/CASTZ/CASTS
-│   ├── Processor.ControlFlow.cs           - JMP/JZ/JNZ/JG/JL/JA/JB/CALL/RET/JMP_IND/CALL_IND/END/HALT
-│   ├── Processor.Stack.cs                 - PUSH/POP
-│   ├── Processor.Memory.cs                - LOAD/STORE (+unsafe) + Get64IntData(out)
-│   ├── Processor.Ports.cs                 - IN/OUT/WAKE_INT
-│   ├── Processor.Flags.cs                 - CMP/TEST/SetFlags (Z/N/C/OF)
-│   ├── Processor.Interrupts.cs            - CommandFetch/ProcessExternalCommandsSlow/ProcessSimulationStatusSlow
-│   ├── Processor.Faults.cs                - RecordFaultContext/IsTerminal
-│   ├── Processor.Snapshot.cs              - CurrentProcessorSnapshot (TryPeek*)
-│   └── InstructionHelpers.cs              - MaskOf/SignExtend
-├── ControllersData/
-│   └── PortBus.cs                     # sector port bus
-├── BiosSystem/
+├── DeviceSystem/
 │   ├── Device.cs                      # IPortController: scope (Processor + MemoryBus + ManualResetEventSlim), Dispose/finalizer
 │   ├── Device.Execution.cs            # Run/DebugRun/Stop/ClearRegisters/GetLastFault + loops
-│   ├── Device.Step.cs                 # RunStep/Step/BatchStep/StepDebug/BatchStepDebug
+│   ├── Device.Ports.cs                # ReadPort/WritePort/WakeProcessor/EnqueueExternalCommand
 │   ├── Device.Program.cs              # LoadProgram/TryLoadProgram/ResetMemoryRam
-│   └── Device.Ports.cs                # ReadPort/WritePort/WakeProcessor/EnqueueExternalCommand
-└── Utilities/
-    └── ManagerDevices.cs              # device registry (Dictionary, ODE, slot reuse)
+│   └── Device.Step.cs                 # RunStep/Step/BatchStep/StepDebug/BatchStepDebug
+├── Managers/
+│   └── ManagerDevices.cs              # device registry (Dictionary, ODE, slot reuse)
+├── PortBusSystem/
+│   └── PortBus.cs                     # sector port bus
+├── ProcessorSystem/
+│   ├── InstructionHelpers.cs              - MaskOf/SignExtend
+│   ├── Processor.Arithmetic.cs            - ADD/SUB/INC/DEC/MULT/SHR/SHL/DIV/MOD/AND/OR/XOR/NOT/CASTZ/CASTS
+│   ├── Processor.ControlFlow.cs           - JMP/JZ/JNZ/JG/JL/JA/JB/CALL/RET/JMP_IND/CALL_IND/END/HALT
+│   ├── Processor.cs                       - fields, ctor, public API, Reset/Launch/InitHeap
+│   ├── Processor.Faults.cs                - RecordFaultContext/IsTerminal
+│   ├── Processor.Flags.cs                 - CMP/TEST/SetFlags (Z/N/C/OF)
+│   ├── Processor.Interrupts.cs            - CommandFetch/ProcessExternalCommandsSlow/ProcessSimulationStatusSlow
+│   ├── Processor.Memory.cs                - LOAD/STORE (+unsafe) + Get64IntData(out)
+│   ├── Processor.Ports.cs                 - IN/OUT/WAKE_INT
+│   ├── Processor.Snapshot.cs              - CurrentProcessorSnapshot (TryPeek*)
+│   ├── Processor.Stack.cs                 - PUSH/POP
+│   └── Processor.Step.cs                  - the main switch
+└── RamSystem/
+    ├── MemoryBus.cs                   # checked/unchecked RAM bus + TryPeek*
+    ├── NativeMemoryBuffer.cs          # unsafe, NativeMemory, byte*, ReadUnaligned, finalizer
+    └── NativeReadOnlyView.cs          # IReadOnlyNativeBuffer, bounds/Dispose checks
 ```
 
 Organization notes:
@@ -82,12 +82,12 @@ Public surface by namespace:
 |---|---|---|---|
 | `MemoryBus` | `RamSystem` | `class : IDisposable` | Checked `ReadInt*LE`/`WriteInt*LE`, `*UnSafe` variants, `TryPeekInt32LE`/`TryPeekInt64LE`, `UpdateAndReadStatus`, `FaultData`, `LastStatus`, `NativeReadOnlyBuffer` |
 | `NativeMemoryBuffer` | `RamSystem` | `unsafe sealed class : IDisposable` | `NativeMemory.AllocZeroed`, `ReadUInt*`/`WriteUInt*`, indexer, `Clear`, `LoadProgram`, `IsDisposed`, finalizer |
-| `NativeReadOnlyView` | `RamSystem` | `class : IReadOnlyNativeBuffer` | `ObjectDisposedException` + `ArgumentOutOfRangeException` checks on indexing |
-| `Processor` | `ProcessorSystem` | `sealed partial class` | `Step()`, `LaunchProgramm`, `Reset`, `InitHeap`, `EnqueueBiosStatus`/`EnqueueExternalCommand`, `GetDiagnosticData`, `CopyRegisters`, `CurrentProcessorSnapshot` (property) |
+| `NativeReadOnlyView` | `RamSystem` | `class : IReadOnlyNativeBuffer` | `ObjectDisposedException` on `Length` and indexing, `ArgumentOutOfRangeException` on indexing |
+| `Processor` | `ProcessorSystem` | `sealed partial class` | `Processor(MemoryBus, PortBus, IProcessorPolicy)`, `Step()`, `LaunchProgramm`, `Reset`, `InitHeap`, `EnqueueBiosStatus`/`EnqueueExternalCommand`, `GetDiagnosticData`, `CopyRegisters`, `CurrentProcessorSnapshot` (property) |
 | `ProcessorSnapshot` | `Common` | `readonly struct` | Snapshot: `IsRunning`, `IsSleeping`, a copy of 32 registers, `GetRegister(RegType)`, `RawInstruction`, `DataByInstruction`, `FetchStatus`, `DataFault` |
-| `PortBus` | `ControllersData` | `sealed class : IPortBus` | Sector bus: `RegisterDevice`, `ReadPort`, `WritePort`, `WakeProcessor`, `IsFreeSector` |
-| `Device` | `BiosSystem` | `sealed partial class : IPortController` | `Run`, `DebugRun`, `RunStep`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram`, `TryLoadProgram`, `Stop`, `GetLastFault` |
-| `ManagerDevices` | `Utilities` | `class : IDisposable` | `TryAddDevice`, `RemoveDevice`, `ChangeSector`, `GetDevice`, `TryGetDevice`, `GetAllDevices`, `Count`, `CreateDevice`, `PortBus` |
+| `PortBus` | `PortBusSystem` | `sealed class : IPortBus` | Sector bus: `SectorCount`, `PortsOnDevice`, `TotalPorts`, `IsFreeSector`, `RegisterDevice`, `UnregisterDevice`, `ReadPort`, `WritePort`, `WakeProcessor` |
+| `Device` | `DeviceSystem` | `sealed partial class : IPortController` | `Run`, `DebugRun`, `RunStep`, `Step`, `BatchStep`, `StepDebug`, `BatchStepDebug`, `LoadProgram`, `TryLoadProgram`, `Stop`, `WakeProcessor`, `EnqueueExternalCommand`, `ReadPort`/`WritePort`, `CopyRegisters`, `GetLastFault`, `ClearRegisters`, `ResetMemoryRam`, `IsRunning`, `StepCount`, `MaxRamSize`, `NativeReadOnlyBuffer` |
+| `ManagerDevices` | `Managers` | `class : IDisposable` | `TryAddDevice`, `RemoveDevice`, `ChangeSector`, `GetDevice`, `TryGetDevice`, `GetAllDevices`, `Count`, `CreateDevice`, `PortBus` |
 
 ### `MemoryBus` - RAM
 
@@ -118,14 +118,14 @@ The only `unsafe` class. After `Dispose` all `Read*`/`Write*`/the indexer are **
 
 ### `NativeReadOnlyView` - read-only view
 
-`IReadOnlyNativeBuffer` from `Contracts`. On indexing it checks `IsDisposed` and `index < Length` - **the only** place where `ObjectDisposedException` is thrown after `Dispose` instead of UB. `Length` does not throw after `Dispose` (returns the original size).
+`IReadOnlyNativeBuffer` from `Contracts`. Both `Length` and the indexer check `IsDisposed` and throw `ObjectDisposedException`; the indexer additionally throws `ArgumentOutOfRangeException` for `index >= Length`. Together with `NativeMemoryBuffer.LoadProgram`, these are the only guarded entry points after `Dispose` - direct `NativeMemoryBuffer` reads, writes, and indexing remain UB.
 
 ### `Processor` - processor
 
 | Method / property | Purpose |
 |---|---|
 | `Step()` | processes queues (`CommandFetch`), reads the 32-bit word at `rIP`, advances `rIP` by 4, calls the opcode handler |
-| `LaunchProgramm(ulong)` | resets `_faultData`/`_isSleeping`, sets `rIP`, `rSP` (top of RAM aligned by 8), `IsRunning = true` |
+| `LaunchProgramm(ulong)` | resets `_faultData`/`_isSleeping`/`rFL`/`_stackBase`, sets `rIP`, `rSP` (top of RAM aligned by 8), `IsRunning = true` |
 | `Reset()` | zeroes registers, `_stackBase`, `_faultData`, clears queues and flags |
 | `InitHeap(ulong loadAddress, ulong length)` | `rHP = (loadAddress + length).AlignUp(8)` |
 | `InitRegHP(ulong)` | sets `rHP` directly |
@@ -135,6 +135,8 @@ The only `unsafe` class. After `Dispose` all `Read*`/`Write*`/the indexer are **
 | `CopyRegisters(Span<ulong>)` | copies 32 registers; throws `ArgumentException` if the buffer is < 32 |
 | `CurrentProcessorSnapshot` (property) | a **new** `ProcessorSnapshot` on every access: register copy, `IsRunning`, `IsSleeping`, `RawInstruction`, `DataByInstruction`/`FetchStatus` |
 | `IsRunning`/`IsSleeping` | flags (plain field reads) |
+
+Constructor: `Processor(MemoryBus ram, PortBus portBus, IProcessorPolicy processorPolicy)`. Since 0.32.0 the processor is coupled to the concrete `PortBus` (not `IPortBus`), so a custom `IPortBus` implementation cannot be injected into `Processor`; `PortBus` is the only supported bus.
 
 Registers are an `[InlineArray(CountReg)]` of `ulong` (32 × 8 bytes = 256 bytes per instance). `rFL` is a bit field: bit 0 = Zero, bit 1 = Negative, bit 2 = Carry, bit 3 = Overflow; updated **only** by `CMP`/`TEST`.
 
@@ -163,15 +165,16 @@ Owns a `MemoryBus` + `Processor` + `byte[] _ioMemory` + `ManualResetEventSlim _w
 
 | Method | Purpose |
 |---|---|
-| `Run(ulong startIndex, long? limit, bool showTimer, Action?, Action<TimeSimulationResult>?)` | blocking run until completion/failure; `limit` - step limit -> `InfinityLoop`; a negative limit is `ArgumentOutOfRangeException` |
-| `DebugRun(ulong start, long stepLimit, int delay, Action?, Action<ProcessorSnapshot>?, Action?)` | run with a delay (ms) and a per-step callback; negative `stepLimit`/`delay` throw |
+| `Run(ulong startIndex, long? stepLimit, bool showTimer, Action?, Action<TimeSimulationResult>?)` | blocking run until completion/failure; `stepLimit` - step limit -> `InfinityLoop`; a negative limit is `ArgumentOutOfRangeException` **before** `GlobalInit` |
+| `DebugRun(ulong start, long stepLimit, int delay, Action?, Action<ProcessorSnapshot>?, Action?)` | run with a delay (ms) and a per-step callback; negative `stepLimit`/`delay` throw before `GlobalInit` |
 | `RunStep(ulong? start, Action?)` | initialization without starting the loop; `start ?? 0` - if `null`, `rIP` is set to `0` (the end of RAM is only used for `rSP` in `LaunchProgramm`) |
 | `StepDebug(Action<ProcessorSnapshot>?)` / `BatchStepDebug(int, Action<ProcessorSnapshot>?)` | manual steps; the callback receives `Processor.CurrentProcessorSnapshot` **before** the step |
-| `Step()` / `BatchStep(int)` | manual steps; `BatchStep` with a negative `count` throws |
-| `LoadProgram(ReadOnlySpan<byte>, ulong)` / `TryLoadProgram` | load + `Processor.InitHeap` (`rHP = (loadAddress + programLength).AlignUp(8)`) |
+| `Step()` / `BatchStep(int)` | manual steps; `BatchStep` with a negative `count` throws; `StepCount` grows only while the processor is running and not sleeping |
+| `LoadProgram(ReadOnlySpan<byte>, ulong)` / `TryLoadProgram` | load + `Processor.InitHeap` (`rHP = (loadAddress + programLength).AlignUp(8)`); `LoadProgram` throws `InvalidOperationException` when out of bounds, `TryLoadProgram` returns `false`; both throw `ObjectDisposedException` after `Dispose` |
 | `Stop()` / `WakeProcessor()` / `EnqueueExternalCommand(uint)` | from another thread: `Enqueue*` + `_wakeSignal.Set()` |
 | `CopyRegisters` / `GetLastFault` / `ResetMemoryRam` / `ClearRegisters` | snapshots/reset |
-| `ReadPort` / `WritePort` | **no bounds checks** - return `0`/ignore when outside `_ioMemory.Length` |
+| `ReadPort` / `WritePort` | bounds-checked without exceptions - return `0`/ignore when outside `_ioMemory.Length` |
+| `IsRunning` / `StepCount` / `MaxRamSize` / `NativeReadOnlyBuffer` | state and direct RAM view |
 | `Dispose()` / `~Device()` | releases the `DeviceScope` (RAM + event); repeated/concurrent `Dispose` is safe thanks to `Interlocked` |
 
 `Stop`/`WakeProcessor`/`EnqueueExternalCommand` are the only methods that are safe from another thread (they use `Enqueue*` + `_wakeSignal.Set()`). `Run`/`DebugRun`/`Step`/`BatchStep`/`Dispose` are not: releasing RAM while the loop runs is a use-after-free.
@@ -179,11 +182,12 @@ Owns a `MemoryBus` + `Processor` + `byte[] _ioMemory` + `ManualResetEventSlim _w
 ### `ManagerDevices` - registry
 
 - `CreateDevice(RamSize, IProcessorPolicy)` - a new `Device` (not registered).
-- `TryAddDevice` - `IdState.Valid` on success; otherwise `NotAssigned` (registry full), `OutOfRange` (sector busy), `NoFreeSlot` (no slot and no ID), `Rejected` (`PortBus.RegisterDevice` returned `false`), `ObjectDisposedException` (registry disposed). **On any failure `device` is disposed**; `out int id` receives `-1`/`-2`/`-3`/`-4`. `null` - `ArgumentNullException`.
+- `TryAddDevice` - `IdState.Valid` on success; otherwise `NotAssigned` (registry full), `SectorBusy` (sector busy), `NoFreeSlot` (no slot and no ID), `Rejected` (`PortBus.RegisterDevice` returned `false`). **On any `IdState` failure `device` is disposed**; `out int id` receives `-1`/`-2`/`-3`/`-4`. If the registry itself is disposed, the passed `device` is disposed and `ObjectDisposedException` is thrown. `null` - `ArgumentNullException`.
 - Slots (`DeviceEntry`) are reused: `IsFreed = true` keeps the `Id`, so a re-registered device keeps its id.
-- `Count` - cached (`_isDirty`); an O(n) recount happens only after the composition changes.
-- `GetAllDevices` - a new `DeviceInfo` list sorted by `Id`.
+- `Count` - a live counter (`_liveCount`) incremented on `TryAddDevice` and decremented on `RemoveDevice`; there is no O(n) recount.
+- `GetAllDevices` - a new `DeviceInfo` list sorted by `Id` (allocates and sorts on every call).
 - `GetDevice(int)` / `TryGetDevice<T>(int, out T?)` - by `Id`; `TryGetDevice` requires `where T : class, IPortController`.
+- `RemoveDevice`/`ChangeSector` - unregister/re-register on `PortBus`; `ChangeSector` rejects another occupied sector or an out-of-range sector and leaves the device untouched.
 - `Dispose` unregisters all devices from `PortBus`, disposes controllers, clears the dictionary; repeated/concurrent calls are safe (`Lock` + flag).
 - All public members after `Dispose` (except `Dispose`) throw `ObjectDisposedException`.
 
@@ -194,7 +198,8 @@ Owns a `MemoryBus` + `Processor` + `byte[] _ioMemory` + `ManualResetEventSlim _w
 ```csharp
 using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.Utilities;
+using Nantuc.Kernel.DeviceSystem;
+using Nantuc.Kernel.Managers;
 
 using var manager = new ManagerDevices(PortSize.KB64, DevicePortSize.B64);
 
@@ -205,7 +210,7 @@ device.LoadProgram(program, loadAddress: 0x0);
 
 ProcessorFault fault = device.Run(
     startIndex: 0,
-    limit: 10_000,
+    stepLimit: 10_000,
     showTimer: true,
     onLaunch: () => Console.WriteLine("start"),
     onEnd: r => Console.WriteLine($"steps={r.Steps}, elapsed={r.Elapsed}"));
@@ -242,7 +247,7 @@ public sealed class MyDevice : IPortController
     public void Dispose() { /* ... */ }
 }
 
-IdState state = emulator.TryAddDevice(new MyDevice(), "my-dev", sector: 0, out int id);
+IdState state = manager.TryAddDevice(new MyDevice(), "my-dev", sector: 0, out int id);
 if (state != IdState.Valid)
     Console.Error.WriteLine($"register failed: {state} (id={id})");
 ```
@@ -255,7 +260,7 @@ nuint n = (nuint)Math.Min((ulong)ram.Length, 64UL);
 for (nuint i = 0; i < n; i++)
     Console.Write($"{ram[i]:X2} ");
 
-// !! after device.Dispose() indexing throws ObjectDisposedException
+// !! after device.Dispose() both Length and indexing throw ObjectDisposedException
 ```
 
 **Checked read through MemoryBus (inside your own handler):**
@@ -289,7 +294,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 - Use `TryPeek*` for diagnostics - it does not reset the status and does not spoil `FaultData`.
 - Remember that `ReadPort`/`WritePort` in `Device` **do not throw** - out-of-range gives `0`/ignore, not an exception.
 - Call `Stop`/`WakeProcessor`/`EnqueueExternalCommand` from another thread, and `Run`/`Step`/`BatchStep`/`Dispose` only from a single coordinator thread.
-- After `device.Dispose()` read RAM only through `NativeReadOnlyBuffer` - there you get `ObjectDisposedException`, not UB.
+- After `device.Dispose()`, read RAM only through a previously saved `IReadOnlyNativeBuffer` - its `Length` and indexer throw `ObjectDisposedException`, not UB. Calling `device.NativeReadOnlyBuffer` after dispose is already invalid (NRE).
 - `Processor.CurrentProcessorSnapshot` (property) returns a new `ProcessorSnapshot`; it can be saved and used after the next step.
 
 **Don't:**
@@ -370,81 +375,64 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 1. **`Device.Dispose` does not wait for the loop to stop.** `DeviceScope.Dispose` enqueues `HostStopped` and immediately disposes `_wakeSignal` and RAM; if `Run`/`DebugRun` is executing on another thread this is a use-after-free, and `Stop()` may call `Set()` on an already-disposed event (`ObjectDisposedException`). Needs an explicit "dispose only after stop" contract or a wait for `IsRunning == false` with a timeout.
 
-2. **`Processor.Step`: a policy can spin on fetch faults.** If `IProcessorPolicy.ShouldContinue` returns `true` for a fetch `SegmentationFault`/`AlignmentFault`, `rIP` does not advance - `Run` without a `limit` loops on the same address. Fetch errors should be terminal (or counted by the limit).
+2. **`Processor.Step`: a policy can spin on fetch faults.** If `IProcessorPolicy.ShouldContinue` returns `true` for a fetch `SegmentationFault`/`AlignmentFault`, `rIP` does not advance - `Run` without a `stepLimit` loops on the same address. Fetch errors should be terminal (or counted by the limit).
 
-3. **`Device` behaves differently after `Dispose`.** `LoadProgram`/`Run`/`TryLoadProgram` throw/return ODE, while `Step`, `Stop`, `CopyRegisters`, `GetLastFault`, `IsRunning`, `MaxRamSize`, `NativeReadOnlyBuffer` throw `NullReferenceException`; `ReadPort`/`WritePort`/`StepCount` keep working. Needs a single `ThrowIfDisposed()` in all public entry points.
+3. **`Device` behaves differently after `Dispose`.** `LoadProgram`/`Run`/`DebugRun`/`TryLoadProgram` throw `ObjectDisposedException`, while `Step`, `Stop`, `WakeProcessor`, `CopyRegisters`, `GetLastFault`, `IsRunning`, `MaxRamSize`, `NativeReadOnlyBuffer` throw `NullReferenceException`; `ReadPort`/`WritePort`/`StepCount` keep working. Needs a single `ThrowIfDisposed()` in all public entry points.
 
-4. **`MemoryBus` after `Dispose` throws NRE.** `Length`, `NativeReadOnlyBuffer`, `Read*`, `Write*`, `LoadProgram`, `ClearMemory`, `TryPeek*` dereference `_memory` (set to `null!`). Needs `ObjectDisposedException` (or explicit UB documentation).
+4. **`MemoryBus` after `Dispose` throws NRE.** `Length`, `NativeReadOnlyBuffer`, `Read*`, `Write*`, `LoadProgram`, `ClearMemory`, `TryPeek*` dereference `_memory` (set to `null` by `Dispose`). Needs `ObjectDisposedException` (or explicit UB documentation).
 
-5. **`NativeMemoryBuffer`: inconsistent `Dispose` contract.** `LoadProgram` throws ODE, `Clear` silently skips, the indexer/`Read*`/`Write*` are UB. `IsDisposed` was fixed (an intermediate version had it inverted, breaking `LoadProgram`/`NativeReadOnlyView`). Needs one contract.
+5. **`NativeMemoryBuffer`: inconsistent `Dispose` contract.** `LoadProgram` throws ODE, `Clear` silently skips, the indexer/`Read*`/`Write*` are UB. `IsDisposed` and the finalizer are correct. Needs one contract.
 
-6. **`NativeReadOnlyView.Length` does not throw after `Dispose`**, while the indexer throws ODE - inconsistent.
+6. **`Processor.Reset` can lose commands in a race.** Queues are drained with `TryDequeue` loops and then the flags are cleared without `Volatile`: an `Enqueue*` between the drain and the clear loses the command. Needs a lock or a documented single-thread restriction.
 
-7. **`Processor.Reset` can lose commands in a race.** Queues are drained with `TryDequeue` loops and then the flags are cleared without `Volatile`: an `Enqueue*` between the drain and the clear loses the command. Needs a lock or a documented single-thread restriction.
+7. **Mixed memory model in `Processor`.** `IsRunning`/`IsSleeping` are read as plain fields although written with `Volatile.Write`; `_faultData`/`_hasCommand` are written without barriers; so are `LaunchProgramm`/`Reset`. Works on x86, no guarantees on ARM/threaded WAsm.
 
-8. **Mixed memory model in `Processor`.** `IsRunning`/`IsSleeping` are read as plain fields although written with `Volatile.Write`; `_faultData`/`_hasCommand` are written without barriers; so are `LaunchProgramm`/`Reset`. Works on x86, no guarantees on ARM/threaded WAsm.
+8. **`LaunchProgramm` does not clear the queues** (unlike `Device.GlobalInit`, which calls `Reset`); a public `Processor.LaunchProgramm` after `HALT`/`Stop` keeps old commands/statuses.
 
-9. **`LaunchProgramm` does not clear the queues** (unlike `Device.GlobalInit`, which calls `Reset`); a public `Processor.LaunchProgramm` after `HALT`/`Stop` keeps old commands/statuses.
+9. **`Device.ProcessorSleepWait`: signal-loss window.** `Wait(timeout)` + `Reset()`: a `Set()` from `Stop`/`WakeProcessor` between the `Wait` return and `Reset` is lost (up to 15 ms). Needs a `Wait` loop on `IsSleeping` or an auto-reset event.
 
-10. **`Device.ProcessorSleepWait`: signal-loss window.** `Wait(timeout)` + `Reset()`: a `Set()` from `Stop`/`WakeProcessor` between the `Wait` return and `Reset` is lost (up to 15 ms). Needs a `Wait` loop on `IsSleeping` or an auto-reset event.
+10. **`Device` does not check `Dispose`** in `Stop`/`WakeProcessor`/`EnqueueExternalCommand`/`Step*`/`BatchStep*`/`CopyRegisters`/`GetLastFault`/`ResetMemoryRam`/`ClearRegisters`; they fail with NRE instead of ODE.
 
-11. **`Device` does not check `Dispose`** in `Stop`/`WakeProcessor`/`EnqueueExternalCommand`/`Step*`/`CopyRegisters`/`GetLastFault`/`ResetMemoryRam`/`ClearRegisters`.
+11. **`RunStep` sets `IsRunning = true`**, so a later `Run` throws `ThrowIfRun`. This should be documented (or `RunStep` should not count as a run).
 
-12. **`RunStep` sets `IsRunning = true`**, so a later `Run` throws `ThrowIfRun`. This should be documented (or `RunStep` should not count as a run).
+12. **`onStep` is invoked before the step.** `StepDebug`/`BatchStepDebug`/`RunSimulationLoopDebug` take the snapshot before `Step()`, while the names/XML say "after"; `RunSimulationLoopDebug` also snapshots before the limit check (no callback after the last step, but an extra one before the first). Fix the contract.
 
-13. **`onStep` is invoked before the step.** `StepDebug`/`BatchStepDebug`/`RunSimulationLoopDebug` take the snapshot before `Step()`, while the names/XML say "after"; `RunSimulationLoopDebug` also snapshots before the limit check (no callback after the last step, but an extra one before the first). Fix the contract.
+13. **`onLaunch` is invoked before `Reset()`** - the callback sees the state of the previous run.
 
-14. **`onLaunch` is invoked before `Reset()`** - the callback sees the state of the previous run.
+14. **`Device.GetLastFault` after `Stop`** may return `HostStopped`: `Stop` enqueues the status and the next `Step` processes it even if the program has already finished.
 
-15. **`Device.GetLastFault` after `Stop`** may return `HostStopped`: `Stop` enqueues the status and the next `Step` processes it even if the program has already finished.
+15. **`ExecuteExternalCommand` silently ignores unknown opcodes** - no fault, no diagnostics.
 
-16. **`ExecuteExternalCommand` silently ignores unknown opcodes** - no fault, no diagnostics.
-
-17. **`ProcessSimulationStatusSlow` writes `OpCode = 0`** (`NOP`) into `ProcessorFault`, losing the real opcode; `FaultData` for such statuses is `_lastFaultData` (usually 0).
+16. **`ProcessSimulationStatusSlow` writes `OpCode = 0`** (`NOP`) into `ProcessorFault`, losing the real opcode; `FaultData` for such statuses is `_lastFaultData` (usually 0).
 
 ### API and contracts
 
-18. **`ManagerDevices.TryAddDevice`: incomplete XML** - `<param name="device">` has no proper description, there are no `<param>` tags for `name`/`sector`/`id` and no `<returns>`; it should state explicitly that on **any** failure the device is disposed.
+17. **`ManagerDevices.TryAddDevice`: incomplete XML** - `<param name="device">` has no proper description, there are no `<param>` tags for `name`/`sector`/`id` and no `<returns>`; it should state explicitly that on **any** failure the device is disposed and that a disposed registry throws after disposing the argument.
 
-19. **`ManagerDevices.Dispose` is claimed to be concurrently idempotent**, but `TryAddDevice` checks `_disposed` outside `_disposeLock`: a device can be added to an already-cleared dictionary and never disposed. The check and the add must share the lock.
+18. **`ManagerDevices.Dispose` is claimed to be concurrently idempotent**, but `TryAddDevice` checks `_disposed` outside `_disposeLock`: a device can be added to an already-cleared dictionary and never disposed. The check and the add must share the lock.
 
-20. **`ManagerDevices.FindFreeSlot` is a linear scan** over the dictionary; with many devices a free-slot queue is better.
+19. **`ManagerDevices.FindFreeSlot` is a linear scan** over the dictionary; with many devices a free-slot queue is better.
 
-21. **`PortBus` allows the same `IPortUse` in several sectors**; `UnregisterDevice` does not check ownership. This is convenient for `ChangeSector`, but the contract is undocumented.
+20. **`PortBus` allows the same `IPortUse` in several sectors**; `UnregisterDevice` does not check ownership. This is convenient for `ChangeSector`, but the contract is undocumented.
 
-22. **`DevicePortSize.B512`/`KB1` are invalid** (`MaxLog2 = 8`), so `new PortBus(..., DevicePortSize.KB1)` throws `ArgumentException` even though the factory exists. (Common)
+21. **`Processor` now requires the concrete `PortBus`** instead of `IPortBus` (breaking change in 0.32.0). This removes the ability to inject a custom `IPortBus` into `Processor` and makes the processor harder to test in isolation; keep the constructor on the interface unless `PortBus`-specific members become necessary.
 
-23. **`Device.TryLoadProgram`** returns `false` both when disposed and when the program does not fit - the reasons are indistinguishable; the XML mentions only the size.
+22. **`Device.LoadProgram` throws `InvalidOperationException` for an out-of-range address**, while `MemoryBus.LoadProgram` throws `ArgumentOutOfRangeException` for the same condition. Unify the exception type (or document both contracts).
 
-24. **`Processor.InitHeap` does not check `loadAddress + length <= Length`** - a public call can set `rHP` beyond RAM.
+23. **`Processor.InitHeap` does not check `loadAddress + length <= Length`** - a public call can set `rHP` beyond RAM.
 
 ### Documentation
 
-25. **XML documentation is incomplete:** `Processor.Step`, `LaunchProgramm`, `Reset`, `InitHeap`, `Enqueue*`, `CopyRegisters`, `GetDiagnosticData`, `InitRegHP`, `IsRunning`, `IsSleeping`, `CurrentProcessorSnapshot`; `Device` (properties, `Step`, `BatchStep`, `RunStep`, `StepDebug`, `BatchStepDebug`); `ManagerDevices` (ctor, `TryAddDevice`); `MemoryBus.TryPeekInt64LE`, `LastStatus`. Enable `GenerateDocumentationFile` + `CS1591`.
+24. **XML documentation is incomplete:** `Processor.Step`, `LaunchProgramm`, `Reset`, `InitHeap`, `Enqueue*`, `CopyRegisters`, `GetDiagnosticData`, `InitRegHP`, `IsRunning`, `IsSleeping`, `CurrentProcessorSnapshot`; `Device` (`IsRunning`, `StepCount`, `MaxRamSize`, `NativeReadOnlyBuffer`, `Step`, `BatchStep`, `RunStep`, `StepDebug`, `BatchStepDebug`); `ManagerDevices` (ctor, `TryAddDevice`); `MemoryBus.TryPeekInt64LE`, `LastStatus`. Enable `GenerateDocumentationFile` + `CS1591`.
 
-26. **`Nantuc.Kernel.csproj`:** `<TargetFrameworks>` with a single TFM; no `GenerateDocumentationFile`/`WarningsAsErrors` for CS1570/CS1572/CS1573/CS1574 - XML drift is not caught by the build.
+25. **`Nantuc.Kernel.csproj`:** `<TargetFrameworks>` with a single TFM; no `GenerateDocumentationFile`/`WarningsAsErrors` for CS1570/CS1572/CS1573/CS1574 - XML drift is not caught by the build.
 
 ### Tests and performance
 
-27. **There are no Kernel unit tests** (only CLI and VmApplication). Minimum: misaligned `rIP`; `PUSH`/`POP`/`CALL`/`RET` at `rHP`/`_stackBase` boundaries; Z/N/C/OF and JG/JL/JA/JB (including overflow); snapshot on an unknown opcode and out of bounds; `Dispose` -> ODE; `ManagerDevices` reuse/id; `PortBus` sector math; `LoadProgram` at the boundary; `NativeMemoryBuffer` finalizer.
+26. **Kernel tests now live in `tests/Nantuc.VmApplication.Tests/Kernel`** (`ProcessorTests`, `MemoryBusTests`, `PortBusTests`, `ManagerDevicesTests`, `DeviceTests`). They cover instruction execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, sector math, ids/slot reuse, and dispose contracts. Still uncovered: `NativeMemoryBuffer` finalizer, `Processor.Reset`/`Dispose` races, and WAsm/AOT behavior.
 
-28. **`Processor.Step` is the riskiest member** (cyclomatic 55, MI 27.4 per `docs/Metrics/METRICS-Nantuc.Kernel.md`): `CommandFetch` is extracted, but the dispatch is still large; watch the metric and coverage.
+27. **`Processor.Step` is the riskiest member** (cyclomatic 55, MI 27.4 per `docs/Metrics/METRICS-Nantuc.Kernel.md`): `CommandFetch` is extracted, but the dispatch is still large; watch the metric and coverage.
 
-29. **`ManagerDevices.GetAllDevices`** sorts and allocates a list on every call - for frequent polling a cache/`IReadOnlyList` is needed.
+28. **`ManagerDevices.GetAllDevices`** sorts and allocates a list on every call - for frequent polling a cache/`IReadOnlyList` is needed.
 
-### Other
-
-30. **`Device.Run`/`DebugRun` validate arguments after `GlobalInit`.** Negative `limit`/`stepLimit`/`delay` throw `ArgumentOutOfRangeException` after `Reset()`+`LaunchProgramm()`, leaving the processor running. Move the checks before `GlobalInit`.
-
-31. **Public API breaking changes:** `Processor.GetRegValue` was removed, `ProcessorSnapshot.CurrentBiosStatus` was renamed to `FetchStatus`, `Device.BreakPointerLaunchDevice` to `RunStep`, and `ManagerDevices.PortBus` now throws ODE after `Dispose`. This should be reflected in the CHANGELOG/migration notes for external consumers of the kernel.
-
-### Already fixed in 0.29.1
-
-- Instruction fetch and immediates go through checked `ReadInt32LE`/`ReadInt64LE`; `ProcessorFault.InstructionPointer` = `ipBefore`.
-- `CanRead64IntDataInst`/`Get64IntData()` replaced by `Get64IntData(out ulong)`.
-- `LaunchProgramm` resets `_faultData`/`_isSleeping`; `Reset` resets `_stackBase`.
-- `rFL` gained Overflow; `JG`/`JL` account for it; `JA`/`JB` use named predicates.
-- `HasNeed64IntData` includes `JA`/`JB` (13 opcodes); `ProcessorSnapshot` no longer throws on unknown opcodes and uses `TryPeek*`.
-- `NativeMemoryBuffer` gained a finalizer and a correct `IsDisposed`.
-- `ManagerDevices` moved to a dictionary, checks `null`, throws ODE, and its `Dispose` is idempotent.
-- `Device` was split into partial files, validates negative arguments, and `Dispose`/the finalizer are idempotent.
+29. **`Device.StepCount` is a plain `long` read via `Volatile.Read`**, while the increment is `Volatile.Write(_stepCounter + 1)` (not atomic). It is a monotonic counter for a single coordinator thread, not a thread-safe metric; do not use it for cross-thread synchronization.

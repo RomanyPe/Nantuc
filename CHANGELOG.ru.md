@@ -10,6 +10,23 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.32.0] - 2026-12-06
+
+### Добавлено
+- тесты Kernel в `tests/Nantuc.VmApplication.Tests/Kernel`: исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math шины портов, id/переиспользование слотов реестра устройств и контракты `Dispose`.
+
+### Изменено
+- **BREAKING:** переименование: `namespace`: `*.Kernel.BiosSystem` -> `*.Kernel.DeviceSystem`
+- **BREAKING:** переименование: `namespace`: `*.Kernel.ControllersData` -> `*.Kernel.PortBusSystem`
+- **BREAKING:** переименование: `namespace`: `*.Kernel.Utilities` -> `*.Kernel.Managers`
+- **BREAKING:** `Processor(MemoryBus, IPortBus, IProcessorPolicy)` -> `Processor(MemoryBus, PortBus, IProcessorPolicy)`; процессор теперь зависит от конкретного `PortBus`.
+- `Device` - `Device.Run`/`DebugRun` валидируют аргументы перед `GlobalInit`.
+- `Device.Step` увеличивает `StepCount` через `Volatile.Write(_stepCounter + 1)` вместо `Interlocked.Increment`, повышение производительности.
+- `ManagerDevices.Count` поддерживается живым счётчиком; кэшированный пересчёт через `_isDirty` удалён.
+- `NativeReadOnlyView.Length` после `Dispose` теперь бросает `ObjectDisposedException`, как и индексатор.
+- `Device.TryLoadProgram` после `Dispose` теперь бросает `ObjectDisposedException` вместо возврата `false`.
+- README `Nantuc.Kernel` (`README.md`/`README.ru.md`) обновлён под API и namespace-изменения 0.32.0.
+
 ## [0.31.0] - 2026-12-04
 
 ### Добавлено
@@ -253,7 +270,7 @@
 ### Изменено
 - Переработан класс `PortBus`: его 6 полей заменены свойствами, возвращающими результаты битового сдвига
 - Немного переписано условие в `Device.LoadProgram` и `Device.TryLoadProgram` для более безопасного и предсказуемого поведения
-- **BREAKING:** Переименовано пространство имён `Nantuc.Kernel.Utilies` (`Utilies` -> `Utilities`)
+- **BREAKING:** Переименовано пространство имён `Nantuc.Kernel.Utilies` (`Utilies` -> `Managers`)
 - **BREAKING:** Переименован метод `VmEmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
 - **BREAKING:** Первичный конструктор `ManagerDevices(PortBus)` заменён на `ManagerDevices(PortSize, DevicePortSize)` в `ManagerDevices`
 - **BREAKING:** Исправлена опечатка в имени класса `VmPojectUnsafeExtension` -> `VmProjectUnsafeExtension`

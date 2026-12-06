@@ -26,7 +26,7 @@
 ///   </item>
 ///   <item>
 ///     <term><c>-2</c></term>
-///     <description><see cref="IdState.OutOfRange"/></description>
+///     <description><see cref="IdState.SectorBusy"/></description>
 ///   </item>
 ///   <item>
 ///     <term><c>-3</c></term>
@@ -62,7 +62,7 @@ public static class IdStateExtension
     /// <value>
     /// <see cref="IdState.Valid"/>, если <c>id</c> неотрицателен;
     /// иначе - одна из причин отказа (<see cref="IdState.NotAssigned"/>,
-    /// <see cref="IdState.OutOfRange"/>, <see cref="IdState.NoFreeSlot"/>,
+    /// <see cref="IdState.SectorBusy"/>, <see cref="IdState.NoFreeSlot"/>,
     /// <see cref="IdState.Rejected"/>) либо <see cref="IdState.Unknown"/>
     /// для нераспознанных значений.
     /// </value>
@@ -77,7 +77,7 @@ public static class IdStateExtension
         {
             >= 0 => IdState.Valid,
             -1 => IdState.NotAssigned,
-            -2 => IdState.OutOfRange,
+            -2 => IdState.SectorBusy,
             -3 => IdState.NoFreeSlot,
             -4 => IdState.Rejected,
             _ => IdState.Unknown,
@@ -90,7 +90,7 @@ public static class IdStateExtension
         {
             IdState.Valid => nameof(IdState.Valid),
             IdState.NotAssigned => nameof(IdState.NotAssigned),
-            IdState.OutOfRange => nameof(IdState.OutOfRange),
+            IdState.SectorBusy => nameof(IdState.SectorBusy),
             IdState.NoFreeSlot => nameof(IdState.NoFreeSlot),
             IdState.Rejected => nameof(IdState.Rejected),
             IdState.Unknown => nameof(IdState.Unknown),

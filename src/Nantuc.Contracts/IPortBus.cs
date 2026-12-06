@@ -21,10 +21,13 @@ public interface IPortBus
     /// <returns>статус записи, если ошибка </returns>
     BiosStatus WritePort(ulong address, byte value);
     /// <summary>
-    /// Разбудить устройство по порту <paramref name="address"/>
+    /// Будит устройство, закреплённое за сектором адреса <paramref name="address"/>.
     /// </summary>
-    /// <param name="address">адрес порта</param>
-    /// <returns>пробуждено ли устройство</returns>
+    /// <param name="address">Адрес порта.</param>
+    /// <returns>
+    /// <see langword="true"/>, если устройство по адресу найдено и метод
+    /// <see cref="IPortUse.WakeProcessor"/> вызван; <see langword="false"/>,
+    /// если устройства в этом секторе нет.
+    /// </returns>
     bool WakeProcessor(ulong address);
-
 }

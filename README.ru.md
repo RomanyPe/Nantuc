@@ -166,7 +166,7 @@ nantuc lib exist print.nc
 | Пауза/возобновление | - (было только `Stop`) | `Pause()` / `Resume()` - queue-based, безопасно из другого потока |
 | Пошаговое исполнение | - | `Debugger` (в `VmApplication.Extensions`) поверх `RunStepMode`/`StepDebug` |
 
-- **`IdState`** (`Nantuc.Common`) - `Unknown` (0, default) / `Valid` (1) / `NotAssigned` (-1) / `OutOfRange` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4). `default(IdState) == Unknown`; **не полагайтесь на `default(IdState) == Valid`** - это изменилось.
+- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - неинициализированное значение трактуется как успех, поэтому инициализируйте явно, если нужно отличать "не присвоено".
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. На успехе `Status == EndProgram`; на падении - `DivOnZero`/`SegmentationFault`/... с точным `IP` и `OpCode`.
 - **`IProcessorPolicy`** - используется **внутри** VM; возврат из `Run`/`DebugRun` - уже `ProcessorFault`, отдельная политика не нужна.
 - **`Debugger`** (`Nantuc.VmApplication.Extensions.Debugging`) - не добавляет контрактов в `Kernel`/`VmApplication`, работает через публичный API. Подробности - в [`Nantuc.VmApplication.Extension/README.ru.md`](src/Nantuc.VmApplication.Extension/README.ru.md#отладчик).
@@ -222,7 +222,7 @@ nantuc lib exist print.nc
 
 | Пакет | Назначение | README |
 |---|---|---|
-| `Nantuc.Common` | Опкоды, регистры, размеры RAM/портов, `BiosStatus`, `ProcessorFault`, `IdState` (default-safe), декодер | [README](src/Nantuc.Common/README.ru.md) |
+| `Nantuc.Common` | Опкоды, регистры, размеры RAM/портов, `BiosStatus`, `ProcessorFault`, `IdState` (default = `Valid`), декодер | [README](src/Nantuc.Common/README.ru.md) |
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.ru.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.ru.md) |
 | `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.ru.md) |

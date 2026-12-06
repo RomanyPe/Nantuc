@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
 using Nantuc.Contracts;
-using Nantuc.Kernel.BiosSystem;
+using Nantuc.Kernel.DeviceSystem;
 using Nantuc.VmApplication.Project;
 using System.Diagnostics.CodeAnalysis;
 

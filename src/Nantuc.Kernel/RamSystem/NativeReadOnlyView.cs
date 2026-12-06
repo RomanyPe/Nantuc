@@ -11,7 +11,14 @@ public class NativeReadOnlyView(NativeMemoryBuffer buffer) : IReadOnlyNativeBuff
     /// <summary>
     /// Размер буфера в байтах.
     /// </summary>
-    public nuint Length => buffer.Length;
+    public nuint Length
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(buffer.IsDisposed, buffer);
+            return buffer.Length;
+        }
+    }
 
     /// <summary>
     /// Индексированный доступ к байту буфера.

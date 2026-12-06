@@ -1,6 +1,6 @@
 ﻿using Nantuc.Common;
 
-namespace Nantuc.Kernel.BiosSystem;
+namespace Nantuc.Kernel.DeviceSystem;
 
 public partial class Device
 {

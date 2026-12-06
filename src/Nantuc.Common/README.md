@@ -140,7 +140,7 @@ The module has no interfaces and no default implementations. Public surface:
 |---|---|---|
 | `0` | `Valid` | Id is valid and accepted by the system (default) |
 | `-1` | `NotAssigned` | Id not assigned (registration not performed) |
-| `-2` | `OutOfRange` | Id outside the allowed range |
+| `-2` | `SectorBusy` | Port sector is already occupied by another device |
 | `-3` | `NoFreeSlot` | No free slot |
 | `-4` | `Rejected` | Id rejected by the system |
 | `-5` | `Unknown` | Status undefined (and all values `< -5`) |
@@ -153,7 +153,7 @@ The module has no interfaces and no default implementations. Public surface:
 |---|---|
 | `>= 0` | `Valid` |
 | `-1` | `NotAssigned` |
-| `-2` | `OutOfRange` |
+| `-2` | `SectorBusy` |
 | `-3` | `NoFreeSlot` |
 | `-4` | `Rejected` |
 | any other (incl. `-5`) | `Unknown` |

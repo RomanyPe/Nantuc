@@ -1,4 +1,4 @@
-﻿# Nantuc - README
+# Nantuc - README
 
 [Русская версия](README.ru.md)
 
@@ -166,7 +166,7 @@ The public `Nantuc.VmApplication` API follows the "Try + IdState + ProcessorFaul
 | Pause/resume | - (only `Stop` existed) | `Pause()` / `Resume()` - queue-based, safe from another thread |
 | Step-by-step execution | - | `Debugger` (in `VmApplication.Extensions`) on top of `RunStepMode`/`StepDebug` |
 
-- **`IdState`** (`Nantuc.Common`) - `Unknown` (0, default) / `Valid` (1) / `NotAssigned` (-1) / `OutOfRange` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4). `default(IdState) == Unknown`; **do not rely on `default(IdState) == Valid`** - this has changed.
+- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - an uninitialized value is treated as success, so initialize explicitly if "not assigned" must be distinguishable.
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. On success `Status == EndProgram`; on failure - `DivOnZero`/`SegmentationFault`/... with exact `IP` and `OpCode`.
 - **`IProcessorPolicy`** - used **inside** the VM; the return from `Run`/`DebugRun` is already `ProcessorFault`, so a separate policy is not needed.
 - **`Debugger`** (`Nantuc.VmApplication.Extensions.Debugging`) - does not add contracts to `Kernel`/`VmApplication`, works through the public API. Details - in [`Nantuc.VmApplication.Extensions/README.md`](src/Nantuc.VmApplication.Extension/README.md#отладчик).
@@ -222,7 +222,7 @@ All modules are published as NuGet packages on [nuget.org](https://www.nuget.org
 
 | Package | Purpose | README |
 |---|---|---|
-| `Nantuc.Common` | Opcodes, registers, RAM/port sizes, `BiosStatus`, `ProcessorFault`, `IdState` (default-safe), decoder | [README](src/Nantuc.Common/README.md) |
+| `Nantuc.Common` | Opcodes, registers, RAM/port sizes, `BiosStatus`, `ProcessorFault`, `IdState` (default = `Valid`), decoder | [README](src/Nantuc.Common/README.md) |
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.md) |
 | `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.md) |
@@ -315,7 +315,7 @@ Additional examples (full cycle with diagnostics, step-by-step debugging, custom
   - **Compiler (321):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
   - **Diagnostics (90):** error message providers (50), AOT-safe diagnostic data (20), exception handling, and compiler error checks.
   - **VM & Host (52):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, and language specification drift checks.
-  - **Utilities & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
+  - **Managers & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
   - **Compliance Checks (5):** ensuring all system `enum` elements have their corresponding `MaxValue` and `AsText`.
 - Full metrics table - [docs/METRICS.md](docs/METRICS.md).
 
