@@ -4,7 +4,7 @@
 
 # Nantuc.VmApplication.Extensions - README
 
-Расширения для основного API: дизассемблер, отладчик, устройства ввода-вывода, асинхронное устройство, стандартные оптимизации (AST и IR), утилиты компиляции "в одну строку", встроенные библиотеки Nantuc C/Nanasm.
+Расширения для основного API: дизассемблер, отладчик, устройства ввода-вывода, асинхронное устройство, стандартные оптимизации (AST и IR), утилиты компиляции "в одну строку", встроенные библиотеки Nantuc C/nanasm.
 
 Зависит от `[Nantuc.VmApplication]` (транзитивно от `Diagnostics`, `Kernel`, `Contracts`, `Common`; напрямую из `Common` использует `OpCode`, `AlignUp`, `InstructionDecoder`).
 
@@ -31,7 +31,7 @@
 - **Устройства ввода-вывода** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): вывод байтов/UTF-8/UTF-16 из ВМ в `TextWriter`. Плюс `PortCharEncoding` и `OutputPortLayout` (макет 8-байтового окна).
 - **Асинхронное устройство** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): устройство ВМ с собственной оперативной памятью, процессором и блоком портов ввода-вывода; асинхронные `Run` / `DebugRun` / `Step` / `StepDebug`, поддержка HALT/пробуждения, режимы Step/Continuous, вспомогательные методы регистрации и утилиты для работы с памятью. Пространство имен - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
 - **Утилиты компиляции** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` и `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - одна строка вместо конвейера - плюс их асинхронные аналоги `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, построенные на базе `AsyncDeviceContext`. Все варианты могут регистрировать UART через `QueuedIOStream`, если передан параметр `output`.
-- **Встроенные библиотеки** (`Libraries`): строковые константы `heap_Nanasm`, `alloc_nc`, `io_Nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` для `#include`. Подробности см. в [STDLIBRARIES.md](STDLIBRARIES.md).
+- **Встроенные библиотеки** (`Libraries`): строковые константы `heap_nanasm`, `alloc_nc`, `io_nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` для `#include`. Подробности см. в [STDLIBRARIES.md](STDLIBRARIES.md).
 - **Утилиты для работы с оперативной памятью** (`DeviceContextExtensions`, плюс тот же набор для `AsyncDeviceContext`): `GetRamAsNewArray` / `GetAllRamAsNewArray`, `CopyRamTo` в `Span<byte>` / `byte[]` / `Memory<byte>` / `Stream`, `ReadRam<T>` / `CopyRamTo<T>` для `unmanaged` типов, `TryCopyRamTo` без исключений - чтение памяти **остановленной** ВМ (все, кроме `TryCopyRamTo`, выбрасывают `InvalidOperationException`, если `ctx.IsRunning`).
 - **Утилиты для работы с байт-кодом** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` - статический анализ `CompilationResult.Program` на наличие `*_UNSAFE` опкодов (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) и их локализация (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Полезно для проверки ненадежного кода перед запуском.
 
@@ -78,7 +78,7 @@ Nantuc.VmApplication.Extensions/
  │   ├── HostExtensions.cs                     # RunOutcome + AsyncRunOutcome + RunAndKeep / RunAndCleanup / RunOnce + AsyncRunAndKeep / AsyncRunAndCleanup / AsyncRunOnce (+ UART через QueuedIOStream, если output != null)
  │   └── ProjectExtension.cs                   # Compile/CompileToIR из строки/строк + SaveFileInclude/SaveFileProject
  ├── StdLibraries/
- │   └── Libraries.cs                          # static class Libraries: heap_Nanasm, alloc_nc, io_Nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
+ │   └── Libraries.cs                          # static class Libraries: heap_nanasm, alloc_nc, io_nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
  └── Optimizations/
      ├── OptimizationIdExtension.cs            # WithIRPrefix / WithRule / WithASTNodePrefix
      └── IRLog.cs                              # IRLog : IRogOptimization - форматирование логов оптимизации
@@ -212,10 +212,10 @@ public class IRLog(OptimizationId id) : IRogOptimization
 
 ### Встроенные библиотеки
 - `Libraries` - `static class` со строковыми константами (пространство имен `Nantuc.VmApplication.Extensions.StdLibraries`):
-  - `heap_Nanasm` - функции работы с кучей.
+  - `heap_nanasm` - функции работы с кучей.
   - `alloc_nc` - аллокатор first-fit с разделением и объединением.
-  - `io_Nanasm` - `func_In`, `func_Out`.
-  - `print_nc` - функции печати через `io_Nanasm`.
+  - `io_nanasm` - `func_In`, `func_Out`.
+  - `print_nc` - функции печати через `io_nanasm`.
   - `imath_nc` - математические функции (`imin`, `imax`, `igcd`, `ipow`, `uisqrt` и т.д.).
   - `bitops_nc` - битовые операции (`upopcount`, `uclz`, `rotl64`, `unext_pow2` и т.д.).
   - `ovf_nc` - проверки переполнения для 32-битных знаковых и 64-битных беззнаковых операций.
@@ -408,7 +408,7 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 host.Project.SaveFileProject("main.c", "int main() { return 0; }");
-host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
 ```
 
 **Чтение RAM после запуска (синхронно):**

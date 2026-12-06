@@ -10,6 +10,32 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.33.0] - 2026-12-06
+
+### Added
+- Support for string literals `"..."` in expression position: a literal is the address of a static NUL-terminated `char[]` in the data section. `print("hi")`, `char *p = "hi";`, a global `char *msg = "hi";` and `return "hi";` from a function now work.
+- `StringLiteralNode` (`C/AST/StringLiteralNode.cs`) - a new AST node whose value is the address of a static `char[]` (previously a string existed only as a list of numeric initializers); `Text` (escapes expanded) + `Length`.
+- `StringLiteralPool` (`C/CodeGenerator/StringLiteralPool.cs`) - literal table: an `__str_N` label in `.data`, interning of identical literals (one address for all occurrences, as in C), lazy emission (only literals actually reached by code generation end up in `.data`).
+- `Parser.Literals.cs` -> `ParseStringText` - a single escape-expansion point (`\n \t \r \0 \\ \' \" \xNN`) shared by the `char[]` initializer and by expressions; `ParseStringAtom` is called from `ParsePrimaryAtom`.
+- `sizeof("abc")` - `(length + 1) * sizeof(char) == 8`.
+- `StringLiteralTests` (16 cases): passing to a function, local/global pointer, NUL terminator, `\t`/`\x41` escapes, Cyrillic as a 16-bit code unit, interning, `sizeof`, mutability, `char[]` initializer (local and global), and end-to-end `print("hi")`/`print("Привет")` via `print.nc` and the console port.
+- "String literals" section in the compiler README (`README.md`/`README.ru.md`).
+
+### Changed
+- String data in `.data` is written as UTF-16LE + a 16-bit NUL, padded to 8 bytes (`"hi"` -> `68 00 69 00 00 00 00 00`), because `char` in Nantuc C is 2 bytes (`S16`); this matches `PortCharEncoding.Utf16`, which `print` uses.
+- `char s[] = "..."` (local and global) is decoded through `ParseStringText`; behavior for ASCII is unchanged.
+- `ExpressionGenerator` now receives a `StringLiteralPool` in its constructor; `StringLiteralNode` is handled in expression dispatch, in `InferExprTypeSize` (`sizeof`), in `IsExpressionSigned` (pointer -> unsigned) and in `TryResolveExprType` (`"char*"`).
+- `FunctionGenerator.DataSection` emits literals after globals: globals -> strings -> pseudo-params for parameters 4+.
+
+### Fixed
+- `print("hi")` (and any literal in expression position) failed with `Parser_UnexpectedToken`: `ParsePrimaryAtom` did not handle `TokenType.String`, and strings existed only as a `char s[] = "..."` initializer in `Parser.Declarations.cs`.
+
+### Known Limitations
+- Literals are mutable: the VM has no read-only segment and `.data` is ordinary RAM, so `char *p = "hi"; p[0] = 'H';` compiles and runs; `const` is a compile-time guarantee, not memory protection.
+- No postfix indexing of arbitrary expressions - `"hi"[0]` does not parse (only `<identifier>[i]` is indexed); use `char *p = "hi"; p[0]`.
+- No adjacent literal concatenation (`"a" "b"`) and no interpolation.
+- No call-site type checking: `f("hi")` for an `int` parameter also compiles (the address is truncated) - the compiler has no semantic analysis.
+
 ## [0.32.0] - 2026-12-06
 
 ### Added

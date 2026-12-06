@@ -8,6 +8,6 @@ public class ProjectPathConfig(string baseDirectory, string includePath) : IProj
     public string ProjectPath { get; } = baseDirectory;
     public string IncludePath { get; } = includePath;
 
-    public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".Nanasm"]);
+    public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".nanasm"]);
     public IReadOnlyList<string> ExtensionsNantucC { get; } = Array.AsReadOnly([".c", ".nc"]);
 }

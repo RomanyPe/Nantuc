@@ -37,7 +37,7 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
 
 1. **`/` (`pages/Home.razor`) - "Nantuc VM in the browser".** A universal runner: a text editor for Nantuc C code with syntax highlighting, and a "Compile and run" button. When pressed:
    - `VmHostFactory.CreateDefault()`;
-   - `main.nc` + include libraries `io.Nanasm` / `print.nc` are written into the project;
+   - `main.nc` + include libraries `io.nanasm` / `print.nc` are written into the project;
    - `TryRegisterDevice` (`DeviceSpec.Create(RamSize.MB16, ...)`) on `sector 0` - VM;
    - `TryRegisterDevice` (`SynchronousIOStream` over `StringWriter`, `PortCharEncoding.Utf16`) on `sector 1` - UART/console;
    - `host.Project.CompileToIR(baseAddress: 0, optimize: true).Build()`;
@@ -49,7 +49,7 @@ Below is the updated `README.ru.md` taking into account the changes in `pages/Sn
 2. **`/snake` (`pages/Snake.razor`) - "Snake" in the browser.** A full-fledged game:
    - the CPU/VM on `sector 0` is registered via `RegisterAsyncDevice` and works through `AsyncDeviceContext`;
    - `MonochromeMonitor` 32×16 on `sector 1`, `SnakeCommander` on `sector 2`;
-   - `CompileToIR(0, optimize: false)` compiles `LibCode.snake_nc` (with `monitor.Nanasm` and `commander.Nanasm`);
+   - `CompileToIR(0, optimize: false)` compiles `LibCode.snake_nc` (with `monitor.nanasm` and `commander.nanasm`);
    - `_ctx.RunStepMode(startAddress: 0)` - the VM is switched into **step mode** (not `Run()`), because the game works cooperatively;
    - the game loop `GameLoopAsync` - an `async` loop with `Task.Delay`, `FixedDtMs = 150`, `FrameBudgetMs = 8`, `StepChunk = 1000`, `MaxStepsPerTick = 200_000`;
    - every 150 ms: `_commander.SignalTick()` -> `await _ctx.BatchStep(StepChunk)` in a loop -> `_commander.ConsumeYielded()` -> `break`;
@@ -93,7 +93,7 @@ Nantuc.Samples.InWeb/
 ├── pages/
 │   ├── Home.razor                    # VM demo: compile+run Nantuc C, UART output, syntax highlighting
 │   ├── Snake.razor                   # game: AsyncDeviceContext, step mode, JS canvas, input, game over
-│   ├── LibCode.cs                    # const string: monitor_Nanasm, commander_Nanasm, snake_nc
+│   ├── LibCode.cs                    # const string: monitor_nanasm, commander_nanasm, snake_nc
 │   ├── SnakeCommander.cs             # PortControlBase: tick/input/yield/gameover/score
 │   └── MonochromeMonitor.cs          # PortControlBase: 32×16 framebuffer, 7 ports
 └── wwwroot/
@@ -104,9 +104,9 @@ Nantuc.Samples.InWeb/
 
 Organization notes:
 - `MonochromeMonitor` and `SnakeCommander` are almost copies of `Nantuc.Samples.Scratch`, but with a refined contract (see below). The logic is almost the same - this is deliberate duplication so that the samples are independent.
-- `LibCode.snake_nc` in InWeb **differs significantly** from Scratch: `Halt()` is replaced by `CmdWaitTick()`, `commander_Nanasm` is added, `CmdSetScore`/`CmdGameOver`/`CmdYield` are added, and death "right inside `tick()`" is removed (instead of `resetGame` from `tick`, `1` is returned, and `main` decides what to do).
+- `LibCode.snake_nc` in InWeb **differs significantly** from Scratch: `Halt()` is replaced by `CmdWaitTick()`, `commander_nanasm` is added, `CmdSetScore`/`CmdGameOver`/`CmdYield` are added, and death "right inside `tick()`" is removed (instead of `resetGame` from `tick`, `1` is returned, and `main` decides what to do).
 - `wwwroot/index.html` - the standard template with Blazor-WAsm loading-progress (the variables `--blazor-load-percentage` and `--blazor-load-percentage-text` are set by the boot script `_framework/blazor.webassembly.js`).
-- `Pages/LibCode.cs` contains **three** sources: `monitor_Nanasm`, `commander_Nanasm`, `snake_nc` - as in Scratch, but `input_Nanasm`/`halt_Nanasm` are absent (their role is performed by `commander_Nanasm`).
+- `Pages/LibCode.cs` contains **three** sources: `monitor_nanasm`, `commander_nanasm`, `snake_nc` - as in Scratch, but `input_nanasm`/`halt_nanasm` are absent (their role is performed by `commander_nanasm`).
 
 ## API
 
@@ -139,7 +139,7 @@ The key method is `RunNantucVm(string source)`:
 ```csharp
 using var host = VmHostFactory.CreateDefault();
 host.Project.SaveFileProject("main.nc", source);
-host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 if (host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM"), 0, out int vmId) != IdState.Valid)
@@ -204,7 +204,7 @@ State fields:
 
 `StartAsync`:
 1. `_host = VmHostFactory.CreateDefault()`.
-2. `SaveFileProject` + `SaveFileInclude` for `monitor.Nanasm` and `commander.Nanasm`.
+2. `SaveFileProject` + `SaveFileInclude` for `monitor.nanasm` and `commander.nanasm`.
 3. `_frameBuffer = new byte[W*H]`, `_monitor = new MonochromeMonitor(W, H, OnFrameProduced)`, `_commander = new SnakeCommander()`.
 4. `RegisterAsyncDevice(DeviceSpec.Create(RamSize.MB16, ...), 0)` - CPU/VM; `RegisterDevice(_monitor, 1)`, `RegisterDevice(_commander, 2)`; `_ctx = GetAsyncDeviceContext(cpuId)` with a `null` check.
    The **non-`Try*` API** is used for CPU registration, and the old `RegisterDevice` for monitor/commander, see [What to fix, item 1](#what-to-fix) and [item 17](#what-to-fix).
@@ -302,7 +302,7 @@ public sealed class SnakeCommander : PortControlBase
 }
 ```
 
-- Registered on `sector 2`. With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) the base = `2 * 16 = 0x20`. Offsets `0x00..0x03` -> addresses `0x20..0x23` - matching `commander_Nanasm`.
+- Registered on `sector 2`. With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) the base = `2 * 16 = 0x20`. Offsets `0x00..0x03` -> addresses `0x20..0x23` - matching `commander_nanasm`.
 - `R_INPUT` and `W_YIELD` are the same offset `0x00`, but with **different directions** (read vs write). In `SnakeCommander` this is separated via `ReadPort`/`WritePort`.
 - `SetInput` deliberately does not write `0` - "no press" and "no new press" are different states. Resetting `_pendingInput` happens **on read** of `R_INPUT` (`ConsumeInput`).
 - `Score` is `int`, but `W_SCORE` is `byte`, so the score is effectively limited to `0..255` (see [What to fix, item 2](#what-to-fix)).
@@ -346,18 +346,18 @@ public sealed class MonochromeMonitor : PortControlBase
 ```csharp
 public static class LibCode
 {
-    public const string monitor_Nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
-    public const string commander_Nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
+    public const string monitor_nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
+    public const string commander_nanasm; // func_CmdWaitTick, CmdReadInput, CmdYield, CmdGameOver, CmdSetScore
     public const string snake_nc;      // #include monitor/commander + game
 }
 ```
 
-`monitor_Nanasm` (ports via `0x10..0x13`):
+`monitor_nanasm` (ports via `0x10..0x13`):
 - `MonClear` - `OUT 1` to `0x13` (`CMD_CLEAR`), `OUT 4` (`CMD_HOME`).
 - `MonFlush` - `OUT 3` to `0x13` (`CMD_FLUSH`).
 - `MonPlot(r0=x, r1=y, r2=v)` - `OUT r0, 0x10` (`REG_CURSOR_X`), `OUT r1, 0x11` (`REG_CURSOR_Y`), `OUT r2, 0x12` (`REG_PIXEL`).
 
-`commander_Nanasm` (ports via `0x20..0x23`):
+`commander_nanasm` (ports via `0x20..0x23`):
 - `CmdWaitTick` - busy-poll `IN 0x21` (`R_TICK_READY`) until `1`.
 - `CmdReadInput` - `IN 0x20` (`R_INPUT`) - consume-on-read.
 - `CmdYield` - `OUT 1 -> 0x20` (`W_YIELD`).
@@ -476,7 +476,7 @@ Create `pages/MyDemo.razor`:
     {
         using var host = VmHostFactory.CreateDefault();
         host.Project.SaveFileProject("main.nc", "#include \"print.nc\"\nvoid main(){ print(\"hi\"); }");
-        host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+        host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
         host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
         host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), 0, out int vmId);
@@ -499,7 +499,7 @@ For an asynchronous CPU variant, see `Snake.razor`: `RegisterAsyncDevice` + `Get
 **Add your own port to the monitor:**
 
 1. In `pages/MonochromeMonitor.cs` - a new `REG_*` and a branch in `ReadPort`/`WritePort`.
-2. In `pages/LibCode.cs` - a wrapper in `monitor_Nanasm` (account for `sector 1 -> base 0x10`).
+2. In `pages/LibCode.cs` - a wrapper in `monitor_nanasm` (account for `sector 1 -> base 0x10`).
 3. In `pages/Snake.razor` - nothing, if the port is read/written only from the VM.
 
 ## How close the module is to the user
@@ -566,21 +566,21 @@ This makes `MonochromeMonitor` safe with a **synchronous** renderer. If tomorrow
 
 ### Ports are hard-wired to `B16`
 
-`monitor_Nanasm` uses `0x10..0x13`, `commander_Nanasm` - `0x20..0x23`. This works as long as `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
+`monitor_nanasm` uses `0x10..0x13`, `commander_nanasm` - `0x20..0x23`. This works as long as `DevicePortSize.B16` (`PortsOnDevice = 0x10`):
 
 - `sector 1` (monitor) -> base `0x10`;
 - `sector 2` (commander) -> base `0x20`.
 
-If `portsPerDevice` is changed in `VmHostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_Nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
+If `portsPerDevice` is changed in `VmHostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
 
-### `commander_Nanasm`: `R_INPUT` and `W_YIELD` - one offset
+### `commander_nanasm`: `R_INPUT` and `W_YIELD` - one offset
 
 In `SnakeCommander`:
 
 - `ReadPort(0x00)` -> `ConsumeInput()` (reads `_pendingInput`, resets to 0);
 - `WritePort(0x00, v)` -> if `v != 0`, `_yielded = true`.
 
-This allows `input_Nanasm`/`commander_Nanasm` to use **one** address `0x20` for both reading and writing. `OUT r0, r1` with `r1 = 0x20` is never confused with `IN r0, r1` with the same `r1` - they are different bus operations.
+This allows `input_nanasm`/`commander_nanasm` to use **one** address `0x20` for both reading and writing. `OUT r0, r1` with `r1 = 0x20` is never confused with `IN r0, r1` with the same `r1` - they are different bus operations.
 
 ### `SetInput` and "last press wins"
 
@@ -694,8 +694,8 @@ In descending order of severity.
     File: `pages/Snake.razor`. In single-threaded WAsm - safe. When ported to Server/Blazor Hybrid with a background thread - a race.
     Fix (preventively): either document the "single-threaded assumption", or use `volatile` / `lock`.
 
-16. **`LibCode.input_Nanasm` - a race of two presses (not in InWeb, but in Scratch).**
-    In InWeb, `snake_nc` uses `commander_Nanasm`, not `input_Nanasm`. But `SnakeCommander.SetInput` still loses intermediate presses (see item 5).
+16. **`LibCode.input_nanasm` - a race of two presses (not in InWeb, but in Scratch).**
+    In InWeb, `snake_nc` uses `commander_nanasm`, not `input_nanasm`. But `SnakeCommander.SetInput` still loses intermediate presses (see item 5).
 
 17. **`Snake.razor` - `MonochromeMonitor` and `SnakeCommander` are registered via `RegisterDevice` without checks.**
     File: `pages/Snake.razor`, `_host.Emulator.RegisterDevice(_monitor, name: "monitor", sector: 1);` - without an `out` parameter and without checking `IdState.Valid`. If `sector 1` is occupied - the error is not checked. Same for `sector 2`.
@@ -727,7 +727,7 @@ In descending order of severity.
 | CPU registration | `RegisterDevice` + `!` (legacy) | `RegisterAsyncDevice` + `GetAsyncDeviceContext` (Snake); `TryRegisterDevice`/`TryGetDeviceContext` (Home) |
 | Port registration | `RegisterDevice` + `!` | Home - `Try*`; Snake - `RegisterDevice` without `Try*` |
 | Timer | `System.Threading.Timer` | `Task.Delay` in an `async` loop |
-| `Halt` | present (`halt_Nanasm`) | absent (`commander_Nanasm`) |
-| `keyboard.Nanasm` | present (unused) | absent (input via `SnakeCommander`) |
+| `Halt` | present (`halt_nanasm`) | absent (`commander_nanasm`) |
+| `keyboard.nanasm` | present (unused) | absent (input via `SnakeCommander`) |
 
 Both samples are about the same game, but with **different transport layers**. Scratch is useful as "how to quickly run the VM in the console", InWeb - as "how to embed the VM in a browser UI".

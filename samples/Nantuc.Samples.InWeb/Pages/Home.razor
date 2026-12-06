@@ -67,10 +67,8 @@
         """
         #include "print.nc"
 
-        char str[] = "Hello world from WAsm!";
-
         void main() { 
-            print(str); 
+            print(Hello world from WAsm!); 
         }
         """;
 
@@ -142,11 +140,11 @@
         using var host = VmHostFactory.CreateDefault();
 
         host.Project.SaveFileProject("main.nc", source);
-        host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+        host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
         host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
         host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);
         host.Project.SaveFileInclude("bitops.nc", Libraries.bitops_nc);
-        host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
+        host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
         host.Project.SaveFileInclude("imath.nc", Libraries.imath_nc);
         host.Project.SaveFileInclude("ovf.nc", Libraries.ovf_nc);
 

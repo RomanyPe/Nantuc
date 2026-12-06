@@ -200,7 +200,7 @@ public class VmHostProjectBuilder
 - `Compile` - одностадийная сборка: `DirectAssembler` (прямой эмит) -> `byte[]`.
 - `CompileToIR` - двухстадийная: `IRAssembler` (список `AsmItem`) -> `CompilationToIRResult`, затем `OptimizationIR(result, maxPasses)` прогоняет IR и `result.Build()` собирает байты.
 - `optimize: true` - включает AST-оптимизации из `Optimizator.VmAstOptimizer`. Логи собираются в `OptimizationResultLog`.
-- `GetSourceFiles` - читает все `.c`/`.nc`/`.asm`/`.Nanasm` из `FileService.GetNameFiles(Paths)`.
+- `GetSourceFiles` - читает все `.c`/`.nc`/`.asm`/`.nanasm` из `FileService.GetNameFiles(Paths)`.
 - `WithThrowProvider` - опциональная политика исключений (`IErrorMessageProvider?`), оборачивается в `ErrorReporter`.
 
 `VmHostProject` отдаёт статические regex'ы для подсветки синтаксиса: `AsmMnemonics`, `AsmRegisters`, `Nantuc CMnemonics`.
@@ -626,7 +626,7 @@ var project = new VmHostProjectBuilder()
 
 ## Приближенность модуля к пользователю
 
-Максимальная. Это основной API платформы. Пользователь Nantuc C/Nanasm после компиляции работает именно с `DeviceContext`/`VmHost`, а не с ядром напрямую.
+Максимальная. Это основной API платформы. Пользователь Nantuc C/nanasm после компиляции работает именно с `DeviceContext`/`VmHost`, а не с ядром напрямую.
 
 **Кто и что использует:**
 - Конечный пользователь языка - запускает готовый `.nbin` через `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
@@ -677,7 +677,7 @@ var project = new VmHostProjectBuilder()
 
 ### Include resolution
 
-`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.nc` парсятся в AST, `.asm`/`.Nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
+`ProjectBuilder.Build` резолвит `#include "file"` из двух мест: `Paths.ProjectPath` и `Paths.IncludePath`. Если файл есть и там, и там - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException`, если файл не найден нигде. Включаемые `.c`/`.nc` парсятся в AST, `.asm`/`.nanasm` ассемблируются напрямую (с проверкой `processed` от циклов).
 
 ### Thread-safety
 

@@ -53,7 +53,7 @@ const string source =
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var result = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
@@ -81,7 +81,7 @@ const string source =
 
 using var host = VmHostFactory.CreateDefault();
 host.Project.SaveFileProject("main.nc", source);
-host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var vmState = host.Emulator.TryRegisterDevice(
@@ -193,8 +193,9 @@ nantuc lib exist print.nc
               │                                │
 ┌──────────────────────────┐    ┌──────────────────────────────────────────────────┐
 │  Nantuc.Compiler         │    │  Nantuc.Kernel                                   │
-│  (Nantuc C + Nanasm)        │    │  (Processor, MemoryBus, PortBus,                 │
-│  DirectAssembler / IRAssembler │    │   Device, ManagerDevices)                        │
+│  (Nantuc C + Nanasm)     │    │  (Processor, MemoryBus, PortBus,                 │
+│  DirectAssembler         │    │   Device, ManagerDevices)                        │
+│  / IRAssembler           │    │   Device, ManagerDevices)                        │
 └──────────────────────────┘    └──────────────────────────────────────────────────┘
               │                                │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -311,8 +312,8 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 Дополнительные примеры (полный цикл с диагностикой, пошаговая отладка, своя оптимизация, Pause/Resume) - в README соответствующих модулей (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Метрики и качество
-- **Тестовое покрытие (xUnit):** **633 автоматических теста** в двух проектах (`Nantuc.Tests` - 597, `Nantuc.CLI.Tests` - 36), полный прогон занимает ~3 секунды:
-  - **Компилятор (321):** проверка `const`-корректности (61), операторы (49), приведения типов (46), указатели (27), управление потоком, указатели на функции, структуры, массивы, переполнения и комплексные проверки в виде стандартных библиотек.
+- **Тестовое покрытие (xUnit):** **649 автоматических теста** в двух проектах (`Nantuc.Tests` - 613, `Nantuc.CLI.Tests` - 36), полный прогон занимает ~3 секунды:
+  - **Компилятор (337):** проверка `const`-корректности (61), операторы (49), приведения типов (46), указатели (27), управление потоком, указатели на функции, структуры, массивы, переполнения и комплексные проверки в виде стандартных библиотек.
   - **Диагностика (91):** провайдеры сообщений об ошибках (39 кейсов `ErrorCode` + 52 прямые проверки), AOT-безопасные данные диагностики, обработка исключений и проверки ошибок компилятора.
   - **VM и хост (64):** изоляция памяти и безопасность (`VmSecurityTests`), защита от небезопасных опкодов (`UnsafeOpCodeTests`), цикл `HALT/WAKE`, переиспользование VM и контроль расхождения спецификации языка.
   - **Ядро (76):** исполнение инструкций, флаги и переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, шина портов, реестр устройств, контракты `Dispose` и побайтовая сверка с nanasm.
@@ -330,7 +331,7 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 
 Проект открыт для issues и pull request'ов.
 
-- **Нашли баг** - issue с минимальным примером (Nantuc C/Nanasm + ожидаемое/фактическое поведение).
+- **Нашли баг** - issue с минимальным примером (Nantuc C/nanasm + ожидаемое/фактическое поведение).
 - **Хотите фичу** - issue с описанием сценария (что делаете, что мешает).
 - **Правка** - fork -> branch -> PR. Для крупных изменений сначала issue (обсудить дизайн).
 - **Стиль**: следуйте стилю соседних файлов; `Nullable=enable`, `ImplicitUsings=enable`; `unsafe` - только в `Nantuc.Kernel`.
@@ -355,7 +356,7 @@ dotnet test -c Release
 - Спецификация байткода: [`docs/bytecode.ru.md`](docs/bytecode.ru.md)
 - Справочник кодов ошибок: [`docs/error-codes.ru.md`](docs/error-codes.ru.md)
 - Метрики: [`docs/METRICS.md`](docs/METRICS.md) и отдельные метрики для каждого модуля [`docs/Metrics`](docs/Metrics)
-- Встроенные библиотеки Nantuc C/Nanasm: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md)
+- Встроенные библиотеки Nantuc C/nanasm: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md)
 - CLI: [`src/Nantuc.CLI/README.ru.md`](src/Nantuc.CLI/README.ru.md)
 - Сравнение с другими языками (OtherLangs): [`benchmarks/OtherLangs/README.ru.md`](benchmarks/OtherLangs/README.ru.md)
 - README сэмплов: [`samples/Nantuc.Samples.Minimal/README.ru.md`](samples/Nantuc.Samples.Minimal/README.ru.md), [`samples/Nantuc.Samples.Scratch/README.ru.md`](samples/Nantuc.Samples.Scratch/README.ru.md), [`samples/Nantuc.Samples.InWeb/README.ru.md`](samples/Nantuc.Samples.InWeb/README.ru.md)

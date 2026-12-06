@@ -287,6 +287,10 @@ public partial class Parser
         if (Current.Type == TokenType.Char)
             return ParseCharAtom();
 
+        // "..." в позиции выражения - адрес статической строки в секции данных.
+        if (Current.Type == TokenType.String)
+            return ParseStringAtom();
+
         _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
             DiagnosticData.Of(Current.Type.AsText), 
             DiagnosticData.Of(Current.Value), 
@@ -346,6 +350,14 @@ public partial class Parser
         int code = ParseCharLiteral(inner);
         Advance();
         return new NumberNode(code);
+    }
+
+    /// <summary>"..." -> StringLiteralNode (адрес NUL-терминированного char[] в .data).</summary>
+    private StringLiteralNode ParseStringAtom()
+    {
+        string text = ParseStringText(Current.Value);
+        Advance();
+        return new StringLiteralNode(text);
     }
 
     private ASTNode ParsePostfixMemberAndIncrement(ASTNode expr)

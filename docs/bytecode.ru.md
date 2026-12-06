@@ -2,7 +2,7 @@
 
 > Версия формата: 1
 > Целевая платформа: `Nantuc.Common` / `Nantuc.Compilerss`
-> Статус: реализовано в эталонном интерпретаторе (`Processor.Step`, `InstructionDecoder`) и в кодогенераторе Nantuc C/Nanasm.
+> Статус: реализовано в эталонном интерпретаторе (`Processor.Step`, `InstructionDecoder`) и в кодогенераторе Nantuc C/nanasm.
 
 ---
 
@@ -457,7 +457,7 @@ ProcessorFault(BiosStatus Status,
 
 ## 10. Ассемблерный синтаксис
 
-Реализован в `AssemblerParser` (Nanasm-совместимый текст). **Регистронезависимо** для мнемоник и регистров.
+Реализован в `AssemblerParser` (nanasm-совместимый текст). **Регистронезависимо** для мнемоник и регистров.
 
 ### 10.1. Регистры
 

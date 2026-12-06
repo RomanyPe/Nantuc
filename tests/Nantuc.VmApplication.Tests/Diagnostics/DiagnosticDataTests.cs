@@ -1,7 +1,7 @@
 ﻿using Nantuc.Diagnostics;
 using System.Globalization;
 
-namespace Nantuc.Tests.Module.Diagnostics;
+namespace Nantuc.Tests.Diagnostics;
 
 public class DiagnosticDataTests
 {

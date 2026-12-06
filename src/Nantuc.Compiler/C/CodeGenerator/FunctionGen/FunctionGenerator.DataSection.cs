@@ -8,14 +8,18 @@ namespace Nantuc.Compiler.C.CodeGenerator.FunctionGen;
 public partial class FunctionGenerator
 {
     // ============================================================
-    // Секция данных: глобальные переменные + pseudo-param слоты
-    // для параметров 4+.
+    // Секция данных: глобальные переменные + строковые литералы +
+    // pseudo-param слоты для параметров 4+.
     // ============================================================
     private void EmitDataSection(ProgramNode program)
     {
         EmitGlobalVariablesData(program);
+        EmitStringLiteralData();
         EmitExtraParameterSlots(program);
     }
+
+    /// <summary>Строки собираются лениво: только литералы, реально попавшие в код.</summary>
+    private void EmitStringLiteralData() => _stringLiterals.EmitData(_asm);
 
     private void EmitGlobalVariablesData(ProgramNode program)
     {

@@ -201,7 +201,7 @@ public class VmHostProjectBuilder
 - `Compile` - single-stage assembly: `DirectAssembler` (direct emit) -> `byte[]`.
 - `CompileToIR` - two-stage: `IRAssembler` (list of `AsmItem`) -> `CompilationToIRResult`, then `OptimizationIR(result, maxPasses)` runs the IR and `result.Build()` assembles the bytes.
 - `optimize: true` - enables AST optimizations from `Optimizator.VmAstOptimizer`. Logs are collected in `OptimizationResultLog`.
-- `GetSourceFiles` - reads all `.c`/`.nc`/`.asm`/`.Nanasm` from `FileService.GetNameFiles(Paths)`.
+- `GetSourceFiles` - reads all `.c`/`.nc`/`.asm`/`.nanasm` from `FileService.GetNameFiles(Paths)`.
 - `WithThrowProvider` - optional exception policy (`IErrorMessageProvider?`), wrapped in `ErrorReporter`.
 
 `VmHostProject` exposes static regexes for syntax highlighting: `AsmMnemonics`, `AsmRegisters`, `Nantuc CMnemonics`.
@@ -627,7 +627,7 @@ var project = new VmHostProjectBuilder()
 
 ## User proximity of the module
 
-Maximum. This is the platform's primary API. After compilation, the Nantuc C/Nanasm user works with `DeviceContext`/`VmHost`, not with the core directly.
+Maximum. This is the platform's primary API. After compilation, the Nantuc C/nanasm user works with `DeviceContext`/`VmHost`, not with the core directly.
 
 **Who uses what:**
 - The end user of the language - runs a ready-made `.nbin` via `DeviceContext.Run`/`RunStepMode`/`DebugRun`.
@@ -678,7 +678,7 @@ Inside `DeviceContext` - `private enum Mode { Step, Continuous, None }` and `vol
 
 ### Include resolution
 
-`ProjectBuilder.Build` resolves `#include "file"` from two places: `Paths.ProjectPath` and `Paths.IncludePath`. If the file exists in both - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException` if the file is not found anywhere. Included `.c`/`.nc` are parsed into the AST, `.asm`/`.Nanasm` are assembled directly (with a `processed` check against cycles).
+`ProjectBuilder.Build` resolves `#include "file"` from two places: `Paths.ProjectPath` and `Paths.IncludePath`. If the file exists in both - `CodeException(ErrorCode.Parser_IncludeAmbiguous, ...)`; `FileNotFoundException` if the file is not found anywhere. Included `.c`/`.nc` are parsed into the AST, `.asm`/`.nanasm` are assembled directly (with a `processed` check against cycles).
 
 ### Thread-safety
 

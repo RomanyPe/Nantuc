@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1665 |
-| C# files | 301 |
-| Total lines | 30080 |
-| C# classes | 266 |
+| Members analysed | 1688 |
+| C# files | 304 |
+| Total lines | 30406 |
+| C# classes | 269 |
 | C# records | 31 |
 | C# enums | 14 |
-| Analysed LOC | 10333 |
+| Analysed LOC | 10466 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.1) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1534 |
+| Light | 0-5 | 1557 |
 | Moderate | 6-10 | 67 |
 | High | 11-20 | 50 |
 | Severe | 21+ | 14 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1665 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1688 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -59,7 +59,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1665 m
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Binary.cs | 13 | ExpressionGenerator | GenerateBinaryOp | 20 | 25 | 51 | 2 | 2 | 35.6 |
 | src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
 | src/Nantuc.Compiler/C/Parser/Parser.Expressions.cs | 200 | Parser | ParseUnary | 19 | 22 | 26 | 2 | 0 | 45.4 |
-| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 85 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
-| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.PointerOps.cs | 139 | ExpressionGenerator | TryResolveExprType | 18 | 28 | 48 | 2 | 2 | 37.2 |
+| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 87 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
+| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.PointerOps.cs | 139 | ExpressionGenerator | TryResolveExprType | 18 | 29 | 51 | 2 | 2 | 36.4 |
 | samples/Nantuc.Samples.Scratch/SnakeGame/SnakeGameOnNantuc.cs | 15 | SnakeGameOnNantuc | Run | 18 | 16 | 52 | 3 | 0 | 36.9 |
 

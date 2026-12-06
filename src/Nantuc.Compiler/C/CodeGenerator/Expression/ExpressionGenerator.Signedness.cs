@@ -17,6 +17,7 @@ public partial class ExpressionGenerator
         DereferenceNode deref => IsPointedSigned(deref.Operand),
         MemberAccessNode ma => IsMemberSigned(ma),
         AddressOfNode => false,               // адрес -> указатель
+        StringLiteralNode => false,           // "..." -> char* -> указатель
         SizeofTypeNode
             or SizeofExprNode => false,               // sizeof -> size_t (unsigned)
         FunctionCallNode call => IsFunctionCallSigned(call.Name),
@@ -30,7 +31,7 @@ public partial class ExpressionGenerator
         BinaryOpNode bin => IsBinaryResultSigned(bin),
         IncrementNode inc => IsExpressionSigned(inc.Target),
         AssignmentNode assign => IsAssignmentResultSigned(assign),
-        CastNode cast => cast.IsPointer ? false : CodeGenUtils.IsSignedType(cast.TypeName),
+        CastNode cast => !cast.IsPointer && CodeGenUtils.IsSignedType(cast.TypeName),
         _ => true,
     };
 

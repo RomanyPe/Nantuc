@@ -259,8 +259,8 @@
         {
             _host = VmHostFactory.CreateDefault();
             _host.Project.SaveFileProject("snake.nc", LibCode.snake_nc);
-            _host.Project.SaveFileInclude("monitor.Nanasm", LibCode.monitor_Nanasm);
-            _host.Project.SaveFileInclude("commander.Nanasm", LibCode.commander_Nanasm);
+            _host.Project.SaveFileInclude("monitor.nanasm", LibCode.monitor_nanasm);
+            _host.Project.SaveFileInclude("commander.nanasm", LibCode.commander_nanasm);
 
             _frameBuffer = new byte[W * H];
             _monitor = new MonochromeMonitor(W, H, OnFrameProduced);

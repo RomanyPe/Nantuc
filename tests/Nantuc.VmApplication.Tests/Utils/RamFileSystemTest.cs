@@ -10,7 +10,7 @@ public class RamFileServiceTests
         public string BaseDirectory { get; init; } = "/base";
         public string ProjectPath { get; init; } = "/base/project";
         public string IncludePath { get; init; } = "/base/include";
-        public IReadOnlyList<string> ExtensionsAsm { get; init; } = [".asm", ".Nanasm"];
+        public IReadOnlyList<string> ExtensionsAsm { get; init; } = [".asm", ".nanasm"];
         public IReadOnlyList<string> ExtensionsNantucC { get; init; } = [".c", ".nc"];
     }
 
@@ -148,14 +148,14 @@ public class RamFileServiceTests
     }
 
     // ================================================================
-    // GetNameFiles - реальные расширения (.asm/.Nanasm/.c/.nc)
+    // GetNameFiles - реальные расширения (.asm/.nanasm/.c/.nc)
     // ================================================================
 
     [Theory]
     [InlineData("a.c", true)]
     [InlineData("a.nc", true)]
     [InlineData("a.asm", true)]
-    [InlineData("a.Nanasm", true)]
+    [InlineData("a.nanasm", true)]
     [InlineData("a.cpp", false)]
     [InlineData("a.txt", false)]
     [InlineData("a", false)]

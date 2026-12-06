@@ -2,7 +2,7 @@
 
 public static class Libraries
 {
-    public const string heap_Nanasm =
+    public const string heap_nanasm =
         """
         func_HeapGet:
             MOV r0, rHP;
@@ -31,7 +31,7 @@ public static class Libraries
 
     public const string alloc_nc =
         """
-        #include "heap.Nanasm"
+        #include "heap.nanasm"
 
         extern ulong HeapGet();
         extern void  HeapSet(ulong ptr);
@@ -202,7 +202,7 @@ public static class Libraries
             blkPush(b);
         }
         """;
-    public const string io_Nanasm = """
+    public const string io_nanasm = """
 
     func_In:
         IN r1, r0;
@@ -216,7 +216,7 @@ public static class Libraries
 
     public const string print_nc =
         """
-    #include "io.Nanasm"
+    #include "io.nanasm"
 
     extern void Out(byte value, int port);
 

@@ -21,7 +21,7 @@
 Что демонстрирует пример:
 
 1. **`VmHostFactory.CreateDefault()`** - создание `VmHost` (проект + эмулятор) одной строкой.
-2. **`SaveFileProject` / `SaveFileInclude`** - запись исходника и include-файлов в `RamFileService` (in-memory, без реальной ФС). Используются `Libraries.print_nc` и `Libraries.io_Nanasm` из `VmApplication.Extensions`.
+2. **`SaveFileProject` / `SaveFileInclude`** - запись исходника и include-файлов в `RamFileService` (in-memory, без реальной ФС). Используются `Libraries.print_nc` и `Libraries.io_nanasm` из `VmApplication.Extensions`.
 3. **`DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM")`** - VM с 128 MiB RAM и именем `"ConsoleVM"`.
 4. **`QueuedIOStream(Console.Out, PortCharEncoding.Utf16)`** - асинхронное устройство вывода, UTF-16LE, регистрируется на `sector 1`.
 5. **`TryRegisterDevice`** - регистрация VM на `sector 0` и I/O на `sector 1`. Возвращает `IdState` вместо `int < 0`.
@@ -38,7 +38,7 @@ char str[] = "Hello world. Привет мир";
 void main() { print(str); }
 ```
 
-Строка содержит и ASCII, и кириллицу - это проверяет, что `print` и UTF-16LE-путь в `QueuedIOStream` корректно работают с не-ASCII символами. `print.nc` (из `Libraries.print_nc`) подключает `io.Nanasm` и определяет `print`/`write16`/`flush`, которые пишут в порты `0x10` (Data) и `0x12` (Flush). `QueuedIOStream` с `Utf16` собирает пары байт в `char` и пишет в `TextWriter`.
+Строка содержит и ASCII, и кириллицу - это проверяет, что `print` и UTF-16LE-путь в `QueuedIOStream` корректно работают с не-ASCII символами. `print.nc` (из `Libraries.print_nc`) подключает `io.nanasm` и определяет `print`/`write16`/`flush`, которые пишут в порты `0x10` (Data) и `0x12` (Flush). `QueuedIOStream` с `Utf16` собирает пары байт в `char` и пишет в `TextWriter`.
 
 ## Дерево локального проекта
 
@@ -62,7 +62,7 @@ Nantuc.Samples.Minimal/
 |---|---|---|
 | 1 | `using var host = VmHostFactory.CreateDefault();` | `VmHost` с `RamFileService` + дефолтный `PortBus` (`PortSize.KB64`, `DevicePortSize.B16`) |
 | 2 | `host.Project.SaveFileProject("main.nc", source);` | Кладёт исходник в `RamFileService` под `ProjectPath/main.nc` |
-| 3 | `host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);` | Кладёт asm-lib в `IncludePath/io.Nanasm` |
+| 3 | `host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);` | Кладёт asm-lib в `IncludePath/io.nanasm` |
 | 4 | `host.Project.SaveFileInclude("print.nc", Libraries.print_nc);` | Кладёт C-lib в `IncludePath/print.nc` |
 | 5 | `host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM"), sector: 0, out int vmId)` | Регистрирует VM на `sector 0`; `IdState.Valid` - успех, `vmId` - id |
 | 6 | `host.Emulator.TryRegisterDevice(new QueuedIOStream(Console.Out, PortCharEncoding.Utf16), name: "console", sector: 1, out _)` | Регистрирует I/O на `sector 1`; у порт-устройства имя передаётся параметром, у VM - внутри `DeviceSpec` |
@@ -108,7 +108,7 @@ ProcessorFault fault = vm.Run(new LaunchOptions(
 ```csharp
 var fs = new DefaultFileService();
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "project", "main.nc"), source);
-fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "io.Nanasm"), Libraries.io_Nanasm);
+fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "io.nanasm"), Libraries.io_nanasm);
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "print.nc"), Libraries.print_nc);
 
 using var host = VmHostFactory.CreateDefault(fileService: fs);
@@ -214,5 +214,5 @@ char c = (char)(pendingLowByte.Value | (b << 8));
    Фикс: заменить на `int main() { print(str); return 0; }` - читателю привычнее.
 
 5. **`LibraresIncludes` -> `StdLibraries` - синхронизация имён.**  
-   Файл: `Nantuc.VmApplication.Extensions/LibraresIncludes/LibraresForCompiler.cs`. В примере уже используется `using Nantuc.VmApplication.Extensions.StdLibraries;` и `Libraries.io_Nanasm`. Нужно убедиться, что в самом `VmApplication.Extensions` namespace/папка/класс переименованы в `StdLibraries`/`Libraries` (или, наоборот, в примере остался старый путь). Опечатки `Librares`/`Librare` - убрать одним BREAKING-коммитом.
+   Файл: `Nantuc.VmApplication.Extensions/LibraresIncludes/LibraresForCompiler.cs`. В примере уже используется `using Nantuc.VmApplication.Extensions.StdLibraries;` и `Libraries.io_nanasm`. Нужно убедиться, что в самом `VmApplication.Extensions` namespace/папка/класс переименованы в `StdLibraries`/`Libraries` (или, наоборот, в примере остался старый путь). Опечатки `Librares`/`Librare` - убрать одним BREAKING-коммитом.
 ```

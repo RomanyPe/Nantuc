@@ -8,7 +8,7 @@ Path: `samples/Nantuc.Samples.Minimal/Nantuc.Samples.Minimal.csproj`
 | --- | ---: |
 | Members analysed | 1 |
 | C# files | 1 |
-| Total lines | 57 |
+| Total lines | 60 |
 | C# classes | 0 |
 | C# records | 0 |
 | C# enums | 0 |

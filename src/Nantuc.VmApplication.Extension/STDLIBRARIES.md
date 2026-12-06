@@ -1,14 +1,14 @@
 ﻿# Built-in libraries (`Libraries`)
 
-> Reference for the string constants `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. These strings are the contents of `heap.Nanasm`, `alloc.nc`, `io.Nanasm`, `print.nc`, `imath.nc`, `bitops.nc`, `ovf.nc` and are intended for `#include` in Nantuc C/Nanasm sources.
+> Reference for the string constants `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`. These strings are the contents of `heap.nanasm`, `alloc.nc`, `io.nanasm`, `print.nc`, `imath.nc`, `bitops.nc`, `ovf.nc` and are intended for `#include` in Nantuc C/nanasm sources.
 > [← Root](../README.md), [VmApplication.Extensions](README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
 ## Contents
 
 - [General](#general)
-- [heap.Nanasm](#heapNanasm)
+- [heap.nanasm](#heapnanasm)
 - [alloc.nc](#allocminic)
-- [io.Nanasm](#ioNanasm)
+- [io.nanasm](#ionanasm)
 - [print.nc](#printminic)
 - [imath.nc](#imathminic)
 - [bitops.nc](#bitopsminic)
@@ -21,9 +21,9 @@
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 
-host.Project.SaveFileInclude("heap.Nanasm",   Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("heap.nanasm",   Libraries.heap_nanasm);
 host.Project.SaveFileInclude("alloc.nc",   Libraries.alloc_nc);
-host.Project.SaveFileInclude("io.Nanasm",     Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm",     Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc",   Libraries.print_nc);
 host.Project.SaveFileInclude("imath.nc",   Libraries.imath_nc);
 host.Project.SaveFileInclude("bitops.nc",  Libraries.bitops_nc);
@@ -46,9 +46,9 @@ int main() {
 }
 ```
 
-The libraries are **independent** in meaning, but `alloc.nc` and `print.nc` include `heap.Nanasm`/`io.Nanasm` via `#include`. Therefore, when using `SaveFileInclude` for `alloc.nc`, you also need `heap.Nanasm` (similarly, `print.nc` requires `io.Nanasm`). `imath.nc`, `bitops.nc`, and `ovf.nc` require nothing additional.
+The libraries are **independent** in meaning, but `alloc.nc` and `print.nc` include `heap.nanasm`/`io.nanasm` via `#include`. Therefore, when using `SaveFileInclude` for `alloc.nc`, you also need `heap.nanasm` (similarly, `print.nc` requires `io.nanasm`). `imath.nc`, `bitops.nc`, and `ovf.nc` require nothing additional.
 
-## heap.Nanasm
+## heap.nanasm
 
 Low-level assembler wrappers over processor instructions. All functions are `func_*` to avoid conflicts with user names.
 
@@ -127,7 +127,7 @@ ulong HDR_FTR = 16;       // 8 hdr + 8 ftr
 
 > !!️ In the current string constant `alloc_nc`, at the beginning of `free` there is the line `if (blkFree(b)) return;` **before** the declaration of `b` - this is a bug (reference to an undeclared variable) that needs to be removed; the target behavior is described above.
 
-## io.Nanasm
+## io.nanasm
 
 | Function | Signature (for `extern`) | What it does |
 |---|---|---|
@@ -138,7 +138,7 @@ Register convention: `func_In` - `r0 = port`, return in `r0`; `func_Out` - `r0 =
 
 ## print.nc
 
-Output functions via `io.Nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
+Output functions via `io.nanasm`. Ports - `portWrite = 0x10`, `portFlush = 0x12` (by default). They can be overridden by assigning `portWrite`/`portFlush` **before** calling `print*`/`write*`.
 
 | Function | Signature | What it does |
 |---|---|---|
@@ -229,8 +229,8 @@ using Nantuc.Kernel.Common;
 using var host = VmHostFactory.CreateDefault();
 
 // 1. Save the libraries to the project include directory.
-host.Project.SaveFileInclude("heap.Nanasm",  Libraries.heap_Nanasm);
-host.Project.SaveFileInclude("io.Nanasm",    Libraries.io_Nanasm);
+host.Project.SaveFileInclude("heap.nanasm",  Libraries.heap_nanasm);
+host.Project.SaveFileInclude("io.nanasm",    Libraries.io_nanasm);
 host.Project.SaveFileInclude("alloc.nc",  Libraries.alloc_nc);
 host.Project.SaveFileInclude("print.nc",  Libraries.print_nc);
 host.Project.SaveFileInclude("imath.nc",  Libraries.imath_nc);

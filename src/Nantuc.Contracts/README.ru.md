@@ -219,7 +219,7 @@ foreach (OptimizationLogEntry e in entries)
 
 - Автор расширений (кастомное устройство, дизассемблер, отладчик) реализует `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - и это его основной вход в платформу.
 - Автор компилятора оптимизаций работает с `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- Автор программы на Nantuc C/Nanasm этот модуль не импортирует - он работает через `VmApplication`.
+- Автор программы на Nantuc C/nanasm этот модуль не импортирует - он работает через `VmApplication`.
 
 **Что стоит делать:**
 - Реализовывать `IPortUse` (а не `IPortBus`) для собственных устройств; `IPortBus` - это шина, не устройство.

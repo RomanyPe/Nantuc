@@ -1,4 +1,5 @@
-﻿using Nantuc.Compiler.C.AST;
+﻿using System.Text;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.Parser;
@@ -7,18 +8,31 @@ public partial class Parser
 {
     // ============================================================
     // Литералы: строки и символы (с escape-последовательностями).
+    //
+    // Строковый литерал декодируется ОДИН раз в строку (ParseStringText),
+    // а дальше используется двумя путями:
+    //   - ParseStringToNodes - char s[] = "..." (инициализатор-массив);
+    //   - ParseStringAtom     - "..." как выражение (StringLiteralNode).
+    //
+    // ВАЖНО: char в Nantuc C - 2 байта (S16, UTF-16 code unit), поэтому
+    // литерал - это char[], а не byte[]: "hi" занимает 2*2 + 2 = 6 байт.
     // ============================================================
-    private List<ASTNode> ParseStringToNodes(string raw)
+
+    /// <summary>
+    /// Декодирует сырой литерал "..." (вместе с кавычками) в строку,
+    /// раскрывая escape-последовательности. Один char - один элемент char[].
+    /// </summary>
+    private string ParseStringText(string raw)
     {
         string inner = raw[1..^1];
-        var nodes = new List<ASTNode>(inner.Length + 1);
+        var text = new StringBuilder(inner.Length);
 
         for (int i = 0; i < inner.Length; i++)
         {
             char c = inner[i];
             if (c != '\\')
             {
-                nodes.Add(new NumberNode(c));
+                text.Append(c);
                 continue;
             }
 
@@ -29,17 +43,17 @@ public partial class Parser
             char esc = inner[i];
             switch (esc)
             {
-                case 'n': nodes.Add(new NumberNode('\n')); break;
-                case 't': nodes.Add(new NumberNode('\t')); break;
-                case 'r': nodes.Add(new NumberNode('\r')); break;
-                case '0': nodes.Add(new NumberNode('\0')); break;
-                case '\\': nodes.Add(new NumberNode('\\')); break;
-                case '\'': nodes.Add(new NumberNode('\'')); break;
-                case '"': nodes.Add(new NumberNode('"')); break;
+                case 'n': text.Append('\n'); break;
+                case 't': text.Append('\t'); break;
+                case 'r': text.Append('\r'); break;
+                case '0': text.Append('\0'); break;
+                case '\\': text.Append('\\'); break;
+                case '\'': text.Append('\''); break;
+                case '"': text.Append('"'); break;
                 case 'x':
                     if (i + 2 >= inner.Length)
                         _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(raw));
-                    nodes.Add(new NumberNode(Convert.ToInt64(inner.Substring(i + 1, 2), 16)));
+                    text.Append((char)Convert.ToInt32(inner.Substring(i + 1, 2), 16));
                     i += 2;
                     break;
                 default:
@@ -47,6 +61,17 @@ public partial class Parser
                     break;
             }
         }
+
+        return text.ToString();
+    }
+
+    /// <summary>char s[] = "..." - литерал как список числовых инициализаторов + NUL.</summary>
+    private List<ASTNode> ParseStringToNodes(string raw)
+    {
+        string text = ParseStringText(raw);
+        var nodes = new List<ASTNode>(text.Length + 1);
+        foreach (char c in text)
+            nodes.Add(new NumberNode(c));
 
         nodes.Add(new NumberNode('\0'));   // NUL-терминатор
         return nodes;

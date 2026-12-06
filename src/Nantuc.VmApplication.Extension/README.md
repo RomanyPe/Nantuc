@@ -1,6 +1,6 @@
 # Nantuc.VmApplication.Extensions - README
 
-Extensions for the core API: disassembler, debugger, I/O devices, async device, standard optimizations (AST and IR), one-line compilation utilities, built-in Nantuc C/Nanasm libraries.
+Extensions for the core API: disassembler, debugger, I/O devices, async device, standard optimizations (AST and IR), one-line compilation utilities, built-in Nantuc C/nanasm libraries.
 
 Depends on `[Nantuc.VmApplication]` (transitively on `Diagnostics`, `Kernel`, `Contracts`, `Common`; directly from `Common` it uses `OpCode`, `AlignUp`, `InstructionDecoder`).
 
@@ -27,7 +27,7 @@ Depends on `[Nantuc.VmApplication]` (transitively on `Diagnostics`, `Kernel`, `C
 - **I/O devices** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): output bytes/UTF-8/UTF-16 from the VM to a `TextWriter`. Plus `PortCharEncoding` and `OutputPortLayout` (8-byte window layout).
 - **Async device** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): a VM device with its own RAM, processor, and I/O port block; asynchronous `Run` / `DebugRun` / `Step` / `StepDebug`, HALT/wake support, Step/Continuous modes, helper registration methods, and memory utilities. Namespace - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
 - **Compilation utilities** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` and `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - one line instead of a pipeline - plus their async counterparts `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, built on `AsyncDeviceContext`. All variants can register UART via `QueuedIOStream` if the `output` parameter is passed.
-- **Built-in libraries** (`Libraries`): string constants `heap_Nanasm`, `alloc_nc`, `io_Nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` for `#include`. See [STDLIBRARIES.md](STDLIBRARIES.md) for details.
+- **Built-in libraries** (`Libraries`): string constants `heap_nanasm`, `alloc_nc`, `io_nanasm`, `print_nc`, `imath_nc`, `bitops_nc`, `ovf_nc` for `#include`. See [STDLIBRARIES.md](STDLIBRARIES.md) for details.
 - **RAM utilities** (`DeviceContextExtensions`, plus the same set for `AsyncDeviceContext`): `GetRamAsNewArray` / `GetAllRamAsNewArray`, `CopyRamTo` to `Span<byte>` / `byte[]` / `Memory<byte>` / `Stream`, `ReadRam<T>` / `CopyRamTo<T>` for `unmanaged` types, `TryCopyRamTo` without exceptions - reading memory of a **stopped** VM (all except `TryCopyRamTo` throw `InvalidOperationException` if `ctx.IsRunning`).
 - **Bytecode utilities** (`BytecodeExtension`): `GetOpCodeSafety` / `GetUnsafeOpCodes` - static analysis of `CompilationResult.Program` for `*_UNSAFE` opcodes (`OpCodeSafety.Safe` / `HasUnsafe` / `Unknown`) and their locations (`UnsafeOpCodeLocation(OpCode, Offset, Ip)`). Useful for checking untrusted code before running.
 
@@ -74,7 +74,7 @@ Nantuc.VmApplication.Extensions/
  │   ├── HostExtensions.cs                     # RunOutcome + AsyncRunOutcome + RunAndKeep / RunAndCleanup / RunOnce + AsyncRunAndKeep / AsyncRunAndCleanup / AsyncRunOnce (+ UART via QueuedIOStream if output != null)
  │   └── ProjectExtension.cs                   # Compile/CompileToIR from string/strings + SaveFileInclude/SaveFileProject
  ├── StdLibraries/
- │   └── Libraries.cs                          # static class Libraries: heap_Nanasm, alloc_nc, io_Nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
+ │   └── Libraries.cs                          # static class Libraries: heap_nanasm, alloc_nc, io_nanasm, print_nc, imath_nc, bitops_nc, ovf_nc
  └── Optimizations/
      ├── OptimizationIdExtension.cs            # WithIRPrefix / WithRule / WithASTNodePrefix
      └── IRLog.cs                              # IRLog : IRogOptimization - optimization log formatting
@@ -208,10 +208,10 @@ public class IRLog(OptimizationId id) : IRogOptimization
 
 ### Built-in libraries
 - `Libraries` - `static class` with string constants (namespace `Nantuc.VmApplication.Extensions.StdLibraries`):
-  - `heap_Nanasm` - heap functions.
+  - `heap_nanasm` - heap functions.
   - `alloc_nc` - first-fit allocator with splitting and coalescing.
-  - `io_Nanasm` - `func_In`, `func_Out`.
-  - `print_nc` - printing functions via `io_Nanasm`.
+  - `io_nanasm` - `func_In`, `func_Out`.
+  - `print_nc` - printing functions via `io_nanasm`.
   - `imath_nc` - math functions (`imin`, `imax`, `igcd`, `ipow`, `uisqrt`, etc.).
   - `bitops_nc` - bit operations (`upopcount`, `uclz`, `rotl64`, `unext_pow2`, etc.).
   - `ovf_nc` - overflow checks for 32-bit signed and 64-bit unsigned operations.
@@ -404,7 +404,7 @@ host.Emulator.RegisterDevice(uart, name: "UART0", sector: 1);
 ```csharp
 using Nantuc.VmApplication.Extensions.StdLibraries;
 host.Project.SaveFileProject("main.c", "int main() { return 0; }");
-host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
 ```
 
 **Reading RAM after a run (synchronous):**

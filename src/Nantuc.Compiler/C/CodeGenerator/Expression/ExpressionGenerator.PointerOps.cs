@@ -199,6 +199,10 @@ public partial class ExpressionGenerator
                 typeName = "int";
                 return true;
 
+            case StringLiteralNode:
+                typeName = "char*";              // "..." - адрес char[N]
+                return true;
+
             case SizeofTypeNode or SizeofExprNode:
                 typeName = "ulong";
                 return true;

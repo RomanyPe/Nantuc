@@ -1,6 +1,6 @@
 # Nantuc.Samples.Scratch - README
 
-> A sandbox for experiments on the Nantuc platform: an allocator test (`Program.cs`), a "Snake" game with a monochrome monitor and keyboard (`SnakeGame/`), and ready-made libraries `monitor.Nanasm` / `input.Nanasm` / `halt.Nanasm` / `snake.nc`.
+> A sandbox for experiments on the Nantuc platform: an allocator test (`Program.cs`), a "Snake" game with a monochrome monitor and keyboard (`SnakeGame/`), and ready-made libraries `monitor.nanasm` / `input.nanasm` / `halt.nanasm` / `snake.nc`.
 > Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively - `VmApplication`, `Compiler`, `Kernel`).
 > [← Root](../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
 
@@ -17,7 +17,7 @@
 
 `Nantuc.Samples.Scratch` is a **collection of experiments** (a scratchpad), not a single example. The project contains two independent scenarios, switched by a command-line argument:
 
-1. **The "Snake" game** - launched with the flag `-snake <period>` (e.g., `dotnet run -- -snake 150`). The class `SnakeGameOnNantuc` creates a `VmHost`, registers a `MonochromeMonitor` (32×16) on `sector 1`, the VM on `sector 0`, compiles `LibCode.snake_nc` (includes `monitor.Nanasm`, `input.Nanasm`, `halt.Nanasm`), and starts the VM. The game runs in an infinite loop `while (1) { Halt(); tick(); render(); }`; a `Timer` wakes the processor every `period` ms (`portBus.WakeProcessor(0)`), and the keyboard is read on a background thread and written to `portBus.WritePort(0, code)`.
+1. **The "Snake" game** - launched with the flag `-snake <period>` (e.g., `dotnet run -- -snake 150`). The class `SnakeGameOnNantuc` creates a `VmHost`, registers a `MonochromeMonitor` (32×16) on `sector 1`, the VM on `sector 0`, compiles `LibCode.snake_nc` (includes `monitor.nanasm`, `input.nanasm`, `halt.nanasm`), and starts the VM. The game runs in an infinite loop `while (1) { Halt(); tick(); render(); }`; a `Timer` wakes the processor every `period` ms (`portBus.WakeProcessor(0)`), and the keyboard is read on a background thread and written to `portBus.WritePort(0, code)`.
 2. **The allocator test** - launched by default (without arguments). It compiles a Nantuc C program that does `alloc`/`free`/`alloc` via `Libraries.alloc_nc`, checks the return code (`return 1..7` for various failures, `return 10` for success), starts the VM, takes registers, and disassembles RAM via `StringDisassembler`.
 
 **How to run:**
@@ -45,7 +45,7 @@ Nantuc.Samples.Scratch/
 ├── launchSettings.json              # profiles Default / Game (-snake 150) / WSL
 └── SnakeGame/
     ├── KeyboardDevice.cs            # IPortController: 2 ports (REG_KEY, REG_HAS_NEW)
-    ├── LibCode.cs                   # const string: monitor_Nanasm, input_Nanasm, halt_Nanasm, snake_nc
+    ├── LibCode.cs                   # const string: monitor_nanasm, input_nanasm, halt_nanasm, snake_nc
     ├── MonochromeMonitor.cs         # IPortController: 32×16 framebuffer, 7 ports
     └── SnakeGameOnNantuc.cs         # SnakeGameOnNantuc(period).Run() - launches the snake
 ```
@@ -79,7 +79,7 @@ If `-snake` is not passed (or there is only one argument), the allocator test ru
 | `source1` | Nantuc C: `#include "alloc.nc"`, `int main()` with 5 alloc/free scenarios, `return s` (10 on success) |
 | `using var host = VmHostFactory.CreateDefault();` | `RamFileService` + default ports |
 | `host.Project.SaveFileProject("main.nc", source1)` | Source in `ProjectPath` |
-| `SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm)` | asm-lib (bump + free-list) |
+| `SaveFileInclude("heap.nanasm", Libraries.heap_nanasm)` | asm-lib (bump + free-list) |
 | `SaveFileInclude("alloc.nc", Libraries.alloc_nc)` | C-lib (first-fit allocator) |
 | `DeviceSpec.Create(ramSize: RamSize.MB128, processorFaultPolicy: lfPolicy, name: "ConsoleVM")` | VM + fault policy |
 | `QueuedIOStream(Console.Out, PortCharEncoding.Utf8)` | I/O on `sector 1` (not used in `source1`) |
@@ -108,7 +108,7 @@ public class SnakeGameOnNantuc(int period = 200)
 The sequence in `Run()`:
 
 1. `VmHostFactory.CreateDefault()`.
-2. `SaveFileProject("snake.nc", ...)` / `SaveFileInclude` for `monitor.Nanasm`, `halt.Nanasm`, `input.Nanasm`.
+2. `SaveFileProject("snake.nc", ...)` / `SaveFileInclude` for `monitor.nanasm`, `halt.nanasm`, `input.nanasm`.
 3. `MonochromeMonitor(32, 16, RenderToConsole)`.
 4. `DeviceSpec.Create(ramSize: RamSize.MB16, name: "SnakeVM")` -> `RegisterDevice(handle, sector: 0)`.
 5. `RegisterDevice(monitor, name: "monitor", sector: 1)`.
@@ -189,19 +189,19 @@ public sealed class KeyboardDevice : PortControlBase
 ```csharp
 public static class LibCode
 {
-    public const string monitor_Nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
-    public const string input_Nanasm;     // func_ReadKey (reads port 0, resets to 0)
-    public const string halt_Nanasm;      // func_Halt (HALT; RET)
+    public const string monitor_nanasm;   // func_MonClear, func_MonFlush, func_MonPlot
+    public const string input_nanasm;     // func_ReadKey (reads port 0, resets to 0)
+    public const string halt_nanasm;      // func_Halt (HALT; RET)
     public const string snake_nc;      // #include monitor/input/halt + the game itself
 }
 ```
 
-`monitor_Nanasm` (monitor ports via `0x10..0x13`):
+`monitor_nanasm` (monitor ports via `0x10..0x13`):
 - `MonClear` - `OUT 1` to port `0x13` (`CMD_CLEAR`), then `OUT 4` (`CMD_HOME`).
 - `MonFlush` - `OUT 3` to `0x13` (`CMD_FLUSH`).
 - `MonPlot(r0=x, r1=y, r2=v)` - `OUT r0, 0x10` (`REG_CURSOR_X`), `OUT r1, 0x11` (`REG_CURSOR_Y`), `OUT r2, 0x12` (`REG_PIXEL`).
 
-`input_Nanasm` (`func_ReadKey`):
+`input_nanasm` (`func_ReadKey`):
 ```
 LDI r1, 0x00;
 IN  r0, r1;          // read port 0x00
@@ -309,19 +309,19 @@ Console.WriteLine("Allocator test PASSED");
 `SnakeGameOnNantuc` does **not** register `KeyboardDevice` on a separate sector. Instead:
 
 - `portBus.WritePort(0, code)` - writes to `Device._ioMemory[0]` (the VM itself is registered on `sector 0`, `Device` implements `IPortController`, `ResolveAddress(0)` -> `_devices[0]` = `Device`, `Device.WritePort(0, code)`).
-- `input_Nanasm` does `IN r0, r1` with `r1 = 0x00` -> `portBus.ReadPort(0)` -> `Device.ReadPort(0)` -> returns `_ioMemory[0]`.
+- `input_nanasm` does `IN r0, r1` with `r1 = 0x00` -> `portBus.ReadPort(0)` -> `Device.ReadPort(0)` -> returns `_ioMemory[0]`.
 
 That is, **the VM is its own keyboard through its own IO window**. This works because `Device` is registered both in `ManagerDevices` (as a VM) and in `PortBus._devices` (as an `IPortController`). But:
 
 - `KeyboardDevice` remains dead code.
 - `portBus.WritePort(0, code)` returns a `BiosStatus` (`NullDeviceOutput` if sector 0 is not registered) - `SnakeGameOnNantuc` ignores the result. If the VM is not registered on sector 0, input is silently lost.
-- `IN` in `input_Nanasm` reads and immediately resets (`OUT r0, r1` with `r0=0`). If two presses arrive between VM reads - the second overwrites the first.
+- `IN` in `input_nanasm` reads and immediately resets (`OUT r0, r1` with `r0=0`). If two presses arrive between VM reads - the second overwrites the first.
 
 ### 32×16 toroid and monitor ports
 
 `snake_nc` uses wrap at the edges (`nx < 0 -> 31`, `nx > 31 -> 0`, `ny < 0 -> 15`, `ny > 15 -> 0`) - the snake teleports to the opposite edge. Classic Snake, not a bug.
 
-Monitor ports in `monitor_Nanasm`: `0x10` (CURSOR_X), `0x11` (CURSOR_Y), `0x12` (PIXEL), `0x13` (COMMAND). With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`), `sector 1` starts at `1 * 16 = 0x10`. If you change `portsPerDevice` in `CreateDefault` (e.g., to `B32`), the base of `sector 1` becomes `0x20`, and all `OUT r0, 0x10` will go to **sector 0** (the VM itself), not to the monitor. This is a fragile spot tied to the default `DevicePortSize`. See [What to fix, item 8](#what-to-fix).
+Monitor ports in `monitor_nanasm`: `0x10` (CURSOR_X), `0x11` (CURSOR_Y), `0x12` (PIXEL), `0x13` (COMMAND). With the default `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`), `sector 1` starts at `1 * 16 = 0x10`. If you change `portsPerDevice` in `CreateDefault` (e.g., to `B32`), the base of `sector 1` becomes `0x20`, and all `OUT r0, 0x10` will go to **sector 0** (the VM itself), not to the monitor. This is a fragile spot tied to the default `DevicePortSize`. See [What to fix, item 8](#what-to-fix).
 
 ### `QueuedIOStream` in the allocator test - not used
 
@@ -342,7 +342,7 @@ It does not affect functionality, but it is worth renaming to `hpPtr`.
 
 ### `KeyboardDevice` - dead code
 
-`KeyboardDevice.Press(byte key)` is public, but is never called. `SnakeGameOnNantuc` writes directly to `portBus.WritePort(0, code)`. The class is left as a groundwork for the future (or as an alternative to the loopback approach). If you register it - do not forget that `ReadPort(REG_KEY)` returns `_key` without a reset, and `ReadPort(REG_HAS_NEW)` - consume-on-read. In `input_Nanasm` the reset is done manually (`OUT 0, 0`), which with `KeyboardDevice` would be redundant.
+`KeyboardDevice.Press(byte key)` is public, but is never called. `SnakeGameOnNantuc` writes directly to `portBus.WritePort(0, code)`. The class is left as a groundwork for the future (or as an alternative to the loopback approach). If you register it - do not forget that `ReadPort(REG_KEY)` returns `_key` without a reset, and `ReadPort(REG_HAS_NEW)` - consume-on-read. In `input_nanasm` the reset is done manually (`OUT 0, 0`), which with `KeyboardDevice` would be redundant.
 
 ### Platform limitations
 
@@ -388,7 +388,7 @@ In descending order of severity. References to files and lines.
 6. **`SnakeGameOnNantuc` - `KeyboardDevice` is not registered, input goes through loopback.**
    File: `SnakeGame/SnakeGameOnNantuc.cs` + `SnakeGame/KeyboardDevice.cs`.
    `KeyboardDevice` is implemented, but only `monitor` is registered in `Run()`. Input - through `portBus.WritePort(0, code)` (loopback into `Device._ioMemory[0]`). It works, but `KeyboardDevice` is dead code, and the loopback is non-obvious to the reader.
-   Fix: either register `KeyboardDevice` on `sector 2` and change `input_Nanasm` to read from `0x20` (the base of `sector 2` with `B16`), or document in a comment that `sector 0` is a loopback and `KeyboardDevice` is an alternative for the future.
+   Fix: either register `KeyboardDevice` on `sector 2` and change `input_nanasm` to read from `0x20` (the base of `sector 2` with `B16`), or document in a comment that `sector 0` is a loopback and `KeyboardDevice` is an alternative for the future.
 
 7. **`SnakeGameOnNantuc` - `catch (Exception ex) when (running)` does not catch exceptions after `running = false`.**
    File: `SnakeGame/SnakeGameOnNantuc.cs`, line `catch (Exception ex) when (running) { Console.WriteLine($"\nVM error: {ex.Message}"); }`.
@@ -396,7 +396,7 @@ In descending order of severity. References to files and lines.
    Fix: remove `when (running)` or use `catch (Exception ex) { if (running) Console.WriteLine(...); }`.
 
 8. **`SnakeGameOnNantuc` - monitor ports (`0x10..0x13`) are hardcoded for `DevicePortSize.B16`.**
-   File: `SnakeGame/LibCode.cs`, `monitor_Nanasm` + `SnakeGame/SnakeGameOnNantuc.cs` (`VmHostFactory.CreateDefault()` with no parameters).
+   File: `SnakeGame/LibCode.cs`, `monitor_nanasm` + `SnakeGame/SnakeGameOnNantuc.cs` (`VmHostFactory.CreateDefault()` with no parameters).
    The base of `sector 1` = `1 * PortsOnDevice`. With the default `B16` = `0x10` - it matches. If `portsPerDevice` changes - it will break.
    Fix: either document in a comment in `SnakeGameOnNantuc` ("requires DevicePortSize.B16, sector 1 -> base 0x10"), or pass `portsPerDevice: DevicePortSize.B16` explicitly in `CreateDefault`, or compute the base in C# and pass it to `snake_nc` via a global.
 
@@ -415,10 +415,10 @@ In descending order of severity. References to files and lines.
     This is fine (frame is a global counter), but the reader may think that clear resets everything.
     Fix: either document `_frame` as "lifetime counter, not reset by CMD_CLEAR", or reset it.
 
-12. **`LibCode.input_Nanasm` - race on two presses between VM reads.**
-    File: `SnakeGame/LibCode.cs`, `input_Nanasm`: `IN r0, r1; ... OUT r0, r1;` (read + reset in one call).
+12. **`LibCode.input_nanasm` - race on two presses between VM reads.**
+    File: `SnakeGame/LibCode.cs`, `input_nanasm`: `IN r0, r1; ... OUT r0, r1;` (read + reset in one call).
     If the user presses two arrows faster than the VM reads (200 ms with `period: 200`), the second press overwrites the first in `_ioMemory[0]`.
-    Fix: buffer in `KeyboardDevice` (queue), and have `input_Nanasm` read from `REG_HAS_NEW`/`REG_KEY` (two ports). Or reduce `period` (faster tick - smaller race window).
+    Fix: buffer in `KeyboardDevice` (queue), and have `input_nanasm` read from `REG_HAS_NEW`/`REG_KEY` (two ports). Or reduce `period` (faster tick - smaller race window).
 
 13. **`Program.cs` (allocator path) - `QueuedIOStream` is created and registered but not used.**
     File: `Program.cs`, lines `var iostream = new QueuedIOStream(...)` + `host.Emulator.RegisterDevice(ioDevice: iostream, ...)`.

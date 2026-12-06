@@ -37,6 +37,8 @@ public partial class ExpressionGenerator
         ArrayAccessNode arr => GetIndexedElemSizeBytes(arr.ArrayName),
         MemberAccessNode mem => GetMemberTypeSize(mem),
         NumberNode => 4,   // int
+        StringLiteralNode str => CodeGenUtils.GetSizeInBytes(       // char[N+1]: char == 2 байта
+            CodeGenUtils.GetSizeForType("char", _asm.ErrorReporter), _asm.ErrorReporter) * (str.Length + 1),
         AddressOfNode => 8,                                   // любой адрес - 8 байт
         CastNode cast => cast.IsPointer ? 8 : GetTypeSizeBytes(cast.TypeName),
         SizeofTypeNode or SizeofExprNode => 8,                 // size_t

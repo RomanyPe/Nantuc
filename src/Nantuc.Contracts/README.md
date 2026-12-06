@@ -219,7 +219,7 @@ Medium. Contracts are what the extension author and the `VmApplication` user see
 
 - The extension author (custom device, disassembler, debugger) implements `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - and this is their main entry into the platform.
 - The optimization compiler author works with `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- A Nantuc C/Nanasm program author does not import this module - they work through `VmApplication`.
+- A Nantuc C/nanasm program author does not import this module - they work through `VmApplication`.
 
 **What you should do:**
 - Implement `IPortUse` (not `IPortBus`) for your own devices; `IPortBus` is the bus, not a device.

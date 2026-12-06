@@ -10,7 +10,7 @@ public sealed class ReusableWakeSignal : IValueTaskSource<bool>, IDisposable
     private CancellationTokenRegistration _ctr;
     private bool _signaled;
     private bool _waiting;
-    private bool _completed; // Новый флаг: результат уже записан в _core
+    private bool _completed;
     private bool _disposed;
 
     public ReusableWakeSignal()

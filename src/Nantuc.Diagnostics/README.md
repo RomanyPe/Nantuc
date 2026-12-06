@@ -295,7 +295,7 @@ var throwerB = new ErrorReporter(provider: null);   // -> Default (English)
 
 ## How close the module is to the user
 
-Medium. For the end user (the one who writes in Nantuc C/Nanasm) the module is invisible - errors arrive as `CodeException` with a ready message. For the compiler/assembler/extension author, it is the main diagnostic tool.
+Medium. For the end user (the one who writes in Nantuc C/nanasm) the module is invisible - errors arrive as `CodeException` with a ready message. For the compiler/assembler/extension author, it is the main diagnostic tool.
 
 - Language user: sees `ex.Message` in the console. If the language is localized via `thrower.ErrorMessageProvider` - sees it in their language. They do not need to import this module.
 - Compiler author (Nantuc C, Nanasm, third-party): creates `ErrorReporter` with the desired provider and uses `thrower.Throw` + `ErrorCode`. Can replace the provider via the constructor.

@@ -17,9 +17,9 @@ public class SnakeGameOnNantuc(int period = 200)
         using var host = VmHostFactory.CreateDefault();
 
         host.Project.SaveFileProject("snake.nc", LibCode.snake_nc);
-        host.Project.SaveFileInclude("monitor.Nanasm", LibCode.monitor_Nanasm);
-        host.Project.SaveFileInclude("halt.Nanasm", LibCode.halt_Nanasm);
-        host.Project.SaveFileInclude("input.Nanasm", LibCode.input_Nanasm);
+        host.Project.SaveFileInclude("monitor.nanasm", LibCode.monitor_nanasm);
+        host.Project.SaveFileInclude("halt.nanasm", LibCode.halt_nanasm);
+        host.Project.SaveFileInclude("input.nanasm", LibCode.input_nanasm);
 
         var monitor = new MonochromeMonitor(32, 16, RenderToConsole);
 

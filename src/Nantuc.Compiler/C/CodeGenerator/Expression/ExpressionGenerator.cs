@@ -29,7 +29,8 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
                                          Dictionary<string, FunctionNode> functionTable,
                                          Func<string> getLabel,
                                          Dictionary<string, StructLayout> structTable,
-                                         VariableAccessor varAccessor)
+                                         VariableAccessor varAccessor,
+                                         StringLiteralPool stringLiterals)
 {
     private readonly AssemblerBase _asm = Asm;
     private readonly GlobalMemoryManager _globalMem = globalMem;
@@ -38,6 +39,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
     private readonly Dictionary<string, StructLayout> _structTable = structTable;
     private readonly Func<string> _getLabel = getLabel;
     private readonly VariableAccessor _varAccessor = varAccessor;
+    private readonly StringLiteralPool _stringLiterals = stringLiterals;
 
     public void GenerateExpression(ASTNode expr, RegType targetReg, bool mayClobberTarget)
     {
@@ -58,6 +60,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
         switch (expr)
         {
             case NumberNode num: _asm.EmitLdi(RegType.r0, (ulong)num.Value); break;
+            case StringLiteralNode str: _asm.EmitLdi(RegType.r0, _stringLiterals.GetLabel(str)); break;
             case IdentifierNode id: EmitIdentifierToReg(id, RegType.r0); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, RegType.r0); break;
             case UnaryOpNode unop: GenerateUnaryOp(unop, RegType.r0); break;
@@ -86,6 +89,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
         switch (expr)
         {
             case NumberNode num: _asm.EmitLdi(targetReg, (ulong)num.Value); break;
+            case StringLiteralNode str: _asm.EmitLdi(targetReg, _stringLiterals.GetLabel(str)); break;
             case IdentifierNode id: EmitIdentifierToReg(id, targetReg); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, targetReg); break;
             case UnaryOpNode unop: GenerateUnaryOp(unop, targetReg); break;

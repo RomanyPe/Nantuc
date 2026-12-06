@@ -33,11 +33,13 @@ public partial class FunctionGenerator(
 	private readonly Dictionary<string, FunctionNode> _functionTable = [];
 
 	private GlobalMemoryManager _globalMem = null!;
+	private StringLiteralPool _stringLiterals = null!;
 	private int _labelCounter;
 
 	public void Generate(ProgramNode program)
 	{
 		_globalMem = new GlobalMemoryManager();
+		_stringLiterals = new StringLiteralPool();
 
 		// 1) Секция глобальных переменных
 		foreach (var g in program.GlobalVarNodes)
@@ -74,7 +76,7 @@ public partial class FunctionGenerator(
 		// Генераторы
 		var varAccessor = new VariableAccessor(_asm, funcCtx, _globalMem);
 		var exprGen = new ExpressionGenerator(_asm, _globalMem, funcCtx, _functionTable,
-											  GetLabel, _structTable, varAccessor);
+											  GetLabel, _structTable, varAccessor, _stringLiterals);
 		var stmtGen = new StatementGenerator(_asm, exprGen, funcCtx, GetLabel,
 											 _globalMem, _structTable, varAccessor);
 
@@ -90,7 +92,7 @@ public partial class FunctionGenerator(
 		var dummyCtx = new FunctionContext();
 		var varAccessor = new VariableAccessor(_asm, dummyCtx, _globalMem);
 		var exprGen = new ExpressionGenerator(_asm, _globalMem, dummyCtx, _functionTable,
-											  GetLabel, _structTable, varAccessor);
+											  GetLabel, _structTable, varAccessor, _stringLiterals);
 
 		foreach (var g in program.GlobalVarNodes)
 		{

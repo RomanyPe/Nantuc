@@ -59,7 +59,7 @@ if (args.Length >= 2 && args[0] == "-snake")
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("heap.Nanasm", Libraries.heap_Nanasm);
+host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
 host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);
 
 var outcome = host.RunAndKeep(

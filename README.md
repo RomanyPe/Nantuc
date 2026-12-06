@@ -53,7 +53,7 @@ const string source =
 
 using var host = VmHostFactory.CreateDefault();
 
-host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var result = host.RunAndKeep(source, SourceLanguage.NantucC, output: Console.Out);
@@ -81,7 +81,7 @@ const string source =
 
 using var host = VmHostFactory.CreateDefault();
 host.Project.SaveFileProject("main.nc", source);
-host.Project.SaveFileInclude("io.Nanasm", Libraries.io_Nanasm);
+host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 
 var vmState = host.Emulator.TryRegisterDevice(
@@ -193,8 +193,9 @@ The layers go bottom-up. Each subsequent layer depends only on the previous ones
               │                                │
 ┌──────────────────────────┐    ┌──────────────────────────────────────────────────┐
 │  Nantuc.Compiler         │    │  Nantuc.Kernel                                   │
-│  (Nantuc C + Nanasm)        │    │  (Processor, MemoryBus, PortBus,                 │
-│  DirectAssembler / IRAssembler │    │   Device, ManagerDevices)                        │
+│  (Nantuc C + Nanasm)     │    │  (Processor, MemoryBus, PortBus,                 │
+│  DirectAssembler         │    │   Device, ManagerDevices)                        │
+│  / IRAssembler           │    │   Device, ManagerDevices)                        │
 └──────────────────────────┘    └──────────────────────────────────────────────────┘
               │                                │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
@@ -311,8 +312,8 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Metrics & Quality
-- **Test Coverage (xUnit):** **633 automated tests** across two projects (`Nantuc.Tests` - 597, `Nantuc.CLI.Tests` - 36), with a full run taking ~3 seconds:
-  - **Compiler (321):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
+- **Test Coverage (xUnit):** **648 automated tests** across two projects (`Nantuc.Tests` - 613, `Nantuc.CLI.Tests` - 36), with a full run taking ~3 seconds:
+  - **Compiler (337):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
   - **Diagnostics (91):** error message providers (39 `ErrorCode` cases + 52 direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
   - **VM & Host (64):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.
   - **Kernel (76):** processor execution, flags and branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port bus, device registry, `Dispose` contracts, and nanasm byte-parity.
@@ -330,7 +331,7 @@ Additional examples (full cycle with diagnostics, step-by-step debugging, custom
 
 The project is open to issues and pull requests.
 
-- **Found a bug** - issue with a minimal example (Nantuc C/Nanasm + expected/actual behavior).
+- **Found a bug** - issue with a minimal example (Nantuc C/nanasm + expected/actual behavior).
 - **Want a feature** - issue describing the scenario (what you are doing, what is blocking you).
 - **Change** - fork -> branch -> PR. For large changes, start with an issue (discuss the design).
 - **Style**: follow the style of neighboring files; `Nullable=enable`, `ImplicitUsings=enable`; `unsafe` - only in `Nantuc.Kernel`.
@@ -355,7 +356,7 @@ See [`LICENSE`](LICENSE) in the repository root.
 - Bytecode specification: [`docs/bytecode.md`](docs/bytecode.md)
 - Error code reference: [`docs/error-codes.md`](docs/error-codes.md)
 - Metrics: [`docs/METRICS.md`](docs/METRICS.md) and separate metrics for each module [`docs/Metrics`](docs/Metrics)
-- Built-in Nantuc C/Nanasm libraries: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.md)
+- Built-in Nantuc C/nanasm libraries: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.md)
 - CLI: [`src/Nantuc.CLI/README.md`](src/Nantuc.CLI/README.md)
 - Comparison with other languages (OtherLangs): [`benchmarks/OtherLangs/README.md`](benchmarks/OtherLangs/README.md)
 - Sample READMEs: [`samples/Nantuc.Samples.Minimal/README.md`](samples/Nantuc.Samples.Minimal/README.md), [`samples/Nantuc.Samples.Scratch/README.md`](samples/Nantuc.Samples.Scratch/README.md), [`samples/Nantuc.Samples.InWeb/README.md`](samples/Nantuc.Samples.InWeb/README.md)

@@ -36,7 +36,7 @@ public interface IProjectFilesConfig
         public string BaseDirectory { get; } = AppContext.BaseDirectory;
         public string ProjectPath { get; } = Path.Combine(AppContext.BaseDirectory, "project");
         public string IncludePath { get; } = Path.Combine(AppContext.BaseDirectory, "include");
-        public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".Nanasm"]);
+        public IReadOnlyList<string> ExtensionsAsm { get; } = Array.AsReadOnly([".asm", ".nanasm"]);
         public IReadOnlyList<string> ExtensionsNantucC { get; } = Array.AsReadOnly([".c", ".nc"]);
     }
 }

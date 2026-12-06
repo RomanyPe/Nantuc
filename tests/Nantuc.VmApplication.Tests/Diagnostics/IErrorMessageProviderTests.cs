@@ -1,6 +1,6 @@
 ﻿using Nantuc.Diagnostics;
 
-namespace Nantuc.Tests.Module.Diagnostics;
+namespace Nantuc.Tests.Diagnostics;
 
 public class IErrorMessageProviderTests
 {

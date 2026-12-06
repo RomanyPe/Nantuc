@@ -2,7 +2,7 @@
 
 > Format version: 1
 > Target platform: `Nantuc.Common` / `Nantuc.Compiler`
-> Status: implemented in the reference interpreter (`Processor.Step`, `InstructionDecoder`) and in the Nantuc C/Nanasm code generator.
+> Status: implemented in the reference interpreter (`Processor.Step`, `InstructionDecoder`) and in the Nantuc C/nanasm code generator.
 
 ---
 
@@ -457,7 +457,7 @@ Important: `_lastFaultData` is set inside the handler before returning the statu
 
 ## 10. DirectAssembler syntax
 
-Implemented in `AssemblerParser` (Nanasm-compatible text). **Case-insensitive** for mnemonics and registers.
+Implemented in `AssemblerParser` (nanasm-compatible text). **Case-insensitive** for mnemonics and registers.
 
 ### 10.1. Registers
 

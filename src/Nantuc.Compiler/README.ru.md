@@ -13,7 +13,8 @@
   - [Каталог AST-узлов](#каталог-ast-узлов)
   - [Переполнение узких целых типов](#переполнение-узких-целых-типов)
   - [Константность (`const`) - семантика и ограничения](#константность-const--семантика-и-ограничения)
-  - [Ассемблер Nanasm: секции данных](#ассемблер-Nanasm-секции-данных)
+  - [Строковые литералы (`"..."`)](#строковые-литералы-)
+  - [Ассемблер Nanasm: секции данных](#ассемблер-nanasm-секции-данных)
   - [Формат инструкции и `InstructionEncoder`](#формат-инструкции-и-instructionencoder)
   - [Диагностика: `DiagnosticData` и AOT](#диагностика-diagnosticdata-и-aot)
 - [Что исправить](#что-исправить)
@@ -25,8 +26,8 @@
 Модуль зависит от `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) и `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). Сам по себе `unsafe`-кода не содержит - `stackalloc` только в `DirectAssembler.Align8` (0–7 байт, WAsm-safe).
 
 Ключевые роли модуля:
-- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 29 узлов AST в отдельных файлах (`+` базовый `ASTNode`, 30 файлов), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
-- Кодогенератор: `ExpressionGenerator` (partial, 14 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 файла + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
+- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 30 узлов AST в отдельных файлах (`+` базовый `ASTNode`, 31 файл), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
+- Кодогенератор: `ExpressionGenerator` (partial, 14 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 файла + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
 - Ассемблер: `AssemblerBase` (абстракция, `Nantuc.Compiler.Asm.Base`), `DirectAssembler`/`AsmLanguageDefinition` (`Nantuc.Compiler.Asm`), **`AssemblerParser` - partial из 5 файлов** (`Nantuc.Compiler.Asm.Parser`), **`IRAssembler` - partial из 3 файлов** (`Nantuc.Compiler.Asm.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.Asm.Utils`), IR-элементы - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.Asm.IR`).
   **`AssemblerParser` поддерживает секции `.data`/`.bss`/`.text`/`.code` и директивы данных** (`.byte`, `.word`, `.dword`, `.quad`, `.ascii`, `.asciz`, `.zero`).
 - Оптимизации: `AstOptimizer`, `IROptimizer` - каркас с интерфейсами `IAstOptimizationRule`/`IOptimizerIRRule` (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.Asm.IR`); **конкретных правил в этой партии нет**.
@@ -97,7 +98,7 @@ Nantuc.Compiler/
     │   ├── Parser.TopLevel.cs        # struct / #include / extern / global / function
     │   ├── Parser.Declarations.cs    # ParseDeclSpec/ParseDeclarators/ParseVariableTail/ParseFunction
     │   ├── Parser.Expressions.cs     # ParseAssignment..ParsePrimary (13 уровней приоритета)
-    │   ├── Parser.Literals.cs        # Number/Char/String/Hex - литералы
+    │   ├── Parser.Literals.cs        # литералы + раскрытие escape в строке (ParseStringText)
     │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Asm
     │
     ├── AST/                          # Nantuc.Compiler.C.AST
@@ -111,6 +112,7 @@ Nantuc.Compiler/
     │   ├── IfNode.cs / WhileNode.cs / DoWhileNode.cs / ForNode.cs
     │   ├── ReturnNode.cs / BreakNode.cs / ContinueNode.cs / InlineAsmNode.cs
     │   ├── NumberNode.cs / IdentifierNode.cs
+    │   ├── StringLiteralNode.cs      # "..." -> адрес статического char[] (Text, Length)
     │   ├── AssignmentNode.cs         # Name, IndexExpr, LValue, CompoundOp
     │   ├── BinaryOpNode.cs / UnaryOpNode.cs / IncrementNode.cs
     │   ├── FunctionCallNode.cs / IndirectCallNode.cs
@@ -123,6 +125,7 @@ Nantuc.Compiler/
     │   ├── CodeGenUtils.cs           # размеры/выравнивание + имена T*/T** + EmitCastToType
     │   ├── GlobalInfo.cs             # + IsSigned/PointedType
     │   ├── GlobalMemoryManager.cs    # реестр глобалов, IsSigned вычисляется
+    │   ├── StringLiteralPool.cs      # "..." -> __str_N в .data, интернирование, UTF-16LE
     │   ├── VariableAccessor.cs       # load/store с канонизацией через CASTZ/CASTS
     │   ├── VarLocation.cs            # Type + PointedType (T*...) + IsSigned
     │   │
@@ -133,7 +136,7 @@ Nantuc.Compiler/
     │   │
     │   ├── FunctionGen/              # Nantuc.Compiler.C.CodeGenerator.FunctionGen
     │   │   ├── FunctionGenerator.cs           # оркестратор
-    │   │   ├── FunctionGenerator.DataSection.cs # эмиссия данных (глобалы + pseudo-params)
+    │   │   ├── FunctionGenerator.DataSection.cs # эмиссия данных (глобалы + строковые литералы + pseudo-params)
     │   │   ├── FunctionGenerator.Prologue.cs  # пролог + маршалинг параметров
     │   │   ├── FunctionGenerator.Epilogue.cs  # эпилог
     │   │   ├── ConstantEvaluator.cs           # свёртка констант в инициализаторах
@@ -255,7 +258,7 @@ Nantuc.Compiler/
 - `Parser.Declarations.cs` - `ParseDeclSpec` (возвращает `pointerLevel`, т.е. `int p`/`int *p`/`int **p`) / `ParseDeclarators` / `ParseVariableTail` / `ParseFunction(type, name, isReturnPointer)`.
 - `Parser.Expressions.cs` - `ParseAssignment` -> `ParseLogicalOr` -> `ParseLogicalAnd` -> `ParseBitwiseOr`/`Xor`/`And` -> `ParseEquality` -> `ParseRelational` -> `ParseShift` -> `ParseAdditive` -> `ParseMultiplicative` -> `ParseUnary` -> `ParsePrimary`.
 - `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseInlineAsm`.
-- `Parser.Literals.cs` - `ParseStringToNodes`/`ParseCharLiteral`/`ParseHexChar`.
+- `Parser.Literals.cs` - `ParseStringText` (раскрытие escape -> `string`), `ParseStringToNodes` (`char s[] = "..."`), `ParseStringAtom` (`"..."` как выражение), `ParseCharLiteral`/`ParseHexChar`.
 
 `Parse` обрабатывает:
 - `struct Name { ... };` - `_structNames` пополняется по мере встречи, поддерживаются и `Name`, и `struct Name`.
@@ -269,7 +272,7 @@ Nantuc.Compiler/
 - **`ParseFunction(type, name, isReturnPointer)` - `isReturnPointer` пробрасывается в `FunctionNode.ReturnIsPointer`** (нужно для overflow-каста `return`).
 - **Касты к примитивам** - выражения вида `(byte)300` округлит его до `44`; `*(int*)e` поддерживается (разыменование приведения), привидения к пользовательским структурам не поддерживаются
 
-**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 29 классов узлов (`+` абстрактный `ASTNode`, 30 файлов), разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
+**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 30 классов узлов (`+` абстрактный `ASTNode`, 31 файл), разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
 
 **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`) - `extension(TokenType).AsText` возвращает читаемое имя через ручной `switch`, без `Enum.ToString()`. Используется во всех сообщениях парсера - **AOT-safe, без рефлексии, без боксинга**.
 
@@ -610,6 +613,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | Узел | Что содержит | Где создаётся |
 |---|---|---|
 | `NumberNode` | `Value: long` | `Parser.Expressions.cs` -> `ParseNumberAtom` (из `ParsePrimary`) |
+| `StringLiteralNode` | `Text: string` (escape раскрыты), `Length` | `Parser.Expressions.cs` -> `ParseStringAtom` (из `ParsePrimary`) |
 | `CastNode` | `TypeName`, `PointerLevel`, `IsPointer` (`=> PointerLevel > 0`), `Operand` | `Parser.Expressions.cs` -> `ParseCast` |
 | `IdentifierNode` | `Name` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AssignmentNode` | `Name`, `IndexExpr?`, `LValue`, `CompoundOp?`, `Value` | `Parser.Expressions.cs` -> `ParseAssignment` |
@@ -623,7 +627,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `MemberAccessNode` | `Object`, `FieldName`, `IsArrow` | `Parser.Expressions.cs` -> `ParsePostfixMemberAndIncrement` |
 | `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`PointerLevel`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 
-Итого 29 наследников. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use по блокам, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. При добавлении узла - обновите все эти места.
+Итого 30 наследников. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use по блокам, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. При добавлении узла - обновите все эти места.
 
 ### Переполнение узких целых типов
 
@@ -710,6 +714,48 @@ CodeGen_IncrementOfConst  = 1317,   // "Cannot increment/decrement const '{0}'"
 
 **С регистрами:** `RegisterAllocator` не исключает `const` из кандидатов - запись блокируется на уровне кодогенерации, до инструкции `Store`/`Inc`/`Dec` не доходит. `&x` - `CollectAddressTakenVars` гарантирует, что такие переменные живут в памяти.
 
+### Строковые литералы (`"..."`)
+
+`"..."` в позиции выражения - **адрес статического `char[]` в секции данных**, а не набор числовых инициализаторов. Для этого заведён отдельный узел `StringLiteralNode`, поэтому литерал можно передать в функцию, вернуть из функции и присвоить указателю:
+
+```c
+int len(char *s) { int i = 0; while (s[i] != 0) i = i + 1; return i; }
+
+int main() {
+    print("hi");                 // то, что раньше падало в парсере
+    char *p = "hi";              // локальный указатель
+    return len("hello");         // 5
+}
+
+char *msg = "hi";                // глобальный указатель
+char *greet() { return "hi"; }   // и вернуть из функции (адрес статический - висячего указателя нет)
+```
+
+**Как устроено:**
+
+| Шаг | Где | Что делает |
+|---|---|---|
+| Лексер | `Lexer.Literals.cs` -> `ReadString` | `TokenType.String` с сырым текстом вместе с кавычками |
+| Парсер | `Parser.Literals.cs` -> `ParseStringText` | раскрывает `\n \t \r \0 \\ \' \" \xNN`, остальные символы оставляет как есть; результат - `string` |
+| Парсер | `Parser.Expressions.cs` -> `ParseStringAtom` | `StringLiteralNode(text)` из `ParsePrimaryAtom` |
+| Кодоген | `StringLiteralPool.GetLabel` | литерал -> метка `__str_N` в `.data`; одинаковые литералы интернируются (один адрес на все вхождения) |
+| Кодоген | `ExpressionGenerator` | `StringLiteralNode` -> `LDI reg, "__str_N"` (адрес), плюс правила в `Sizeof.cs`/`Signedness.cs`/`PointerOps.cs` (`char*`) |
+| Кодоген | `FunctionGenerator.DataSection` | после генерации тел функций - `EmitData("__str_N", data)` |
+
+Данные эмитятся лениво: в `.data` попадают только литералы, до которых дошла кодогенерация.
+
+**Формат данных:** элемент строки - `char`, а `char` в Nantuc C занимает 2 байта (`S16`, см. раздел «Переполнение узких целых типов»), поэтому строка пишется как **UTF-16LE** + 16-битный NUL и дополняется до 8 байт: `"hi"` -> `68 00 69 00 00 00 00 00`. Это ровно то, что ожидает `print` из `print.nc` (порт `PortCharEncoding.Utf16`: 2 записи = 1 символ). `sizeof("abc") == (3 + 1) * 2 == 8`.
+
+**Ограничения и следствия:**
+
+1. **Литералы мутабельны.** В ВМ нет read-only сегмента, `.data` - обычная RAM, поэтому `char *p = "hi"; p[0] = 'H';` собирается и выполняется (для C это UB, здесь - просто запись в `.data`). `const` в Nantuc C - compile-time гарантия, а не защита памяти.
+2. **Нет постфиксной индексации произвольных выражений** - `"hi"[0]` не разберётся (в парсере индексация есть только у `<identifier>[i]`). Используйте `char *p = "hi"; p[0]`.
+3. **Нет склейки соседних литералов** (`"a" "b"`) и интерполяции.
+4. **Нет проверки типов на call-site.** `print("hi")` собирается, но `f("hi")` для `int`-параметра тоже соберётся (адрес усечётся до `int`) - семантического анализа в компиляторе нет вообще, типы проверяются только в тех местах кодогенератора, где без них нельзя.
+5. Адрес литерала разрешается ассемблером при `Build()` (как `func_*`), поэтому корректен при любом `BaseAddress`.
+
+**Связанные архитектурные ограничения (не только про строки):** нет отдельного семантического прохода (парсер + кодогенератор слиты, типы выражений выводятся ad-hoc в `TryResolveExprType`/`IsExpressionSigned`); нет таблицы символов на уровне AST (`GlobalMemoryManager` создаётся кодогенератором); литерал - единственный вид выражения, чьё значение - адрес статики, и он требует ручного обхода всех switch'ей по `ASTNode` (при добавлении нового узла обновите `ExpressionGenerator`, `CfgBuilder`, `VariableAccessAnalyzer`, `LocalVarCollector`, `SaveDepthEstimator`, `ConstantEvaluator`).
+
 ### WAsm / кроссплатформенность
 
 | Аспект | Статус | Комментарий |
@@ -736,7 +782,7 @@ source (Nantuc C)
 Lexer.Tokenize() -> List<Token>                  // <<=, >>= - 3-символьные
   │
   ▼
-Parser.Parse() -> ProgramNode                     // C.AST; 29 узлов
+Parser.Parse() -> ProgramNode                     // C.AST; 30 узлов
   │  (ParseDeclSpec: [const] Type [* [* ...]]; ParseFunction: isReturnPointer)
   │  (partials: Parser.cs / .TopLevel.cs / .Declarations.cs /
   │             .Expressions.cs / .Statements.cs / .Literals.cs)
@@ -758,7 +804,7 @@ FunctionGenerator.Generate(program)               // C.CodeGenerator.FunctionGen
   │     │             .CompoundAssignments.cs / .ControlFlow.cs /
   │     │             .Declarations.cs / .InlineAsm.cs)
   │     └── эпилог: add rSP, pop savedRegs, ret / END для main
-  └── EmitData для глобалов и pseudo-globals
+  └── EmitData для глобалов, строковых литералов и pseudo-globals
   │
   ▼
 AssemblerBase (DirectAssembler | IRAssembler)

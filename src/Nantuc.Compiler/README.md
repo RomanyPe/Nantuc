@@ -13,7 +13,8 @@
   - [AST node catalog](#ast-node-catalog)
   - [Narrow integer type overflow](#narrow-integer-type-overflow)
   - [Constness (`const`) - semantics and limitations](#constness-const---semantics-and-limitations)
-  - [Nanasm assembler: data sections](#Nanasm-assembler-data-sections)
+  - [String literals (`"..."`)](#string-literals-)
+  - [nanasm assembler: data sections](#nanasm-assembler-data-sections)
   - [Instruction format and `InstructionEncoder`](#instruction-format-and-instructionencoder)
   - [Diagnostics: `DiagnosticData` and AOT](#diagnostics-diagnosticdata-and-aot)
 - [What to fix](#what-to-fix)
@@ -25,8 +26,8 @@
 The module depends on `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) and `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). It contains no `unsafe` code itself - `stackalloc` only in `DirectAssembler.Align8` (0–7 bytes, WAsm-safe).
 
 Key roles of the module:
-- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 files, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 29 AST nodes in separate files (`+` base `ASTNode`, 30 files), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
-- Code generator: `ExpressionGenerator` (partial, 14 files, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 files + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 files + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow casts via `CASTZ`/`CASTS`**.
+- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 files, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 30 AST nodes in separate files (`+` base `ASTNode`, 31 files), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
+- Code generator: `ExpressionGenerator` (partial, 14 files, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 files + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 files + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow casts via `CASTZ`/`CASTS`**.
 - DirectAssembler: `AssemblerBase` (abstraction, `Nantuc.Compiler.Asm.Base`), `DirectAssembler`/`AsmLanguageDefinition` (`Nantuc.Compiler.Asm`), **`AssemblerParser` - partial of 5 files** (`Nantuc.Compiler.Asm.Parser`), **`IRAssembler` - partial of 3 files** (`Nantuc.Compiler.Asm.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.Asm.Utils`), IR elements - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.Asm.IR`).
   **`AssemblerParser` supports `.data`/`.bss`/`.text`/`.code` sections and data directives** (`.byte`, `.word`, `.dword`, `.quad`, `.ascii`, `.asciz`, `.zero`).
 - Optimizations: `AstOptimizer`, `IROptimizer` - framework with `IAstOptimizationRule`/`IOptimizerIRRule` interfaces (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.Asm.IR`); **there are no concrete rules in this batch**.
@@ -97,7 +98,7 @@ Nantuc.Compiler/
     │   ├── Parser.TopLevel.cs        # struct / #include / extern / global / function
     │   ├── Parser.Declarations.cs    # ParseDeclSpec/ParseDeclarators/ParseVariableTail/ParseFunction
     │   ├── Parser.Expressions.cs     # ParseAssignment..ParsePrimary (13 precedence levels)
-    │   ├── Parser.Literals.cs        # Number/Char/String/Hex - literals
+    │   ├── Parser.Literals.cs        # literals + escape expansion for strings (ParseStringText)
     │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Asm
     │
     ├── AST/                          # Nantuc.Compiler.C.AST
@@ -111,6 +112,7 @@ Nantuc.Compiler/
     │   ├── IfNode.cs / WhileNode.cs / DoWhileNode.cs / ForNode.cs
     │   ├── ReturnNode.cs / BreakNode.cs / ContinueNode.cs / InlineAsmNode.cs
     │   ├── NumberNode.cs / IdentifierNode.cs
+    │   ├── StringLiteralNode.cs      # "..." -> address of a static char[] (Text, Length)
     │   ├── AssignmentNode.cs         # Name, IndexExpr, LValue, CompoundOp
     │   ├── BinaryOpNode.cs / UnaryOpNode.cs / IncrementNode.cs
     │   ├── FunctionCallNode.cs / IndirectCallNode.cs
@@ -123,6 +125,7 @@ Nantuc.Compiler/
     │   ├── CodeGenUtils.cs           # sizes/alignment + T*/T** names + EmitCastToType
     │   ├── GlobalInfo.cs             # + IsSigned/PointedType
     │   ├── GlobalMemoryManager.cs    # registry of globals, IsSigned is computed
+    │   ├── StringLiteralPool.cs      # "..." -> __str_N in .data, interning, UTF-16LE
     │   ├── VariableAccessor.cs       # load/store with canonicalization via CASTZ/CASTS
     │   ├── VarLocation.cs            # Type + PointedType (T*...) + IsSigned
     │   │
@@ -133,7 +136,7 @@ Nantuc.Compiler/
     │   │
     │   ├── FunctionGen/              # Nantuc.Compiler.C.CodeGenerator.FunctionGen
     │   │   ├── FunctionGenerator.cs           # orchestrator
-    │   │   ├── FunctionGenerator.DataSection.cs # data emission (globals + pseudo-params)
+    │   │   ├── FunctionGenerator.DataSection.cs # data emission (globals + string literals + pseudo-params)
     │   │   ├── FunctionGenerator.Prologue.cs  # prologue + parameter marshaling
     │   │   ├── FunctionGenerator.Epilogue.cs  # epilogue
     │   │   ├── ConstantEvaluator.cs           # constant folding in initializers
@@ -255,7 +258,7 @@ Organization notes:
 - `Parser.Declarations.cs` - `ParseDeclSpec` (returns `pointerLevel`, so `int p`/`int *p`/`int **p`) / `ParseDeclarators` / `ParseVariableTail` / `ParseFunction(type, name, isReturnPointer)`.
 - `Parser.Expressions.cs` - `ParseAssignment` -> `ParseLogicalOr` -> `ParseLogicalAnd` -> `ParseBitwiseOr`/`Xor`/`And` -> `ParseEquality` -> `ParseRelational` -> `ParseShift` -> `ParseAdditive` -> `ParseMultiplicative` -> `ParseUnary` -> `ParsePrimary`.
 - `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseInlineAsm`.
-- `Parser.Literals.cs` - `ParseStringToNodes`/`ParseCharLiteral`/`ParseHexChar`.
+- `Parser.Literals.cs` - `ParseStringText` (escape expansion -> `string`), `ParseStringToNodes` (`char s[] = "..."`), `ParseStringAtom` (`"..."` as an expression), `ParseCharLiteral`/`ParseHexChar`.
 
 `Parse` handles:
 - `struct Name { ... };` - `_structNames` is populated as they are encountered; both `Name` and `struct Name` are supported.
@@ -269,7 +272,7 @@ Organization notes:
 - **`ParseFunction(type, name, isReturnPointer)` - `isReturnPointer` is passed into `FunctionNode.ReturnIsPointer`** (needed for the overflow cast of `return`).
 - **Casts to primitives** - expressions like `(byte)300` will round it to `44`; `*(int*)e` is supported (dereference of a cast), casts to user-defined structs are not supported
 
-**AST hierarchy (`Nantuc.Compiler.C.AST`)** - 29 node classes (+ the abstract `ASTNode`, 30 files), split across files in `C/AST/`. The base `ASTNode` - the only abstract property is `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` contains `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` contains `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
+**AST hierarchy (`Nantuc.Compiler.C.AST`)** - 30 node classes (+ the abstract `ASTNode`, 31 files), split across files in `C/AST/`. The base `ASTNode` - the only abstract property is `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` contains `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` contains `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
 
 **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`) - `extension(TokenType).AsText` returns a human-readable name via a manual `switch`, without `Enum.ToString()`. Used in all parser messages - **AOT-safe, without reflection, without boxing**.
 
@@ -610,6 +613,7 @@ All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/`. The base `ASTNo
 | Node | What it contains | Where it is created |
 |---|---|---|
 | `NumberNode` | `Value: long` | `Parser.Expressions.cs` -> `ParseNumberAtom` (from `ParsePrimary`) |
+| `StringLiteralNode` | `Text: string` (escapes expanded), `Length` | `Parser.Expressions.cs` -> `ParseStringAtom` (from `ParsePrimary`) |
 | `CastNode` | `TypeName`, `PointerLevel`, `IsPointer` (`=> PointerLevel > 0`), `Operand` | `Parser.Expressions.cs` -> `ParseCast` |
 | `IdentifierNode` | `Name` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AssignmentNode` | `Name`, `IndexExpr?`, `LValue`, `CompoundOp?`, `Value` | `Parser.Expressions.cs` -> `ParseAssignment` |
@@ -623,7 +627,7 @@ All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/`. The base `ASTNo
 | `MemberAccessNode` | `Object`, `FieldName`, `IsArrow` | `Parser.Expressions.cs` -> `ParsePostfixMemberAndIncrement` |
 | `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`PointerLevel`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 
-Total 29 successors. **Who walks the AST in the code generator:** `ExpressionGenerator` (all partials), `StatementGenerator` (all partials + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use per block, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. When adding a node - update all these places.
+Total 30 successors. **Who walks the AST in the code generator:** `ExpressionGenerator` (all partials), `StatementGenerator` (all partials + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use per block, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. When adding a node - update all these places.
 
 ### Narrow integer type overflow
 
@@ -710,6 +714,48 @@ CodeGen_IncrementOfConst  = 1317,   // "Cannot increment/decrement const '{0}'"
 
 **With registers:** `RegisterAllocator` does not exclude `const` from candidates - writes are blocked at the code generation level, and the `Store`/`Inc`/`Dec` instruction is never reached. `&x` - `CollectAddressTakenVars` guarantees that such variables live in memory.
 
+### String literals (`"..."`)
+
+A `"..."` in expression position is the **address of a static `char[]` in the data section**, not a list of numeric initializers. A dedicated `StringLiteralNode` exists, so a literal can be passed to a function, returned from it and assigned to a pointer:
+
+```c
+int len(char *s) { int i = 0; while (s[i] != 0) i = i + 1; return i; }
+
+int main() {
+    print("hi");                 // what used to fail in the parser
+    char *p = "hi";              // local pointer
+    return len("hello");         // 5
+}
+
+char *msg = "hi";                // global pointer
+char *greet() { return "hi"; }   // and returned from a function (the address is static - no dangling pointer)
+```
+
+**How it works:**
+
+| Step | Where | What it does |
+|---|---|---|
+| Lexer | `Lexer.Literals.cs` -> `ReadString` | `TokenType.String` with the raw text including quotes |
+| Parser | `Parser.Literals.cs` -> `ParseStringText` | expands `\n \t \r \0 \\ \' \" \xNN`, leaves other characters as is; result is a `string` |
+| Parser | `Parser.Expressions.cs` -> `ParseStringAtom` | `StringLiteralNode(text)` from `ParsePrimaryAtom` |
+| Codegen | `StringLiteralPool.GetLabel` | literal -> `__str_N` label in `.data`; identical literals are interned (one address for all occurrences) |
+| Codegen | `ExpressionGenerator` | `StringLiteralNode` -> `LDI reg, "__str_N"` (address), plus rules in `Sizeof.cs`/`Signedness.cs`/`PointerOps.cs` (`char*`) |
+| Codegen | `FunctionGenerator.DataSection` | after the function bodies - `EmitData("__str_N", data)` |
+
+Data is emitted lazily: only literals reached by code generation end up in `.data`.
+
+**Data format:** a string element is a `char`, and `char` in Nantuc C is 2 bytes (`S16`, see "Narrow integer type overflow"), so the data is written as **UTF-16LE** + a 16-bit NUL, padded to 8 bytes: `"hi"` -> `68 00 69 00 00 00 00 00`. This is exactly what `print` from `print.nc` expects (`PortCharEncoding.Utf16` port: 2 writes = 1 character). `sizeof("abc") == (3 + 1) * 2 == 8`.
+
+**Limitations and consequences:**
+
+1. **Literals are mutable.** The VM has no read-only segment; `.data` is ordinary RAM, so `char *p = "hi"; p[0] = 'H';` compiles and runs (this is UB in C; here it is just a write to `.data`). `const` in Nantuc C is a compile-time guarantee, not memory protection.
+2. **No postfix indexing of arbitrary expressions** - `"hi"[0]` does not parse (the parser only indexes `<identifier>[i]`). Use `char *p = "hi"; p[0]`.
+3. **No adjacent literal concatenation** (`"a" "b"`) and no interpolation.
+4. **No call-site type checking.** `print("hi")` compiles, but `f("hi")` for an `int` parameter also compiles (the address is truncated to `int`) - there is no semantic analysis at all; types are checked only where code generation cannot proceed without them.
+5. The literal address is resolved by the assembler at `Build()` (like `func_*`), so it is correct for any `BaseAddress`.
+
+**Related architectural limitations (not string-specific):** there is no separate semantic pass (parser and code generator are fused, expression types are inferred ad hoc in `TryResolveExprType`/`IsExpressionSigned`); there is no symbol table on the AST level (`GlobalMemoryManager` is created by the code generator); a literal is the only expression kind whose value is a static address, and it requires touching every `ASTNode` switch (when adding a node - update `ExpressionGenerator`, `CfgBuilder`, `VariableAccessAnalyzer`, `LocalVarCollector`, `SaveDepthEstimator`, `ConstantEvaluator`).
+
 ### WAsm / cross-platform
 
 | Aspect | Status | Comment |
@@ -736,7 +782,7 @@ source (Nantuc C)
 Lexer.Tokenize() -> List<Token>                  // <<=, >>= - 3-character
   │
   ▼
-Parser.Parse() -> ProgramNode                     // C.AST; 29 nodes
+Parser.Parse() -> ProgramNode                     // C.AST; 30 nodes
   │  (ParseDeclSpec: [const] Type [* [* ...]]; ParseFunction: isReturnPointer)
   │  (partials: Parser.cs / .TopLevel.cs / .Declarations.cs /
   │             .Expressions.cs / .Statements.cs / .Literals.cs)
@@ -758,7 +804,7 @@ FunctionGenerator.Generate(program)               // C.CodeGenerator.FunctionGen
   │     │             .CompoundAssignments.cs / .ControlFlow.cs /
   │     │             .Declarations.cs / .InlineAsm.cs)
   │     └── epilogue: add rSP, pop savedRegs, ret / END for main
-  └── EmitData for globals and pseudo-globals
+  └── EmitData for globals, string literals and pseudo-globals
   │
   ▼
 AssemblerBase (DirectAssembler | IRAssembler)

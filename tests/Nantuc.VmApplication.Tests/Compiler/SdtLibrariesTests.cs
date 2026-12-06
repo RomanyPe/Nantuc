@@ -46,7 +46,7 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     public void AllocatorTest(string content, ulong value) 
         => RunCompile_WithLibs(content, value, 
             [("alloc.nc", Libraries.alloc_nc),
-            ("heap.Nanasm", Libraries.heap_Nanasm)]);
+            ("heap.nanasm", Libraries.heap_nanasm)]);
 
     [Theory]
     [InlineData(
