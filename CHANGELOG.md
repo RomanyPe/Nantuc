@@ -12,16 +12,20 @@ Short labels:
 ## [0.34.0] - 2026-12-07
 
 ### Added
-- Benchmarks: `-d` flag (defaults to `false`) to show disassembly in the report.
-- Benchmarks: added `Nanasm`; logic should remain unchanged.
+- **Benchmarks**: Added the `-d` flag (defaults to `false`) to toggle disassembly output in the report.
+- **Benchmarks**: Added `Nanasm` benchmarks (core logic should remain unchanged).
 
 ### Changed
-- Benchmarks: updated `mul` benchmarks for `Python` and `Ruby` due to their multiplication behavior; applied a bitmask for number rounding instead of relying on overflow.
-- Benchmarks: replaced `sum(arr)` with an explicit loop in `Python`.
-- `Processor`, `MemoryBus`: switched to `TryRead*` and `TryWrite*` instead of `Read*`/`Write*` along with `_ram.UpdateAndReadStatus` methods; improved performance.
+- **Benchmarks**: Updated `mul` benchmarks for `Python` and `Ruby` to account for their arbitrary-precision multiplication behavior, using a bitmask for number wrapping instead of relying on integer overflow.
+- **Benchmarks**: Replaced `sum(arr)` in `Python` with an explicit loop.
+- **`Processor`, `MemoryBus`**: Migrated to `TryRead*` and `TryWrite*` methods instead of `Read*`/`Write*` alongside `_ram.UpdateAndReadStatus` methods, resulting in improved performance.
+- **`AlignmentFault`**: Error checks are now enabled only in `Debug` builds.
 
 ### Removed
-- `MemoryBus`: `Read*` and `Write*` methods, excluding `*UnSafe` implementations.
+- **`MemoryBus`**: Removed `Read*` and `Write*` methods, keeping only the `*UnSafe` implementations.
+
+### Known Limitations
+- The code generator emits a significant number of extra instructions to ensure data safety. While data safety remains intact, this severely impacts overall performance.
 
 ## [0.33.0] - 2026-12-06
 
