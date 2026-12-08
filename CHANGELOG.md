@@ -9,6 +9,24 @@ Order of sections within a version:
 
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
+## [0.34.1] - 2026-12-08
+
+### Changed
+- **`Nantuc C` codegen**: comparisons, binary operations, and register arguments no longer spill simple operands (`NumberNode`, `IdentifierNode`, `sizeof`, `&x`, casts of those) to the expression save-area; comparisons use the left operand's home register directly.
+- **`RegisterAllocator`, `CfgBuilder`**: simple assignments (`x = ...`) are no longer modeled as an implicit read of `x`; copy coalescing and `ElideCopies` now work, and declarations/assignments to register variables take the fast path.
+- **`SaveDepthEstimator`**: mirrors the codegen spill decisions (including indirect calls); the stack frame no longer reserves an unused slot when no save-area is required.
+- **`FunctionGenerator`**: a tail `return` falls through to the epilogue; `main` emits a single `END`; the bootstrap `JMP __global_init` is emitted only when Nanasm includes/code precede initialization.
+- **`DeadAfterUse`**: now populated for all instructions (not only copies) and used by a real assignment fast path (`x = a op b` reuses the dead `a` register when the right operand is complex).
+
+### Fixed
+- **`Nantuc C`**: redundant `CASTS` after a constant, same-type copy, integer-returning call, or return of an already canonical value are no longer emitted.
+- **`Nantuc C`**: conditions with `==`, `!=`, `<=`, `>=` emit one inverse jump instead of `Jcc + JMP`.
+- **`FunctionGenerator`**: duplicate `PUSH`/`POP` for different variables sharing one register are no longer emitted.
+- **Tests**: `testhost` no longer aborts in sandboxed environments with `Win32Exception 5`; the test projects disable the parent-process watch (`MSTest.EnableParentProcessQuery=false`).
+
+### Known Limitations
+- Function prologues still marshal parameters from the ABI registers `r0..r3` into callee-saved registers because `r0..r3` remain reserved for calls/returns: `int sum(int a, int b) { return a + b; }` compiles to 10 instructions instead of 3. Removing this requires allocating ABI registers and is a separate, larger change.
+
 ## [0.34.0] - 2026-12-07
 
 ### Added

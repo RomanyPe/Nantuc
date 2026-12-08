@@ -7,7 +7,7 @@ Comparison of the [Nantuc](https://github.com/RomanyPe/Nantuc) virtual machine w
 
 [`Nantuc.Benchmarks.BenchmarkDotNet`](../Nantuc.Benchmarks.BenchmarkDotNet/README.md) measures Nantuc performance **in-process** via BenchmarkDotNet. This is convenient for regressions, but it does not allow comparison with other languages: they require separate processes, their own runners, and their own warmups.
 
-`OtherLangs` is a separate measurement channel: each solution (Python, Lua, Ruby, JS, C, C++, C#, Java, Rust) runs in its own native environment, and the results are consolidated into a single file.
+`OtherLangs` is a separate measurement channel: each solution (Python, Lua, Ruby, JS, C, C++, C#, Java, Rust) runs in its own native environment, and the results are consolidated into a single file. The **interpreter** solutions (Python, Lua, LuaJIT, Ruby, JS) are driven by the `runner`; the **compiled** ones (C, C++, C#, Java, Rust) are built and launched by hand - see [Compiled languages](#compiled-languages-c-c-c-java-rust).
 
 **BDN and OtherLangs are intentionally not mixed:**
 
@@ -22,8 +22,8 @@ Bottom line: **BDN is for Nantuc regressions, OtherLangs is for comparison with 
 ```
 OtherLangs/
 ├── README.md
-├── README.ru.md            
-├── langs.json              # manifest: id, name, category, command, cwd
+├── README.ru.md
+├── langs.json              # manifest: id, name, category, command, cwd (interpreters only)
 ├── runner/
 │   ├── run.ps1             # Windows PowerShell (primary)
 │   └── run.py              # cross-platform Python runner
@@ -62,7 +62,7 @@ Requirements:
 - `<seconds>` - a real number, with a **dot** as the separator (not a comma).
 - `<N>` - an integer (the computation result; needed by the runner to verify correctness and to prevent JIT compilers from eliminating the loop entirely).
 
-This exact format is already implemented in the scripts for all languages. If you add a new language, preserve the format; otherwise the `runner` will not parse it.
+This exact format is already implemented in the scripts for all languages. If you add a new language, preserve the format; otherwise the `runner` will not parse it. Note that `<N>` must be a plain integer: a result like `Infinity` (which JavaScript produces for `Mul`, see below) does not match the parser and the case silently disappears from `results.json`.
 
 ## Scripting languages (Python, Lua, LuaJIT, Ruby, JavaScript)
 
@@ -125,9 +125,36 @@ python run.py --langs python lua --cases Call Math --repeat 3
 - `results.csv` - the same in CSV.
 - A summary table is printed to the console: rows are cases, columns are languages, values are seconds (minimum if `-Repeat` was used).
 
+### Python and Ruby: integers, division, and `Mul`
+
+Python and Ruby are the two scripting languages here whose integers are **arbitrary precision**: CPython `int` and MRI `Integer` grow as needed, while Nantuc C, C, C++, C#, Java, and Rust wrap at a fixed width. That difference has to be emulated in the scripts, and it directly affects the `Mul` case.
+
+**`Mul`.** The original `mulMc` multiplies `r0` by 3 three million times. In C-like languages `r0` is a 32-bit `int`, so the value wraps on every iteration. Without extra work, Python and Ruby would instead build a number with ~1.4 million decimal digits: the loop would turn into a BigInt benchmark and the interpreter would slow down as the number grows. Therefore both scripts mask the product after every multiplication and reinterpret the final value as signed:
+
+```python
+r0, r1, r6 = 1, 3, 3_000_000
+mask = 0xFFFFFFFFFFFFFFFF
+while r6 != 0:
+    r0 = (r0 * r1) & mask
+    r6 -= 1
+return r0 if r0 < 0x8000000000000000 else r0 - 0x10000000000000000
+```
+
+Ruby does the same with `0xFFFFFFFFFFFFFFFF` and the same signed reinterpretation. Consequences:
+
+- The measured time includes **big-integer multiplication plus masking on every iteration**. In CPython any value above 2^30 is already a multi-digit integer, and in MRI above 2^62 it is a `Bignum`, so `Mul` measures a bignum multiply+mask, not a native 64-bit multiply. Do not compare Python/Ruby `Mul` with C/C++/Rust; compare it within the BigInt group.
+- The emulation wraps at **64 bits**, while Nantuc C `int` is **32 bits**. The scripted result is `-3831642937220927743`; Nantuc's C `Mul` returns `-1395659007` (32-bit wrap). The 64-bit value matches the **`Mul_Asm`** case in `Nantuc.Benchmarks` (64-bit registers), not `Mul`.
+- C, C++, C#, Java, and Rust use `int` (32-bit) for this case, so their `result` is the same 32-bit value as Nantuc's `Mul`; Lua 5.3+ has 64-bit integers and lands on the 64-bit value. JavaScript is different again: it uses doubles, `3^3,000,000` overflows to `Infinity`, the line `<Name> ... (result=Infinity)` does not match the runner's regex, and `Mul` is simply missing from the JS results.
+
+**`DivMod`.** Python `//` and Ruby `/` with two integers are **floor division**; Nantuc C `/` truncates toward zero. The case uses positive operands only, so both agree (`89286964284`), and `%` follows the same rule. With negative operands the results would diverge.
+
+**`BitOps`.** Python and Ruby bit operations on negative values behave as infinite two's complement, so no masking is needed; the case still degenerates to zero after the first iteration, as everywhere else.
+
+**`Memory`, `Pointer`, `Struct`.** These cases are emulated with lists/arrays/tuples and are implemented slightly differently from each other: Python's `bench_memory` sums with an explicit loop, Ruby's uses the C-level `Array#sum`; Ruby's `bench_call` goes through `Proc#call`, Python's through a nested `def`. The rows compare implementations, not "language speed".
+
 ## Compiled languages (C, C++, C#, Java, Rust)
 
-All compiled solutions use the same 14 cases and the same output format as the scripting ones. **Build time is not included in the measured time**: the runner launches an already built binary (or JIT runtime), so build in advance.
+All compiled solutions use the same 14 cases and the same output format as the scripting ones. They are **not** listed in `langs.json` and are **not** launched by the runner: build and run them by hand. **Build time is not included in the measured time** - the program times only its own loops, so build in advance.
 
 Each benchmark performs one warmup run before measurement (`main` calls each case once, then again with the timer). For JIT languages this is not enough; details below.
 
@@ -233,12 +260,48 @@ rustc -O benchmarks.rs -o benchmarks
 
 4. **`BitOps` degenerates after the first iteration** (`r0 = 1 >> 1 = 0`) because the case is copied one-to-one from `SourceCasesNantucC`. This is expected and the same for all languages.
 
-5. **A single run is not the truth.**
+5. **`Mul` is the one case where the numeric model differs.** C/C++/C#/Java/Rust compute a 32-bit wrapping `int`; Lua 5.3+, Python, and Ruby compute a 64-bit wrapping value (Python/Ruby through an explicit mask, see [Python and Ruby](#python-and-ruby-integers-division-and-mul)); JavaScript overflows to `Infinity` and its `Mul` row is absent. Compare `Mul` only within a group, and remember that in `Nantuc.Benchmarks` the 64-bit result corresponds to `Mul_Asm`, not `Mul`.
+
+6. **A single run is not the truth.**
    - C/C++/Rust: restart the binary 5–10 times, take the median (noise from ASLR, CPU governor, turbo boost).
    - C#/Java: **only** BenchmarkDotNet / JMH. Without them, variance easily reaches 2–3× due to JIT tiers and deoptimizations.
    - `-Repeat` in the runner averages noise between process launches, but not within a process - this is not enough for JIT.
 
-6. **Build time is not included in the measurement.** `gcc`/`g++`/`javac`/`dotnet build`/`cargo build` are a separate step; the runner does not launch them. If you run the benchmark "with one command" (`cargo run --release`, `dotnet run`), the build will also not be included in the measurement, but the runtime behavior itself may differ (for example, `dotnet run` may start slightly differently than `dotnet ./out/*.dll`).
+7. **Build time is not included in the measurement.** `gcc`/`g++`/`javac`/`dotnet build`/`cargo build` are a separate step; the runner does not launch them. If you run the benchmark "with one command" (`cargo run --release`, `dotnet run`), the build will also not be included in the measurement, but the runtime behavior itself may differ (for example, `dotnet run` may start slightly differently than `dotnet ./out/*.dll`).
+
+## Measurement conditions
+
+Numbers only mean something together with the conditions they were taken in. Two modes are used; **never put their results in one table**.
+
+### Fresh (cold) environment - for numbers you can publish
+
+A clean measurement: a fresh OS boot, no interactive user, a cold CPU.
+
+- Reboot the OS and let the machine sit idle for 5-10 minutes: page caches settle, post-boot background work (indexing, updates, telemetry) finishes, and the CPU is at its idle temperature.
+- Do not start a browser, IDE, messengers, or anything else that keeps cores busy.
+- AC power, "High performance" power plan (`powercfg /setactive SCHEME_MIN` on Windows); turbo boost and thermal throttling are not "preheated".
+- Fixed versions: the same interpreter/runtime versions (`python --version`, `lua -v`, `node --version`, `ruby --version`, `java -version`, `rustc -V`), the same binary, the same build flags.
+- Do not change core affinity or priority for the run.
+- Run it once, right after boot: the first process launch pays for cold file caches and a cold JIT.
+
+This gives the highest and most reproducible numbers. It is a "lab" figure: a real session will be slower.
+
+### Real work - for the numbers a user actually sees
+
+The benchmark is simply run without tying it to OS state: in the middle of a working day, with the browser and IDE open, on battery, after hours of uptime.
+
+- Run it whenever convenient - no reboot, nothing closed.
+- Do not change the power plan, affinity, or priority for the run.
+- Record the context: uptime, CPU load, power source, what else is running.
+- Compare only within the same machine, session, and interpreter versions.
+
+These numbers are not reproducible and are lower than in a cold environment; they answer "how fast is it for me right now", not "how fast is language X".
+
+### Rules for both modes
+
+- Never compare cold-environment numbers with real-work numbers, or numbers from different machines: frequency, affinity, JIT, GC, and thermal throttling dominate.
+- Warmup/JIT tiers are not a substitute for a fresh environment: they remove compilation effects, but not background load or a hot CPU.
+- Record the conditions (CPU model, OS, interpreter/runtime versions, build flags, power plan, uptime, what was running) next to the results - without them `results.json` cannot be compared with anything.
 
 ## How to add a new language
 
@@ -260,14 +323,14 @@ rustc -O benchmarks.rs -o benchmarks
 
 4. Run the `runner`. If the interpreter is in `PATH`, the language will appear in `results.json`.
 
-No changes to `runner/` are needed.
+No changes to `runner/` are needed. A compiled language can be added to the same manifest too (`"run": ["./benchmarks"]`, `cwd: "mylang"`), but then the binary must already exist and the runner must not be expected to build it.
 
 ## What to keep in mind when reading the results
 
 1. **A single run is a guide, not the truth.** For stable numbers:
    - C/C++/Rust - restart the binary 5–10 times, take the median;
    - C#/Java - use BenchmarkDotNet / JMH (see the compiled languages section);
-   - Python/Lua/Ruby - the `-Repeat` flag reduces noise, but a 5–15% spread remains due to the OS; for serious conclusions, run on an isolated machine.
+   - Python/Lua/Ruby - the `-Repeat` flag reduces noise, but a 5–15% spread remains due to the OS; for serious conclusions, run on an isolated machine and follow [Measurement conditions](#measurement-conditions).
 
 2. **`Call` is not semantically uniform.** In C/C++/Rust the function is marked `noinline` - real call overhead is measured. In C#/Java inlining is left to the JIT - what the JIT decides is measured. In Python/Lua/Ruby the call is interpreted. Directly comparing these numbers between groups is comparing different things.
 
@@ -277,7 +340,9 @@ No changes to `runner/` are needed.
 
 5. **`Sort` (bubble sort)** is the only case where cache locality and branch prediction matter. It is the longest in absolute time; make sure it does not consume 90% of the run.
 
-6. **Different interpreter versions produce different numbers.** Specify versions (`python --version`, `lua -v`, `node --version`, `ruby --version`) in reports - otherwise comparisons between runs are meaningless.
+6. **`Mul` mixes three numeric models.** 32-bit wrapping `int` in C/C++/C#/Java/Rust (and in Nantuc's C `Mul`), 64-bit wrapping in Lua/Python/Ruby (and in Nantuc's `Mul_Asm`), and double overflow to `Infinity` in JavaScript, whose `Mul` row is therefore missing from `results.json`. See [Python and Ruby](#python-and-ruby-integers-division-and-mul) for the details.
+
+7. **Different interpreter versions produce different numbers.** Specify versions (`python --version`, `lua -v`, `node --version`, `ruby --version`) in reports - otherwise comparisons between runs are meaningless.
 
 ## License and contributions
 

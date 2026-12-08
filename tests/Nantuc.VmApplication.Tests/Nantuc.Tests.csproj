@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- testhost следит за родительским процессом через OpenProcess. В ограниченных
+         окружениях (sandbox/AppContainer) это падает с Win32Exception 5 и весь прогон
+         тестов прерывается. Отключаем parent-watch (значение уходит в runtimeconfig). -->
+    <_MSTestEnableParentProcessQuery>false</_MSTestEnableParentProcessQuery>
   </PropertyGroup>
 
   <ItemGroup>

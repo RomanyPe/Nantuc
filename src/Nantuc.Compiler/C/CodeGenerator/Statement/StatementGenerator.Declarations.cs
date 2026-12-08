@@ -27,7 +27,8 @@ public partial class StatementGenerator
         if (_funcCtx.VarMap.TryGetValue(var.Name, out var varLoc) && varLoc.IsRegister)
         {
             _exprGen.GenerateExpression(var.Initializer!, varLoc.Register);
-            _asm.EmitCastToType(varLoc.Register, varLoc.TypeSize, varLoc.IsSigned);
+            if (!_exprGen.IsCanonicalValue(var.Initializer!, varLoc))
+                _asm.EmitCastToType(varLoc.Register, varLoc.TypeSize, varLoc.IsSigned);
             return;
         }
 

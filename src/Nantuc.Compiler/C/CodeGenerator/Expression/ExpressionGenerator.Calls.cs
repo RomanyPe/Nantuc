@@ -40,9 +40,17 @@ public partial class ExpressionGenerator
             _asm.EmitStore(RegType.r0, opSize, GlobalMemoryManager.GetLabel(globalName));
         }
 
-        // 2) args 0..3 - генерируем и сохраняем
+        // 2) args 0..3 - генерируем в r0..r3.
+        // Если все аргументы простые (имя/константа/sizeof), генерация в rN не трогает
+        // ранее заполненные r0..rN-1 - save-area не нужна вовсе.
         int regCount = Math.Min(call.Arguments.Count, 4);
-        var slots = new int[regCount];
+        bool needsSave = false;
+        for (int i = 0; i < regCount; i++)
+        {
+            if (!IsSimpleOperand(call.Arguments[i])) { needsSave = true; break; }
+        }
+
+        int[]? slots = needsSave ? new int[regCount] : null;
 
         for (int i = 0; i < regCount; i++)
         {
@@ -56,14 +64,17 @@ public partial class ExpressionGenerator
             if (!param.IsPointer)
             {
                 OpCodeSize pSize = CodeGenUtils.GetSizeForType(param.Type, _asm.ErrorReporter);
-                _asm.EmitCastToType((RegType)i, pSize, CodeGenUtils.IsSignedType(param.Type));
+                if (!IsCanonicalValue(call.Arguments[i], pSize, CodeGenUtils.IsSignedType(param.Type), false))
+                    _asm.EmitCastToType((RegType)i, pSize, CodeGenUtils.IsSignedType(param.Type));
             }
-            slots[i] = SaveRegToStack((RegType)i);
+
+            if (needsSave) slots![i] = SaveRegToStack((RegType)i);
         }
 
         // 3) восстанавливаем
-        for (int i = 0; i < regCount; i++)
-            RestoreRegFromStack(slots[i], (RegType)i);
+        if (needsSave)
+            for (int i = 0; i < regCount; i++)
+                RestoreRegFromStack(slots![i], (RegType)i);
 
         _asm.EmitCall($"func_{call.Name}");
     }

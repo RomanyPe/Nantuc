@@ -71,7 +71,7 @@ public partial class FunctionGenerator(
 
 		// Контекст
 		var localVarNodes = LocalVarCollector.Collect(func.Body);
-		var funcCtx = FunctionContext.Create(func, localVarNodes, _structTable, _erRep);
+		var funcCtx = FunctionContext.Create(func, localVarNodes, _structTable, _erRep, _functionTable);
 
 		// Генераторы
 		var varAccessor = new VariableAccessor(_asm, funcCtx, _globalMem);
@@ -82,7 +82,7 @@ public partial class FunctionGenerator(
 
 		// Пролог / тело / эпилог
 		EmitPrologue(funcCtx, func);
-		stmtGen.GenerateBlock(func.Body);
+		stmtGen.GenerateBlock(func.Body, isFunctionBody: true);
 		EmitEpilogue(funcCtx, func);
 	}
 

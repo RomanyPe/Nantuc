@@ -90,16 +90,18 @@ public partial class StatementGenerator
         _asm.MarkLabel(endLabel);
     }
 
-    private void GenerateReturn(ReturnNode ret)
+    private void GenerateReturn(ReturnNode ret, bool fallThrough = false)
     {
         if (ret.Value != null)
         {
             _exprGen.GenerateExpression(ret.Value);
-            if (!_funcCtx.ReturnIsVoid && _funcCtx.ReturnSize != OpCodeSize.S64)
+            if (!_funcCtx.ReturnIsVoid && _funcCtx.ReturnSize != OpCodeSize.S64
+                && !_exprGen.IsCanonicalValue(ret.Value, _funcCtx.ReturnSize, _funcCtx.ReturnIsSigned, false))
                 _asm.EmitCastToType(RegType.r0, _funcCtx.ReturnSize, _funcCtx.ReturnIsSigned);
         }
-        if (_funcCtx.FunctionName == "main") _asm.EmitEnd();
-        else _asm.EmitJmp(_funcCtx.EpilogueLabel);
+
+        // Хвостовой return не нуждается в JMP: эпилог/main-END идут сразу за ним.
+        if (!fallThrough) _asm.EmitJmp(_funcCtx.EpilogueLabel);
     }
 
     private void GenerateBreak()

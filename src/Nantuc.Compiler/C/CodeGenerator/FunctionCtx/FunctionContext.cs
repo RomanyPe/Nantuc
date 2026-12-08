@@ -28,6 +28,14 @@ public class FunctionContext
         Dictionary<string, VariableNode> localVarNodes,
         Dictionary<string, StructLayout> structTable,
         ErrorReporter errorReporter)
+        => Create(func, localVarNodes, structTable, errorReporter, null);
+
+    internal static FunctionContext Create(
+        FunctionNode func,
+        Dictionary<string, VariableNode> localVarNodes,
+        Dictionary<string, StructLayout> structTable,
+        ErrorReporter errorReporter,
+        IReadOnlyDictionary<string, FunctionNode>? functionTable)
     {
         var ctx = new FunctionContext
         {
@@ -44,8 +52,16 @@ public class FunctionContext
 
         ConfigureReturnInfo(ctx, func, structTable, errorReporter);
 
-        ctx.SaveAreaSize = (SaveDepthEstimator.Estimate(func.Body) + 1) * 8;
-        ctx.UsedRegisters = [.. ctx.VarMap.Values.Where(v => v.IsRegister).Select(v => v.Register)];
+        // Оценка уже учитывает, что простые операнды не занимают save-слоты.
+        // Для нетривиальных путей оставляем один страховочный слот.
+        int estimate = SaveDepthEstimator.Estimate(func.Body, functionTable);
+        ctx.SaveAreaSize = estimate == 0 ? 0 : (estimate + 1) * 8;
+        // Несколько переменных могут разделять один регистр (непересекающиеся live ranges,
+        // coalescing) - сохранять его в прологе нужно только один раз.
+        ctx.UsedRegisters = [.. ctx.VarMap.Values
+                                    .Where(v => v.IsRegister)
+                                    .Select(v => v.Register)
+                                    .Distinct()];
 
         return ctx;
     }

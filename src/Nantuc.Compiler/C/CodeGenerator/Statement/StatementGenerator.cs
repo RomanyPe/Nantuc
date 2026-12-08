@@ -38,19 +38,22 @@ public partial class StatementGenerator(
 
     private readonly Stack<(string BreakLabel, string ContinueLabel)> _loopStack = [];
 
-    public void GenerateBlock(BlockNode block)
+    public void GenerateBlock(BlockNode block, bool isFunctionBody = false)
     {
-        foreach (var stmt in block.Statements)
+        for (int i = 0; i < block.Statements.Count; i++)
         {
+            var stmt = block.Statements[i];
+            bool tail = isFunctionBody && i == block.Statements.Count - 1;
+
             switch (stmt)
             {
                 case VariableNode v: GenerateVariableDeclaration(v); break;
                 case AssignmentNode a: GenerateAssignment(a); break;
-                case IfNode i: GenerateIf(i); break;
+                case IfNode ii: GenerateIf(ii); break;
                 case WhileNode w: GenerateWhile(w); break;
                 case ForNode f: GenerateFor(f); break;
                 case DoWhileNode dw: GenerateDoWhile(dw); break;
-                case ReturnNode r: GenerateReturn(r); break;
+                case ReturnNode r: GenerateReturn(r, tail); break;
                 case BreakNode: GenerateBreak(); break;
                 case ContinueNode: GenerateContinue(); break;
                 case InlineAsmNode ia: GenerateInlineAsm(ia); break;

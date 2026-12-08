@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
@@ -72,6 +72,29 @@ public partial class ExpressionGenerator
 
         GenerateExpression(binop.Left, lReg, mayClobberTarget: leftDeadAfterUse && lReg == targetReg);
 
+        // Простой правый операнд (имя/константа/sizeof) не затирает lReg -
+        // стековый save/restore не нужен.
+        if (IsSimpleOperand(binop.Right))
+        {
+            RegType rightOperandReg = rReg;
+            // Если правый операнд уже в регистре, используем его напрямую (без MOV),
+            // кроме случая, когда pointer-арифметика умножит его на месте.
+            if (binop.Right is IdentifierNode simpleRightId
+                && _varAccessor.TryGetRegister(simpleRightId.Name, out var simpleRightHome)
+                && simpleRightHome != lReg
+                && !PointerScalingMutatesRight(binop))
+            {
+                rightOperandReg = simpleRightHome;
+            }
+
+            GenerateExpression(binop.Right, rightOperandReg);
+            ApplyPointerArithmeticScaling(binop.Operator, binop.Left, binop.Right, lReg, rightOperandReg);
+            EmitBinaryOperation(binop.Operator, lReg, rightOperandReg);
+
+            if (lReg != targetReg) _asm.EmitMov(targetReg, lReg);
+            return;
+        }
+
         RegType addrReg = RegType.r4;
         int saveOffset = _funcCtx.TotalLocalSize + _funcCtx.ExpressionSaveDepth * 8;
         _asm.EmitLdi(addrReg, (ulong)saveOffset);
@@ -117,11 +140,7 @@ public partial class ExpressionGenerator
     }
     private void GenerateComparisonAsValue(BinaryOpNode binop, RegType targetReg)
     {
-        GenerateExpression(binop.Left, RegType.r0);
-        int slot = SaveRegToStack(RegType.r0);
-        GenerateExpression(binop.Right, RegType.r0);
-        RestoreRegFromStack(slot, RegType.r1);
-        _asm.EmitCmp(RegType.r1, RegType.r0);
+        EmitComparisonOperands(binop.Left, binop.Right);
 
         bool isUnsigned = !IsExpressionSigned(binop.Left) || !IsExpressionSigned(binop.Right);
 
@@ -134,6 +153,12 @@ public partial class ExpressionGenerator
         _asm.EmitLdi(targetReg, 1);
         _asm.MarkLabel(endLabel);
     }
+
+    /// <summary>Pointer-арифметика умножит правый операнд на месте (нельзя брать home-регистр).</summary>
+    private bool PointerScalingMutatesRight(BinaryOpNode binop)
+        => binop.Operator is "+" or "-"
+           && TryGetPointerElemSize(binop.Left, out int elemSize) && elemSize > 1
+           && !TryGetPointerElemSize(binop.Right, out _);
 
     private void ApplyPointerArithmeticScaling(string op, ASTNode left, ASTNode right,
                                                RegType leftReg, RegType rightReg)

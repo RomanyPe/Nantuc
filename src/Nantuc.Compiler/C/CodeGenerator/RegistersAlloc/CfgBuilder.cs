@@ -99,7 +99,10 @@ internal sealed class CfgBuilder
                     Expr(a.Value, ins);
                     bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
 
-                    if (a.LValue is null)
+                    // Парсер кладёт LValue = IdentifierNode и для простого x = ..., поэтому
+                    // проверяем обе формы. Иначе присваивание получает ложное чтение x,
+                    // ломающее liveness/coalescing (см. StatementGenerator fast-path).
+                    if (a.LValue is null or IdentifierNode)
                     {
                         ins.Defs.Add(a.Name);
                         if (compound)
@@ -123,8 +126,8 @@ internal sealed class CfgBuilder
                     {
                         // arr[i] = v, *p = v, obj.f = v
                         Expr(a.LValue, ins);
-                        Expr(a.IndexExpr, ins);
-                        if (a.LValue is IdentifierNode lid) ins.Defs.Add(lid.Name);
+                        if (a.LValue is not ArrayAccessNode)
+                            Expr(a.IndexExpr, ins);
                     }
                     return;
                 }
@@ -296,7 +299,7 @@ internal sealed class CfgBuilder
             case AssignmentNode a:
                 Expr(a.Value, ins);
                 bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
-                if (a.LValue is null)
+                if (a.LValue is null or IdentifierNode)
                 {
                     ins.Defs.Add(a.Name);
                     if (compound) ins.Uses.Add(a.Name);
@@ -304,7 +307,8 @@ internal sealed class CfgBuilder
                 else
                 {
                     Expr(a.LValue, ins);
-                    Expr(a.IndexExpr, ins);
+                    if (a.LValue is not ArrayAccessNode)
+                        Expr(a.IndexExpr, ins);
                 }
                 return;
             case IncrementNode i2:

@@ -73,10 +73,12 @@ public static partial class RegisterAllocator
 
                 foreach (var ins in cfg.Instructions)
                 {
-                    if (!ins.IsCopy || ins.Source is null) continue;
-                    if (colorer.Color.TryGetValue(ins.Defs[0], out var rd) &&
-                        colorer.Color.TryGetValue(ins.Uses[0], out var rs) && rd == rs)
+                    if (ins.IsCopy && ins.Source is not null
+                        && colorer.Color.TryGetValue(ins.Defs[0], out var rd)
+                        && colorer.Color.TryGetValue(ins.Uses[0], out var rs) && rd == rs)
+                    {
                         result.ElideCopies.Add(ins.Source);
+                    }
 
                     foreach (var site in ins.UseSites)
                     {

@@ -13,13 +13,14 @@ public partial class FunctionGenerator
     // ============================================================
     private void EmitEpilogue(FunctionContext funcCtx, FunctionNode func)
     {
+        // Метка нужна и для main: return внутри if/цикла прыгает сюда.
+        _asm.MarkLabel(funcCtx.EpilogueLabel);
+
         if (func.Name == "main")
         {
             _asm.EmitEnd();
             return;
         }
-
-        _asm.MarkLabel(funcCtx.EpilogueLabel);
 
         int stackAlloc = funcCtx.TotalLocalSize + funcCtx.SaveAreaSize;
         var savedRegs = funcCtx.UsedRegisters.OrderBy(r => (int)r).ToList();

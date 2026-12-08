@@ -28,11 +28,7 @@ public partial class ExpressionGenerator
 
         if (condition is BinaryOpNode binop && CodeGenUtils.IsComparisonOperator(binop.Operator))
         {
-            GenerateExpression(binop.Left, RegType.r0);
-            int slot = SaveRegToStack(RegType.r0);
-            GenerateExpression(binop.Right, RegType.r0);
-            RestoreRegFromStack(slot, RegType.r1);
-            _asm.EmitCmp(RegType.r1, RegType.r0);
+            EmitComparisonOperands(binop.Left, binop.Right);
 
             bool isUnsigned = !IsExpressionSigned(binop.Left) || !IsExpressionSigned(binop.Right);
             GenerateComparisonJump(binop.Operator, trueLabel, falseLabel, isUnsigned);
@@ -53,6 +49,37 @@ public partial class ExpressionGenerator
         else if (falseLabel != null) _asm.EmitJz(falseLabel);
     }
 
+    /// <summary>
+    /// Вычисляет операнды сравнения с минимальным числом сохранений.
+    /// Если левый операнд простой (константа/имя/sizeof), сначала считаем правый
+    /// в r1, затем левый в r0 или прямо в home-регистре - без save-area.
+    /// Иначе - консервативный путь через стек (правый может затереть r0..r4).
+    /// </summary>
+    private void EmitComparisonOperands(ASTNode left, ASTNode right)
+    {
+        if (IsSimpleOperand(left))
+        {
+            GenerateExpression(right, RegType.r1);
+
+            if (left is IdentifierNode lid && _varAccessor.TryGetRegister(lid.Name, out var leftReg))
+            {
+                // home-регистры переменных - r5..r26, вызовы их не затирают
+                _asm.EmitCmp(leftReg, RegType.r1);
+                return;
+            }
+
+            GenerateExpression(left, RegType.r0);
+            _asm.EmitCmp(RegType.r0, RegType.r1);
+            return;
+        }
+
+        GenerateExpression(left, RegType.r0);
+        int slot = SaveRegToStack(RegType.r0);
+        GenerateExpression(right, RegType.r0);
+        RestoreRegFromStack(slot, RegType.r1);
+        _asm.EmitCmp(RegType.r1, RegType.r0);
+    }
+
     private void GenerateComparisonJump(string op, string? trueLabel, string? falseLabel, bool isUnsigned)
     {
         if (trueLabel != null && falseLabel == null)
@@ -64,6 +91,11 @@ public partial class ExpressionGenerator
         }
         if (falseLabel != null && trueLabel == null)
         {
+            // Консервативный путь: «jump-if-true на skip; jump false; skip:».
+            // Для инвертируемых условий достаточно одного перехода на false,
+            // т.к. true падает в следующий блок.
+            if (TryEmitInverseJump(op, isUnsigned, falseLabel)) return;
+
             string skip = _getLabel();
             GenerateComparisonJump(op, skip, falseLabel, isUnsigned);
             _asm.MarkLabel(skip);
@@ -97,6 +129,23 @@ public partial class ExpressionGenerator
                 if (isUnsigned) _asm.EmitJb(falseLabel!); else _asm.EmitJl(falseLabel!);
                 _asm.EmitJmp(trueLabel!);
                 break;
+        }
+    }
+
+    /// <summary>Один переход при ложном условии (для ==, !=, &lt;=, &gt;=).</summary>
+    private bool TryEmitInverseJump(string op, bool isUnsigned, string falseLabel)
+    {
+        switch (op)
+        {
+            case "==": _asm.EmitJnz(falseLabel); return true;
+            case "!=": _asm.EmitJz(falseLabel); return true;
+            case "<=":
+                if (isUnsigned) _asm.EmitJa(falseLabel); else _asm.EmitJg(falseLabel);
+                return true;
+            case ">=":
+                if (isUnsigned) _asm.EmitJb(falseLabel); else _asm.EmitJl(falseLabel);
+                return true;
+            default: return false;   // для < и > нет JGE/JLE
         }
     }
 }

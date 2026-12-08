@@ -43,16 +43,10 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
 
     public void GenerateExpression(ASTNode expr, RegType targetReg, bool mayClobberTarget)
     {
-        if (mayClobberTarget && expr is IdentifierNode id
-            && _varAccessor.TryGetRegister(id.Name, out var idReg)
-            && _funcCtx.Allocation.DeadAfterUse.Contains(id)
-            && idReg != targetReg)
-        {
-            // Переменная мертва после этого чтения - можно затереть её home-регистр
-            // и использовать его как аккумулятор
-            _asm.EmitMov(targetReg, idReg);
-            return;
-        }
+        // Переиспользование домашнего регистра мёртвой переменной выполняется
+        // отдельными fast-path'ами (см. StatementGenerator.TryGenerateDeadLeftBinaryFastPath),
+        // а не копированием в targetReg. Перегрузка сохранена для совместимости API.
+        _ = mayClobberTarget;
         GenerateExpression(expr, targetReg);
     }
     public void GenerateExpression(ASTNode expr)

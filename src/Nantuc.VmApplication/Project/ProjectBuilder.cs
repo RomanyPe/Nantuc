@@ -59,7 +59,12 @@ public static class ProjectBuilder
             combinedAst.FunctionNodes.Insert(0, mainFunc);
         }
 
-        if (combinedAst.FunctionNodes.Any(f => f.Name == "main"))
+        // Прыжок на __global_init нужен только если перед ним есть код из .nanasm
+        // include'ов: иначе entry point и так указывает на __global_init.
+        bool hasAsmBeforeInit = asmIncludes.Count > 0
+            || files.Any(file => file.Language == SourceLanguage.Nanasm);
+
+        if (mainFunc != null && hasAsmBeforeInit)
         {
             assembler.EmitJmp("__global_init");
         }
@@ -78,7 +83,10 @@ public static class ProjectBuilder
         var funcGen = new FunctionGenerator(assembler, structLayouts, ErrorReporter);
         funcGen.Generate(combinedAst);
 
-        assembler.EmitEnd();
+        // Для сгенерированного main END уже есть в эпилоге; хвостовой END нужен
+        // только программам без main (библиотеки/чистый Nanasm).
+        if (mainFunc is not { IsExternal: false })
+            assembler.EmitEnd();
 
         return resLog;
     }
