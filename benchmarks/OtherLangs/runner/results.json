@@ -1,0 +1,442 @@
+[
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Mul",
+    "seconds": 0.4382,
+    "result": -3831642937220927743
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Call",
+    "seconds": 0.3887,
+    "result": 4500001500000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "BitOps",
+    "seconds": 0.3591,
+    "result": 0
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Math",
+    "seconds": 0.2428,
+    "result": 4500001500000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "AluTput1",
+    "seconds": 0.1242,
+    "result": 3200000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "DivMod",
+    "seconds": 0.1204,
+    "result": 89286964284
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "AluTput4",
+    "seconds": 0.1202,
+    "result": 3200000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Pointer",
+    "seconds": 0.0973,
+    "result": 999000000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "AluTputMixed",
+    "seconds": 0.0968,
+    "result": 1
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Sort",
+    "seconds": 0.0876,
+    "result": 49926
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Branch",
+    "seconds": 0.0727,
+    "result": 500000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Recursion",
+    "seconds": 0.0303,
+    "result": 0
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Struct",
+    "seconds": 0.0241,
+    "result": 200000000
+  },
+  {
+    "lang": "python",
+    "language": "Python (CPython)",
+    "category": "scripting",
+    "case": "Memory",
+    "seconds": 0.0189,
+    "result": 6249750000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Call",
+    "seconds": 0.093,
+    "result": 4500001500000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Struct",
+    "seconds": 0.083,
+    "result": 200000000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "BitOps",
+    "seconds": 0.066,
+    "result": 0
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "DivMod",
+    "seconds": 0.036,
+    "result": 89286964284
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Math",
+    "seconds": 0.032,
+    "result": 4500001500000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Mul",
+    "seconds": 0.032,
+    "result": -3831642937220927743
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Sort",
+    "seconds": 0.03,
+    "result": 49926
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Pointer",
+    "seconds": 0.018,
+    "result": 999000000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "AluTput1",
+    "seconds": 0.016,
+    "result": 3200000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "AluTputMixed",
+    "seconds": 0.015,
+    "result": 1
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "AluTput4",
+    "seconds": 0.013,
+    "result": 3200000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Memory",
+    "seconds": 0.009,
+    "result": 6249750000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Branch",
+    "seconds": 0.009,
+    "result": 500000
+  },
+  {
+    "lang": "lua",
+    "language": "Lua (PUC)",
+    "category": "scripting",
+    "case": "Recursion",
+    "seconds": 0.005,
+    "result": 0
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Mul",
+    "seconds": 0.8541,
+    "result": -3831642937220927743
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Call",
+    "seconds": 0.4865,
+    "result": 4500001500000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Math",
+    "seconds": 0.3238,
+    "result": 4500001500000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "BitOps",
+    "seconds": 0.2643,
+    "result": 0
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Sort",
+    "seconds": 0.1557,
+    "result": 49926
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "DivMod",
+    "seconds": 0.1172,
+    "result": 89286964284
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Pointer",
+    "seconds": 0.1104,
+    "result": 999000000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "AluTputMixed",
+    "seconds": 0.0472,
+    "result": 1
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "AluTput1",
+    "seconds": 0.0453,
+    "result": 3200000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "AluTput4",
+    "seconds": 0.0427,
+    "result": 3200000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Struct",
+    "seconds": 0.0389,
+    "result": 200000000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Memory",
+    "seconds": 0.0321,
+    "result": 6249750000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Branch",
+    "seconds": 0.0288,
+    "result": 500000
+  },
+  {
+    "lang": "ruby",
+    "language": "Ruby (MRI)",
+    "category": "scripting",
+    "case": "Recursion",
+    "seconds": 0.0122,
+    "result": 0
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Memory",
+    "seconds": 0.0081,
+    "result": 6249750000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "DivMod",
+    "seconds": 0.0072,
+    "result": 89286964284
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Call",
+    "seconds": 0.0066,
+    "result": 4500001500000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Sort",
+    "seconds": 0.0064,
+    "result": 49926
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Math",
+    "seconds": 0.0052,
+    "result": 4500001500000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "BitOps",
+    "seconds": 0.0048,
+    "result": 0
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Struct",
+    "seconds": 0.0041,
+    "result": 200000000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Pointer",
+    "seconds": 0.0031,
+    "result": 999000000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "AluTput4",
+    "seconds": 0.0026,
+    "result": 3200000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "AluTputMixed",
+    "seconds": 0.0025,
+    "result": 1
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "AluTput1",
+    "seconds": 0.0021,
+    "result": 3200000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Branch",
+    "seconds": 0.002,
+    "result": 500000
+  },
+  {
+    "lang": "javascript",
+    "language": "JavaScript (Node.js / V8)",
+    "category": "jit",
+    "case": "Recursion",
+    "seconds": 0.0014,
+    "result": 0
+  }
+]

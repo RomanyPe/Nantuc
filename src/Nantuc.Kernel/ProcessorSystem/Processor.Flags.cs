@@ -8,10 +8,15 @@ public sealed partial class Processor
     // Флаги: CMP/TEST, предикаты Zero/Negative, SetFlags.
     // ============================================================
 
-    private bool ZeroFlagSet => (_registers[RegType.rFL.Int()] & 1UL) != 0UL;
-    private bool NegativeFlagSet => (_registers[RegType.rFL.Int()] & 2UL) != 0UL;
-    private bool CarryFlagSet => (_registers[RegType.rFL.Int()] & 4UL) != 0UL;
-    private bool OverflowFlagSet => (_registers[RegType.rFL.Int()] & 8UL) != 0UL;
+    private bool ZeroFlagSet => GetZeroFlagSet(_registers[RegType.rFL.Int()]);
+    private bool NegativeFlagSet => GetNegativeFlagSet(_registers[RegType.rFL.Int()]);
+    private bool CarryFlagSet => GetCarryFlagSet(_registers[RegType.rFL.Int()]);
+    private bool OverflowFlagSet => GetOverflowFlagSet(_registers[RegType.rFL.Int()]);
+
+    private static bool GetZeroFlagSet(ulong value) => (value & 1UL) != 0UL;
+    private static bool GetNegativeFlagSet(ulong value) => (value & 2UL) != 0UL;
+    private static bool GetCarryFlagSet(ulong value) => (value & 4UL) != 0UL;
+    private static bool GetOverflowFlagSet(ulong value) => (value & 8UL) != 0UL;
 
     private void SetFlags(ulong res, ulong carryFlag = 0UL, ulong overflowFlag = 0UL)
     {

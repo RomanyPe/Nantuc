@@ -95,9 +95,9 @@ Nantuc.Kernel/
 
 | Метод | Что делает | Проверки |
 |---|---|---|
-| `ReadInt8LE(ulong)` | читает байт | только верхняя граница |
-| `ReadInt16LE`/`ReadInt32LE`/`ReadInt64LE` | читает LE-значение | выравнивание по 2/4/8 + граница |
-| `WriteInt8LE`/`WriteInt16LE`/`WriteInt32LE`/`WriteInt64LE` | пишет LE-значение | те же |
+| `TryReadInt8LE(ulong)` | читает байт | только верхняя граница |
+| `TryReadInt16LE`/`TryReadInt32LE`/`TryReadInt64LE` | читает LE-значение | выравнивание по 2/4/8 + граница |
+| `TryWriteInt8LE`/`TryWriteInt16LE`/`TryWriteInt32LE`/`TryWriteInt64LE` | пишет LE-значение | те же |
 | `ReadInt8LEUnSafe`/`WriteInt8LEUnSafe`... | без проверок | нет |
 | `TryPeekInt32LE`/`TryPeekInt64LE` | чтение для диагностики | выравнивание + граница, **без** изменения `_lastStatus`/`_faultData` |
 | `UpdateAndReadStatus()` | возвращает и сбрасывает `_lastStatus` | - |
@@ -142,9 +142,9 @@ Nantuc.Kernel/
 
 `Step()` - `switch`-выражение по всем ~47 опкодам, с `[MethodImpl(AggressiveOptimization)]`. Обработчик `Instruction*` возвращает `BiosStatus`; при `!= Success` - заполняет `_faultData` (с `ipBefore` - адресом сбойной инструкции), обнуляет `_lastFaultData`, вызывает `_processorPolicy.ShouldContinue` и `Volatile.Write(_isRunning, ...)`.
 
-**Выборка инструкции:** `Step` читает слово через проверяемый `_ram.ReadInt32LE(ip)`, поэтому `rIP` должен быть выровнен по 4 и `ip + 4 <= Length`; иначе - `AlignmentFault`/`SegmentationFault` (с `FaultData` = адрес) и политика решает, продолжать ли. Цели `JMP`/`JZ`/`JNZ`/`JG`/`JL`/`JA`/`JB`/`CALL` проверяются только на `target < Length`; выравнивание цели - ответственность программы.
+**Выборка инструкции:** `Step` читает слово через проверяемый `_ram.TryReadInt32LE(ip)`, поэтому `rIP` должен быть выровнен по 4 и `ip + 4 <= Length`; иначе - `AlignmentFault`/`SegmentationFault` (с `FaultData` = адрес) и политика решает, продолжать ли. Цели `JMP`/`JZ`/`JNZ`/`JG`/`JL`/`JA`/`JB`/`CALL` проверяются только на `target < Length`; выравнивание цели - ответственность программы.
 
-**Непосредственный 64-битный операнд:** `Get64IntData(out ulong data)` читает `rIP`, выравнивает вверх по 8, читает `ulong` через проверяемый `_ram.ReadInt64LE`, затем **присваивает `rIP = aligned_ip + 8`** (только при успехе). При ошибке `rIP` остаётся после 4-байтного слова, а `FaultData` = адрес immediate.
+**Непосредственный 64-битный операнд:** `Get64IntData(out ulong data)` читает `rIP`, выравнивает вверх по 8, читает `ulong` через проверяемый `_ram.TryReadInt64LE`, затем **присваивает `rIP = aligned_ip + 8`** (только при успехе). При ошибке `rIP` остаётся после 4-байтного слова, а `FaultData` = адрес immediate.
 
 ### `ProcessorSnapshot` - снимок состояния
 
@@ -267,7 +267,7 @@ for (nuint i = 0; i < n; i++)
 
 ```csharp
 ulong addr = 0x10;
-uint value = memoryBus.ReadInt32LE(addr);
+uint value = memoryBus.TryReadInt32LE(addr);
 BiosStatus st = memoryBus.UpdateAndReadStatus();
 if (st != BiosStatus.Success)
     Console.Error.WriteLine($"{st} @ 0x{memoryBus.FaultData:X}");
@@ -330,7 +330,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 1. `CommandFetch()`: `Volatile.Read(ref _hasCommand)` - если `true`, **сначала** `Volatile.Write(ref _hasCommand, false)`, затем `ProcessExternalCommandsSlow`/`ProcessSimulationStatusSlow`.
 2. Если `!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)` - выход (`|`, а не `||`).
-3. `ip = rIP`; `ipBefore = ip`; `rawInst = _ram.ReadInt32LE(ip)`; `dat = _ram.UpdateAndReadStatus()`.
+3. `ip = rIP`; `ipBefore = ip`; `rawInst = _ram.TryReadInt32LE(ip)`; `dat = _ram.UpdateAndReadStatus()`.
 4. Если `dat != Success` - `RecordFaultContext(dat, _ram.FaultData)`; иначе `opCode = GetOpCode(rawInst)`, `rIP += 4`, `switch` по опкоду -> `BiosStatus`.
 5. Если `dat != Success` - `_faultData = new(dat, _lastFaultData, ipBefore, opCode)`, `_lastFaultData = 0`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
 

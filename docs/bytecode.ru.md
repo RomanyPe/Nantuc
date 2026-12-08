@@ -9,8 +9,8 @@
 ## 1. Терминология и соглашения
 
 - **Байт-код** - последовательность 32-битных слов инструкций и 64-битных непосредственных операндов (immediate), размещённая в ОЗУ.
-- **Слово инструкции** - 32-битное `uint`, читается из памяти как **little-endian** (`MemoryBus.ReadInt32LE*`).
-- **Immediate** - 64-битное значение, читается из памяти как **little-endian** через проверяемый `ReadInt64LE` по адресу `AlignUp(rIP_after_instr, 8)`; выход за границы - `SegmentationFault`.
+- **Слово инструкции** - 32-битное `uint`, читается из памяти как **little-endian** (`MemoryBus.TryReadInt32LE*`).
+- **Immediate** - 64-битное значение, читается из памяти как **little-endian** через проверяемый `TryReadInt64LE` по адресу `AlignUp(rIP_after_instr, 8)`; выход за границы - `SegmentationFault`.
 - **VM** - виртуальный процессор, реализованный в `Processor`.
 - **Загрузчик** - `Device.LoadProgram` (копирует байты программы в ОЗУ и инициализирует `rHP`).
 
@@ -83,7 +83,7 @@
 
 **Immediate** читается по адресу `AlignUp(rIP_after_instr, 8)`. Паддинг между инструкцией и immediate игнорируется (может быть любым, обычно 0). После чтения `rIP = immediate_addr + 8`.
 
-**Выборка инструкции:** `Processor.Step` читает слово через проверяемый `MemoryBus.ReadInt32LE`, поэтому `rIP` должен быть выровнен по 4 байта и `rIP + 4 <= RAM.Length`. Иначе шаг возвращает `AlignmentFault` / `SegmentationFault` (с `FaultData` = адрес) ещё до декодирования. Цели переходов проверяются только по `RAM.Length`; выравнивание цели по 4 байта - ответственность программы.
+**Выборка инструкции:** `Processor.Step` читает слово через проверяемый `MemoryBus.TryReadInt32LE`, поэтому `rIP` должен быть выровнен по 4 байта и `rIP + 4 <= RAM.Length`. Иначе шаг возвращает `AlignmentFault` / `SegmentationFault` (с `FaultData` = адрес) ещё до декодирования. Цели переходов проверяются только по `RAM.Length`; выравнивание цели по 4 байта - ответственность программы.
 
 **CASTZ/CASTS - 4-байтные инструкции** без immediate (используют DataSize как параметр).
 
@@ -368,7 +368,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 ### 6.3. Immediate-операнды
 
-- Читаются через проверяемый `MemoryBus.ReadInt64LE` **после** `AlignUp(rIP_after_instr, 8)`; при выходе за границы - `SegmentationFault` с `FaultData` = адрес, `rIP` не сдвигается.
+- Читаются через проверяемый `MemoryBus.TryReadInt64LE` **после** `AlignUp(rIP_after_instr, 8)`; при выходе за границы - `SegmentationFault` с `FaultData` = адрес, `rIP` не сдвигается.
 - Адрес = `AlignUp(rIP_after_instr, 8)`.
 - После успешного чтения `rIP = addr + 8`.
 
@@ -439,7 +439,7 @@ ProcessorFault(BiosStatus Status,
         - если очередь после этого непуста - вернуть флаги.
 2. Если !IsRunning || IsSleeping -> выход.
 3. rIP_cur = rIP                                   // ipBefore для сбоев
-4. rawInst = RAM[rIP_cur]                          // проверяемый ReadInt32LE:
+4. rawInst = RAM[rIP_cur]                          // проверяемый TryReadInt32LE:
                                                    // выравнивание по 4 + границы
 5. Если выборка провалилась -> fault(status, ipBefore), политика, выход из шага.
 6. opCode = Decode(rawInst).OpCode

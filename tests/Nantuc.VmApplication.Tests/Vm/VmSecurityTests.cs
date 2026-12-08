@@ -217,7 +217,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
         var fault = ctx.Run();
 
         // Важно: если реализация просто вернёт мусор - это уязвимость.
-        // В текущей реализации ReadInt64LE(0x4000) должен фолтнуться.
+        // В текущей реализации TryReadInt64LE(0x4000) должен фолтнуться.
         Assert.NotEqual(BiosStatus.EndProgram, fault.Status);
     }
 

@@ -95,9 +95,9 @@ Checked methods **do not throw**: on error they return `0` and keep the status t
 
 | Method | What it does | Checks |
 |---|---|---|
-| `ReadInt8LE(ulong)` | reads a byte | upper bound only |
-| `ReadInt16LE`/`ReadInt32LE`/`ReadInt64LE` | reads an LE value | alignment by 2/4/8 + bound |
-| `WriteInt8LE`/`WriteInt16LE`/`WriteInt32LE`/`WriteInt64LE` | writes an LE value | the same |
+| `TryReadInt8LE(ulong)` | reads a byte | upper bound only |
+| `TryReadInt16LE`/`TryReadInt32LE`/`TryReadInt64LE` | reads an LE value | alignment by 2/4/8 + bound |
+| `TryWriteInt8LE`/`TryWriteInt16LE`/`TryWriteInt32LE`/`TryWriteInt64LE` | writes an LE value | the same |
 | `ReadInt8LEUnSafe`/`WriteInt8LEUnSafe`... | no checks | none |
 | `TryPeekInt32LE`/`TryPeekInt64LE` | diagnostic reads | alignment + bound, **without** changing `_lastStatus`/`_faultData` |
 | `UpdateAndReadStatus()` | returns and resets `_lastStatus` | - |
@@ -142,9 +142,9 @@ Registers are an `[InlineArray(CountReg)]` of `ulong` (32 × 8 bytes = 256 bytes
 
 `Step()` is a `switch` expression over all ~47 opcodes, with `[MethodImpl(AggressiveOptimization)]`. An `Instruction*` handler returns a `BiosStatus`; on `!= Success` it fills `_faultData` (with `ipBefore` - the faulting instruction address), clears `_lastFaultData`, calls `_processorPolicy.ShouldContinue` and `Volatile.Write(_isRunning, ...)`.
 
-**Instruction fetch:** `Step` reads the word through checked `_ram.ReadInt32LE(ip)`, so `rIP` must be 4-byte aligned and `ip + 4 <= Length`; otherwise `AlignmentFault`/`SegmentationFault` (`FaultData` = the address) is returned and the policy decides whether to continue. Targets of `JMP`/`JZ`/`JNZ`/`JG`/`JL`/`JA`/`JB`/`CALL` are validated only against `target < Length`; target alignment is the program's responsibility.
+**Instruction fetch:** `Step` reads the word through checked `_ram.TryReadInt32LE(ip)`, so `rIP` must be 4-byte aligned and `ip + 4 <= Length`; otherwise `AlignmentFault`/`SegmentationFault` (`FaultData` = the address) is returned and the policy decides whether to continue. Targets of `JMP`/`JZ`/`JNZ`/`JG`/`JL`/`JA`/`JB`/`CALL` are validated only against `target < Length`; target alignment is the program's responsibility.
 
-**64-bit immediate operand:** `Get64IntData(out ulong data)` reads `rIP`, aligns it up to 8, reads a `ulong` through checked `_ram.ReadInt64LE`, then **assigns `rIP = aligned_ip + 8`** (only on success). On error `rIP` stays after the 4-byte word, and `FaultData` = the immediate address.
+**64-bit immediate operand:** `Get64IntData(out ulong data)` reads `rIP`, aligns it up to 8, reads a `ulong` through checked `_ram.TryReadInt64LE`, then **assigns `rIP = aligned_ip + 8`** (only on success). On error `rIP` stays after the 4-byte word, and `FaultData` = the immediate address.
 
 ### `ProcessorSnapshot` - state snapshot
 
@@ -267,7 +267,7 @@ for (nuint i = 0; i < n; i++)
 
 ```csharp
 ulong addr = 0x10;
-uint value = memoryBus.ReadInt32LE(addr);
+uint value = memoryBus.TryReadInt32LE(addr);
 BiosStatus st = memoryBus.UpdateAndReadStatus();
 if (st != BiosStatus.Success)
     Console.Error.WriteLine($"{st} @ 0x{memoryBus.FaultData:X}");
@@ -330,7 +330,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 1. `CommandFetch()`: `Volatile.Read(ref _hasCommand)` - if `true`, **first** `Volatile.Write(ref _hasCommand, false)`, then `ProcessExternalCommandsSlow`/`ProcessSimulationStatusSlow`.
 2. If `!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)` - exit (`|`, not `||`).
-3. `ip = rIP`; `ipBefore = ip`; `rawInst = _ram.ReadInt32LE(ip)`; `dat = _ram.UpdateAndReadStatus()`.
+3. `ip = rIP`; `ipBefore = ip`; `rawInst = _ram.TryReadInt32LE(ip)`; `dat = _ram.UpdateAndReadStatus()`.
 4. If `dat != Success` - `RecordFaultContext(dat, _ram.FaultData)`; otherwise `opCode = GetOpCode(rawInst)`, `rIP += 4`, `switch` on the opcode -> `BiosStatus`.
 5. If `dat != Success` - `_faultData = new(dat, _lastFaultData, ipBefore, opCode)`, `_lastFaultData = 0`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
 

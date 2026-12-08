@@ -3,14 +3,15 @@ using Microsoft.VSDiagnostics;
 using Nantuc.Common;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Project;
 using Nantuc.VmApplication.Extensions.Host;
+using Nantuc.VmApplication.Project;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Nantuc.Benchmarks.BenchmarkDotNet;
 
-[ShortRunJob]                     // быстрый прогон; для точных цифр замените на [MediumRunJob]
+[MediumRunJob]                     // быстрый прогон; для точных цифр замените на [MediumRunJob]
 [MemoryDiagnoser]                 // опционально: покажет аллокации
 public class NantucBenchmarks
 {
@@ -24,8 +25,8 @@ public class NantucBenchmarks
     [ParamsSource(nameof(Cases))]
     public BenchCase Case { get; set; } = null!;
 
-    public static IEnumerable<BenchCase> Cases => SourceCasesNantucC.AllCases;
-
+    public static IEnumerable<BenchCase> Cases =>
+        [.. SourceCasesNantucC.AllCases, .. SourceCasesNanasm.AllCases];
     [GlobalSetup]
     public void GlobalSetup()
     {
@@ -38,8 +39,7 @@ public class NantucBenchmarks
 
         // Компиляция и загрузка - вне замера
         var res = _host.Project
-            .CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, SourceLanguage.NantucC)
-            .Build();
+            .Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, _case.Language);
 
         if (!res.Success)
         {

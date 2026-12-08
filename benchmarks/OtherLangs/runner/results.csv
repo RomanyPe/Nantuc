@@ -1,0 +1,56 @@
+lang,language,category,case,seconds,result
+python,Python (CPython),scripting,Mul,0.4382,-3831642937220927743
+python,Python (CPython),scripting,Call,0.3887,4500001500000
+python,Python (CPython),scripting,BitOps,0.3591,0
+python,Python (CPython),scripting,Math,0.2428,4500001500000
+python,Python (CPython),scripting,AluTput1,0.1242,3200000
+python,Python (CPython),scripting,DivMod,0.1204,89286964284
+python,Python (CPython),scripting,AluTput4,0.1202,3200000
+python,Python (CPython),scripting,Pointer,0.0973,999000000
+python,Python (CPython),scripting,AluTputMixed,0.0968,1
+python,Python (CPython),scripting,Sort,0.0876,49926
+python,Python (CPython),scripting,Branch,0.0727,500000
+python,Python (CPython),scripting,Recursion,0.0303,0
+python,Python (CPython),scripting,Struct,0.0241,200000000
+python,Python (CPython),scripting,Memory,0.0189,6249750000
+lua,Lua (PUC),scripting,Call,0.093,4500001500000
+lua,Lua (PUC),scripting,Struct,0.083,200000000
+lua,Lua (PUC),scripting,BitOps,0.066,0
+lua,Lua (PUC),scripting,DivMod,0.036,89286964284
+lua,Lua (PUC),scripting,Math,0.032,4500001500000
+lua,Lua (PUC),scripting,Mul,0.032,-3831642937220927743
+lua,Lua (PUC),scripting,Sort,0.03,49926
+lua,Lua (PUC),scripting,Pointer,0.018,999000000
+lua,Lua (PUC),scripting,AluTput1,0.016,3200000
+lua,Lua (PUC),scripting,AluTputMixed,0.015,1
+lua,Lua (PUC),scripting,AluTput4,0.013,3200000
+lua,Lua (PUC),scripting,Memory,0.009,6249750000
+lua,Lua (PUC),scripting,Branch,0.009,500000
+lua,Lua (PUC),scripting,Recursion,0.005,0
+ruby,Ruby (MRI),scripting,Mul,0.8541,-3831642937220927743
+ruby,Ruby (MRI),scripting,Call,0.4865,4500001500000
+ruby,Ruby (MRI),scripting,Math,0.3238,4500001500000
+ruby,Ruby (MRI),scripting,BitOps,0.2643,0
+ruby,Ruby (MRI),scripting,Sort,0.1557,49926
+ruby,Ruby (MRI),scripting,DivMod,0.1172,89286964284
+ruby,Ruby (MRI),scripting,Pointer,0.1104,999000000
+ruby,Ruby (MRI),scripting,AluTputMixed,0.0472,1
+ruby,Ruby (MRI),scripting,AluTput1,0.0453,3200000
+ruby,Ruby (MRI),scripting,AluTput4,0.0427,3200000
+ruby,Ruby (MRI),scripting,Struct,0.0389,200000000
+ruby,Ruby (MRI),scripting,Memory,0.0321,6249750000
+ruby,Ruby (MRI),scripting,Branch,0.0288,500000
+ruby,Ruby (MRI),scripting,Recursion,0.0122,0
+javascript,JavaScript (Node.js / V8),jit,Memory,0.0081,6249750000
+javascript,JavaScript (Node.js / V8),jit,DivMod,0.0072,89286964284
+javascript,JavaScript (Node.js / V8),jit,Call,0.0066,4500001500000
+javascript,JavaScript (Node.js / V8),jit,Sort,0.0064,49926
+javascript,JavaScript (Node.js / V8),jit,Math,0.0052,4500001500000
+javascript,JavaScript (Node.js / V8),jit,BitOps,0.0048,0
+javascript,JavaScript (Node.js / V8),jit,Struct,0.0041,200000000
+javascript,JavaScript (Node.js / V8),jit,Pointer,0.0031,999000000
+javascript,JavaScript (Node.js / V8),jit,AluTput4,0.0026,3200000
+javascript,JavaScript (Node.js / V8),jit,AluTputMixed,0.0025,1
+javascript,JavaScript (Node.js / V8),jit,AluTput1,0.0021,3200000
+javascript,JavaScript (Node.js / V8),jit,Branch,0.002,500000
+javascript,JavaScript (Node.js / V8),jit,Recursion,0.0014,0

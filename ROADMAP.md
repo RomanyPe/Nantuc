@@ -14,6 +14,7 @@ Where Nantuc is heading and who it is for.
 - Improve class names/object model.
 - Useful preprocessor directives.
 - Extension points for the API.
+- Change code generator to a more optimized option.
 
 ## v1.0.0 - Stretch
 - `typedef`.
@@ -26,7 +27,3 @@ Where Nantuc is heading and who it is for.
   - DynamicMethod implementation;
   - fast unsafe interpreter;
   - handwritten JIT in C++ via P/Invoke - if we do it at all.
-
-## Non-goals
-- adding major new functionality to the project
-- changing method semantics

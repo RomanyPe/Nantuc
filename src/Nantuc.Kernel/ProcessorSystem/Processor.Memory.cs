@@ -13,10 +13,8 @@ public sealed partial class Processor
     {
         ulong ip = _registers[RegType.rIP.Int()].AlignUp(8UL);
 
-        data = _ram.ReadInt64LE(ip);
-        BiosStatus status = _ram.UpdateAndReadStatus();
-        if (status != BiosStatus.Success)
-            return RecordFaultContext(status, _ram.FaultData);
+        if (!_ram.TryReadInt64LE(ip, out data))
+            return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
         ip += 8;
         _registers[RegType.rIP.Int()] = ip;
@@ -86,41 +84,31 @@ public sealed partial class Processor
 
     private BiosStatus InstructionBodyLOAD(OpCodeSize sizeT, RegType reg, ulong adress)
     {
-        BiosStatus status;
         switch (sizeT)
         {
             case OpCodeSize.S8:
-                var data8 = _ram.ReadInt8LE(adress);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
-
+                 if (!_ram.TryReadInt8LE(adress, out var data8))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
                 _registers[reg.Int()] = data8;
-                return status;
+                return BiosStatus.Success;
 
             case OpCodeSize.S16:
-                var data16 = _ram.ReadInt16LE(adress);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
+                if (!_ram.TryReadInt16LE(adress, out var data16))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
                 _registers[reg.Int()] = data16;
                 return BiosStatus.Success;
 
             case OpCodeSize.S32:
-                var data32 = _ram.ReadInt32LE(adress);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
+                if (!_ram.TryReadInt32LE(adress, out var data32))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
                 _registers[reg.Int()] = data32;
                 return BiosStatus.Success;
 
             case OpCodeSize.S64:
-                var data64 = _ram.ReadInt64LE(adress);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
+                if (!_ram.TryReadInt64LE(adress, out var data64))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
                 _registers[reg.Int()] = data64;
                 return BiosStatus.Success;
@@ -133,36 +121,29 @@ public sealed partial class Processor
 
     private BiosStatus InstructionBodySTORE(OpCodeSize sizeT, RegType reg, ulong adress)
     {
-        BiosStatus status;
         switch (sizeT)
         {
             case OpCodeSize.S8:
-                _ram.WriteInt8LE(adress, (byte)_registers[reg.Int()]);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
-                return status;
+                if (!_ram.TryWriteInt8LE(adress, (byte)_registers[reg.Int()]))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
+                return BiosStatus.Success;
 
             case OpCodeSize.S16:
-                _ram.WriteInt16LE(adress, (ushort)_registers[reg.Int()]);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
-                return status;
+                if (!_ram.TryWriteInt16LE(adress, (ushort)_registers[reg.Int()]))
+                {
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
+                }
+                return BiosStatus.Success;
 
             case OpCodeSize.S32:
-                _ram.WriteInt32LE(adress, (uint)_registers[reg.Int()]);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
-                return status;
+                if(!_ram.TryWriteInt32LE(adress, (uint)_registers[reg.Int()]))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
+                return BiosStatus.Success;
 
             case OpCodeSize.S64:
-                _ram.WriteInt64LE(adress, _registers[reg.Int()]);
-                status = _ram.UpdateAndReadStatus();
-                if (status != BiosStatus.Success)
-                    return RecordFaultContext(status, _ram.FaultData);
-                return status;
+                if (!_ram.TryWriteInt64LE(adress, _registers[reg.Int()]))
+                    return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
+                return BiosStatus.Success;
 
             default:
                 _lastFaultData = adress;

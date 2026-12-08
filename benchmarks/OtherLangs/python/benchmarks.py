@@ -48,7 +48,10 @@ def bench_memory():
     for _ in range(20):
         for i in range(25_000):
             arr[i] = i
-        total += sum(arr)
+        s = 0
+        for x in arr:        # честный Python-цикл вместо sum()
+            s += x
+        total += s
     return total
 
 def bench_bit_ops():
@@ -65,10 +68,11 @@ def bench_bit_ops():
 
 def bench_mul():
     r0, r1, r6 = 1, 3, 3_000_000
+    mask = 0xFFFFFFFFFFFFFFFF
     while r6 != 0:
-        r0 *= r1
+        r0 = (r0 * r1) & mask
         r6 -= 1
-    return r0
+    return r0 if r0 < 0x8000000000000000 else r0 - 0x10000000000000000
 
 def bench_branch():
     r5, r6, r2, r3 = 500_000, 0, 0, 0

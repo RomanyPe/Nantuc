@@ -2,6 +2,7 @@
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.Disassembler;
+using Nantuc.VmApplication.Project;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -15,6 +16,7 @@ internal class Program
 
     private static int _runs = 20;
     private static int _runsWarmup = 5;
+    private static bool _diz = false;
 
     private static void Main(string[] args)
     {
@@ -29,22 +31,35 @@ internal class Program
 
         var cases = new[]
         {
-            new BenchCase("Call",           SourceCasesNantucC.callMc,         Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Math",           SourceCasesNantucC.mathMc,         Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Call",           SourceCasesNantucC.callMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Call_Asm",       SourceCasesNanasm.callMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Math",           SourceCasesNantucC.mathMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Math_Asm",       SourceCasesNanasm.mathMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
             new BenchCase("AluTput1",       SourceCasesNantucC.aluTput1Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTput1_Asm",   SourceCasesNanasm.aluTput1Mc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
             new BenchCase("AluTput4",       SourceCasesNantucC.aluTput4Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTputMixed",   SourceCasesNantucC.aluTputMixedMc, Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Memory",         SourceCasesNantucC.memoryMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("BitOps",         SourceCasesNantucC.bitOpsMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Mul",            SourceCasesNantucC.mulMc,          Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Branch",         SourceCasesNantucC.branchMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("DivMod",         SourceCasesNantucC.divModMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Recursion",      SourceCasesNantucC.recursionMc,    Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Pointer",        SourceCasesNantucC.pointerMc,      Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Struct",         SourceCasesNantucC.structMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Sort",           SourceCasesNantucC.sortMc,         Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTput4_Asm",   SourceCasesNanasm.aluTput4Mc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("AluTputMixed",     SourceCasesNantucC.aluTputMixedMc, Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("AluTputMixed_Asm", SourceCasesNanasm.aluTputMixedMc,  Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Memory",         SourceCasesNantucC.memoryMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Memory_Asm",     SourceCasesNanasm.memoryMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("BitOps",         SourceCasesNantucC.bitOpsMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("BitOps_Asm",     SourceCasesNanasm.bitOpsMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Mul",            SourceCasesNantucC.mulMc,        Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Mul_Asm",        SourceCasesNanasm.mulMc,         Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Branch",         SourceCasesNantucC.branchMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Branch_Asm",     SourceCasesNanasm.branchMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("DivMod",         SourceCasesNantucC.divModMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("DivMod_Asm",     SourceCasesNanasm.divModMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Recursion",      SourceCasesNantucC.recursionMc, Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Recursion_Asm",  SourceCasesNanasm.recursionMc,  Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Pointer",        SourceCasesNantucC.pointerMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Pointer_Asm",    SourceCasesNanasm.pointerMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Struct",         SourceCasesNantucC.structMc,     Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Struct_Asm",     SourceCasesNanasm.structMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
+            new BenchCase("Sort",           SourceCasesNantucC.sortMc,       Runs: _runs, WarmupRuns: _runsWarmup),
+            new BenchCase("Sort_Asm",       SourceCasesNanasm.sortMc,        Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
         };
-
         var sb = new StringBuilder();
         var runners = cases.Select(c => new BenchRunner(host, deviceId, c)).ToArray();
 
@@ -125,10 +140,12 @@ internal class Program
             sb.AppendLine($"  JIT/warmup impact (elapsed): {jitImpact:+0.0;-0.0;0}%  " +
                           $"(firstHalf={firstHalf:F4}, secondHalf={secondHalf:F4})");
             sb.AppendLine();
-
-            sb.AppendLine("  Disassembly:");
-            sb.AppendLine(runner.Program!.Value.DisassembleToString());
-            sb.AppendLine();
+            if (_diz)
+            {
+                sb.AppendLine("  Disassembly:");
+                sb.AppendLine(runner.Program!.Value.DisassembleToString());
+                sb.AppendLine();
+            }
         }
 
         totalSw.Stop();
@@ -275,6 +292,7 @@ internal class Program
                     break;
             }
         }
+        _diz = args.Contains("-d");
     }
 
     private static bool TryReadInt(string[] args, ref int index, out int value)

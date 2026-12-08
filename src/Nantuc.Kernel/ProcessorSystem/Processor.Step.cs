@@ -15,12 +15,10 @@ public sealed partial class Processor
         OpCode opCode = OpCode.NOP;
         ulong ip = _registers[RegType.rIP.Int()];
         ulong ipBefore = ip;
-        uint rawInst = _ram.ReadInt32LE(ip);
-        BiosStatus dat = _ram.UpdateAndReadStatus();
-
-        if (dat != BiosStatus.Success)
-        {
-            dat = RecordFaultContext(dat, _ram.FaultData);
+        BiosStatus dat;
+        if (!_ram.TryReadInt32LE(ip, out uint rawInst))
+        { 
+            dat = RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
         }
         else
         {

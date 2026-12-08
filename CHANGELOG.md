@@ -9,6 +9,19 @@ Order of sections within a version:
 
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
+## [0.34.0] - 2026-12-07
+
+### Added
+- Benchmarks: `-d` flag (defaults to `false`) to show disassembly in the report.
+- Benchmarks: added `Nanasm`; logic should remain unchanged.
+
+### Changed
+- Benchmarks: updated `mul` benchmarks for `Python` and `Ruby` due to their multiplication behavior; applied a bitmask for number rounding instead of relying on overflow.
+- Benchmarks: replaced `sum(arr)` with an explicit loop in `Python`.
+- `Processor`, `MemoryBus`: switched to `TryRead*` and `TryWrite*` instead of `Read*`/`Write*` along with `_ram.UpdateAndReadStatus` methods; improved performance.
+
+### Removed
+- `MemoryBus`: `Read*` and `Write*` methods, excluding `*UnSafe` implementations.
 
 ## [0.33.0] - 2026-12-06
 

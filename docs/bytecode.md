@@ -9,8 +9,8 @@
 ## 1. Terminology and conventions
 
 - **Bytecode** - a sequence of 32-bit instruction words and 64-bit immediate operands, placed in RAM.
-- **Instruction word** - a 32-bit `uint`, read from memory as **little-endian** (`MemoryBus.ReadInt32LE*`).
-- **Immediate** - a 64-bit value, read from memory as **little-endian** via the checked `ReadInt64LE` at `AlignUp(rIP_after_instr, 8)`; an out-of-bounds immediate is a `SegmentationFault`.
+- **Instruction word** - a 32-bit `uint`, read from memory as **little-endian** (`MemoryBus.TryReadInt32LE*`).
+- **Immediate** - a 64-bit value, read from memory as **little-endian** via the checked `TryReadInt64LE` at `AlignUp(rIP_after_instr, 8)`; an out-of-bounds immediate is a `SegmentationFault`.
 - **VM** - the virtual processor implemented in `Processor`.
 - **Loader** - `Device.LoadProgram` (copies the program bytes into RAM and initializes `rHP`).
 
@@ -83,7 +83,7 @@ Decoder (reference): `InstructionDecoder.GetOpCode/GetReg1/GetReg2/GetDataSizeCo
 
 **The immediate** is read at address `AlignUp(rIP_after_instr, 8)`. The padding between the instruction and the immediate is ignored (may be anything, usually 0). After reading, `rIP = immediate_addr + 8`.
 
-**Instruction fetch:** `Processor.Step` reads the word through the checked `MemoryBus.ReadInt32LE`, so `rIP` must be 4-byte aligned and `rIP + 4 <= RAM.Length`. Otherwise the step returns `AlignmentFault` / `SegmentationFault` (with `FaultData` = the address) before decoding anything. Branch targets are validated only against `RAM.Length`; 4-byte alignment of a target is the program's responsibility.
+**Instruction fetch:** `Processor.Step` reads the word through the checked `MemoryBus.TryReadInt32LE`, so `rIP` must be 4-byte aligned and `rIP + 4 <= RAM.Length`. Otherwise the step returns `AlignmentFault` / `SegmentationFault` (with `FaultData` = the address) before decoding anything. Branch targets are validated only against `RAM.Length`; 4-byte alignment of a target is the program's responsibility.
 
 **CASTZ/CASTS are 4-byte instructions** without an immediate (they use DataSize as a parameter).
 
@@ -368,7 +368,7 @@ Port space: `PortBus.TotalPorts = 2^ports.Log2`, sector size `2^portsOnDev.Log2`
 
 ### 6.3. Immediate operands
 
-- Read via the checked `MemoryBus.ReadInt64LE` **after** `AlignUp(rIP_after_instr, 8)`; if the address is out of bounds - `SegmentationFault` with `FaultData` = address, `rIP` is not advanced.
+- Read via the checked `MemoryBus.TryReadInt64LE` **after** `AlignUp(rIP_after_instr, 8)`; if the address is out of bounds - `SegmentationFault` with `FaultData` = address, `rIP` is not advanced.
 - Address = `AlignUp(rIP_after_instr, 8)`.
 - After a successful read, `rIP = addr + 8`.
 
@@ -439,7 +439,7 @@ Pseudocode of one step:
         - if the queue is still non-empty afterwards - set the flags back.
 2. If !IsRunning || IsSleeping -> exit.
 3. rIP_cur = rIP                                   // ipBefore for faults
-4. rawInst = RAM[rIP_cur]                          // checked ReadInt32LE: 4-byte
+4. rawInst = RAM[rIP_cur]                          // checked TryReadInt32LE: 4-byte
                                                    // alignment + bounds
 5. If the fetch failed -> fault(status, ipBefore), policy, exit the step.
 6. opCode = Decode(rawInst).OpCode

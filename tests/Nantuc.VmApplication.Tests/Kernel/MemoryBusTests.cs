@@ -5,9 +5,32 @@ using Nantuc.Kernel.RamSystem;
 namespace Nantuc.Tests.Kernel;
 
 /// <summary>
-/// Поведение проверяемых операций <see cref="MemoryBus"/>, диагностических
-/// чтений и границ нативного буфера.
+/// Поведение TryRead/TryWrite операций <see cref="MemoryBus"/>,
+/// диагностических чтений и границ нативного буфера.
 /// </summary>
+/// <remarks>
+/// <para>Семантика после перехода на Try-паттерн:</para>
+/// <list type="bullet">
+///   <item><description>
+///     <c>TryRead*</c>/<c>TryWrite*</c> возвращают <c>true</c> при успехе
+///     и <c>false</c> при ошибке.
+///   </description></item>
+///   <item><description>
+///     На ошибке причина и адрес сохраняются в <see cref="MemoryBus.LastStatus"/>
+///     и <see cref="MemoryBus.FaultData"/>; сброс — через
+///     <see cref="MemoryBus.UpdateAndReadStatus"/>.
+///   </description></item>
+///   <item><description>
+///     На успехе поля статуса <b>не трогаются</b> (важно для горячего пути).
+///   </description></item>
+///   <item><description>
+///     Выравнивание адреса проверяется только через
+///     <see cref="System.Diagnostics.Debug.Assert"/> и является контрактом
+///     вызывающего; поэтому runtime-тестов на <c>AlignmentFault</c> для
+///     Try-методов больше нет.
+///   </description></item>
+/// </list>
+/// </remarks>
 public class MemoryBusTests
 {
     [Fact]
@@ -20,12 +43,13 @@ public class MemoryBusTests
     }
 
     [Fact]
-    public void CheckedRead_OutOfBounds_ReturnsZeroAndSegmentationFault()
+    public void TryRead_OutOfBounds_ReturnsFalseAndSegmentationFault()
     {
         using var ram = new MemoryBus(RamSize.B64);
 
-        uint value = ram.ReadInt32LE(ram.Length);
+        bool ok = ram.TryReadInt32LE(ram.Length, out uint value);
 
+        Assert.False(ok);
         Assert.Equal(0U, value);
         Assert.Equal(BiosStatus.SegmentationFault, ram.LastStatus);
         Assert.Equal(ram.Length, ram.FaultData);
@@ -34,45 +58,88 @@ public class MemoryBusTests
     }
 
     [Fact]
-    public void CheckedRead_Misaligned_ReturnsZeroAndAlignmentFault()
+    public void TryRead_OutOfBounds_SameForAllSizes()
     {
         using var ram = new MemoryBus(RamSize.B64);
 
-        ushort value = ram.ReadInt16LE(1);
-
-        Assert.Equal((ushort)0, value);
-        Assert.Equal(BiosStatus.AlignmentFault, ram.LastStatus);
-        Assert.Equal(1UL, ram.FaultData);
+        Assert.False(ram.TryReadInt8LE(ram.Length, out _));
+        Assert.False(ram.TryReadInt16LE(ram.Length, out _));
+        Assert.False(ram.TryReadInt32LE(ram.Length, out _));
+        Assert.False(ram.TryReadInt64LE(ram.Length, out _));
+        Assert.Equal(BiosStatus.SegmentationFault, ram.LastStatus);
     }
 
     [Fact]
-    public void CheckedWrite_Misaligned_DoesNotThrowAndReportsAlignmentFault()
+    public void TryRead_InBounds_ReturnsTrueAndDoesNotTouchStatus()
     {
         using var ram = new MemoryBus(RamSize.B64);
 
-        ram.WriteInt64LE(4, 0xDEAD_BEEF);
+        // Сначала оставляем "грязный" статус от предыдущей ошибки.
+        Assert.False(ram.TryReadInt32LE(ram.Length, out _));
+        BiosStatus before = ram.LastStatus;
+        ulong faultBefore = ram.FaultData;
+        Assert.Equal(BiosStatus.SegmentationFault, before);
 
-        Assert.Equal(BiosStatus.AlignmentFault, ram.LastStatus);
-        Assert.Equal(4UL, ram.FaultData);
-        Assert.Equal(0, ram.ReadInt8LE(4));
+        // Успешный доступ не должен сбрасывать/менять статус.
+        Assert.True(ram.TryReadInt64LE(0, out ulong value));
+
+        Assert.Equal(0UL, value);
+        Assert.Equal(before, ram.LastStatus);
+        Assert.Equal(faultBefore, ram.FaultData);
     }
 
     [Fact]
-    public void CheckedWrite_OutOfBounds_DoesNotThrowAndReportsSegmentationFault()
+    public void TryWrite_OutOfBounds_DoesNotThrowAndReportsSegmentationFault()
     {
         using var ram = new MemoryBus(RamSize.B64);
 
-        ram.WriteInt8LE(ram.Length, 0xAA);
+        bool ok = ram.TryWriteInt8LE(ram.Length, 0xAA);
 
+        Assert.False(ok);
         Assert.Equal(BiosStatus.SegmentationFault, ram.LastStatus);
         Assert.Equal(ram.Length, ram.FaultData);
+    }
+
+    [Fact]
+    public void TryWrite_OutOfBounds_SameForAllSizes()
+    {
+        using var ram = new MemoryBus(RamSize.B64);
+
+        Assert.False(ram.TryWriteInt8LE(ram.Length, 0));
+        Assert.False(ram.TryWriteInt16LE(ram.Length, 0));
+        Assert.False(ram.TryWriteInt32LE(ram.Length, 0));
+        Assert.False(ram.TryWriteInt64LE(ram.Length, 0));
+        Assert.Equal(BiosStatus.SegmentationFault, ram.LastStatus);
+    }
+
+    [Fact]
+    public void TryRead_TryWrite_RoundTripForAllSizes()
+    {
+        using var ram = new MemoryBus(RamSize.B64);
+
+        Assert.True(ram.TryWriteInt8LE(8, 0xAB));
+        Assert.True(ram.TryWriteInt16LE(16, 0x1234));
+        Assert.True(ram.TryWriteInt32LE(24, 0xDEAD_BEEFU));
+        Assert.True(ram.TryWriteInt64LE(32, 0xCAFE_F00D_DEAD_BEEFUL));
+
+        Assert.True(ram.TryReadInt8LE(8, out byte b8));
+        Assert.True(ram.TryReadInt16LE(16, out ushort b16));
+        Assert.True(ram.TryReadInt32LE(24, out uint b32));
+        Assert.True(ram.TryReadInt64LE(32, out ulong b64));
+
+        Assert.Equal(0xAB, b8);
+        Assert.Equal(0x1234, b16);
+        Assert.Equal(0xDEAD_BEEFU, b32);
+        Assert.Equal(0xCAFE_F00D_DEAD_BEEFUL, b64);
     }
 
     [Fact]
     public void TryPeek_DoesNotChangeLastStatusOrFaultData()
     {
         using var ram = new MemoryBus(RamSize.B64);
-        _ = ram.ReadInt16LE(1);
+
+        // Грязный статус от неудачного Try-доступа.
+        Assert.False(ram.TryReadInt32LE(ram.Length, out _));
         BiosStatus before = ram.LastStatus;
         ulong faultBefore = ram.FaultData;
 
@@ -96,15 +163,6 @@ public class MemoryBusTests
     }
 
     [Fact]
-    public void TryPeek_Misaligned_ReturnsAlignmentFault()
-    {
-        using var ram = new MemoryBus(RamSize.B64);
-
-        Assert.Equal(BiosStatus.AlignmentFault, ram.TryPeekInt32LE(2, out _));
-        Assert.Equal(BiosStatus.AlignmentFault, ram.TryPeekInt64LE(4, out _));
-    }
-
-    [Fact]
     public void LoadProgram_CopiesBytesAtRequestedAddress()
     {
         using var ram = new MemoryBus(RamSize.B64);
@@ -112,11 +170,15 @@ public class MemoryBusTests
 
         ram.LoadProgram(program, 8);
 
-        Assert.Equal(0x11, ram.ReadInt8LE(8));
-        Assert.Equal(0x22, ram.ReadInt8LE(9));
-        Assert.Equal(0x33, ram.ReadInt8LE(10));
-        Assert.Equal(0x44, ram.ReadInt8LE(11));
-        Assert.Equal(BiosStatus.Success, ram.LastStatus);
+        Assert.True(ram.TryReadInt8LE(8, out byte b0));
+        Assert.True(ram.TryReadInt8LE(9, out byte b1));
+        Assert.True(ram.TryReadInt8LE(10, out byte b2));
+        Assert.True(ram.TryReadInt8LE(11, out byte b3));
+
+        Assert.Equal(0x11, b0);
+        Assert.Equal(0x22, b1);
+        Assert.Equal(0x33, b2);
+        Assert.Equal(0x44, b3);
     }
 
     [Fact]
@@ -133,19 +195,19 @@ public class MemoryBusTests
     public void ClearMemory_ZeroesAllBytes()
     {
         using var ram = new MemoryBus(RamSize.B64);
-        ram.WriteInt64LE(0, ulong.MaxValue);
+        Assert.True(ram.TryWriteInt64LE(0, ulong.MaxValue));
 
         ram.ClearMemory();
 
-        Assert.Equal(0UL, ram.ReadInt64LE(0));
-        Assert.Equal(BiosStatus.Success, ram.LastStatus);
+        Assert.True(ram.TryReadInt64LE(0, out ulong value));
+        Assert.Equal(0UL, value);
     }
 
     [Fact]
     public void NativeReadOnlyView_Indexer_ReadsBytesAndValidatesBounds()
     {
         using var ram = new MemoryBus(RamSize.B64);
-        ram.WriteInt8LE(3, 0xAB);
+        Assert.True(ram.TryWriteInt8LE(3, 0xAB));
         IReadOnlyNativeBuffer view = ram.NativeReadOnlyBuffer;
 
         Assert.Equal(0xAB, view[3]);

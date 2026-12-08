@@ -20,10 +20,8 @@ public sealed partial class Processor
         if (_registers[RegType.rHP.Int()] >= sp)
             return RecordFaultContext(BiosStatus.SegmentationFault, sp);
 
-        _ram.WriteInt64LE(sp, value);
-        var status = _ram.UpdateAndReadStatus();
-        if (status != BiosStatus.Success)
-            return RecordFaultContext(status, _ram.FaultData);
+        if (!_ram.TryWriteInt64LE(sp, value))
+            return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
         _registers[RegType.rSP.Int()] = sp;
         return BiosStatus.Success;
@@ -35,11 +33,8 @@ public sealed partial class Processor
         if (sp >= _stackBase)
             return RecordFaultContext(BiosStatus.StackUnderflow, _registers[RegType.rIP.Int()]);
 
-        var readResult = _ram.ReadInt64LE(sp);
-
-        var status = _ram.UpdateAndReadStatus();
-        if (status != BiosStatus.Success)
-            return RecordFaultContext(status, _ram.FaultData);
+         if (!_ram.TryReadInt64LE(sp, out var readResult))
+            return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
         sp += 8;
 

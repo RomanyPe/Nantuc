@@ -53,7 +53,8 @@ public sealed partial class Processor
             return RecordFaultContext(BiosStatus.SegmentationFault, t);
 
         // JL: SF != OF
-        if (NegativeFlagSet != OverflowFlagSet) _registers[RegType.rIP.Int()] = t;
+        var f = _registers[RegType.rFL.Int()];
+        if (GetNegativeFlagSet(f) != GetOverflowFlagSet(f)) _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
 
@@ -69,7 +70,8 @@ public sealed partial class Processor
         // - отсутсвие короткого пути из за которого происходят проблемы с предсказателем перехода
         // - вычисление обоих флагов очень легкая операция и короткий путь здесь не сильно влияет
         // JG: !ZF & (SF == OF)
-        if (!ZeroFlagSet & (NegativeFlagSet == OverflowFlagSet))
+        var f = _registers[RegType.rFL.Int()];
+        if (!GetZeroFlagSet(f) & (GetNegativeFlagSet(f) == GetOverflowFlagSet(f)))
             _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
@@ -98,7 +100,8 @@ public sealed partial class Processor
         // - вычисление обоих флагов очень легкая операция и короткий путь здесь не сильно влияет
 
         // эквевалент !CarryFlagSet & !ZeroFlagSet
-        if (!CarryFlagSet & !ZeroFlagSet) _registers[RegType.rIP.Int()] = t;
+        var f = _registers[RegType.rFL.Int()];
+        if (!GetCarryFlagSet(f) & !GetZeroFlagSet(f)) _registers[RegType.rIP.Int()] = t;
         return BiosStatus.Success;
     }
 
@@ -140,10 +143,8 @@ public sealed partial class Processor
         if (_registers[RegType.rHP.Int()] >= sp)
             return RecordFaultContext(BiosStatus.SegmentationFault, sp);
 
-        _ram.WriteInt64LE(sp, _registers[RegType.rIP.Int()]);
-        var status = _ram.UpdateAndReadStatus();
-        if (status != BiosStatus.Success)
-            return RecordFaultContext(status, _ram.FaultData);
+        if(!_ram.TryWriteInt64LE(sp, _registers[RegType.rIP.Int()]))
+            return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
         _registers[RegType.rSP.Int()] = sp;
         _registers[RegType.rIP.Int()] = targetAddress;
@@ -157,11 +158,8 @@ public sealed partial class Processor
 
         if (sp >= _stackBase)
             return RecordFaultContext(BiosStatus.StackUnderflow, _registers[RegType.rIP.Int()]);
-
-        ulong returnAddress = _ram.ReadInt64LE(sp);
-        var status = _ram.UpdateAndReadStatus();
-        if (status != BiosStatus.Success)
-            return RecordFaultContext(status, _ram.FaultData);
+        if (!_ram.TryReadInt64LE(sp, out var returnAddress))
+            return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
         if (returnAddress >= _ram.Length)
             return RecordFaultContext(BiosStatus.SegmentationFault, returnAddress);
 

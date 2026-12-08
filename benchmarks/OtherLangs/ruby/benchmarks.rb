@@ -76,12 +76,15 @@ def bench_bit_ops
 end
 
 def bench_mul
-  r0, r1, r6 = 1, 3, 3_000_000
+  r0 = 1
+  r1 = 3
+  r6 = 3_000_000
+  mask = 0xFFFFFFFFFFFFFFFF
   while r6 != 0
-    r0 *= r1
+    r0 = (r0 * r1) & mask
     r6 -= 1
   end
-  r0
+  r0 < 0x8000000000000000 ? r0 : r0 - 0x10000000000000000
 end
 
 def bench_branch

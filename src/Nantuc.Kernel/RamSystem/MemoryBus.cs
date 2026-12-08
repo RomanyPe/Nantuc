@@ -1,5 +1,7 @@
 using Nantuc.Common;
 using Nantuc.Contracts;
+using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Nantuc.Kernel.RamSystem;
@@ -69,7 +71,7 @@ public class MemoryBus(RamSize size) : IDisposable
     public BiosStatus TryPeekInt32LE(ulong address, out uint value)
     {
         value = 0;
-        if ((address & 0x03) != 0) return BiosStatus.AlignmentFault;
+        Debug.Assert((address & 0x03) != 0, BiosStatus.AlignmentFault.AsText);
         if (address > _memory.Length - 4) return BiosStatus.SegmentationFault;
 
         value = _memory.ReadUInt32(address);
@@ -79,7 +81,7 @@ public class MemoryBus(RamSize size) : IDisposable
     public BiosStatus TryPeekInt64LE(ulong address, out ulong value)
     {
         value = 0;
-        if ((address & 0x07) != 0) return BiosStatus.AlignmentFault;
+        Debug.Assert((address & 0x07) != 0, BiosStatus.AlignmentFault.AsText);
         if (address > _memory.Length - 8) return BiosStatus.SegmentationFault;
 
         value = _memory.ReadUInt64(address);
@@ -105,11 +107,17 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public byte ReadInt8LE(ulong address)
+    public bool TryReadInt8LE(ulong address, out byte value)
     {
-        return address < _memory.Length
-            ? _memory[address]
-            : SetErrorStatus(BiosStatus.SegmentationFault, address);
+        if (address < _memory.Length)
+        {
+            value = _memory[address];
+            return true;
+        }
+        value = 0;
+        SetErrorStatus(BiosStatus.SegmentationFault, address);
+        return false;
+        
     }
 
     /// <summary>
@@ -119,13 +127,19 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ushort ReadInt16LE(ulong address)
+    public bool TryReadInt16LE(ulong address, out ushort value)
     {
-        if ((address & 0x01) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
+        Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
 
-        return address <= _memory.Length - 2
-            ? _memory.ReadUInt16(address)
-            : SetErrorStatus(BiosStatus.SegmentationFault, address);
+        if (address > _memory.Length - 2)
+        { 
+            value = 0;
+            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            return false;
+        }
+
+        value = _memory.ReadUInt16(address);
+        return true;
     }
 
     /// <summary>
@@ -135,13 +149,20 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 4 байта.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public uint ReadInt32LE(ulong address)
+    public bool TryReadInt32LE(ulong address, out uint value)
     {
-        if ((address & 0x03) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
+        Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
 
-        return address <= _memory.Length - 4
-            ? _memory.ReadUInt32(address)
-            : SetErrorStatus(BiosStatus.SegmentationFault, address);
+        if (address > _memory.Length - 4)
+        { 
+            value = 0;
+            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            return false;
+        }
+
+        value = _memory.ReadUInt32(address);
+        return true;
+        
     }
 
     /// <summary>
@@ -151,13 +172,19 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <returns>Значение или <c>0</c> при ошибке (см. <see cref="UpdateAndReadStatus"/>).</returns>
     /// <remarks>Требует выравнивания по 8 байт.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ulong ReadInt64LE(ulong address)
+    public bool TryReadInt64LE(ulong address, out ulong value)
     {
-        if ((address & 0x07) != 0) return SetErrorStatus(BiosStatus.AlignmentFault, address);
+        Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
 
-        return address <= _memory.Length - 8
-            ? _memory.ReadUInt64(address)
-            : SetErrorStatus(BiosStatus.SegmentationFault, address);
+        if (address > _memory.Length - 8)
+        {
+            value = 0;
+            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            return false;
+        }
+
+        value = _memory.ReadUInt64(address);
+        return true;
     }
 
     /// <summary>
@@ -166,14 +193,15 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="address">Адрес в виртуальной памяти.</param>
     /// <param name="value">Записываемое значение.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void WriteInt8LE(ulong address, byte value)
+    public bool TryWriteInt8LE(ulong address, byte value)
     {
         if (address >= _memory.Length)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
-            return;
+            return false;
         }
         _memory[address] = value;
+        return true;
     }
 
     /// <summary>
@@ -183,45 +211,34 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="value">Записываемое значение.</param>
     /// <remarks>Требует выравнивания по 2 байта; иначе - <see cref="BiosStatus.AlignmentFault"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void WriteInt16LE(ulong address, ushort value)
+    public bool TryWriteInt16LE(ulong address, ushort value)
     {
-        if ((address & 0x01) != 0)
-        {
-            SetErrorStatus(BiosStatus.AlignmentFault, address);
-            return;
-        }
+        Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
 
         if (address > _memory.Length - 2)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
-            return;
+            return false;
         }
 
         _memory.WriteUInt16(address, value);
+        return true;
     }
 
-
-    /// <summary>
-    /// Проверяемая запись 32-битного значения (Int32).
-    /// </summary>
-    /// <param name="address">Адрес в виртуальной памяти.</param>
-    /// <param name="value">Записываемое значение.</param>
-    /// <remarks>Требует выравнивания по 4 байта.</remarks>
+    
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void WriteInt32LE(ulong address, uint value)
+    public bool TryWriteInt32LE(ulong address, uint value)
     {
-        if ((address & 0x03) != 0)
-        {
-            SetErrorStatus(BiosStatus.AlignmentFault, address);
-            return;
-        }
+        Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
+
         if (address > _memory.Length - 4)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
-            return;
+            return false;
         }
 
         _memory.WriteUInt32(address, value);
+        return true;
     }
 
     /// <summary>
@@ -231,20 +248,18 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <param name="value">Записываемое значение.</param>
     /// <remarks>Требует выравнивания по 8 байт.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void WriteInt64LE(ulong address, ulong value)
+    public bool TryWriteInt64LE(ulong address, ulong value)
     {
-        if ((address & 0x07) != 0)
-        {
-            SetErrorStatus(BiosStatus.AlignmentFault, address);
-            return;
-        }
+        Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
+
         if (address > _memory.Length - 8)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
-            return;
+            return false;
         }
 
         _memory.WriteUInt64(address, value);
+        return true;
     }
 
     /// <summary>

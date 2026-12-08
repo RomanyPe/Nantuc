@@ -40,7 +40,7 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     {
         IsPrepared = false;
 
-        CompilationResult res = _host.Project.CompileToIR(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, SourceLanguage.NantucC).Build();
+        CompilationResult res = _host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, _case.Language);
         if (!res.Success)
         {
             foreach (var err in res.Errors ?? [])
