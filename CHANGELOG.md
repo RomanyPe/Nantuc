@@ -9,6 +9,13 @@ Order of sections within a version:
 
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
+
+## [0.35.0] - 2026-12-09
+
+### Changed
+- **Nantuc.Benchmarks.BenchmarkDotNet**: Added VM benchmark output matching the format of `Nantuc.Benchmarks`.
+- **Nantuc.Benchmarks**: Began gradual migration into a standalone CLI utility.
+
 ## [0.34.1] - 2026-12-08
 
 ### Changed
