@@ -1,6 +1,6 @@
 ﻿using Nantuc.VmApplication.Project;
 
-namespace Nantuc.Benchmarks;
+namespace Nantuc.Benchmarks.Core;
 
 public record BenchCase(
     string Name,

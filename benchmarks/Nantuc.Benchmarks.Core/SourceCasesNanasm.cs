@@ -1,9 +1,8 @@
-﻿using System.Collections.Generic;
-using Nantuc.VmApplication.Project;
+﻿using Nantuc.VmApplication.Project;
 
-namespace Nantuc.Benchmarks.BenchmarkDotNet;
+namespace Nantuc.Benchmarks.Core;
 
-internal static class SourceCasesNanasm
+public static class SourceCasesNanasm
 {
     // Call: sum(r0, r1) в цикле. Args в r0/r1, return в r0.
     // Ожидаемо ~7 инструкций на итерацию против ~55 у Nantuc C.
@@ -470,21 +469,4 @@ done:
     END
 """;
 
-    public static IEnumerable<BenchCase> AllCases { get; } =
-    [
-        new BenchCase("Call_Asm",         callMc,         SourceLanguage.Nanasm),
-        new BenchCase("Math_Asm",         mathMc,         SourceLanguage.Nanasm),
-        new BenchCase("AluTput1_Asm",     aluTput1Mc,     SourceLanguage.Nanasm),
-        new BenchCase("AluTput4_Asm",     aluTput4Mc,     SourceLanguage.Nanasm),
-        new BenchCase("AluTputMixed_Asm", aluTputMixedMc, SourceLanguage.Nanasm),
-        new BenchCase("Memory_Asm",       memoryMc,       SourceLanguage.Nanasm),
-        new BenchCase("BitOps_Asm",       bitOpsMc,       SourceLanguage.Nanasm),
-        new BenchCase("Mul_Asm",          mulMc,          SourceLanguage.Nanasm),
-        new BenchCase("Branch_Asm",       branchMc,       SourceLanguage.Nanasm),
-        new BenchCase("DivMod_Asm",       divModMc,       SourceLanguage.Nanasm),
-        new BenchCase("Recursion_Asm",    recursionMc,    SourceLanguage.Nanasm),
-        new BenchCase("Pointer_Asm",      pointerMc,      SourceLanguage.Nanasm),
-        new BenchCase("Struct_Asm",       structMc,       SourceLanguage.Nanasm),
-        new BenchCase("Sort_Asm",         sortMc,         SourceLanguage.Nanasm),
-    ];
 }

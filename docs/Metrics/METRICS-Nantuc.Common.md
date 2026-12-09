@@ -6,13 +6,13 @@ Path: `src/Nantuc.Common/Nantuc.Common.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 125 |
+| Members analysed | 126 |
 | C# files | 18 |
-| Total lines | 2110 |
+| Total lines | 2118 |
 | C# classes | 7 |
-| C# records | 2 |
+| C# records | 3 |
 | C# enums | 5 |
-| Analysed LOC | 336 |
+| Analysed LOC | 337 |
 | Cognitive avg | 0.2 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -24,25 +24,25 @@ Path: `src/Nantuc.Common/Nantuc.Common.csproj`
 | MI avg | 88.9 |
 | MI minimum | 33.2 |
 
-Highest risk member: `ProcessorSnapshot.ToString` (cognitive 3, cyclomatic 4) — `ProcessorSnapshot.cs:87`
+Highest risk member: `ProcessorSnapshot.ToString` (cognitive 3, cyclomatic 4) — `ProcessorSnapshot.cs:86`
 Lowest maintainability: `OpCodeExtension..AsText` (MI 33.2) — `OpCodeExtension.cs:12`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 125 |
+| Light | 0-5 | 126 |
 | Moderate | 6-10 | 0 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 125 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 126 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| src/Nantuc.Common/ProcessorSnapshot.cs | 87 | ProcessorSnapshot | ToString | 3 | 4 | 37 | 1 | 0 | 44.6 |
+| src/Nantuc.Common/ProcessorSnapshot.cs | 86 | ProcessorSnapshot | ToString | 3 | 4 | 37 | 1 | 0 | 44.6 |
 | src/Nantuc.Common/AlignmentExtensions.cs | 143 | AlignmentExtensions | ThrowIfInvalidAlignment | 2 | 3 | 2 | 1 | 1 | 81.5 |
 | src/Nantuc.Common/DevicePortSize.cs | 83 | DevicePortSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/PortSize.cs | 115 | PortSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
@@ -57,9 +57,9 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 125 me
 | src/Nantuc.Common/DevicePortSize.cs | 113 | DevicePortSize | ToString | 1 | 2 | 1 | 1 | 0 | 88.7 |
 | src/Nantuc.Common/OpCodeExtension.cs | 11 | OpCodeExtension. | IsDefined | 1 | 2 | 1 | 0 | 0 | 90.3 |
 | src/Nantuc.Common/PortSize.cs | 130 | PortSize | ToString | 1 | 2 | 2 | 1 | 0 | 82.1 |
-| src/Nantuc.Common/ProcessorSnapshot.cs | 54 | ProcessorSnapshot | GetRegister | 1 | 2 | 1 | 1 | 1 | 88.0 |
-| src/Nantuc.Common/ProcessorSnapshot.cs | 59 | ProcessorSnapshot | DataFault | 1 | 2 | 1 | 1 | 0 | 89.1 |
-| src/Nantuc.Common/ProcessorSnapshot.cs | 73 | ProcessorSnapshot | GetArr | 1 | 2 | 7 | 1 | 1 | 66.4 |
+| src/Nantuc.Common/ProcessorSnapshot.cs | 53 | ProcessorSnapshot | GetRegister | 1 | 2 | 1 | 1 | 1 | 88.0 |
+| src/Nantuc.Common/ProcessorSnapshot.cs | 58 | ProcessorSnapshot | DataFault | 1 | 2 | 1 | 1 | 0 | 89.1 |
+| src/Nantuc.Common/ProcessorSnapshot.cs | 72 | ProcessorSnapshot | GetArr | 1 | 2 | 7 | 1 | 1 | 66.4 |
 | src/Nantuc.Common/RamSize.cs | 168 | RamSize | ToString | 1 | 2 | 2 | 1 | 0 | 82.1 |
 | src/Nantuc.Common/DevicePortSize.cs | 35 | DevicePortSize | IsValid | 0 | 2 | 1 | 0 | 0 | 90.1 |
 

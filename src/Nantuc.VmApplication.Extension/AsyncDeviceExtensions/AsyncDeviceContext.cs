@@ -123,9 +123,9 @@ public class AsyncDeviceContext
     /// Запускает цикл устройства в непрерывном режиме; метод оптимизирован для скорости выполнения (Release).
     /// </summary>
     /// <param name="opt">Настройки запуска; при <see langword="null"/> используются <see cref="LaunchOptions.Default"/>.</param>
-    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorFault"/>.</returns>
+    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorResult"/>.</returns>
     /// <exception cref="InvalidOperationException">Устройство уже запущено или установлен другой режим работы.</exception>
-    public async ValueTask<ProcessorFault> Run(LaunchOptions? opt = null, CancellationToken ctx = default)
+    public async ValueTask<ProcessorResult> Run(LaunchOptions? opt = null, CancellationToken ctx = default)
     {
         ThrowIfRunning();
         ThrowByMode(Mode.Continuous);
@@ -134,11 +134,9 @@ public class AsyncDeviceContext
         {
             opt ??= LaunchOptions.Default;
             return await _device.Run(
-                opt.StartAddress,
-                opt.StepLimit,
-                opt.ShowTimer,
-                opt.OnLaunch,
-                opt.OnEnd,
+                opt.Value.StartAddress,
+                opt.Value.StepLimit,
+                opt.Value.ShowTimer,
                 ctx);
         }
         finally
@@ -151,21 +149,20 @@ public class AsyncDeviceContext
     /// Запускает цикл устройства в отладочном режиме; метод рассчитан на отладку (Debug).
     /// </summary>
     /// <param name="opt">Настройки отладочного запуска; при <see langword="null"/> используются <see cref="LaunchOptionsDebug.Default"/>.</param>
-    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorFault"/>.</returns>
+    /// <returns>Результат работы устройства - причина остановки <see cref="ProcessorResult"/>.</returns>
     /// <exception cref="InvalidOperationException">Устройство уже запущено или установлен другой режим работы.</exception>
-    public async ValueTask<ProcessorFault> DebugRun(LaunchOptionsDebug? opt = null, CancellationToken ctx = default)
+    public async ValueTask<ProcessorResult> DebugRun(LaunchOptionsDebug? opt = null, CancellationToken ctx = default)
     {
         ThrowIfRunning();
         ThrowByMode(Mode.Continuous);
         try
         {
             opt ??= LaunchOptionsDebug.Default;
-            return await _device.DebugRun(opt.StartAddress,
-                             opt.StepLimit,
-                             opt.DelayMs,
-                             opt.OnLaunch,
-                             opt.OnStep,
-                             opt.OnEnd, ctx);
+            return await _device.DebugRun(opt.Value.StartAddress,
+                             opt.Value.StepLimit,
+                             opt.Value.DelayMs,
+                             opt.Value.OnStep,
+                             ctx);
         }
         finally
         {
@@ -179,12 +176,11 @@ public class AsyncDeviceContext
     /// <param name="startAddress">Адрес, с которого запускается устройство.</param>
     /// <param name="onLaunch">Колбэк-функция, вызываемая при запуске.</param>
     /// <exception cref="InvalidOperationException">Устройство уже запущено или установлен другой режим работы.</exception>
-    public void RunStepMode(ulong startAddress = ProjectBuilder.BaseAddressProgram,
-        Action? onLaunch = null)
+    public void RunStepMode(ulong startAddress = ProjectBuilder.BaseAddressProgram)
     {
         ThrowIfRunning();
         ThrowByMode(Mode.Step);
-        _device.RunStep(startAddress, onLaunch);
+        _device.RunStep(startAddress);
     }
 
     /// <summary>

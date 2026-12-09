@@ -13,6 +13,6 @@
   </ItemGroup>
 
   <ItemGroup>
-	<ProjectReference Include="..\..\src\Nantuc.VmApplication.Extension\Nantuc.VmApplication.Extensions.csproj" />
+    <ProjectReference Include="..\Nantuc.Benchmarks.Core\Nantuc.Benchmarks.Core.csproj" />
   </ItemGroup>
 </Project>

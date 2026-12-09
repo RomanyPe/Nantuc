@@ -1,4 +1,5 @@
-﻿using Nantuc.Common;
+﻿using Nantuc.Benchmarks.Core;
+using Nantuc.Common;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.Disassembler;

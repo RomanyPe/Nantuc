@@ -312,7 +312,7 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Metrics & Quality
-- **Test Coverage (xUnit):** **648 automated tests** across two projects (`Nantuc.Tests` - 613, `Nantuc.CLI.Tests` - 36), with a full run taking ~2.5 seconds:
+- **Test Coverage (xUnit):** **650 automated tests** across two projects (`Nantuc.Tests` - 614, `Nantuc.CLI.Tests` - 36), with a full run taking ~2.5 seconds:
   - **Compiler (337):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
   - **Diagnostics (91):** error message providers (39 `ErrorCode` cases + 52 direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
   - **VM & Host (64):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.

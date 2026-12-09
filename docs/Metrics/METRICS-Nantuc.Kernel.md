@@ -8,11 +8,11 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | --- | ---: |
 | Members analysed | 198 |
 | C# files | 22 |
-| Total lines | 2583 |
+| Total lines | 2576 |
 | C# classes | 24 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 907 |
+| Analysed LOC | 905 |
 | Cognitive avg | 1.0 |
 | Cognitive median | 0 |
 | Cognitive p90 | 3 |
@@ -46,13 +46,13 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 198 me
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 122 | Processor | InstructionBodySTORE | 9 | 9 | 20 | 2 | 3 | 50.6 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Step.cs | 9 | Processor | Step | 7 | 52 | 66 | 2 | 0 | 28.6 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 166 | ManagerDevices | TryAddDevice | 7 | 8 | 39 | 1 | 4 | 43.5 |
-| src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 121 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.9 |
+| src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 115 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 63.9 |
 | src/Nantuc.Kernel/DeviceSystem/Device.Step.cs | 42 | Device | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.4 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Interrupts.cs | 45 | Processor | ProcessSimulationStatusSlow | 5 | 5 | 9 | 2 | 0 | 60.9 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Snapshot.cs | 14 | Processor | CurrentProcessorSnapshot.get | 5 | 5 | 14 | 2 | 0 | 54.9 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Interrupts.cs | 13 | Processor | CommandFetch | 5 | 4 | 6 | 2 | 0 | 68.7 |
-| src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 20 | Device | Run | 4 | 5 | 11 | 1 | 5 | 59.8 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.ControlFlow.cs | 131 | Processor | InstructionBodyCALL | 4 | 5 | 13 | 1 | 1 | 56.1 |
+| src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 19 | Device | Run | 4 | 4 | 10 | 1 | 3 | 61.1 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Interrupts.cs | 27 | Processor | ProcessExternalCommandsSlow | 4 | 4 | 7 | 2 | 0 | 65.7 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 272 | ManagerDevices | Dispose | 3 | 5 | 14 | 1 | 0 | 56.7 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 97 | ManagerDevices | FindEntry | 3 | 4 | 2 | 1 | 1 | 79.2 |

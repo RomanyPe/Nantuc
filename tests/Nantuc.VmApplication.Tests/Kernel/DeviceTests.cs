@@ -25,9 +25,7 @@ public class DeviceTests
         ProcessorFault fault = device.Run(
             startIndex: 0,
             stepLimit: 100,
-            showTimer: false,
-            onLaunch: null,
-            onEnd: null);
+            showTimer: false).Fault;
 
         Assert.Equal(BiosStatus.EndProgram, fault.Status);
         Span<ulong> registers = stackalloc ulong[32];
@@ -42,7 +40,7 @@ public class DeviceTests
         using var device = manager.CreateDevice(RamSize.KB1, IProcessorPolicy.Default);
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => device.Run(0, stepLimit: -1, showTimer: false, onLaunch: null, onEnd: null));
+            () => device.Run(0, stepLimit: -1, showTimer: false));
 
         Assert.False(device.IsRunning);
         Assert.Equal(0, device.StepCount);
@@ -55,9 +53,9 @@ public class DeviceTests
         using var device = manager.CreateDevice(RamSize.KB1, IProcessorPolicy.Default);
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => device.DebugRun(0, stepLimit: -1, delay: 0, onLaunch: null, onStep: null, onEnd: null));
+            () => device.DebugRun(0, stepLimit: -1, delay: 0, onStep: null));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => device.DebugRun(0, stepLimit: 1, delay: -1, onLaunch: null, onStep: null, onEnd: null));
+            () => device.DebugRun(0, stepLimit: 1, delay: -1, onStep: null));
 
         Assert.False(device.IsRunning);
     }
@@ -100,7 +98,7 @@ public class DeviceTests
             .Emit(OpCode.END)
             .ToArray();
         device.LoadProgram(program, 0);
-        device.RunStep(start: 0, onLaunch: null);
+        device.RunStep(start: 0);
 
         device.Step();
         Assert.Equal(1, device.StepCount);
@@ -125,7 +123,7 @@ public class DeviceTests
             .Emit(OpCode.END)
             .ToArray();
         device.LoadProgram(program, 0);
-        device.RunStep(start: 0, onLaunch: null);
+        device.RunStep(start: 0);
         ulong callbackIp = ulong.MaxValue;
 
         device.StepDebug(snapshot => callbackIp = snapshot.GetRegister(RegType.rIP));
@@ -154,11 +152,11 @@ public class DeviceTests
     {
         using var manager = new ManagerDevices(PortSize.B64, DevicePortSize.B8);
         using var device = manager.CreateDevice(RamSize.KB1, IProcessorPolicy.Default);
-        device.RunStep(start: 0, onLaunch: null);
+        device.RunStep(start: 0);
 
         Assert.True(device.IsRunning);
         Assert.Throws<InvalidOperationException>(
-            () => device.Run(0, stepLimit: 10, showTimer: false, onLaunch: null, onEnd: null));
+            () => device.Run(0, stepLimit: 10, showTimer: false));
     }
 
     [Fact]
@@ -175,6 +173,6 @@ public class DeviceTests
         Assert.Throws<ObjectDisposedException>(() => view[0]);
         Assert.Throws<ObjectDisposedException>(() => device.LoadProgram([], 0));
         Assert.Throws<ObjectDisposedException>(
-            () => device.Run(0, stepLimit: 1, showTimer: false, onLaunch: null, onEnd: null));
+            () => device.Run(0, stepLimit: 1, showTimer: false));
     }
 }

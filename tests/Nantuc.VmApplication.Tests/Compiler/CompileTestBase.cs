@@ -151,7 +151,7 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
         Assert.True(deviceCtx.TryLoadProgram(comp.Program!, 0, out var err), err);
 
         var resultRun = deviceCtx.Run();
-        bool c = resultRun.Status == BiosStatus.EndProgram;
+        bool c = resultRun.Fault.Status == BiosStatus.EndProgram;
 
         if (!c)
         {

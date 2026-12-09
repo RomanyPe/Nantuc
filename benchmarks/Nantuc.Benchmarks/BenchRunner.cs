@@ -1,8 +1,10 @@
-﻿using Nantuc.Contracts;
+﻿using Nantuc.Benchmarks.Core;
+using Nantuc.Contracts;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.Host;
 using Nantuc.VmApplication.Project;
+using System.Runtime;
 
 namespace Nantuc.Benchmarks;
 
@@ -57,17 +59,19 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
             Console.ReadLine();
             return false;
         }
-        GC.Collect(2, GCCollectionMode.Forced, true);
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         IsPrepared = true;
         return true;
     }
 
-    private static void Metric(TimeSimulationResult res, List<double> elapsed, List<double> mips, List<long> steps)
+    private static void Metric(TimeSpan resEl, long countSteps, List<double> elapsed, List<double> mips, List<long> steps)
     {
-        mips.Add(res.Steps / res.Elapsed.TotalSeconds / 1_000_000.0);
-        elapsed.Add(res.Elapsed.TotalSeconds);
-        steps.Add(res.Steps);
+        mips.Add(countSteps / resEl.TotalSeconds / 1_000_000.0);
+        elapsed.Add(resEl.TotalSeconds);
+        steps.Add(countSteps);
     }
 
     public void RunOnce() => Launch(_mipsLogs, _elapsedSecondsLogs, _stepsLogs, _host.Emulator.GetDeviceContext(_deviceId)!);
@@ -76,9 +80,9 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     public static void Launch(
         List<double> log, List<double> logTime, List<long> logSteps, DeviceContext launchMode)
     {
-        var opt = new LaunchOptions(ShowTimer: true,
-            OnEnd: (res) => Metric(res, logTime, log, logSteps));
-        launchMode.Run(opt);
+        var opt = new LaunchOptions(ShowTimer: true);
+        var res = launchMode.Run(opt);
+        Metric(res.Elapsed, res.Steps, logTime, log, logSteps);
     }
 }
 

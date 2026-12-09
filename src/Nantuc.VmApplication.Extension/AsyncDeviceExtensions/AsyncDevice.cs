@@ -158,14 +158,12 @@ public sealed class AsyncDevice : IPortController
 	/// <param name="onLaunch">Необязательный колбэк, вызываемый перед запуском.</param>
 	/// <param name="onEnd">Необязательный колбэк, получающий результат замера времени (или <see langword="null"/>, если таймер не включён).</param>
 	/// <returns>Диагностические данные о последнем сбое/остановке.</returns>
-	public async ValueTask<ProcessorFault> Run(ulong startIndex,
+	public async ValueTask<ProcessorResult> Run(ulong startIndex,
 					long? limit,
 					bool showTimer,
-					Action? onLaunch,
-					Action<TimeSimulationResult>? onEnd,
 					CancellationToken ctx = default)
 	{
-		GlobalInit(onLaunch, startIndex);
+		GlobalInit(startIndex);
 
 		using var stopCts = new CancellationTokenSource();
 		using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx, stopCts.Token);
@@ -178,27 +176,24 @@ public sealed class AsyncDevice : IPortController
 			await RunSimulationLoopWithLimit(limit.Value, linked.Token).ConfigureAwait(false);
 		else
 			await RunSimulationLoop(linked.Token).ConfigureAwait(false);
-		TimeSimulationResult timeSpan = CreateTimeSimulationResult(startTimestamp);
+		var timeSpan = CreateTimeSimulationResult(startTimestamp);
 
 		Interlocked.CompareExchange(ref _stopCts, null, stopCts);
-		onEnd?.Invoke(timeSpan);
-		return _scope.Processor.GetDiagnosticData();
+		return new(_scope.Processor.GetDiagnosticData(), timeSpan, Volatile.Read(ref _stepCounter));
 	}
 
-	private TimeSimulationResult CreateTimeSimulationResult(long? startTimestamp)
+	private static TimeSpan CreateTimeSimulationResult(long? startTimestamp)
 	{
-		TimeSimulationResult timeSpan = startTimestamp != null
-			? new(Stopwatch.GetElapsedTime(startTimestamp.Value), Interlocked.Read(ref _stepCounter))
-			: new(TimeSpan.Zero, Interlocked.Read(ref _stepCounter));
-		return timeSpan;
+		return startTimestamp != null
+			? Stopwatch.GetElapsedTime(startTimestamp.Value)
+			: TimeSpan.Zero;
 	}
 
-	private void GlobalInit(Action? onLaunch, ulong startIndex)
+	private void GlobalInit( ulong startIndex)
 	{
 		ThrowIfDisposed();
 		ThrowIfRun();
 		startIndex = startIndex.AlignUp(8UL);
-		onLaunch?.Invoke();
 		_stepCounter = 0;
 		_scope.Processor.Reset();
 		_scope.Processor.LaunchProgramm(startIndex);
@@ -213,15 +208,13 @@ public sealed class AsyncDevice : IPortController
 	/// <param name="onStep">Необязательный колбэк, получающий снимок состояния процессора после каждого шага.</param>
 	/// <param name="onEnd">Необязательный колбэк, вызываемый после остановки.</param>
 	/// <returns>Диагностические данные о последнем сбое/остановке.</returns>
-	public async ValueTask<ProcessorFault> DebugRun(ulong start,
+	public async ValueTask<ProcessorResult> DebugRun(ulong start,
 						long stepLimit,
 						int delay,
-						Action? onLaunch,
 						Action<ProcessorSnapshot>? onStep,
-						Action? onEnd,
 						CancellationToken ctx = default)
 	{
-		GlobalInit(onLaunch, start);
+		GlobalInit(start);
 		bool useSleepMode = delay != 0;
 
 		using var stopCts = new CancellationTokenSource();
@@ -232,9 +225,8 @@ public sealed class AsyncDevice : IPortController
 		await RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep, linked.Token)
 				.ConfigureAwait(false);
 
-		onEnd?.Invoke();
 		Interlocked.CompareExchange(ref _stopCts, null, stopCts);
-		return _scope.Processor.GetDiagnosticData();
+		return new(_scope.Processor.GetDiagnosticData(),TimeSpan.Zero, Volatile.Read(ref _stepCounter));
 	}
 
 	/// <summary>
@@ -243,9 +235,9 @@ public sealed class AsyncDevice : IPortController
 	/// </summary>
 	/// <param name="start">Адрес первой инструкции; <see langword="null"/> - старт с конца ОЗУ.</param>
 	/// <param name="onLaunch">Необязательный колбэк, вызываемый перед инициализацией.</param>
-	public void RunStep(ulong? start, Action? onLaunch)
+	public void RunStep(ulong? start)
 	{
-		GlobalInit(onLaunch, start ?? 0);
+		GlobalInit(start ?? 0);
 	}
 
 

@@ -8,7 +8,7 @@ Path: `src/Nantuc.CLI/Nantuc.CLI.csproj`
 | --- | ---: |
 | Members analysed | 58 |
 | C# files | 14 |
-| Total lines | 1022 |
+| Total lines | 1021 |
 | C# classes | 11 |
 | C# records | 0 |
 | C# enums | 1 |
@@ -43,11 +43,11 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 58 mem
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | src/Nantuc.CLI/Commands/LibCommand.cs | 21 | LibCommand | Add | 11 | 8 | 27 | 2 | 1 | 47.0 |
-| src/Nantuc.CLI/Commands/RunCommand.cs | 171 | RunCommand | TryGetOptionalFilePath | 6 | 7 | 14 | 1 | 6 | 55.5 |
+| src/Nantuc.CLI/Commands/RunCommand.cs | 170 | RunCommand | TryGetOptionalFilePath | 6 | 7 | 14 | 1 | 6 | 55.5 |
 | src/Nantuc.CLI/Commands/CompileCommand.cs | 38 | CompileCommand | Execute | 6 | 6 | 21 | 2 | 0 | 50.8 |
 | src/Nantuc.CLI/Commands/DisassembleCommand.cs | 15 | DisassembleCommand | TryCreate | 6 | 6 | 16 | 2 | 5 | 53.6 |
-| src/Nantuc.CLI/Commands/RunCommand.cs | 52 | RunCommand | Execute | 4 | 5 | 26 | 1 | 0 | 46.8 |
-| src/Nantuc.CLI/Commands/RunCommand.cs | 120 | RunCommand | TryCreate | 4 | 5 | 29 | 1 | 5 | 48.2 |
+| src/Nantuc.CLI/Commands/RunCommand.cs | 52 | RunCommand | Execute | 4 | 5 | 26 | 1 | 0 | 46.7 |
+| src/Nantuc.CLI/Commands/RunCommand.cs | 119 | RunCommand | TryCreate | 4 | 5 | 29 | 1 | 5 | 48.2 |
 | src/Nantuc.CLI/CLIHelper.cs | 14 | CLIHelper | TryGetArgByFlag | 4 | 4 | 7 | 2 | 3 | 65.2 |
 | src/Nantuc.CLI/Commands/LibCommand.cs | 94 | LibCommand | Exist | 3 | 4 | 7 | 1 | 1 | 65.0 |
 | src/Nantuc.CLI/CLIHelper.cs | 8 | CLIHelper | HaveFlag | 3 | 3 | 2 | 2 | 2 | 81.1 |
@@ -61,5 +61,5 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 58 mem
 | src/Nantuc.CLI/CliApplication.cs | 85 | CliApplication | RunRun | 2 | 3 | 7 | 1 | 1 | 65.8 |
 | src/Nantuc.CLI/Commands/LibCommand.cs | 75 | LibCommand | Remove | 2 | 3 | 9 | 1 | 1 | 62.4 |
 | src/Nantuc.CLI/Commands/LibCommand.cs | 108 | LibCommand | List | 2 | 3 | 7 | 1 | 0 | 66.4 |
-| src/Nantuc.CLI/Commands/RunCommand.cs | 114 | RunCommand | EnsureParentDirectory | 2 | 3 | 3 | 1 | 1 | 74.7 |
+| src/Nantuc.CLI/Commands/RunCommand.cs | 113 | RunCommand | EnsureParentDirectory | 2 | 3 | 3 | 1 | 1 | 74.7 |
 

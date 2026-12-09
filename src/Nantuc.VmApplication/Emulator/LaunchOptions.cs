@@ -12,16 +12,14 @@ namespace Nantuc.VmApplication.Emulator;
 /// <param name="ShowTimer">Запустить таймер</param>
 /// <param name="OnLaunch">Колбэк вызывающийся при запуске устройства</param>
 /// <param name="OnEnd">Колбэк вызывающийся при остановке устройства</param>
-public record class LaunchOptions(ulong StartAddress = ProjectBuilder.BaseAddressProgram,
+public readonly record struct LaunchOptions(ulong StartAddress = ProjectBuilder.BaseAddressProgram,
                              long? StepLimit = null,
-                             bool ShowTimer = false,
-                             Action? OnLaunch = null,
-                             Action<TimeSimulationResult>? OnEnd = null)
+                             bool ShowTimer = false)
 { 
     /// <summary>
     /// Дефолтные настройки
     /// </summary>
-    public static LaunchOptions Default { get; } = new();
+    public static LaunchOptions Default { get; } = new(ProjectBuilder.BaseAddressProgram, null, false);
 }
 
 /// <summary>
@@ -33,15 +31,13 @@ public record class LaunchOptions(ulong StartAddress = ProjectBuilder.BaseAddres
 /// <param name="OnLaunch">Колбэк вызывающийся при запуске устройства</param>
 /// <param name="OnStep">Колбэк вызывающйся на каждой итерации устройства</param>
 /// <param name="OnEnd">Колбэк вызывающийся при остановке устройства</param>
-public record class LaunchOptionsDebug(ulong StartAddress = ProjectBuilder.BaseAddressProgram,
+public readonly record struct LaunchOptionsDebug(ulong StartAddress = ProjectBuilder.BaseAddressProgram,
                              int DelayMs = 0,
                              long StepLimit = long.MaxValue,
-                             Action? OnLaunch = null,
-                             Action<ProcessorSnapshot>? OnStep = null,
-                             Action? OnEnd = null)
+                             Action<ProcessorSnapshot>? OnStep = null)
 { 
     /// <summary>
     /// Дефолтные настройки
     /// </summary>
-    public static LaunchOptionsDebug Default { get; } = new();
+    public static LaunchOptionsDebug Default { get; } = new(ProjectBuilder.BaseAddressProgram, 0, long.MaxValue, null);
 }

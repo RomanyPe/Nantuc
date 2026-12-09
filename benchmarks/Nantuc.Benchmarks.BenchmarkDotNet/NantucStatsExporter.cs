@@ -1,16 +1,13 @@
 ﻿using BenchmarkDotNet.Exporters;
 using BenchmarkDotNet.Loggers;
 using BenchmarkDotNet.Reports;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+using Nantuc.Benchmarks.Core;
 
 namespace Nantuc.Benchmarks.BenchmarkDotNet;
 
 /// <summary>
-/// Печатает ту же подробную статистику ВМ, что и самописный бенчмарк:
-/// Elapsed (ns) и MIPS — mean/trim/median/min/max/percentiles/stddev/CV/N + JIT impact.
+/// Печатает подробную статистику ВМ: Elapsed (ns) и MIPS —
+/// mean/trim/median/min/max/percentiles/stddev/CV/IQR/range/geo/skew/N + JIT impact.
 /// </summary>
 public sealed class NantucStatsExporter : IExporter
 {
@@ -46,56 +43,52 @@ public sealed class NantucStatsExporter : IExporter
             var ns = NantucStatsHelper.GetNsValues(report);
             if (ns.Length == 0) continue;
 
+            var elapsed = StatsResult.From(ns);
+            var mips = StatsResult.From(NantucStatsHelper.GetMipsValues(ns, steps));
+
             blank();
             info($"=== VM statistics: {caseName} ===");
             blank();
 
-            WriteStats(info, "Elapsed (ns)", ns);
-
-            var mips = ns.Select(t => steps * 1000.0 / Math.Max(1e-9, t)).ToArray();
+            WriteStats(info, "Elapsed (ns)", elapsed);
             WriteStats(info, "MIPS", mips);
 
-            var sorted = ns.OrderBy(x => x).ToArray();
-            info($"  Instructions / run:    {steps,14:N0}");
-            info($"  Peak MIPS:             {steps * 1000.0 / sorted[0],14:F2}");
-            info($"  Trim10 MIPS:           {steps * 1000.0 / NantucStatsHelper.TrimmedMean(sorted, 10),14:F2}");
-            info($"  Median MIPS:           {steps * 1000.0 / NantucStatsHelper.Median(sorted),14:F2}");
-            info($"  ns / instruction:      {ns.Average() / steps,14:F4}");
+            double jit = elapsed.SecondHalfMean == 0
+                ? 0
+                : (elapsed.FirstHalfMean - elapsed.SecondHalfMean) / elapsed.SecondHalfMean * 100.0;
 
-            int half = ns.Length / 2;
-            double first = ns.Take(half).Average();
-            double second = ns.Skip(ns.Length - half).Average();
-            double jit = second == 0 ? 0 : (first - second) / second * 100.0;
+            info($"  Instructions / run:    {steps,14:N0}");
+            info($"  Peak MIPS:             {mips.Max,14:F2}");
+            info($"  Trim10 MIPS:           {mips.TrimmedMean10,14:F2}");
+            info($"  Median MIPS:           {mips.Median,14:F2}");
+            info($"  ns / instruction:      {elapsed.Mean / steps,14:F4}");
             info($"  JIT/warmup impact:     {jit,14:+0.0;-0.0;0.0}%");
             blank();
         }
     }
 
-    private static void WriteStats(Action<string> info, string label, double[] values)
+    private static void WriteStats(Action<string> info, string label, StatsResult s)
     {
-        if (values.Length == 0) return;
-        var sorted = values.OrderBy(x => x).ToArray();
-        double mean = values.Average();
-        double median = NantucStatsHelper.Median(sorted);
-        double std = NantucStatsHelper.StdDev(values);
-        double cv = mean == 0 ? 0 : std / mean * 100.0;
-
         info($"  {label}:");
-        info($"    mean:        {mean,14:F4}");
-        info($"    trim 5%:     {NantucStatsHelper.TrimmedMean(sorted, 5),14:F4}");
-        info($"    trim 10%:    {NantucStatsHelper.TrimmedMean(sorted, 10),14:F4}");
-        info($"    median:      {median,14:F4}");
-        info($"    min:         {sorted[0],14:F4}");
-        info($"    p1:          {NantucStatsHelper.Percentile(sorted, 1),14:F4}");
-        info($"    p5:          {NantucStatsHelper.Percentile(sorted, 5),14:F4}");
-        info($"    p25:         {NantucStatsHelper.Percentile(sorted, 25),14:F4}");
-        info($"    p75:         {NantucStatsHelper.Percentile(sorted, 75),14:F4}");
-        info($"    p95:         {NantucStatsHelper.Percentile(sorted, 95),14:F4}");
-        info($"    p99:         {NantucStatsHelper.Percentile(sorted, 99),14:F4}");
-        info($"    max:         {sorted[^1],14:F4}");
-        info($"    stddev:      {std,14:F4}");
-        info($"    CV:          {cv,14:F2}%");
-        info($"    N:           {values.Length,14}");
+        info($"    mean:        {s.Mean,14:F4}");
+        info($"    trim 5%:     {s.TrimmedMean5,14:F4}");
+        info($"    trim 10%:    {s.TrimmedMean10,14:F4}");
+        info($"    median:      {s.Median,14:F4}");
+        info($"    min:         {s.Min,14:F4}");
+        info($"    p1:          {s.P1,14:F4}");
+        info($"    p5:          {s.P5,14:F4}");
+        info($"    p25:         {s.P25,14:F4}");
+        info($"    p75:         {s.P75,14:F4}");
+        info($"    p95:         {s.P95,14:F4}");
+        info($"    p99:         {s.P99,14:F4}");
+        info($"    max:         {s.Max,14:F4}");
+        info($"    stddev:      {s.StdDev,14:F4}");
+        info($"    CV:          {s.CV * 100,14:F2}%");
+        info($"    IQR:         {s.IQR,14:F4}");
+        info($"    range:       {s.Range,14:F4}");
+        info($"    geometric:   {s.GeometricMean,14:F4}");
+        info($"    skewness:    {s.Skewness,14:F4}");
+        info($"    N:           {s.N,14}");
         info("");
     }
 }

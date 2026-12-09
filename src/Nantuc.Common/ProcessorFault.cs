@@ -53,3 +53,12 @@ public readonly record struct ProcessorFault(
         return $"Status: {Status.AsText}, FaultData: {FaultData}, InstructionPointer: {InstructionPointer}, OpCode {OpCode.AsText}";
     }
 }
+
+
+public readonly record struct ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)
+{
+    public override string ToString()
+    {
+        return $"Fault: {Fault}, Elapsed: {Elapsed}, Steps: {Steps}";
+    }
+}

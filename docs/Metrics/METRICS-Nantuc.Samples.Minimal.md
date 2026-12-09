@@ -21,11 +21,11 @@ Path: `samples/Nantuc.Samples.Minimal/Nantuc.Samples.Minimal.csproj`
 | Cyclomatic median | 8 |
 | Cyclomatic p90 | 8 |
 | Cyclomatic max | 8 |
-| MI avg | 44.0 |
-| MI minimum | 44.0 |
+| MI avg | 43.9 |
+| MI minimum | 43.9 |
 
 Highest risk member: `<top-level>.<main>` (cognitive 8, cyclomatic 8) — `Program.cs:8`
-Lowest maintainability: `<top-level>.<main>` (MI 44.0) — `Program.cs:8`
+Lowest maintainability: `<top-level>.<main>` (MI 43.9) — `Program.cs:8`
 
 ## Risk bands
 
@@ -42,5 +42,5 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 1 of 1 membe
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| samples/Nantuc.Samples.Minimal/Program.cs | 8 | <top-level> | <main> | 8 | 8 | 32 | 2 | 0 | 44.0 |
+| samples/Nantuc.Samples.Minimal/Program.cs | 8 | <top-level> | <main> | 8 | 8 | 32 | 2 | 0 | 43.9 |
 

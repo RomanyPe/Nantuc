@@ -185,25 +185,6 @@ public class VMHostTests
     }
 
     [Fact]
-    public void Run_ShouldInvokeOnEnd()
-    {
-        using var host = VmHostFactory.CreateDefault();
-        var handle = DeviceSpec.Create(RamSize.MB16, name: "test");
-        var deviceId = host.Emulator.RegisterDevice(handle, sector: 0);
-        var deviceCtx = host.Emulator.GetDeviceContext(deviceId)!;
-
-        string program = "LDI r1, 1\nEND";
-        var comp = host.Project.CompileToIR(program, 0, false, SourceLanguage.Nanasm).Build();
-        Assert.True(comp.Success, string.Join("\n", comp.Errors ?? []));
-        Assert.True(deviceCtx.TryLoadProgram(comp.Program!, 0, out var err), err);
-
-        bool ended = false;
-        var options = new LaunchOptions(StartAddress: 0, OnEnd: (res) => ended = true);
-        deviceCtx.Run(options);
-        Assert.True(ended);
-    }
-
-    [Fact]
     public async Task QueuedIOStream_FlushShouldWaitForPendingData()
     {
         using var host = VmHostFactory.CreateDefault();

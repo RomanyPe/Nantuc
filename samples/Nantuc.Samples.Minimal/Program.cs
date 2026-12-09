@@ -54,7 +54,7 @@ if (!vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error))
 	return;
 }
 
-// 6) Запуск - Run возвращает ProcessorFault, статус можно проверить
-ProcessorFault fault = vm.Run();
-if (fault.Status != BiosStatus.EndProgram)
-	Console.Error.WriteLine($"VM fault: {fault.Status} at IP=0x{fault.InstructionPointer:X}");
+// 6) Запуск - Run возвращает ProcessorResult, статус можно проверить
+ProcessorResult fault = vm.Run();
+if (fault.Fault.Status != BiosStatus.EndProgram)
+	Console.Error.WriteLine($"VM fault: {fault.Fault.Status} at IP=0x{fault.Fault.InstructionPointer:X}");

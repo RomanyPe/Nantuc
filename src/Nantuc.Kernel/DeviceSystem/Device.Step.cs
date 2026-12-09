@@ -4,9 +4,9 @@ namespace Nantuc.Kernel.DeviceSystem;
 
 public partial class Device
 {
-    public void RunStep(ulong? start, Action? onLaunch)
+    public void RunStep(ulong? start)
     {
-        GlobalInit(onLaunch, start ?? 0);
+        GlobalInit(start ?? 0);
     }
 
     public void Step()

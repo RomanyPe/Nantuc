@@ -41,8 +41,8 @@ public class VmSecurityTests(ITestOutputHelper outPut)
 
         var fault = ctx.Run();
 
-        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Status);
-        Assert.Equal(expectedOp, fault.OpCode);
+        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Fault.Status);
+        Assert.Equal(expectedOp, fault.Fault.OpCode);
     }
 
     [Theory]
@@ -61,8 +61,8 @@ public class VmSecurityTests(ITestOutputHelper outPut)
 
         var fault = ctx.Run();
 
-        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Status);
-        Assert.Equal(expectedOp, fault.OpCode);
+        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Fault.Status);
+        Assert.Equal(expectedOp, fault.Fault.OpCode);
     }
 
     // ==================================================================
@@ -79,7 +79,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.Equal(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.Equal(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class VmSecurityTests(ITestOutputHelper outPut)
         var fault = ctx.Run();
 
         // Обязательно ошибка, а не "случайное чтение за пределами буфера"
-        Assert.NotEqual(BiosStatus.EndProgram, fault.Status);
-        Assert.NotEqual(BiosStatus.Success, fault.Status);
+        Assert.NotEqual(BiosStatus.EndProgram, fault.Fault.Status);
+        Assert.NotEqual(BiosStatus.Success, fault.Fault.Status);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     // ==================================================================
@@ -169,7 +169,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     // ==================================================================
@@ -201,7 +201,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.NotEqual(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
 
         // Важно: если реализация просто вернёт мусор - это уязвимость.
         // В текущей реализации TryReadInt64LE(0x4000) должен фолтнуться.
-        Assert.NotEqual(BiosStatus.EndProgram, fault.Status);
+        Assert.NotEqual(BiosStatus.EndProgram, fault.Fault.Status);
     }
 
     // ==================================================================
@@ -237,7 +237,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.Equal(BiosStatus.DivOnZero, ctx.Run().Status);
+        Assert.Equal(BiosStatus.DivOnZero, ctx.Run().Fault.Status);
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             END;
             """);
 
-        Assert.Equal(BiosStatus.DivOnZero, ctx.Run().Status);
+        Assert.Equal(BiosStatus.DivOnZero, ctx.Run().Fault.Status);
     }
 
     // ==================================================================
@@ -272,7 +272,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
             """);
 
         // Невыровненная запись внутри RAM разрешена политикой
-        Assert.Equal(BiosStatus.EndProgram, ctx.Run().Status);
+        Assert.Equal(BiosStatus.EndProgram, ctx.Run().Fault.Status);
     }
 
     // ==================================================================
@@ -295,7 +295,7 @@ public class VmSecurityTests(ITestOutputHelper outPut)
         // в ExecuteExternalCommand вообще нет, но проверим что запуск
         // штатно завершится END-ом без доступа к unsafe-пути.
         var fault = ctx.Run();
-        Assert.Equal(BiosStatus.EndProgram, fault.Status);
+        Assert.Equal(BiosStatus.EndProgram, fault.Fault.Status);
     }
 
     // ------------------------------------------------------------------

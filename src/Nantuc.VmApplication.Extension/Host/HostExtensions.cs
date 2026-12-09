@@ -87,13 +87,13 @@ public static class VMHostRunExtensions
 
             // 6) Запуск - Success считается по fault.Status, а не по факту запуска
             var fault = ctx.Run(new LaunchOptions(StartAddress: 0));
-            bool ok = fault.Status == BiosStatus.EndProgram;
+            bool ok = fault.Fault.Status == BiosStatus.EndProgram;
             IReadOnlyList<string> diags = ok
                 ? []
-                : [$"VM fault: {fault.Status.AsText} at IP=0x{fault.InstructionPointer:X}"];
+                : [$"VM fault: {fault.Fault.Status.AsText} at IP=0x{fault.Fault.InstructionPointer:X}"];
 
             if (uartId is int uartIdValue) host.Emulator.UnregisterDevice(uartIdValue);
-            return new(ctx, vmId, comp, ctx.StepCount, ok, diags, fault);
+            return new(ctx, vmId, comp, fault.Steps, ok, diags, fault.Fault);
         }
 
         public bool RunAndCleanup(
@@ -184,14 +184,14 @@ public static class VMHostRunExtensions
             }
 
             // 6) Запуск - Success считается по fault.Status, а не по факту запуска
-            var fault = await ctx.Run(new LaunchOptions(StartAddress: 0), token);
-            bool ok = fault.Status == BiosStatus.EndProgram;
+            var resultSim = await ctx.Run(new LaunchOptions(StartAddress: 0), token);
+            bool ok = resultSim.Fault.Status == BiosStatus.EndProgram;
             IReadOnlyList<string> diags = ok
                 ? []
-                : [$"VM fault: {fault.Status.AsText} at IP=0x{fault.InstructionPointer:X}"];
+                : [$"VM fault: {resultSim.Fault.Status.AsText} at IP=0x{resultSim.Fault.InstructionPointer:X}"];
 
             if (uartId is int uartIdValue) host.Emulator.UnregisterDevice(uartIdValue);
-            return new(ctx, vmId, comp, ctx.StepCount, ok, diags, fault);
+            return new(ctx, vmId, comp, resultSim.Steps, ok, diags, resultSim.Fault);
         }
 
         public async ValueTask<bool> AsyncRunAndCleanup(

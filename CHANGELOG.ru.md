@@ -10,6 +10,21 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.36.0] - 2026-12-09
+
+### Добавлено
+- `benchmarks/Nantuc.Benchmarks.Core` - проект для переиспользования кода бенчмарков
+- `ProcessorResult` - структура `public readonly record struct ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)` 
+
+### Изменено
+- `Nantuc.Benchmarks.BenchamarkDotNet` и `Nantuc.Benchmarks` используют общую библиотеку для форматирования данных
+- **BREAKING:** методы `Run` и `DebugRun` у `Device`, `DeviceContext` и `Async*` аналогов возвращают `ProcessorResult`
+
+### Удалено
+- **BREAKING:** `TimeSimulationResult`
+- **BREAKING:** `Device`, `DeviceContext`, `AsyncDeviceContext` и `AsyncDevice` : параметры `Action? onLaunch`, `Action<TimeSimulationResult>? onEnd` у `Run`, `DebugRun`, `RunStep`
+- **BREAKING:** `LaunchOptionsDebug` и `LaunchOptions`: свойства `Action? OnLaunch`, `Action<TimeSimulationResult>? OnEnd`
+
 ## [0.35.0] - 2026-12-09
 
 ### Изменено 

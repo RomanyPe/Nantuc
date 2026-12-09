@@ -20,19 +20,7 @@ public class UnsafeOpCodeTests(ITestOutputHelper outPut)
         END;
         """;
 
-    [Fact]
-    public void Run_WithAllowUnsafeOpCodesFalse_ReportsUnsafeOpCodeForbidden()
-    {
-        using var host = VmHostFactory.CreateDefault();
-        var (deviceCtx, _) = RegisterVm(host, false);
-        LoadProgram(host, deviceCtx, UnsafeProgram);
-
-        // Предполагаем, что LaunchOptions имеет параметр AllowUnsafeOpCodes.
-        var fault = deviceCtx.Run();
-
-        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Status);
-        Assert.Equal(OpCode.STORE_UNSAFE, fault.OpCode); // проверяем, что зафиксирован именно небезопасный опкод
-    }
+    
 
     [Fact]
     public void Run_WithAllowUnsafeOpCodesTrue_ExecutesInstruction()
@@ -44,7 +32,21 @@ public class UnsafeOpCodeTests(ITestOutputHelper outPut)
         var fault = deviceCtx.Run();
 
         // INT выполнился, программа дошла до END.
-        Assert.Equal(BiosStatus.EndProgram, fault.Status);
+        Assert.Equal(BiosStatus.EndProgram, fault.Fault.Status);
+    }
+
+    [Fact]
+    public void Run_WithAllowUnsafeOpCodesFalse_ReportsUnsafeOpCodeForbidden()
+    {
+        using var host = VmHostFactory.CreateDefault();
+        var (deviceCtx, _) = RegisterVm(host, false);
+        LoadProgram(host, deviceCtx, UnsafeProgram);
+
+        // Предполагаем, что LaunchOptions имеет параметр AllowUnsafeOpCodes.
+        var fault = deviceCtx.Run();
+
+        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Fault.Status);
+        Assert.Equal(OpCode.STORE_UNSAFE, fault.Fault.OpCode); // проверяем, что зафиксирован именно небезопасный опкод
     }
 
     [Fact]
@@ -54,11 +56,10 @@ public class UnsafeOpCodeTests(ITestOutputHelper outPut)
         var (deviceCtx, _) = RegisterVm(host, false);
         LoadProgram(host, deviceCtx, UnsafeProgram);
 
-        var options = new LaunchOptionsDebug();
-        var fault = deviceCtx.DebugRun(options);
+        var fault = deviceCtx.DebugRun();
 
-        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Status);
-        Assert.Equal(OpCode.STORE_UNSAFE, fault.OpCode);
+        Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Fault.Status);
+        Assert.Equal(OpCode.STORE_UNSAFE, fault.Fault.OpCode);
     }
 
     [Fact]

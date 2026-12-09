@@ -7,10 +7,10 @@ Path: `src/Nantuc.Contracts/Nantuc.Contracts.csproj`
 | Metric | Value |
 | --- | ---: |
 | Members analysed | 18 |
-| C# files | 11 |
-| Total lines | 262 |
+| C# files | 10 |
+| Total lines | 256 |
 | C# classes | 1 |
-| C# records | 4 |
+| C# records | 3 |
 | C# enums | 0 |
 | Analysed LOC | 39 |
 | Cognitive avg | 0.7 |

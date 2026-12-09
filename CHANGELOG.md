@@ -10,6 +10,21 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.36.0] - 2026-12-09
+
+### Added
+- `benchmarks/Nantuc.Benchmarks.Core` - project for benchmark code reuse
+- `ProcessorResult` - `public readonly record struct ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)` struct
+
+### Changed
+- `Nantuc.Benchmarks.BenchamarkDotNet` and `Nantuc.Benchmarks` use a shared library for data formatting
+- **BREAKING:** `Run` and `DebugRun` methods in `Device`, `DeviceContext`, and their `Async*` counterparts now return `ProcessorResult`
+
+### Removed
+- **BREAKING:** `TimeSimulationResult`
+- **BREAKING:** `Device`, `DeviceContext`, `AsyncDeviceContext`, and `AsyncDevice`: `Action? onLaunch` and `Action<TimeSimulationResult>? onEnd` parameters in `Run`, `DebugRun`, and `RunStep`
+- **BREAKING:** `LaunchOptionsDebug` and `LaunchOptions`: `Action? OnLaunch` and `Action<TimeSimulationResult>? OnEnd` properties
+
 ## [0.35.0] - 2026-12-09
 
 ### Changed

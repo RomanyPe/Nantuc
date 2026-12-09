@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Benchmarks;
+﻿namespace Nantuc.Benchmarks.Core;
 
 public static class Stats
 {

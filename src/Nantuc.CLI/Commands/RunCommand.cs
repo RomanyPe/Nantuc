@@ -70,15 +70,14 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
             return -1;
         }
 
-        ProcessorFault res = ctx.Run(new LaunchOptions(
-            0, limit, showTimer,
-            OnEnd: c => wr.WriteLine($"Total steps: {c.Steps}, Elapsed: {c.Elapsed:mm\\:ss\\.fff}")));
-
-        if (res.Status != BiosStatus.EndProgram)
+        var res = ctx.Run(new LaunchOptions(
+            0, limit, showTimer));
+        wr.WriteLine($"Total steps: {res.Steps}, Elapsed: {res.Elapsed:mm\\:ss\\.fff}");
+        if (res.Fault.Status != BiosStatus.EndProgram)
         {
-            wr.WriteLine($"Fault status:{RunCommandHelpers.ToDisplayString(res.Status)}, " +
-                         $"fault data: {res.FaultData}, ip: {res.InstructionPointer}, " +
-                         $"opcode {res.OpCode.AsText}");
+            wr.WriteLine($"Fault status:{RunCommandHelpers.ToDisplayString(res.Fault.Status)}, " +
+                         $"fault data: {res.Fault.FaultData}, ip: {res.Fault.InstructionPointer}, " +
+                         $"opcode {res.Fault.OpCode.AsText}");
         }
 
         var regs = ctx.GetRegistersSnapshot();

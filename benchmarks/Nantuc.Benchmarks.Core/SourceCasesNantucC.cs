@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
 
-namespace Nantuc.Benchmarks.BenchmarkDotNet;
+namespace Nantuc.Benchmarks.Core;
 
-internal static class SourceCasesNantucC
+public static class SourceCasesNantucC
 {
     // ────────── Nantuc C-источники ──────────
 
@@ -306,22 +306,4 @@ int main() {
     return total;
 }
 """;
-
-    public static IEnumerable<BenchCase> AllCases { get; } =
-    [
-        new BenchCase("Call",         callMc),
-        new BenchCase("Math",         mathMc),
-        new BenchCase("AluTput1",     aluTput1Mc),
-        new BenchCase("AluTput4",     aluTput4Mc),
-        new BenchCase("AluTputMixed", aluTputMixedMc),
-        new BenchCase("Memory",       memoryMc),
-        new BenchCase("BitOps",       bitOpsMc),
-        new BenchCase("Mul",          mulMc),
-        new BenchCase("Branch",       branchMc),
-        new BenchCase("DivMod",       divModMc),
-        new BenchCase("Recursion",    recursionMc),
-        new BenchCase("Pointer",      pointerMc),
-        new BenchCase("Struct",       structMc),
-        new BenchCase("Sort",         sortMc),
-    ];
 }

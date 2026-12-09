@@ -1,5 +1,4 @@
 using Nantuc.Common;
-using Nantuc.Contracts;
 using System.Diagnostics;
 
 namespace Nantuc.Kernel.DeviceSystem;
@@ -17,16 +16,14 @@ public partial class Device
     /// <summary>
     /// Запускает программу в блокирующем режиме до завершения или сбоя.
     /// </summary>
-    public ProcessorFault Run(ulong startIndex,
+    public ProcessorResult Run(ulong startIndex,
                               long? stepLimit,
-                              bool showTimer,
-                              Action? onLaunch,
-                              Action<TimeSimulationResult>? onEnd)
+                              bool showTimer)
     {
         if (stepLimit.HasValue)
             ArgumentOutOfRangeException.ThrowIfNegative(stepLimit.Value);
 
-        GlobalInit(onLaunch, startIndex);
+        GlobalInit(startIndex);
 
         long? startTimestamp = showTimer ? Stopwatch.GetTimestamp() : null;
         if (stepLimit.HasValue)
@@ -38,31 +35,27 @@ public partial class Device
             RunSimulationLoop();
         }
 
-        TimeSimulationResult timeSpan = CreateTimeSimulationResult(startTimestamp);
+        var timeSpan = CreateTimeSimulationResult(startTimestamp);
 
-        onEnd?.Invoke(timeSpan);
-        return _scope.Processor.GetDiagnosticData();
+        return new(_scope.Processor.GetDiagnosticData(), timeSpan, _stepCounter);
     }
 
     /// <summary>
     /// Запускает программу в режиме отладки с задержкой и колбэком на каждый шаг.
     /// </summary>
-    public ProcessorFault DebugRun(ulong start,
+    public ProcessorResult DebugRun(ulong start,
                                    long stepLimit,
                                    int delay,
-                                   Action? onLaunch,
-                                   Action<ProcessorSnapshot>? onStep,
-                                   Action? onEnd)
+                                   Action<ProcessorSnapshot>? onStep)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(stepLimit);
         ArgumentOutOfRangeException.ThrowIfNegative(delay);
 
-        GlobalInit(onLaunch, start);
+        GlobalInit(start);
         bool useSleepMode = delay != 0;
         RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep);
 
-        onEnd?.Invoke();
-        return _scope.Processor.GetDiagnosticData();
+        return new(_scope.Processor.GetDiagnosticData(), TimeSpan.Zero, _stepCounter);
     }
 
     /// <summary>
@@ -86,15 +79,16 @@ public partial class Device
     /// <summary>
     /// Возвращает диагностические данные о последнем сбое/остановке процессора.
     /// </summary>
-    public ProcessorFault GetLastFault() => _scope.Processor.GetDiagnosticData();
+    public ProcessorFault GetLastFault() => 
+        _scope.Processor.GetDiagnosticData();
 
     // --- internal -------------------------------------------------------
 
-    private TimeSimulationResult CreateTimeSimulationResult(long? startTimestamp)
+    private static TimeSpan CreateTimeSimulationResult(long? startTimestamp)
     {
         return startTimestamp != null
-            ? new(Stopwatch.GetElapsedTime(startTimestamp.Value), _stepCounter)
-            : new(TimeSpan.Zero, Volatile.Read(ref _stepCounter));
+            ? Stopwatch.GetElapsedTime(startTimestamp.Value)
+            : TimeSpan.Zero;
     }
 
     private void RunSimulationLoop()
@@ -139,11 +133,10 @@ public partial class Device
         }
     }
 
-    private void GlobalInit(Action? onLaunch, ulong startIndex)
+    private void GlobalInit(ulong startIndex)
     {
         ThrowIfDisposed();
         ThrowIfRun();
-        onLaunch?.Invoke();
         _stepCounter = 0;
         _scope.WakeSignal.Reset();
         _scope.Processor.Reset();

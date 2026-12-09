@@ -17,6 +17,7 @@
   </Folder>
   <Folder Name="/Элементы решения/benchmarks/">
     <Project Path="benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj" />
+    <Project Path="benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj" Id="5da2093c-7afa-4421-8b86-5dfb445c4e1b" />
     <Project Path="benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/Элементы решения/benchmarks/OtherLangs/">

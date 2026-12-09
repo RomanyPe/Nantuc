@@ -212,6 +212,7 @@ static class Program
             "samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj",
             "benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj",
             "benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj",
+            "benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj",
             "tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj",
             "tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj",
         ];

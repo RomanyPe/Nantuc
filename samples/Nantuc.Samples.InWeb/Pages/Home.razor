@@ -176,9 +176,9 @@
         if (!vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error))
             return $"[ERROR] {error}";
 
-        ProcessorFault fault = await vm.Run();
-        if (fault.Status != BiosStatus.EndProgram)
-            return $"VM fault: {fault.Status} at IP=0x{fault.InstructionPointer:X}";
+        ProcessorResult fault = await vm.Run();
+        if (fault.Fault.Status != BiosStatus.EndProgram)
+            return $"VM fault: {fault.Fault.Status} at IP=0x{fault.Fault.InstructionPointer:X}";
 
         wr.Flush();
         return wr.ToString();
