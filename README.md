@@ -47,8 +47,8 @@ using Nantuc.VmApplication.Extensions.Host;
 const string source =
     """
     #include "print.nc"
-    char str[] = "Hello world";
-    void main() { print(str); }
+
+    void main() { print("Hello world"); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
@@ -75,8 +75,8 @@ using Nantuc.VmApplication.Extensions.StdLibraries;
 const string source =
     """
     #include "print.nc"
-    char str[] = "Hello world";
-    void main() { print(str); }
+
+    void main() { print("Hello world"); }
     """;
 
 using var host = VmHostFactory.CreateDefault();
