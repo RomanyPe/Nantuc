@@ -6,61 +6,155 @@ using Nantuc.VmApplication.Extensions.Disassembler;
 using Nantuc.VmApplication.Project;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
+using System.Text.Json;
 
 namespace Nantuc.Benchmarks;
 
 internal class Program
 {
-
-    // ────────── Инфраструктура бенчмарка ──────────
+    // ─────────── Режим и опции ───────────
+    private enum OutputMode { Quiet, Normal, Verbose }
 
     private static int _runs = 20;
-    private static int _runsWarmup = 5;
+    private static int _runsWarmup = 10;
     private static bool _diz = false;
+    private static OutputMode _mode = OutputMode.Normal;
+    private static bool _isolate = false;
+    private static int _parallel = 1;
+    private static bool _csv = false;
+    private static string? _childName = null;
+    private static string? _jsonPath = null;
 
-    private static void Main(string[] args)
+    // ─────────── DTO для изоляции и сводки ───────────
+    private sealed record ChildResult(
+        string Name,
+        bool IsAsm,
+        int Runs,
+        int Warmup,
+        long StepsOnce,
+        double[] ElapsedSeconds,
+        double[] Mips,
+        string? Disassembly);
+
+    private sealed record BenchSummary(
+        string GroupName,
+        bool IsAsm,
+        double TrimmedMips,
+        double PeakMips,
+        double CvPercent,
+        double NsPerInstr);
+
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    // ─────────── Точка входа ───────────
+    private static int Main(string[] args)
     {
         ParseArgs(args);
-        using var host = VmHostFactory.CreateDefault();
 
-        DeviceSpec deviceHandle = DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM");
-        int deviceId = host.Emulator.RegisterDevice(
-            spec: deviceHandle,
-            sector: 0
-        );
+        if (_childName is not null)
+            return RunChildMode();
 
-        var cases = new[]
+        if (_isolate && _diz)
+            Console.Error.WriteLine(
+                "Внимание: -d в режиме --isolate работает через ChildResult.Disassembly.");
+
+        var cases = AllCases(_runs, _runsWarmup);
+        return _isolate ? RunParentIsolated(cases) : RunParentInProcess(cases);
+    }
+
+    // ─────────── Набор кейсов ───────────
+    private static BenchCase[] AllCases(int runs, int warmup) =>
+    [
+        new BenchCase("Call",            SourceCasesNantucC.callMc,           runs, warmup),
+        new BenchCase("Call_Asm",        SourceCasesNanasm.callMc,            runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Math",            SourceCasesNantucC.mathMc,           runs, warmup),
+        new BenchCase("Math_Asm",        SourceCasesNanasm.mathMc,            runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("AluTput1",        SourceCasesNantucC.aluTput1Mc,       runs, warmup),
+        new BenchCase("AluTput1_Asm",    SourceCasesNanasm.aluTput1Mc,        runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("AluTput4",        SourceCasesNantucC.aluTput4Mc,       runs, warmup),
+        new BenchCase("AluTput4_Asm",    SourceCasesNanasm.aluTput4Mc,        runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("AluTputMixed",    SourceCasesNantucC.aluTputMixedMc,   runs, warmup),
+        new BenchCase("AluTputMixed_Asm",SourceCasesNanasm.aluTputMixedMc,    runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Memory",          SourceCasesNantucC.memoryMc,         runs, warmup),
+        new BenchCase("Memory_Asm",      SourceCasesNanasm.memoryMc,          runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("BitOps",          SourceCasesNantucC.bitOpsMc,         runs, warmup),
+        new BenchCase("BitOps_Asm",      SourceCasesNanasm.bitOpsMc,          runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Mul",             SourceCasesNantucC.mulMc,            runs, warmup),
+        new BenchCase("Mul_Asm",         SourceCasesNanasm.mulMc,             runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Branch",          SourceCasesNantucC.branchMc,         runs, warmup),
+        new BenchCase("Branch_Asm",      SourceCasesNanasm.branchMc,          runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("DivMod",          SourceCasesNantucC.divModMc,         runs, warmup),
+        new BenchCase("DivMod_Asm",      SourceCasesNanasm.divModMc,          runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Recursion",       SourceCasesNantucC.recursionMc,      runs, warmup),
+        new BenchCase("Recursion_Asm",   SourceCasesNanasm.recursionMc,       runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Pointer",         SourceCasesNantucC.pointerMc,        runs, warmup),
+        new BenchCase("Pointer_Asm",     SourceCasesNanasm.pointerMc,         runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Struct",          SourceCasesNantucC.structMc,         runs, warmup),
+        new BenchCase("Struct_Asm",      SourceCasesNanasm.structMc,          runs, warmup, Language: SourceLanguage.Nanasm),
+        new BenchCase("Sort",            SourceCasesNantucC.sortMc,           runs, warmup),
+        new BenchCase("Sort_Asm",        SourceCasesNanasm.sortMc,            runs, warmup, Language: SourceLanguage.Nanasm),
+    ];
+
+    // ─────────── Дочерний режим ───────────
+    private static int RunChildMode()
+    {
+        if (_jsonPath is null)
         {
-            new BenchCase("Call",           SourceCasesNantucC.callMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Call_Asm",       SourceCasesNanasm.callMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Math",           SourceCasesNantucC.mathMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Math_Asm",       SourceCasesNanasm.mathMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("AluTput1",       SourceCasesNantucC.aluTput1Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTput1_Asm",   SourceCasesNanasm.aluTput1Mc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("AluTput4",       SourceCasesNantucC.aluTput4Mc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTput4_Asm",   SourceCasesNanasm.aluTput4Mc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("AluTputMixed",     SourceCasesNantucC.aluTputMixedMc, Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("AluTputMixed_Asm", SourceCasesNanasm.aluTputMixedMc,  Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Memory",         SourceCasesNantucC.memoryMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Memory_Asm",     SourceCasesNanasm.memoryMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("BitOps",         SourceCasesNantucC.bitOpsMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("BitOps_Asm",     SourceCasesNanasm.bitOpsMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Mul",            SourceCasesNantucC.mulMc,        Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Mul_Asm",        SourceCasesNanasm.mulMc,         Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Branch",         SourceCasesNantucC.branchMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Branch_Asm",     SourceCasesNanasm.branchMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("DivMod",         SourceCasesNantucC.divModMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("DivMod_Asm",     SourceCasesNanasm.divModMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Recursion",      SourceCasesNantucC.recursionMc, Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Recursion_Asm",  SourceCasesNanasm.recursionMc,  Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Pointer",        SourceCasesNantucC.pointerMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Pointer_Asm",    SourceCasesNanasm.pointerMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Struct",         SourceCasesNantucC.structMc,     Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Struct_Asm",     SourceCasesNanasm.structMc,      Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-            new BenchCase("Sort",           SourceCasesNantucC.sortMc,       Runs: _runs, WarmupRuns: _runsWarmup),
-            new BenchCase("Sort_Asm",       SourceCasesNanasm.sortMc,        Runs: _runs, WarmupRuns: _runsWarmup, Language: SourceLanguage.Nanasm),
-        };
+            Console.Error.WriteLine("В режиме --child обязателен --json <path>");
+            return 4;
+        }
+
+        var bench = AllCases(_runs, _runsWarmup).FirstOrDefault(c => c.Name == _childName);
+        if (bench is null)
+        {
+            Console.Error.WriteLine($"Неизвестный бенчмарк: {_childName}");
+            return 2;
+        }
+
+        using var host = VmHostFactory.CreateDefault();
+        int deviceId = host.Emulator.RegisterDevice(
+            DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM"), 0);
+
+        var runner = new BenchRunner(host, deviceId, bench);
+        if (!runner.TryPrepare())
+        {
+            Console.Error.WriteLine($"prepare failed: {bench.Name}");
+            return 3;
+        }
+
+        for (int i = 0; i < bench.WarmupRuns; i++) runner.Warmup();
+        for (int i = 0; i < bench.Runs; i++) runner.RunOnce();
+
+        string? disasm = (_diz && runner.Program is { } prog)
+            ? prog.DisassembleToString()
+            : null;
+
+        var dto = new ChildResult(
+            Name: bench.Name,
+            IsAsm: bench.Language == SourceLanguage.Nanasm,
+            Runs: bench.Runs,
+            Warmup: bench.WarmupRuns,
+            StepsOnce: runner.StepsOnce,
+            ElapsedSeconds: [.. runner.ElapsedSecondsLog],
+            Mips: [.. runner.MipsLogs],
+            Disassembly: disasm);
+
+        File.WriteAllText(_jsonPath, JsonSerializer.Serialize(dto, JsonOpts));
+        return 0;
+    }
+
+    // ─────────── Родитель: in-process (как раньше) ───────────
+    private static int RunParentInProcess(BenchCase[] cases)
+    {
+        using var host = VmHostFactory.CreateDefault();
+        int deviceId = host.Emulator.RegisterDevice(
+            DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM"), 0);
+
         var sb = new StringBuilder();
         var runners = cases.Select(c => new BenchRunner(host, deviceId, c)).ToArray();
 
@@ -77,14 +171,16 @@ internal class Program
             int phaseTotal = runner.Case.WarmupRuns + runner.Case.Runs;
             int phaseStep = 0;
 
-            PrintTestHeader(testIndex, testTotal, name, runner.Case.WarmupRuns, runner.Case.Runs, totalSw);
+            PrintTestHeader(testIndex, testTotal, name,
+                runner.Case.WarmupRuns, runner.Case.Runs, totalSw);
 
             if (!runner.TryPrepare())
             {
                 sb.AppendLine($"Test '{name}': prepare failed");
                 globalStep += phaseTotal;
                 PrintProgress(testIndex, testTotal, name, "fail", 0, 0,
-                              phaseTotal, phaseTotal, globalStep, totalSteps, forceNewLine: true, failed: true);
+                    phaseTotal, phaseTotal, globalStep, totalSteps,
+                    forceNewLine: true, failed: true);
                 continue;
             }
 
@@ -93,7 +189,7 @@ internal class Program
                 runner.Warmup();
                 phaseStep++; globalStep++;
                 PrintProgress(testIndex, testTotal, name, "warm", i + 1, runner.Case.WarmupRuns,
-                              phaseStep, phaseTotal, globalStep, totalSteps, totalSw);
+                    phaseStep, phaseTotal, globalStep, totalSteps, totalSw);
             }
 
             for (int i = 0; i < runner.Case.Runs; i++)
@@ -101,74 +197,380 @@ internal class Program
                 runner.RunOnce();
                 phaseStep++; globalStep++;
                 PrintProgress(testIndex, testTotal, name, "run", i + 1, runner.Case.Runs,
-                              phaseStep, phaseTotal, globalStep, totalSteps, totalSw);
+                    phaseStep, phaseTotal, globalStep, totalSteps, totalSw);
             }
 
             PrintProgress(testIndex, testTotal, name, "done", phaseTotal, phaseTotal,
-                          phaseStep, phaseTotal, globalStep, totalSteps, totalSw, forceNewLine: true);
+                phaseStep, phaseTotal, globalStep, totalSteps, totalSw, forceNewLine: true);
 
-            sb.AppendLine($"Test '{name}':");
+            AppendBenchReport(sb, name, runner.StepsOnce,
+                runner.ElapsedSecondsLog, runner.MipsLogs,
+                _diz ? runner.Program?.DisassembleToString() : null);
+        }
+        totalSw.Stop();
+
+        var summaries = runners
+            .Select(r => (r.Case,
+                Summary: r.ElapsedSecondsLog.Count > 0 ? FromRunner(r) : null))
+            .ToList();
+        PrintSummary(sb, summaries);
+
+        var runRows = runners
+            .Select(r => (
+                r.Case.Name, r.StepsOnce,
+                (IReadOnlyList<double>)r.ElapsedSecondsLog,
+                (IReadOnlyList<double>)r.MipsLogs))
+            .ToList();
+        SaveAndPrint(sb, runRows);
+        return 0;
+    }
+
+    // ─────────── Родитель: изолированный ───────────
+    private static int RunParentIsolated(BenchCase[] cases)
+    {
+        var sb = new StringBuilder();
+        var results = new ChildResult?[cases.Length];
+        var failed = new List<string>();
+        var swTotal = Stopwatch.StartNew();
+        var sem = new SemaphoreSlim(Math.Max(1, _parallel));
+
+        Console.WriteLine(
+            $"Изолированный запуск: {cases.Length} бенчмарков, параллельно {_parallel}, " +
+            $"runs={_runs}, warmup={_runsWarmup}, d={_diz}");
+
+        var tasks = cases.Select((c, i) => Task.Run(async () =>
+        {
+            await sem.WaitAsync();
+            try
+            {
+                string tmp = Path.Combine(Path.GetTempPath(),
+                    $"nantuc_bench_{Guid.NewGuid():N}.json");
+                var sw = Stopwatch.StartNew();
+                try
+                {
+                    Console.WriteLine($"[run ] {c.Name}");
+                    var psi = MakeChildPsi(c.Name, c.Runs, c.WarmupRuns, tmp);
+                    using var p = Process.Start(psi)!;
+                    string err = await p.StandardError.ReadToEndAsync();
+                    await p.WaitForExitAsync();
+                    sw.Stop();
+
+                    if (p.ExitCode != 0)
+                    {
+                        failed.Add(c.Name);
+                        Console.Error.WriteLine(
+                            $"[fail] {c.Name} exit={p.ExitCode} ({sw.Elapsed.TotalSeconds:F1}s): {err.Trim()}");
+                        return;
+                    }
+
+                    var dto = JsonSerializer.Deserialize<ChildResult>(
+                        await File.ReadAllTextAsync(tmp), JsonOpts);
+                    results[i] = dto;
+                    Console.WriteLine($"[done] {c.Name} ({sw.Elapsed.TotalSeconds:F1}s)");
+                }
+                finally
+                {
+                    try { File.Delete(tmp); } catch { /* ignore */ }
+                }
+            }
+            finally
+            {
+                sem.Release();
+            }
+        })).ToArray();
+
+        Task.WaitAll(tasks);
+        swTotal.Stop();
+
+        for (int i = 0; i < cases.Length; i++)
+        {
+            var dto = results[i];
+            if (dto is null) continue;
+            AppendBenchReport(sb, dto.Name, dto.StepsOnce,
+                dto.ElapsedSeconds, dto.Mips, dto.Disassembly);
+        }
+
+        var summaries = cases.Select((c, i) =>
+        {
+            var dto = results[i];
+            return (Case: c, Summary: dto is null ? null : FromDto(dto));
+        }).ToList();
+
+        if (failed.Count > 0)
+        {
             sb.AppendLine();
+            sb.AppendLine($"FAILED: {string.Join(", ", failed)}");
+        }
+        PrintSummary(sb, summaries);
 
+        var runRows = results
+            .Where(d => d is not null)
+            .Select(d => (
+                d!.Name, d.StepsOnce,
+                (IReadOnlyList<double>)d.ElapsedSeconds,
+                (IReadOnlyList<double>)d.Mips))
+            .ToList();
+        SaveAndPrint(sb, runRows);
+
+        Console.WriteLine($"Всего: {swTotal.Elapsed.TotalSeconds:F1}s " +
+                          $"(успешно {cases.Length - failed.Count}/{cases.Length})");
+        return failed.Count == 0 ? 0 : 1;
+    }
+
+    private static ProcessStartInfo MakeChildPsi(string name, int runs, int warmup, string jsonPath)
+    {
+        var psi = new ProcessStartInfo
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+        };
+
+        string? proc = Environment.ProcessPath;
+        bool isDotnetHost = proc is null
+            || Path.GetFileNameWithoutExtension(proc)
+                .Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+
+        if (!isDotnetHost)
+        {
+            psi.FileName = proc!;
+        }
+        else
+        {
+            var dll = Assembly.GetEntryAssembly()?.Location;
+            if (string.IsNullOrEmpty(dll))
+                throw new InvalidOperationException(
+                    "Single-file publish не поддержан для --isolate. " +
+                    "Используйте apphost или --in-process (без --isolate).");
+
+            psi.FileName = proc ?? "dotnet";
+            psi.ArgumentList.Add("exec");
+            psi.ArgumentList.Add(dll);
+        }
+
+        psi.ArgumentList.Add("--child"); psi.ArgumentList.Add(name);
+        psi.ArgumentList.Add("-r"); psi.ArgumentList.Add(runs.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("-w"); psi.ArgumentList.Add(warmup.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("--json"); psi.ArgumentList.Add(jsonPath);
+        if (_diz) psi.ArgumentList.Add("-d");
+        return psi;
+    }
+
+    // ─────────── Сводки ───────────
+    private static BenchSummary FromRunner(BenchRunner r)
+    {
+        var m = StatsResult.From(r.MipsLogs);
+        var e = StatsResult.From(r.ElapsedSecondsLog);
+        return new BenchSummary(
+            GroupName: r.Case.Name.Replace("_Asm", "", StringComparison.Ordinal),
+            IsAsm: r.Case.Name.EndsWith("_Asm", StringComparison.Ordinal),
+            TrimmedMips: m.TrimmedMean10,
+            PeakMips: r.PeakMips,
+            CvPercent: m.CV * 100,
+            NsPerInstr: e.Min * 1e9 / Math.Max(1, r.StepsOnce));
+    }
+
+    private static BenchSummary FromDto(ChildResult d)
+    {
+        var m = StatsResult.From(d.Mips);
+        var e = StatsResult.From(d.ElapsedSeconds);
+        return new BenchSummary(
+            GroupName: d.Name.Replace("_Asm", "", StringComparison.Ordinal),
+            IsAsm: d.IsAsm,
+            TrimmedMips: m.TrimmedMean10,
+            PeakMips: d.StepsOnce / Math.Max(1e-9, e.Min) / 1_000_000.0,
+            CvPercent: m.CV * 100,
+            NsPerInstr: e.Min * 1e9 / Math.Max(1, d.StepsOnce));
+    }
+
+    private static void PrintSummary(
+        StringBuilder sb,
+        IReadOnlyList<(BenchCase Case, BenchSummary? Summary)> all)
+    {
+        sb.AppendLine();
+        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine("  SUMMARY   (MIPS: trim10 = устойчиво к JIT/GC; Asm/C = во сколько раз asm быстрее C)");
+        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine("  Benchmark        C MIPS    C peak   Asm MIPS   Asm peak   Asm/C      C CV%   Asm CV%    C ns/i   Asm ns/i");
+        sb.AppendLine("  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────");
+
+        var groups = all
+            .GroupBy(x => x.Case.Name.Replace("_Asm", "", StringComparison.Ordinal))
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var g in groups)
+        {
+            var c = g.FirstOrDefault(x => !x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal))
+                .Summary;
+            var a = g.FirstOrDefault(x => x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal))
+                .Summary;
+
+            double ratio = c is { } cm && a is { } am && cm.TrimmedMips > 0
+                ? am.TrimmedMips / cm.TrimmedMips
+                : double.NaN;
+            string ratioStr = double.IsNaN(ratio) ? "    -" : $"{ratio,5:F2}x";
+
+            sb.AppendLine(
+                $"  {g.Key,-15} " +
+                $"{Num(c?.TrimmedMips),8} {Num(c?.PeakMips),8} " +
+                $"{Num(a?.TrimmedMips),10} {Num(a?.PeakMips),10} " +
+                $"{ratioStr,7}  " +
+                $"{Num(c?.CvPercent),7} {Num(a?.CvPercent),9}  " +
+                $"{Num(c?.NsPerInstr, "F2"),8} {Num(a?.NsPerInstr, "F2"),8}");
+        }
+        sb.AppendLine("==============================================================================================================");
+    }
+
+    private static void AppendBenchReport(
+        StringBuilder sb, string name, long steps,
+        IReadOnlyList<double> elapsed, IReadOnlyList<double> mips,
+        string? disassembly)
+    {
+        var e = StatsResult.From(elapsed);
+        var m = StatsResult.From(mips);
+        double peak = steps / Math.Max(1e-9, e.Min) / 1_000_000.0;
+        double nsPer = e.Min * 1e9 / Math.Max(1, steps);
+
+        sb.AppendLine($"Test '{name}':");
+        sb.AppendLine();
+        sb.AppendLine($"  MIPS peak={peak,7:F1}  trim10={m.TrimmedMean10,7:F1}  " +
+                      $"CV={m.CV * 100,4:F1}%  ns/i={nsPer,6:F2}");
+
+        if (_mode == OutputMode.Quiet)
+        {
+            sb.AppendLine();
+            return;
+        }
+
+        sb.AppendLine();
+
+        if (_mode == OutputMode.Verbose)
+        {
             sb.AppendLine("  Elapsed (s) per iteration:");
-            AppendIterations(sb, runner.ElapsedSecondsLog, "F4");
-            sb.AppendLine();
-
-            var elapsedStats = StatsResult.From(runner.ElapsedSecondsLog);
-            var mipsStats = StatsResult.From(runner.MipsLogs);
-            long totalInstr = runner.StepsOnce;
-
-            sb.AppendLine("  Performance summary:");
-            sb.AppendLine($"\t    Instructions / run:  {totalInstr:N0}");
-            sb.AppendLine($"\t    Peak MIPS:           {runner.PeakMips,10:F2}   (TotalInstr / MinElapsed)");
-            sb.AppendLine($"\t    Stable MIPS (trim10):{mipsStats.TrimmedMean10,10:F2}   (устойчиво к JIT/GC)");
-            sb.AppendLine($"\t    Median MIPS:         {mipsStats.Median,10:F2}");
-            sb.AppendLine($"\t    ns / instruction:    {(elapsedStats.Min * 1e9 / Math.Max(1, totalInstr)),10:F2}");
-            sb.AppendLine($"\t    CV (MIPS):           {mipsStats.CV * 100,10:F2}%   (чем меньше - тем стабильнее)");
+            AppendIterations(sb, elapsed, "F4");
             sb.AppendLine();
 
             sb.AppendLine("  Elapsed stats (s):");
-            AppendStatsExtended(sb, elapsedStats);
+            AppendStatsExtended(sb, e);
             sb.AppendLine();
 
             sb.AppendLine("  MIPS stats:");
-            AppendStatsExtended(sb, mipsStats);
+            AppendStatsExtended(sb, m);
+            sb.AppendLine();
+        }
+        else
+        {
+            sb.AppendLine("  Elapsed stats (s):");
+            AppendStatsCompact(sb, e);
             sb.AppendLine();
 
-            double firstHalf = elapsedStats.FirstHalfMean;
-            double secondHalf = elapsedStats.SecondHalfMean;
-            double jitImpact = firstHalf == 0 ? 0 : (firstHalf - secondHalf) / secondHalf * 100.0;
-            sb.AppendLine($"  JIT/warmup impact (elapsed): {jitImpact:+0.0;-0.0;0}%  " +
-                          $"(firstHalf={firstHalf:F4}, secondHalf={secondHalf:F4})");
+            sb.AppendLine("  MIPS stats:");
+            AppendStatsCompact(sb, m);
             sb.AppendLine();
-            if (_diz)
-            {
-                sb.AppendLine("  Disassembly:");
-                sb.AppendLine(runner.Program!.Value.DisassembleToString());
-                sb.AppendLine();
-            }
         }
 
-        totalSw.Stop();
+        double jit = e.SecondHalfMean == 0
+            ? 0
+            : (e.FirstHalfMean - e.SecondHalfMean) / e.SecondHalfMean * 100.0;
+        sb.AppendLine($"  JIT impact: {jit:+0.0;-0.0;0}%  " +
+                      $"(firstHalf={e.FirstHalfMean:F4}, secondHalf={e.SecondHalfMean:F4})");
+        sb.AppendLine();
 
-        Console.Clear();
-        var time = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
-        var pathToDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
-        Directory.CreateDirectory(pathToDir);
-        var path = Path.Combine(pathToDir, $"result_Benchmark_Logs_{time}.txt");
-        var logRes = sb.ToString();
-        File.WriteAllText(path, logRes);
-        Console.WriteLine(logRes);
-        Console.WriteLine($"Файл результатов логов сохранен по пути: \"{path}\"");
-        Console.ReadLine();
+        if (_diz && disassembly is not null)
+        {
+            sb.AppendLine("  Disassembly:");
+            sb.AppendLine(disassembly);
+            sb.AppendLine();
+        }
     }
 
-    // ───────── Прогресс ─────────
+    private static void AppendStatsCompact(StringBuilder sb, StatsResult s) =>
+        sb.AppendLine($"    mean={s.Mean:F4}  median={s.Median:F4}  min={s.Min:F4}  " +
+                      $"max={s.Max:F4}  trim10={s.TrimmedMean10:F4}  " +
+                      $"CV={s.CV * 100:F2}%  N={s.N}");
 
+    private static void AppendStatsExtended(StringBuilder sb, StatsResult s)
+    {
+        sb.AppendLine($"\t    mean:        {s.Mean,10:F4}");
+        sb.AppendLine($"\t    trim 10%:    {s.TrimmedMean10,10:F4}");
+        sb.AppendLine($"\t    trim 5%:     {s.TrimmedMean5,10:F4}");
+        sb.AppendLine($"\t    median:      {s.Median,10:F4}");
+        sb.AppendLine($"\t    gmean:       {s.GeometricMean,10:F4}");
+        sb.AppendLine($"\t    min:         {s.Min,10:F4}");
+        sb.AppendLine($"\t    p1:          {s.P1,10:F4}");
+        sb.AppendLine($"\t    p5:          {s.P5,10:F4}");
+        sb.AppendLine($"\t    p25:         {s.P25,10:F4}");
+        sb.AppendLine($"\t    p75:         {s.P75,10:F4}");
+        sb.AppendLine($"\t    p95:         {s.P95,10:F4}");
+        sb.AppendLine($"\t    p99:         {s.P99,10:F4}");
+        sb.AppendLine($"\t    max:         {s.Max,10:F4}");
+        sb.AppendLine($"\t    range:       {s.Range,10:F4}");
+        sb.AppendLine($"\t    IQR:         {s.IQR,10:F4}");
+        sb.AppendLine($"\t    stddev:      {s.StdDev,10:F4}");
+        sb.AppendLine($"\t    CV:          {s.CV * 100,10:F2}%");
+        sb.AppendLine($"\t    skew:        {s.Skewness,10:F4}");
+        sb.AppendLine($"\t    1st half:    {s.FirstHalfMean,10:F4}");
+        sb.AppendLine($"\t    2nd half:    {s.SecondHalfMean,10:F4}");
+        sb.AppendLine($"\t    N:           {s.N,10}");
+    }
+
+    private static void AppendIterations(StringBuilder sb, IReadOnlyList<double> logs, string format)
+    {
+        sb.AppendLine("\tIterations:");
+        if (logs.Count == 0)
+        {
+            sb.AppendLine("\t\t<нет данных>");
+            return;
+        }
+        for (int i = 0; i < logs.Count; i++)
+            sb.Append("\t\t[")
+              .Append((i + 1).ToString("D3"))
+              .Append("] ")
+              .AppendLine(logs[i].ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    // ─────────── Сохранение отчёта ───────────
+    private static void SaveAndPrint(
+        StringBuilder sb,
+        IReadOnlyList<(string Name, long Steps,
+                       IReadOnlyList<double> Elapsed,
+                       IReadOnlyList<double> Mips)> perRun)
+    {
+        Console.WriteLine();
+        Console.WriteLine(sb.ToString());
+
+        var time = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+        var dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"result_Benchmark_Logs_{time}.txt");
+        File.WriteAllText(path, sb.ToString());
+        Console.WriteLine($"Логи сохранены: \"{path}\"");
+
+        if (_csv)
+        {
+            var csvPath = Path.ChangeExtension(path, ".csv");
+            var csv = new StringBuilder("test,iter,elapsed_s,mips,steps\n");
+            foreach (var (name, steps, elapsed, mips) in perRun)
+                for (int i = 0; i < elapsed.Count; i++)
+                    csv.AppendLine(
+                        $"{name},{i + 1}," +
+                        $"{elapsed[i].ToString("F6", CultureInfo.InvariantCulture)}," +
+                        $"{mips[i].ToString("F2", CultureInfo.InvariantCulture)}," +
+                        $"{steps}");
+            File.WriteAllText(csvPath, csv.ToString());
+            Console.WriteLine($"CSV сохранён:   \"{csvPath}\"");
+        }
+
+        if (!Console.IsInputRedirected)
+            Console.ReadLine();
+    }
+
+    // ─────────── Прогресс-бар ───────────
     private const int ProgressBarWidth = 24;
 
-    private static void PrintTestHeader(int index, int total, string name, int warm, int runs,
-                                        Stopwatch? totalSw = null)
+    private static void PrintTestHeader(int index, int total, string name,
+        int warm, int runs, Stopwatch? totalSw = null)
     {
         if (Console.IsOutputRedirected) return;
 
@@ -186,7 +588,13 @@ internal class Program
         bool forceNewLine = false,
         bool failed = false)
     {
-        if (Console.IsOutputRedirected) return;
+        if (Console.IsOutputRedirected)
+        {
+            if (phaseStep % 10 == 0 || forceNewLine)
+                Console.WriteLine(
+                    $"[{testIndex}/{testTotal}] {test} {phase} {done}/{phaseTotal}");
+            return;
+        }
 
         double globalPct = globalTotal <= 0 ? 1.0 : (double)globalStep / globalTotal;
         double testPct = phaseStepsTotal <= 0 ? 1.0 : (double)phaseStep / phaseStepsTotal;
@@ -195,7 +603,7 @@ internal class Program
         string bar = new string('▓', filled) + new string('░', ProgressBarWidth - filled);
 
         string marker = failed ? "✗" : (phase == "done" ? "+" : "-");
-        string phaseStr = phase == "done" || phase == "fail"
+        string phaseStr = phase is "done" or "fail"
             ? $"{phase,-4}"
             : $"{phase,-4} {done,3}/{phaseTotal,-3}";
 
@@ -234,50 +642,8 @@ internal class Program
         try { return Math.Max(60, Console.WindowWidth); }
         catch { return 140; }
     }
-    private static void AppendStatsExtended(StringBuilder sb, StatsResult s)
-    {
-        sb.AppendLine($"\t    mean:        {s.Mean,10:F4}");
-        sb.AppendLine($"\t    trim 10%:    {s.TrimmedMean10,10:F4}");
-        sb.AppendLine($"\t    trim 5%:     {s.TrimmedMean5,10:F4}");
-        sb.AppendLine($"\t    median:      {s.Median,10:F4}");
-        sb.AppendLine($"\t    gmean:       {s.GeometricMean,10:F4}");
-        sb.AppendLine($"\t    min:         {s.Min,10:F4}");
-        sb.AppendLine($"\t    p1:          {s.P1,10:F4}");
-        sb.AppendLine($"\t    p5:          {s.P5,10:F4}");
-        sb.AppendLine($"\t    p25:         {s.P25,10:F4}");
-        sb.AppendLine($"\t    p75:         {s.P75,10:F4}");
-        sb.AppendLine($"\t    p95:         {s.P95,10:F4}");
-        sb.AppendLine($"\t    p99:         {s.P99,10:F4}");
-        sb.AppendLine($"\t    max:         {s.Max,10:F4}");
-        sb.AppendLine($"\t    range:       {s.Range,10:F4}");
-        sb.AppendLine($"\t    IQR:         {s.IQR,10:F4}");
-        sb.AppendLine($"\t    stddev:      {s.StdDev,10:F4}");
-        sb.AppendLine($"\t    CV:          {s.CV * 100,10:F2}%");
-        sb.AppendLine($"\t    skew:        {s.Skewness,10:F4}");
-        sb.AppendLine($"\t    1st half:    {s.FirstHalfMean,10:F4}");
-        sb.AppendLine($"\t    2nd half:    {s.SecondHalfMean,10:F4}");
-        sb.AppendLine($"\t    N:           {s.N,10}");
-    }
 
-
-    private static void AppendIterations(StringBuilder sb, IReadOnlyList<double> logs, string format)
-    {
-        sb.AppendLine($"\tIterations:");
-        if (logs.Count == 0)
-        {
-            sb.AppendLine("\t\t<нет данных>");
-            return;
-        }
-
-        for (int i = 0; i < logs.Count; i++)
-        {
-            sb.Append("\t\t[")
-              .Append((i + 1).ToString("D3"))
-              .Append("] ")
-              .AppendLine(logs[i].ToString(format, CultureInfo.InvariantCulture));
-        }
-    }
-
+    // ─────────── Парсинг аргументов ───────────
     private static void ParseArgs(string[] args)
     {
         for (int i = 0; i < args.Length; i++)
@@ -285,15 +651,34 @@ internal class Program
             switch (args[i])
             {
                 case "-r" when TryReadInt(args, ref i, out int runs):
-                    _runs = runs;
-                    break;
-
+                    _runs = runs; break;
                 case "-w" when TryReadInt(args, ref i, out int warmup):
-                    _runsWarmup = warmup;
+                    _runsWarmup = warmup; break;
+                case "-d": _diz = true; break;
+                case "-q": _mode = OutputMode.Quiet; break;
+                case "-v": _mode = OutputMode.Verbose; break;
+                case "--csv": _csv = true; break;
+                case "--isolate": _isolate = true; break;
+                case "--parallel" when TryReadInt(args, ref i, out int par):
+                    _parallel = Math.Max(1, par); break;
+                case "--json" when i + 1 < args.Length:
+                    _jsonPath = args[++i]; break;
+                case "--child" when i + 1 < args.Length:
+                    _childName = args[++i]; break;
+                case "--child":
+                    Console.Error.WriteLine("--child требует имя бенчмарка.");
+                    Environment.Exit(2); break;
+                case "--json":
+                    Console.Error.WriteLine("--json требует путь к файлу.");
+                    Environment.Exit(2); break;
+                default:
+                    Console.Error.WriteLine($"Неизвестный аргумент: {args[i]}");
                     break;
             }
         }
-        _diz = args.Contains("-d");
+
+        if (_runs <= 0) { Console.Error.WriteLine("-r должно быть > 0"); Environment.Exit(2); }
+        if (_runsWarmup < 0) { Console.Error.WriteLine("-w должно быть >= 0"); Environment.Exit(2); }
     }
 
     private static bool TryReadInt(string[] args, ref int index, out int value)
@@ -301,17 +686,20 @@ internal class Program
         value = 0;
         if (index + 1 >= args.Length)
         {
-            Console.WriteLine($"Ошибка: не указано значение для флага {args[index]}.");
+            Console.Error.WriteLine($"Не указано значение для флага {args[index]}.");
             return false;
         }
-
-        string nextArg = args[++index];
-        if (!int.TryParse(nextArg, out value))
+        string next = args[++index];
+        if (!int.TryParse(next, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
         {
-            Console.WriteLine($"Ошибка: неверное значение для флага {args[index - 1]} ('{nextArg}').");
+            Console.Error.WriteLine(
+                $"Неверное значение для флага {args[index - 1]} ('{next}').");
             return false;
         }
-
         return true;
     }
+
+    // ─────────── Утилиты ───────────
+    private static string Num(double? v, string fmt = "F1") =>
+        v is null ? "-" : v.Value.ToString(fmt, CultureInfo.InvariantCulture);
 }

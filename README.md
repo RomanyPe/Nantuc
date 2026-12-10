@@ -47,7 +47,6 @@ using Nantuc.VmApplication.Extensions.Host;
 const string source =
     """
     #include "print.nc"
-
     void main() { print("Hello world"); }
     """;
 
@@ -75,7 +74,6 @@ using Nantuc.VmApplication.Extensions.StdLibraries;
 const string source =
     """
     #include "print.nc"
-
     void main() { print("Hello world"); }
     """;
 

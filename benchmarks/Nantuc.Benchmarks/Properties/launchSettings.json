@@ -2,7 +2,7 @@
   "profiles": {
     "Nantuc.Benchmarks": {
       "commandName": "Project",
-      "commandLineArgs": "-w 10"
+      "commandLineArgs": "--isolate -q --csv -d"
     }
   }
 }

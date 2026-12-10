@@ -23,15 +23,12 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     public IReadOnlyList<long> StepsLogs => _stepsLogs;
     public bool IsPrepared { get; private set; } = false;
 
-    /// <summary>Пиковая скорость: максимум выполненных инструкций / минимальное время.</summary>
     public double PeakMips => _elapsedSecondsLogs.Count == 0
         ? 0
         : StepsOnce / Stats.Min(_elapsedSecondsLogs) / 1_000_000.0;
 
-    /// <summary>Число инструкций в одном прогоне (должно быть стабильно).</summary>
     public long StepsOnce => _stepsLogs.Count == 0 ? 0 : _stepsLogs[0];
 
-    /// <summary>Средне-квадратичное число инструкций за прогон.</summary>
     public double StepsVariance => _stepsLogs.Count < 2
         ? 0
         : _stepsLogs.Select(s => (double)s).ToList().ComputeVariance();
@@ -42,40 +39,48 @@ public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
     {
         IsPrepared = false;
 
-        CompilationResult res = _host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, true, _case.Language);
+        CompilationResult res = _host.Project.Compile(
+            _case.ProgramText, ProjectBuilder.BaseAddressProgram, true, _case.Language);
         if (!res.Success)
         {
             foreach (var err in res.Errors ?? [])
-                Console.WriteLine(err.Message);
+                Console.Error.WriteLine(err.Message);
             return false;
         }
+
         var ctx = _host.Emulator.GetDeviceContext(_deviceId)!;
         Program = res;
 
         if (!ctx.TryLoadProgram(res.Program, 0, out string? errorMath))
         {
-            Console.WriteLine($"Ошибка при загрузке программы для метрики блока {_case.Name}");
-            Console.WriteLine(errorMath);
-            Console.ReadLine();
-            return false;
+            Console.Error.WriteLine(
+                $"Ошибка при загрузке программы для метрики блока {_case.Name}");
+            Console.Error.WriteLine(errorMath);
+            return false; // ← убран Console.ReadLine(): критично для --child / CI
         }
+
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+
         IsPrepared = true;
         return true;
     }
 
-    private static void Metric(TimeSpan resEl, long countSteps, List<double> elapsed, List<double> mips, List<long> steps)
+    private static void Metric(TimeSpan resEl, long countSteps,
+        List<double> elapsed, List<double> mips, List<long> steps)
     {
         mips.Add(countSteps / resEl.TotalSeconds / 1_000_000.0);
         elapsed.Add(resEl.TotalSeconds);
         steps.Add(countSteps);
     }
 
-    public void RunOnce() => Launch(_mipsLogs, _elapsedSecondsLogs, _stepsLogs, _host.Emulator.GetDeviceContext(_deviceId)!);
-    public void Warmup() => Launch([], [], [], _host.Emulator.GetDeviceContext(_deviceId)!);
+    public void RunOnce() => Launch(_mipsLogs, _elapsedSecondsLogs, _stepsLogs,
+        _host.Emulator.GetDeviceContext(_deviceId)!);
+
+    public void Warmup() => Launch([], [], [],
+        _host.Emulator.GetDeviceContext(_deviceId)!);
 
     public static void Launch(
         List<double> log, List<double> logTime, List<long> logSteps, DeviceContext launchMode)

@@ -6,22 +6,22 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1806 |
+| Members analysed | 1818 |
 | C# files | 307 |
-| Total lines | 31426 |
+| Total lines | 31819 |
 | C# classes | 282 |
-| C# records | 31 |
-| C# enums | 14 |
-| Analysed LOC | 10780 |
+| C# records | 33 |
+| C# enums | 15 |
+| Analysed LOC | 11017 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
-| Cognitive p90 | 4 |
+| Cognitive p90 | 5 |
 | Cognitive max | 53 |
 | Cyclomatic avg | 2.7 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 6 |
 | Cyclomatic max | 56 |
-| MI avg | 76.7 |
+| MI avg | 76.6 |
 | MI minimum | 25.0 |
 
 Highest risk member: `InterferenceGraph.Build` (cognitive 53, cyclomatic 20) — `InterferenceGraph.cs:10`
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1672 |
-| Moderate | 6-10 | 67 |
-| High | 11-20 | 50 |
+| Light | 0-5 | 1678 |
+| Moderate | 6-10 | 72 |
+| High | 11-20 | 51 |
 | Severe | 21+ | 17 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1806 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1818 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

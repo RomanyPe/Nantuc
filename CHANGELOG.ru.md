@@ -10,6 +10,43 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.39.0] - 2026-12-11
+
+### Добавлено
+- **Nantuc.Benchmarks**: флаги `-q` / `-v` для выбора режима вывода — `Quiet` (одна строка на тест + сводка), `Normal` (компактная статистика, по умолчанию), `Verbose` (лог каждой итерации и полная таблица перцентилей, прежнее поведение);
+- **Nantuc.Benchmarks**: флаг `--csv` — экспортирует `test,iter,elapsed_s,mips,steps` в файл `.csv` рядом с текстовым логом;
+- **Nantuc.Benchmarks**: флаг `--isolate` — запускает каждый бенчмарк в дочернем процессе **того же бинарного файла**, устраняя взаимное влияние JIT/GC между тестами (соответствует стратегии запуска BenchmarkDotNet по умолчанию);
+- **Nantuc.Benchmarks**: флаг `--parallel N` (используется вместе с `--isolate`) — ограничивает число одновременно запущенных дочерних процессов через `SemaphoreSlim`, по умолчанию `1`;
+- **Nantuc.Benchmarks**: `--child <Name>` / `--json <path>` — внутренняя точка входа для дочернего процесса. В качестве исполняемого файла используется `Environment.ProcessPath` с откатом (fallback) на `dotnet exec <entry.dll>` через `Assembly.GetEntryAssembly().Location` для `dotnet run` / `dotnet <dll>`;
+- `ChildResult` (`Name`, `IsAsm`, `Runs`, `Warmup`, `StepsOnce`, `ElapsedSeconds`, `Mips`, `Disassembly`) — JSON DTO, передаваемый между родительским и дочерним процессами;
+- `BenchSummary` (`GroupName`, `IsAsm`, `TrimmedMips`, `PeakMips`, `CvPercent`, `NsPerInstr`) — запись сводки (summary record), передаваемая в `PrintSummary`;
+- `PrintSummary` — сравнительная таблица, сопоставляющая кейсы `X` / `X_Asm`: соотношение `Asm/C`, `trim10` / `peak` MIPS, `CV%`, `ns/instr` для каждой стороны. Выводится всегда независимо от режима вывода;
+- `FromRunner` / `FromDto` — унифицированное создание `BenchSummary` из внутрипроцессного `BenchRunner` и изолированного `ChildResult`;
+- `AppendStatsCompact` — однострочная сводка статистики, используемая в режиме `Normal`;
+- `SaveAndPrint` — единый вспомогательный метод сохранения и вывода, общий для обоих родительских режимов (`txt` + опциональный `csv`).
+
+### Изменено
+- **Nantuc.Benchmarks**: `Program.Main` теперь выступает диспетчером для трёх путей выполнения — `RunChildMode` (`--child`), `RunParentIsolated` (`--isolate`), `RunParentInProcess` (прежнее поведение);
+- **Nantuc.Benchmarks**: метод `AllCases(int runs, int warmup)` вынесен из `Main`; теперь один и тот же набор кейсов используется во всех трёх путях;
+- **Nantuc.Benchmarks**: `Program.Main` больше не вызывает безусловно `Console.Clear()` и `Console.ReadLine()` — вызов `ReadLine` ограничен условием `!Console.IsInputRedirected`, а `Clear` удалён (он стирал сообщения об ошибках при раннем сбое);
+- **Nantuc.Benchmarks**: при `Console.IsOutputRedirected` метод `PrintProgress` теперь выводит строки `[i/N] name phase done/total` каждые 10 итераций вместо того, чтобы оставаться безмолвным — прогресс теперь виден в логах CI;
+- **Nantuc.Benchmarks**: в `ParseArgs` добавлены `-q`, `-v`, `--csv`, `--isolate`, `--parallel`, `--child`, `--json`; о неизвестных флагах теперь сообщается вместо их молчаливого игнорирования;
+- `BenchRunner.TryPrepare` теперь записывает ошибки компиляции/загрузки в `Console.Error` вместо `Console.Out`, благодаря чему они отображаются родительским процессом в режиме `--child`;
+- `BenchRunner.TryPrepare` больше не блокирует выполнение вызовом `Console.ReadLine()` после неудачного `TryLoadProgram`.
+
+### Исправлено
+- **Nantuc.Benchmarks**: режим `--child` больше не зависает при неудачном `TryLoadProgram` — причиной был оставшийся вызов `Console.ReadLine()`;
+- **Nantuc.Benchmarks**: добавлена валидация для `-r` / `-w` (`runs > 0`, `warmup >= 0`); некорректные значения завершают работу с кодом выхода `2` вместо запуска с некорректной конфигурацией;
+- **Nantuc.Benchmarks**: при включённом флаге `-q` спам по каждой итерации больше не засоряет отчёт — `AppendIterations` вызывается только в режиме `Verbose`.
+
+### Известные ограничения
+- `--isolate --parallel N` снижает абсолютные показатели MIPS примерно в `1/N` раз (все дочерние процессы делят физические ядра). Соотношение `Asm/C` остаётся показательным, так как оба варианта испытывают одинаковую нагрузку, но абсолютные значения несопоставимы с `--parallel 1`;
+- `--isolate` не устраняет многоуровневую JIT-компиляцию (JIT tiering) внутри одного теста (`warmup` по-прежнему необходим). Изоляция процессов для каждого бенчмарка убирает только взаимное влияние тестов;
+- `--isolate` не поддерживается при сборке с `PublishSingleFile` — в этом режиме `Assembly.GetEntryAssembly().Location` возвращает пустую строку; используйте apphost или откажитесь от `--isolate` и запускайте тесты внутри одного процесса;
+- флаг `-d` в режиме `--isolate` передаёт дизассемблированный код через `ChildResult.Disassembly` (строка, а не `CompilationResult`); внутрипроцессный путь по-прежнему вызывает `Program!.Value.DisassembleToString()` напрямую;
+- `PrintSummary` выводит `-` в столбце `Asm/C`, если одна из сторон не выполнила ни одного шага (ошибка на этапе подготовки или завершение дочернего процесса с ненулевым кодом);
+- `Nantuc.Benchmarks.Core` остался без изменений — одни и те же `BenchCase`, `BenchRunner`, `Stats` и `StatsResult` используются как в `Nantuc.Benchmarks`, так и в `Nantuc.Benchmarks.BenchmarkDotNet`.
+
 ## [0.38.0] - 2026-12-10
 
 ### Добавлено
