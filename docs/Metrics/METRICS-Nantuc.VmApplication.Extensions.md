@@ -6,13 +6,13 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 222 |
+| Members analysed | 215 |
 | C# files | 27 |
-| Total lines | 3848 |
-| C# classes | 22 |
+| Total lines | 3710 |
+| C# classes | 21 |
 | C# records | 7 |
 | C# enums | 4 |
-| Analysed LOC | 1237 |
+| Analysed LOC | 1207 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -31,14 +31,14 @@ Lowest maintainability: `IRLog.FormatAsmItem` (MI 27.6) — `IRLog.cs:21`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 206 |
+| Light | 0-5 | 199 |
 | Moderate | 6-10 | 5 |
 | High | 11-20 | 9 |
 | Severe | 21+ | 2 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 222 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 215 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -55,11 +55,11 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 222 me
 | src/Nantuc.VmApplication.Extension/Disassembler/StringDisassembler.cs | 29 | StringDisassembler | Disassemble | 11 | 6 | 38 | 3 | 3 | 42.9 |
 | src/Nantuc.VmApplication.Extension/Debugging/Debugger.cs | 385 | Debugger | GetCallStack | 10 | 9 | 17 | 2 | 1 | 52.7 |
 | src/Nantuc.VmApplication.Extension/Debugging/Debugger.cs | 140 | Debugger | StepOut | 9 | 8 | 13 | 2 | 0 | 56.6 |
-| src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 306 | AsyncDevice | RunSimulationLoopDebug | 7 | 6 | 14 | 2 | 5 | 56.5 |
+| src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 217 | AsyncDevice | RunSimulationLoopDebug | 7 | 6 | 14 | 2 | 5 | 56.6 |
 | src/Nantuc.VmApplication.Extension/Debugging/Debugger.cs | 418 | Debugger | StepOneOrFinish | 6 | 7 | 14 | 2 | 0 | 55.3 |
 | src/Nantuc.VmApplication.Extension/Disassembler/InstructionFormatter.cs | 17 | InstructionFormatter | Format | 6 | 4 | 6 | 2 | 2 | 66.9 |
 | src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/ReusableWakeSignal.cs | 23 | ReusableWakeSignal | WaitAsync | 5 | 6 | 16 | 2 | 2 | 54.5 |
 | src/Nantuc.VmApplication.Extension/Emulator/IO/NumericIOStream.cs | 46 | NumericIOStream | EmitByte | 5 | 6 | 20 | 2 | 1 | 52.3 |
 | src/Nantuc.VmApplication.Extension/Emulator/IO/SynchronousIOStream.cs | 42 | SynchronousIOStream | EmitByte | 5 | 6 | 21 | 2 | 1 | 51.5 |
-| src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 431 | AsyncDevice | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.2 |
+| src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 319 | AsyncDevice | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.2 |
 

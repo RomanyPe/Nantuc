@@ -1,5 +1,6 @@
 using Nantuc.Common;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace Nantuc.Kernel.DeviceSystem;
 
@@ -9,9 +10,7 @@ public partial class Device
     /// Копирует текущие значения регистров процессора в указанный буфер.
     /// </summary>
     public void CopyRegisters(Span<ulong> destination)
-    {
-        _scope.Processor.CopyRegisters(destination);
-    }
+        => _core.CopyRegisters(destination);
 
     /// <summary>
     /// Запускает программу в блокирующем режиме до завершения или сбоя.
@@ -37,7 +36,7 @@ public partial class Device
 
         var timeSpan = CreateTimeSimulationResult(startTimestamp);
 
-        return new(_scope.Processor.GetDiagnosticData(), timeSpan, _stepCounter);
+        return new(_core.GetLastFault(), timeSpan, _stepCounter);
     }
 
     /// <summary>
@@ -55,7 +54,7 @@ public partial class Device
         bool useSleepMode = delay != 0;
         RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep);
 
-        return new(_scope.Processor.GetDiagnosticData(), TimeSpan.Zero, _stepCounter);
+        return new(_core.GetLastFault(), TimeSpan.Zero, _stepCounter);
     }
 
     /// <summary>
@@ -64,23 +63,23 @@ public partial class Device
     /// <remarks>Безопасно вызывать из другого потока.</remarks>
     public void Stop()
     {
-        _scope.Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-        _scope.WakeSignal.Set();
+        _core.Stop();
+        _wakeSignal.Set();
     }
 
     /// <summary>
     /// Сбрасывает процессор: останавливает исполнение, очищает регистры и очереди команд.
     /// </summary>
     public void ClearRegisters()
-    {
-        _scope.Processor.Reset();
-    }
+        => _core.ClearRegisters();
+        
+    
 
     /// <summary>
     /// Возвращает диагностические данные о последнем сбое/остановке процессора.
     /// </summary>
     public ProcessorFault GetLastFault() => 
-        _scope.Processor.GetDiagnosticData();
+        _core.GetLastFault();
 
     // --- internal -------------------------------------------------------
 
@@ -93,18 +92,18 @@ public partial class Device
 
     private void RunSimulationLoop()
     {
-        while (_scope.Processor.IsRunning)
+        while (_processor.IsRunning)
             Step();
     }
 
     private void RunSimulationLoopWithLimit(long stepLimit)
     {
-        while (_scope.Processor.IsRunning)
+        while (_processor.IsRunning)
         {
             if (_stepCounter >= stepLimit)
             {
-                _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-                _scope.Processor.Step();
+                _processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
+                _processor.Step();
                 break;
             }
 
@@ -117,13 +116,13 @@ public partial class Device
                                         long stepLimit,
                                         Action<ProcessorSnapshot>? onStep)
     {
-        while (_scope.Processor.IsRunning)
+        while (_processor.IsRunning)
         {
-            onStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
+            onStep?.Invoke(_processor.CurrentProcessorSnapshot);
             if (_stepCounter >= stepLimit)
             {
-                _scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-                _scope.Processor.Step();
+                _processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
+                _processor.Step();
                 break;
             }
 
@@ -135,25 +134,26 @@ public partial class Device
 
     private void GlobalInit(ulong startIndex)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ThrowIfRun();
         _stepCounter = 0;
-        _scope.WakeSignal.Reset();
-        _scope.Processor.Reset();
-        _scope.Processor.LaunchProgramm(startIndex);
+        _wakeSignal.Reset();
+        _processor.Reset();
+        _processor.LaunchProgramm(startIndex);
     }
 
     private void ThrowIfRun()
     {
-        if (_scope.Processor.IsRunning)
+        if (_core.IsRunning)
             throw new InvalidOperationException(
                 "A second Run operation was started on this Device " +
                 "instance before the previous operation completed.");
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void ProcessorSleepWait()
     {
-        _scope.WakeSignal.Wait(_processorPolicy.SleepWaitTimeout);
-        _scope.WakeSignal.Reset();
+        _wakeSignal.Wait(_core.ProcessorPolicy.SleepWaitTimeout);
+        _wakeSignal.Reset();
     }
 }

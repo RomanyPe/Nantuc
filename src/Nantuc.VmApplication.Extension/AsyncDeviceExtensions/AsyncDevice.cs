@@ -1,9 +1,11 @@
 ﻿using Nantuc.Common;
 using Nantuc.Contracts;
+using Nantuc.Kernel.DeviceSystem;
 using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.ProcessorSystem;
 using Nantuc.Kernel.RamSystem;
 using System.Diagnostics;
+using System.Drawing;
 
 namespace Nantuc.VmApplication.Extensions.AsyncDeviceExtensions;
 
@@ -19,134 +21,49 @@ namespace Nantuc.VmApplication.Extensions.AsyncDeviceExtensions;
 /// внутренний <see cref="ReusableWakeSignal"/> и очередь команд процессора.
 /// </para>
 /// </remarks>
-public sealed class AsyncDevice : IPortController
+/// <remarks>
+/// Создаёт устройство с собственной ОЗУ и процессором.
+/// </remarks>
+/// <param name="portBus">Общая шина портов ввода-вывода.</param>
+/// <param name="size">Размер ОЗУ.</param>
+/// <param name="processorFaultPolicy">Политика обработки сбоев процессора.</param>
+public sealed class AsyncDevice(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy) : IPortController
 {
 	private const uint MASK_TO_WAIT = 0xFFFF;
 
-	private sealed class AsyncDeviceScope(Processor processor, MemoryBus memoryBus) : IDisposable
+	private ReusableWakeSignal _wakeSignal = new();
+	private readonly DeviceCore _core = new(portBus, size, processorFaultPolicy);
+	private CancellationTokenSource? _stopCts;
+	private long _stepCounter = 0;
+
+	public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _core.NativeReadOnlyBuffer;
+	public bool IsRunning => _core.IsRunning;
+	public ulong MaxRamSize => _core.MaxRamSize;
+	public long StepCount => Volatile.Read(ref _stepCounter);
+
+	public void Dispose()
 	{
-		private Processor? _processor = processor;
-		private MemoryBus? _ram = memoryBus;
-		private ReusableWakeSignal? _wakeSignal = new();
-
-		public Processor Processor => _processor!;
-		public MemoryBus Ram => _ram!;
-		public ReusableWakeSignal WakeSignal => _wakeSignal!;
-
-		public void Dispose()
+		_core.Dispose();
+		var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
+		if (wakeSignal is not null)
 		{
-			var processor = Interlocked.Exchange(ref _processor, null);
-			processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
+			wakeSignal.Set();
+			wakeSignal.Dispose();
+		}
+		GC.SuppressFinalize(this);
+	}
 
-			var wakeSignal = Interlocked.Exchange(ref _wakeSignal, null);
-			if (wakeSignal is not null)
-			{
-				wakeSignal.Set();
-				wakeSignal.Dispose();
-			}
-
-			var ram = Interlocked.Exchange(ref _ram, null);
-			ram?.Dispose();
+	~AsyncDevice()
+	{
+		_core.Dispose();
+		var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
+		if (wakeSignal is not null)
+		{
+			wakeSignal.Set();
+			wakeSignal.Dispose();
 		}
 	}
 
-	private readonly byte[] _ioMemory;
-	private readonly AsyncDeviceScope _scope;
-	private readonly IProcessorPolicy _processorPolicy;
-	private CancellationTokenSource? _stopCts;
-	private long _stepCounter = 0;
-	private int _disposed = 0;
-
-	/// <summary>
-	/// Прямой доступ к ОЗУ устройства только для чтения (нативное представление).
-	/// </summary>
-	public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _scope.Ram.NativeReadOnlyBuffer;
-
-	/// <summary>
-	/// Признак того, что процессор устройства в данный момент исполняет программу.
-	/// </summary>
-	public bool IsRunning => _scope.Processor.IsRunning;
-
-	/// <summary>
-	/// Размер ОЗУ устройства в байтах.
-	/// </summary>
-	public ulong MaxRamSize => _scope.Ram.Length;
-
-	/// <summary>
-	/// Количество выполненных инструкций с момента последнего запуска.
-	/// </summary>
-	public long StepCount => Volatile.Read(ref _stepCounter);
-
-	/// <summary>
-	/// Создаёт устройство с собственной ОЗУ и процессором.
-	/// </summary>
-	/// <param name="portBus">Общая шина портов ввода-вывода.</param>
-	/// <param name="size">Размер ОЗУ.</param>
-	/// <param name="processorFaultPolicy">Политика обработки сбоев процессора.</param>
-	public AsyncDevice(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
-	{
-		_processorPolicy = processorFaultPolicy;
-
-		var ram = new MemoryBus(size);
-		var processor = new Processor(ram, portBus, _processorPolicy);
-		_scope = new AsyncDeviceScope(processor, ram);
-		_ioMemory = new byte[portBus.PortsOnDevice];
-	}
-
-	/// <summary>
-	/// Копирует текущие значения регистров процессора в указанный буфер.
-	/// </summary>
-	/// <param name="destination">Буфер не менее чем из 32 элементов.</param>
-	/// <exception cref="ArgumentException">Если <paramref name="destination"/> короче 32 элементов.</exception>
-	public void CopyRegisters(Span<ulong> destination)
-	{
-		_scope.Processor.CopyRegisters(destination);
-	}
-
-	/// <summary>
-	/// Загружает программу в ОЗУ устройства и инициализирует указатель кучи.
-	/// </summary>
-	/// <param name="program">Байты программы.</param>
-	/// <param name="loadAddress">Адрес, по которому размещается программа.</param>
-	/// <exception cref="InvalidOperationException">
-	/// Если программа не помещается в ОЗУ (переполнение адресного пространства или выход за границы).
-	/// </exception>
-	public void LoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
-	{
-		ThrowIfDisposed();
-		loadAddress = loadAddress.AlignUp(8U);
-		ulong ramLength = _scope.Ram.Length;
-		ulong programLength = (ulong)program.Length;
-
-		if (loadAddress > ramLength || programLength > ramLength - loadAddress)
-			throw new InvalidOperationException(
-				$"Failed to write the program to the address 0x{loadAddress:X}");
-
-		_scope.Ram.LoadProgram(program, loadAddress);
-		InitHeap(loadAddress, programLength);
-	}
-
-	/// <summary>
-	/// Пытается загрузить программу в ОЗУ устройства и инициализировать указатель кучи.
-	/// </summary>
-	/// <param name="program">Байты программы.</param>
-	/// <param name="loadAddress">Адрес, по которому размещается программа.</param>
-	/// <returns><see langword="false"/>, если программа не помещается в ОЗУ; иначе <see langword="true"/>.</returns>
-	public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
-	{
-		if (Volatile.Read(ref _disposed) != 0) return false;
-
-		loadAddress = loadAddress.AlignUp(8U);
-		ulong ramLength = _scope.Ram.Length;
-		ulong programLength = (ulong)program.Length;
-
-		if (loadAddress > ramLength || programLength > ramLength - loadAddress)
-			return false;
-
-		_scope.Ram.LoadProgram(program, loadAddress);
-		InitHeap(loadAddress, programLength);
-		return true;
-	}
 
 	/// <summary>
 	/// Запускает программу в блокирующем режиме до её завершения или сбоя.
@@ -178,7 +95,7 @@ public sealed class AsyncDevice : IPortController
 		var timeSpan = CreateTimeSimulationResult(startTimestamp);
 
 		Interlocked.CompareExchange(ref _stopCts, null, stopCts);
-		return new(_scope.Processor.GetDiagnosticData(), timeSpan, Volatile.Read(ref _stepCounter));
+		return new(_core.GetLastFault(), timeSpan, Volatile.Read(ref _stepCounter));
 	}
 
 	private static TimeSpan CreateTimeSimulationResult(long? startTimestamp)
@@ -190,12 +107,12 @@ public sealed class AsyncDevice : IPortController
 
 	private void GlobalInit( ulong startIndex)
 	{
-		ThrowIfDisposed();
+		_core.ThrowIfDisposed();
 		ThrowIfRun();
 		startIndex = startIndex.AlignUp(8UL);
 		_stepCounter = 0;
-		_scope.Processor.Reset();
-		_scope.Processor.LaunchProgramm(startIndex);
+		_core.Processor.Reset();
+		_core.Processor.LaunchProgramm(startIndex);
 	}
 	/// <summary>
 	/// Запускает программу в режиме отладки с задержкой между шагами и колбэком на каждый шаг.
@@ -225,7 +142,7 @@ public sealed class AsyncDevice : IPortController
 				.ConfigureAwait(false);
 
 		Interlocked.CompareExchange(ref _stopCts, null, stopCts);
-		return new(_scope.Processor.GetDiagnosticData(),TimeSpan.Zero, Volatile.Read(ref _stepCounter));
+		return new(_core.GetLastFault(), TimeSpan.Zero, Volatile.Read(ref _stepCounter));
 	}
 
 	/// <summary>
@@ -246,8 +163,8 @@ public sealed class AsyncDevice : IPortController
 	/// <remarks>Безопасно вызывать из другого потока.</remarks>
 	public void Stop()
 	{
-		_scope.Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-		_scope.WakeSignal.Set();
+		_core.Stop();
+		_wakeSignal.Set();
 
 		var cts = Volatile.Read(ref _stopCts);
 		if (cts is null) return;
@@ -256,26 +173,20 @@ public sealed class AsyncDevice : IPortController
 		catch (ObjectDisposedException) { /* Run уже завершился между чтением и Cancel - штатно */ }
 	}
 
-	private void InitHeap(ulong loadAddress, ulong length)
-	{
-		_scope.Processor.InitHeap(loadAddress, length);
-	}
-
-
 	private void RequestStop()
 	{
-		_scope.Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-		_scope.WakeSignal.Set(); // важно: иначе спящий процессор не увидит статус
+		_core.Stop();
+		_wakeSignal.Set();
 	}
 
 	private async ValueTask RunSimulationLoop(CancellationToken token)
 	{
-		while (_scope.Processor.IsRunning)
+		while (_core.Processor.IsRunning)
 		{
 			if (token.IsCancellationRequested)
 			{
 				RequestStop();
-				await Step().ConfigureAwait(false); // дать процессору обработать статус
+				await Step().ConfigureAwait(false);
 				break;
 			}
 			await Step().ConfigureAwait(false);
@@ -284,7 +195,7 @@ public sealed class AsyncDevice : IPortController
 
 	private async ValueTask RunSimulationLoopWithLimit( long limit, CancellationToken token)
 	{
-		while (_scope.Processor.IsRunning)
+		while (_core.Processor.IsRunning)
 		{
 			if (token.IsCancellationRequested)
 			{
@@ -294,8 +205,8 @@ public sealed class AsyncDevice : IPortController
 			}
 			if (_stepCounter >= limit)
 			{
-				_scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-				_scope.WakeSignal.Set();
+				_core.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
+				_wakeSignal.Set();
 				await Step().ConfigureAwait(false);
 				break;
 			}
@@ -309,7 +220,7 @@ public sealed class AsyncDevice : IPortController
 												   Action<ProcessorSnapshot>? onStep, 
 												   CancellationToken token)
 	{
-		while (_scope.Processor.IsRunning)
+		while (_core.Processor.IsRunning)
 		{
 			if (token.IsCancellationRequested)
 			{
@@ -318,12 +229,12 @@ public sealed class AsyncDevice : IPortController
 				break;
 			}
 
-			onStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
+			onStep?.Invoke(_core.Processor.CurrentProcessorSnapshot);
 
 			if (_stepCounter >= stepLimit)
 			{
-				_scope.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
-				_scope.WakeSignal.Set();
+				_core.Processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
+				_wakeSignal.Set();
 				await Step().ConfigureAwait(false);
 				break;
 			}
@@ -336,13 +247,13 @@ public sealed class AsyncDevice : IPortController
 	}
 	public async ValueTask Step()
 	{
-		_scope.Processor.Step();
+		_core.Processor.Step();
 
-		if (_scope.Processor.IsSleeping)
+		if (_core.Processor.IsSleeping)
 		{
 		   await ProcessorSleepWaitAsync();
 		}
-		else if (_scope.Processor.IsRunning)
+		else if (_core.Processor.IsRunning)
 		{
 			Volatile.Write(ref _stepCounter,_stepCounter + 1);
 		}
@@ -355,58 +266,35 @@ public sealed class AsyncDevice : IPortController
 
 	public async ValueTask BatchStep(int count)
 	{
-		for (int i = 0; _scope.Processor.IsRunning && i < count; i++)
+		for (int i = 0; _core.Processor.IsRunning && i < count; i++)
 			await Step();
 
 	}
 
 	private async ValueTask ProcessorSleepWaitAsync()
 	{
-		await _scope.WakeSignal.WaitAsync(_processorPolicy.SleepWaitTimeout);
+		await _wakeSignal.WaitAsync(_core.ProcessorPolicy.SleepWaitTimeout);
 	}
-	/// <summary>
-	/// Читает байт из блока портов устройства.
-	/// </summary>
-	/// <param name="offset">Смещение внутри блока портов устройства.</param>
-	/// <returns>Значение порта или <c>0</c>, если <paramref name="offset"/> вне диапазона.</returns>
 	public byte ReadPort(ulong offset)
-	{
-		if (offset >= (ulong)_ioMemory.Length)
-			return 0; // или ошибка
-		return _ioMemory[offset];
-	}
+		=> _core.ReadPort(offset);
 
-	/// <summary>
-	/// Записывает байт в блок портов устройства.
-	/// </summary>
-	/// <param name="offset">Смещение внутри блока портов устройства.</param>
-	/// <param name="value">Записываемое значение.</param>
-	/// <remarks>Если <paramref name="offset"/> вне диапазона, запись игнорируется.</remarks>
 	public void WritePort(ulong offset, byte value)
-	{
-		if (offset < (ulong)_ioMemory.Length)
-			_ioMemory[offset] = value;
-	}
+		=> _core.WritePort(offset, value);
 
-	/// <summary>
-	/// Будит процессор устройства: ставит в очередь команду <see cref="OpCode.WAKE"/> и сигналит ожидание.
-	/// </summary>
-	/// <remarks>Безопасно вызывать из другого потока.</remarks>
 	public void WakeProcessor()
 	{
-		_scope.Processor.EnqueueExternalCommand((uint)OpCode.WAKE);
-		_scope.WakeSignal.Set();
+		_core.WakeProcessor();
+		_wakeSignal.Set();
 	}
 
 	/// <summary>
 	/// Ставит в очередь процессора внешнюю команду и будит его.
 	/// </summary>
-	/// <param name="instruction">Сырое 32-битное слово инструкции.</param>
 	/// <remarks>Безопасно вызывать из другого потока.</remarks>
 	public void EnqueueExternalCommand(uint instruction)
 	{
-		_scope.Processor.EnqueueExternalCommand(instruction);
-		_scope.WakeSignal.Set();
+		_core.EnqueueExternalCommand(instruction);
+		_wakeSignal.Set();
 	}
 
 	/// <summary>
@@ -416,9 +304,9 @@ public sealed class AsyncDevice : IPortController
 	/// <remarks>Если процессор не запущен, метод ничего не делает.</remarks>
 	public async ValueTask StepDebug(Action<ProcessorSnapshot>? OnStep)
 	{
-		if (!_scope.Processor.IsRunning) return;
+		if (!_core.Processor.IsRunning) return;
 
-		OnStep?.Invoke(_scope.Processor.CurrentProcessorSnapshot);
+		OnStep?.Invoke(_core.Processor.CurrentProcessorSnapshot);
 		await Step();
 	}
 
@@ -430,63 +318,37 @@ public sealed class AsyncDevice : IPortController
 	/// <remarks>Если процессор не запущен, метод ничего не делает.</remarks>
 	public async ValueTask BatchStepDebug(int count, Action<ProcessorSnapshot>? OnStep)
 	{
-		if (!_scope.Processor.IsRunning) return;
+		if (!_core.Processor.IsRunning) return;
 		bool needLog = OnStep != null;
-		for (int i = 0; _scope.Processor.IsRunning && i < count; i++)
+		for (int i = 0; _core.Processor.IsRunning && i < count; i++)
 		{
 			if (needLog)
 			{
-				OnStep!.Invoke(_scope.Processor.CurrentProcessorSnapshot);
+				OnStep!.Invoke(_core.Processor.CurrentProcessorSnapshot);
 			}
 			await Step();
 		}
 	}
 
+	public ProcessorFault GetLastFault() 
+		=> _core.GetLastFault();
 
-	/// <summary>
-	/// Очищает ОЗУ устройства.
-	/// </summary>
-	public void ResetMemoryRam() => _scope.Ram.ClearMemory();
+	public void LoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
+		=> _core.LoadProgram(program, loadAddress);
 
-	/// <summary>
-	/// Останавливает устройство и освобождает ОЗУ.
-	/// </summary>
-	/// <remarks>
-	/// Повторный вызов безопасен. Метод непотокобезопасен и должен вызываться 
-	/// только после остановки цикла выполнения устройства.
-	/// </remarks>
-	public void Dispose()
-	{
-		if (Interlocked.Exchange(ref _disposed, 1) != 0)
-			return;
+	public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
+		=> _core.TryLoadProgram(program, loadAddress);
+	public void ResetMemoryRam() => 
+		_core.ResetMemoryRam();
 
-		_scope.Dispose();
-		GC.SuppressFinalize(this);
-	}
-
-	/// <summary>
-	/// Сбрасывает процессор устройства: останавливает исполнение, очищает регистры и очереди команд.
-	/// </summary>
-	public void ClearRegisters()
-	{
-		_scope.Processor.Reset();
-	}
-
-	private void ThrowIfDisposed()
-	{
-		ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-	}
+	public void CopyRegisters(Span<ulong> destination)
+		=> _core.CopyRegisters(destination);
 
 	private void ThrowIfRun()
 	{
-		if (_scope.Processor.IsRunning)
+		if (_core.IsRunning)
 			throw new InvalidOperationException(
 				"A second Run operation was started on this AsyncDevice " +
 				"instance before the previous operation completed.");
 	}
-	/// <summary>
-	/// Возвращает диагностические данные о последнем сбое/остановке процессора.
-	/// </summary>
-	/// <returns>Снимок <see cref="ProcessorFault"/>.</returns>
-	public ProcessorFault GetLastFault() => _scope.Processor.GetDiagnosticData();
 }

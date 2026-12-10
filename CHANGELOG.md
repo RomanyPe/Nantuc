@@ -10,6 +10,17 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.38.0] - 2026-12-10
+
+### Added
+- `DeviceCore` serves as the core for `Device` and `AsyncDevice`, centralizing the shared API for non-`Run`/`Step` methods.
+
+### Changed
+- Refactored `Device` and `AsyncDevice` to use the centralized `DeviceCore`, reducing logic discrepancies; `Run`/`Step` remain unchanged.
+
+### Known Limitations
+- For performance optimization, `Processor` is cached in the `Device` class and does not rely on `DeviceCore` for hot-path logic; `AsyncDevice` does not cache this reference, which may make it slower—this serves as a reference implementation for using `DeviceCore`.
+
 ## [0.37.1] - 2026-12-10
 
 ### Changed

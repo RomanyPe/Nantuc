@@ -2,7 +2,6 @@ using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.ProcessorSystem;
-using Nantuc.Kernel.RamSystem;
 
 namespace Nantuc.Kernel.DeviceSystem;
 
@@ -20,71 +19,46 @@ namespace Nantuc.Kernel.DeviceSystem;
 /// </remarks>
 public sealed partial class Device : IPortController
 {
-    private sealed class DeviceScope(Processor processor, MemoryBus memoryBus) : IDisposable
-    {
-        private Processor? _processor = processor;
-        private MemoryBus? _ram = memoryBus;
-        private ManualResetEventSlim? _wakeSignal = new(false);
+    private ManualResetEventSlim _wakeSignal = new(false);
 
-        public Processor Processor => _processor!;
-        public MemoryBus Ram => _ram!;
-        public ManualResetEventSlim WakeSignal => _wakeSignal!;
-
-        public void Dispose()
-        {
-            var processor = Interlocked.Exchange(ref _processor, null);
-            processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
-
-            var wakeSignal = Interlocked.Exchange(ref _wakeSignal, null);
-            if (wakeSignal is not null)
-            {
-                wakeSignal.Set();
-                wakeSignal.Dispose();
-            }
-
-            var ram = Interlocked.Exchange(ref _ram, null);
-            ram?.Dispose();
-        }
-    }
-
-    private readonly byte[] _ioMemory;
-    private readonly DeviceScope _scope;
-    private readonly IProcessorPolicy _processorPolicy;
+    private readonly DeviceCore _core;
+    private Processor _processor;
     private long _stepCounter = 0;
-    private int _disposed = 0;
-
-    public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _scope.Ram.NativeReadOnlyBuffer;
-    public bool IsRunning => _scope.Processor.IsRunning;
-    public ulong MaxRamSize => _scope.Ram.Length;
-    public long StepCount => Volatile.Read(ref _stepCounter);
 
     public Device(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
     {
-        _processorPolicy = processorFaultPolicy;
-        var ram = new MemoryBus(size);
-        var processor = new Processor(ram, portBus, _processorPolicy);
-        _scope = new DeviceScope(processor, ram);
-        _ioMemory = new byte[portBus.PortsOnDevice];
+        _core = new(portBus, size, processorFaultPolicy);
+        _processor = _core.Processor;
     }
+
+    public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _core.NativeReadOnlyBuffer;
+    public bool IsRunning => _core.IsRunning;
+    public ulong MaxRamSize => _core.MaxRamSize;
+    public long StepCount => Volatile.Read(ref _stepCounter);
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        _core.Dispose();
+        Interlocked.Exchange(ref _processor!, null);
+        if (_core.IsDisposed)
             return;
-        _scope.Dispose();
+        var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
+        if (wakeSignal is not null)
+        {
+            wakeSignal.Set();
+            wakeSignal.Dispose();
+        }
         GC.SuppressFinalize(this);
     }
 
     ~Device()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
-        // Конструктор мог не дойти до создания _scope (например, OOM при выделении ОЗУ).
-        _scope?.Dispose();
-    }
-
-    private void ThrowIfDisposed()
-    {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        _core.Dispose();
+        var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
+        if (wakeSignal is not null)
+        {
+            wakeSignal.Set();
+            wakeSignal.Dispose();
+        }
     }
 }
