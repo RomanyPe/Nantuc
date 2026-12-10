@@ -10,17 +10,36 @@ public class StructLayout
     public int Size { get; }
     private readonly Dictionary<string,FieldInfo> _fields = [];
 
-    public StructLayout(string name, List<(string type, string fieldName, bool isConst)> fieldDecls,
+    private const int PointerSize = 8;   // OpCodeSize.S64
+
+    public StructLayout(string name, List<StructField> fieldDecls,
                         Dictionary<string, StructLayout> structTable, ErrorReporter ErrorReporter)
     {
         Name = name;
         int offset = 0;
-        foreach (var (type, fieldName, isConst) in fieldDecls)
+
+        foreach (var f in fieldDecls)
         {
-            int align = CodeGenUtils.GetAlignment(type, structTable);
-            int size = CodeGenUtils.GetTypeSize(type, structTable, ErrorReporter);
+            int align, size;
+
+            if (f.IsPointer)
+            {
+                align = PointerSize;
+                size = PointerSize;
+            }
+            else
+            {
+                align = CodeGenUtils.GetAlignment(f.Type, structTable);
+                size = CodeGenUtils.GetTypeSize(f.Type, structTable, ErrorReporter);
+            }
+
             offset = (offset + align - 1) & ~(align - 1);
-            _fields.Add(fieldName, new FieldInfo(fieldName, type, offset, size, isConst, IsPointedConst: false));
+
+            _fields.Add(f.Name, new FieldInfo(
+                f.Name, f.Type, offset, size,
+                f.IsConst, f.IsPointedConst,
+                f.PointerLevel, f.PointedType));
+
             offset += size;
         }
         Size = (offset + 7) & ~7;
@@ -40,9 +59,10 @@ public class StructLayout
                 var decl = remaining.Dequeue();
                 // Проверяем, все ли вложенные структурные типы уже разрешены
                 bool canResolve = true;
-                foreach (var (type, _, _) in decl.Fields)
+                foreach (var f in decl.Fields)
                 {
-                    if (!CodeGenUtils.IsPrimitiveType(type) && !layouts.ContainsKey(type))
+                    if (f.IsPointer) continue;
+                    if (!CodeGenUtils.IsPrimitiveType(f.Type) && !layouts.ContainsKey(f.Type))
                     {
                         canResolve = false;
                         break;
@@ -72,4 +92,13 @@ public class StructLayout
     }
 }
 
-public record FieldInfo(string Name, string Type, int Offset, int Size, bool IsConst, bool IsPointedConst);
+public record FieldInfo(
+    string Name, string Type, int Offset, int Size,
+    bool IsConst, bool IsPointedConst,
+    int PointerLevel = 0,
+    string? PointedType = null)
+{
+    public bool IsPointer => PointerLevel > 0;
+    // value type: "node", "node*", "node**", "int", ...
+    public string ValueType => IsPointer ? Type + new string('*', PointerLevel) : Type;
+}

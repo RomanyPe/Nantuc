@@ -10,6 +10,38 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.37.0] - 2026-12-10
+
+### Added
+- `create-code-metrics.cs` script for generating metrics;
+- Support for pointer fields in `Nantuc C` structs (`struct node *next`, `struct node **ppnext`, `int * const p`): field declarations accept full specifications via `ParseDeclSpec` (`*` depth and `const` at each level);
+- `StructField` (`C/AST/StructField.cs`) — positional record with `Type` (base name: `"node"`, `"int"`), `Name`, `PointerLevel`, `IsConst`, `IsPointedConst`, `PointedType`, and computed `IsPointer` / `ValueType` (`"node"` / `"node*"` / `"int"`); `Type` serves as the lookup key in `_structTable`, while `ValueType` represents the value type for `GetSizeForType` / `IsSignedType` / LOAD / STORE;
+- `FieldInfo.PointerLevel` / `PointedType` / `IsPointer` / `ValueType` — field pointer metadata for code generation;
+- `StructLayout.Resolve` resolves self-references (`struct node { struct node *next; }`) and mutual pointers (`struct A { struct B *b; }; struct B { struct A *a; };`) in a single pass: a pointer field does not create a dependency on the pointed type;
+- `ExpressionGenerator.PeelForArrow` — strips `*` during `->` navigation so that `p->next->data` looks up `data` in the field's pointed type;
+- `StructTests` — 16 test cases: `sizeof` of a pointer field (8) and a struct containing it (8/16/24 depending on alignment), `NULL`, `&n.next`, self-reference `n.next == &n`, chains `p->next->val` / `p->next->next->val` / `n.next->val`, store and reassign through a chain, `(*n.next).val`, heterogeneous structs (`b.f->x`), arrays with pointer fields, and `(*pp)->val`.
+
+### Changed
+- `git-commit-changelog.cs` now invokes `create-code-metrics` instead of generating metrics internally;
+- **BREAKING:** `StructDeclNode.Fields`: `List<(string type, string fieldName, bool isConst)>` -> `List<StructField>` (AST is non-public, affecting only parser code and `StructLayout`);
+- `StructLayout`: accepts `List<StructField>`; size and alignment of pointer fields are fixed (`8/8`), regardless of the pointed type and whether it is already defined;
+- `Parser.ParseStructDeclaration`: uses `ParseDeclSpec()` / `DeclaratorShape()` instead of flat parsing; `const` semantics match `ParseScalarVariableTail`;
+- `ExpressionGenerator.ResolveMemberAccessType`: third tuple element is now `field.ValueType` instead of `field.Type`; `StatementTypeResolver.ResolveFieldInfo` returns `ValueType` (`field.Type` is kept internally for chain navigation);
+- `ExpressionGenerator.MemberAccess`: all calls to `CodeGenUtils.GetSizeForType` / `IsSignedType` / `EmitLoadInd` / `EmitCastToType` switched from `field.Type` to `field.ValueType`;
+- `StatementTypeResolver.GetField` / `ExpressionGenerator.GetMemberTypeSize`: field size and signedness now determined via `field.ValueType`.
+
+### Fixed
+- `Unknown type 'foo' for memory size` when reading/writing a struct pointer field (`b.f`, `n.next`): the base struct name was passed to `GetSizeForType` instead of the canonical `"foo*"`;
+- `b.f->x` / `p->next->val` / `n.next->val` read the lower 4 bytes of the pointer as the field address: `GenerateMemberAddress` for `node.IsArrow` called `GenerateMemberAddress(inner)` instead of `GenerateMemberAccess(inner)` (the pointer itself rather than its address);
+- `sizeof(struct node)` for `struct node { int val; struct node *next; }` failed with `StructNotDefined` — self-reference did not resolve because pointer fields were included in the check requiring all nested types to be resolved.
+
+### Known Limitations
+- Forward declarations `struct A;` without a body are not supported: mutual pointers work only if both structs are defined in the same file (in any order);
+- `typedef` for structs/pointers (`typedef struct node *NodePtr;`) is not supported; basic `typedef` for scalar and pointer types fits the existing `ParseDeclSpec` but requires a separate feature;
+- Function-pointer `typedef`s and function fields (`int (*fp)(int)`) are not supported — the parser lacks a function pointer type;
+- Aggregate initializers with pointer fields (`struct node n = { 1, &x };`) are parsed, but field types are not validated — the compiler lacks semantic analysis;
+- `const` levels are still modeled as a `(prefixConst, ptrConst)` pair: `int const **` and `int * const *` are indistinguishable (inherited from 0.31.0).
+
 ## [0.36.0] - 2026-12-09
 
 ### Added

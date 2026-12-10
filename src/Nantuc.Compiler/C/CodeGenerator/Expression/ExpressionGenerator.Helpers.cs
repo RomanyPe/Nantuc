@@ -182,4 +182,9 @@ public partial class ExpressionGenerator
         return CodeGenUtils.GetSizeInBytes(
             CodeGenUtils.GetSizeForType(type, _asm.ErrorReporter), _asm.ErrorReporter);
     }
+
+    private static string PeelForArrow(string type, bool isArrow)
+    => isArrow && CodeGenUtils.IsPointerTypeName(type)
+         ? CodeGenUtils.PeelPointer(type)
+         : type;
 }

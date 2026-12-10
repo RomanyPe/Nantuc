@@ -70,9 +70,12 @@ public sealed class StatementTypeResolver(
     public (OpCodeSize size, bool isSigned) GetField(MemberAccessNode node)
     {
         var (_, field, _) = ResolveFieldInfo(node);
-        return (CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter),
-                CodeGenUtils.IsSignedType(field.Type));
+        return (CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter),
+                CodeGenUtils.IsSignedType(field.ValueType));
     }
+
+    public bool IsFieldPointer(MemberAccessNode node)
+        => ResolveFieldInfo(node).field.IsPointer;
 
     /// <summary>
     /// Полное разрешение цепочки <c>a.b.c</c> / <c>p->f</c> / <c>arr[i].f</c> / <c>(ptr+n)->f</c>.
@@ -114,7 +117,7 @@ public sealed class StatementTypeResolver(
             currentType = currentField.Type;
         }
 
-        return (currentLayout!, currentField!, currentType);
+        return (currentLayout!, currentField!, currentField!.ValueType);
     }
 
     private string? ResolveRootStructType(ASTNode? rootObject)

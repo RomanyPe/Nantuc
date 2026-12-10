@@ -21,7 +21,10 @@ public partial class ExpressionGenerator
                 else _varAccessor.LoadAddressToRegister(identifier.Name, targetReg);
                 break;
 
-            case MemberAccessNode inner: GenerateMemberAddress(inner, targetReg); break;
+            case MemberAccessNode inner:
+                if (node.IsArrow) GenerateMemberAccess(inner, targetReg);  // value: сам указатель
+                else GenerateMemberAddress(inner, targetReg); // address
+                break;
             case ArrayAccessNode arrAcc: ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, targetReg); break;
             case DereferenceNode deref:
                 // (*p).f  -> базовый адрес = p
@@ -54,18 +57,18 @@ public partial class ExpressionGenerator
                 // Вложенный доступ: сначала вычислим адрес поля, потом загрузим значение
                 GenerateMemberAddress(node, targetReg);
                 var (_, fieldMem, _) = ResolveMemberAccessType(node);
-                OpCodeSize fieldSize = CodeGenUtils.GetSizeForType(fieldMem.Type, _asm.ErrorReporter);
+                OpCodeSize fieldSize = CodeGenUtils.GetSizeForType(fieldMem.ValueType, _asm.ErrorReporter);
                 _asm.EmitLoadInd(targetReg, targetReg, fieldSize);
-                _asm.EmitCastToType(targetReg, fieldSize, CodeGenUtils.IsSignedType(fieldMem.Type));
+                _asm.EmitCastToType(targetReg, fieldSize, CodeGenUtils.IsSignedType(fieldMem.ValueType));
                 return;
 
             case DereferenceNode:
                 // (*p).f / (*pp)->f: сначала адрес поля (с учётом базы), потом загрузка
                 GenerateMemberAddress(node, targetReg);
                 var (_, fieldDeref, _) = ResolveMemberAccessType(node);
-                OpCodeSize fieldDerefSize = CodeGenUtils.GetSizeForType(fieldDeref.Type, _asm.ErrorReporter);
+                OpCodeSize fieldDerefSize = CodeGenUtils.GetSizeForType(fieldDeref.ValueType, _asm.ErrorReporter);
                 _asm.EmitLoadInd(targetReg, targetReg, fieldDerefSize);
-                _asm.EmitCastToType(targetReg, fieldDerefSize, CodeGenUtils.IsSignedType(fieldDeref.Type));
+                _asm.EmitCastToType(targetReg, fieldDerefSize, CodeGenUtils.IsSignedType(fieldDeref.ValueType));
                 return;
 
             case ArrayAccessNode arrAcc:
@@ -81,9 +84,9 @@ public partial class ExpressionGenerator
                     _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)fieldArr.Offset);
                     _asm.EmitAdd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
                 }
-                OpCodeSize fs = CodeGenUtils.GetSizeForType(fieldArr.Type, _asm.ErrorReporter);
+                OpCodeSize fs = CodeGenUtils.GetSizeForType(fieldArr.ValueType, _asm.ErrorReporter);
                 _asm.EmitLoadInd(targetReg, targetReg, fs);
-                _asm.EmitCastToType(targetReg, fs, CodeGenUtils.IsSignedType(fieldArr.Type));
+                _asm.EmitCastToType(targetReg, fs, CodeGenUtils.IsSignedType(fieldArr.ValueType));
                 return;
 
             default:
@@ -91,9 +94,9 @@ public partial class ExpressionGenerator
                 {
                     GenerateMemberAddress(node, targetReg);
                     var (_, f, _) = ResolveMemberAccessType(node);
-                    OpCodeSize sz = CodeGenUtils.GetSizeForType(f.Type, _asm.ErrorReporter);
+                    OpCodeSize sz = CodeGenUtils.GetSizeForType(f.ValueType, _asm.ErrorReporter);
                     _asm.EmitLoadInd(targetReg, targetReg, sz);
-                    _asm.EmitCastToType(targetReg, sz, CodeGenUtils.IsSignedType(f.Type));
+                    _asm.EmitCastToType(targetReg, sz, CodeGenUtils.IsSignedType(f.ValueType));
                     return;
                 }
                 _asm.ErrorReporter.Throw(ErrorCode.NotSupported, DiagnosticData.Of("Unsupported object for member access"));
@@ -121,9 +124,9 @@ public partial class ExpressionGenerator
             _asm.EmitAdd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
         }
 
-        OpCodeSize fieldSizeFinal = CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter);
+        OpCodeSize fieldSizeFinal = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);
         _asm.EmitLoadInd(targetReg, targetReg, fieldSizeFinal);
-        _asm.EmitCastToType(targetReg, fieldSizeFinal, CodeGenUtils.IsSignedType(field.Type));
+        _asm.EmitCastToType(targetReg, fieldSizeFinal, CodeGenUtils.IsSignedType(field.ValueType));
     }
 
     private string? ResolveIdentifierStructType(string name)
@@ -150,7 +153,7 @@ public partial class ExpressionGenerator
         string? structType = node.Object switch
         {
             IdentifierNode id => ResolveIdentifierStructType(id.Name),
-            MemberAccessNode inner => ResolveMemberAccessType(inner).fieldType,
+            MemberAccessNode inner => PeelForArrow(ResolveMemberAccessType(inner).fieldType, node.IsArrow),
             ArrayAccessNode arrAcc => ResolveArrayStructType(arrAcc.ArrayName),
             DereferenceNode => TryInferStructTypeFromPointerExpr(node.Object),
             BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-" =>
@@ -171,7 +174,7 @@ public partial class ExpressionGenerator
             DiagnosticData.Of(node.FieldName), 
             DiagnosticData.Of(structType));
 
-        return (layout, field, field.Type);
+        return (layout, field, field.ValueType);   // было: field.Type
     }
 
     /// <summary>
@@ -210,6 +213,6 @@ public partial class ExpressionGenerator
     private long GetMemberTypeSize(MemberAccessNode mem)
     {
         var (_, field, _) = ResolveMemberAccessType(mem);
-        return GetTypeSizeBytes(field.Type);
+        return GetTypeSizeBytes(field.ValueType);
     }
 }

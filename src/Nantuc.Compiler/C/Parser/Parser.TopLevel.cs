@@ -50,41 +50,33 @@ public partial class Parser
 
     private StructDeclNode ParseStructDeclaration()
     {
-        Advance();                                            // "struct"
+        Advance();                                         // "struct"
         string name = Expect(TokenType.Identifier).Value;
         _structNames.Add(name);
 
         Expect(TokenType.Punctuation, "{");
-        var fields = new List<(string type, string fieldName, bool isConst)>();
+        var fields = new List<StructField>();
         while (Current.Value != "}")
         {
-            bool isConst = false;
-            if (Current.Type == TokenType.Keyword && Current.Value == "const")
-            {
-                isConst = true;
-                Advance();
-            }
-
-            string ftype = ParseType();
-
-            // int const x  ≡  const int x
-            if (Current.Type == TokenType.Keyword && Current.Value == "const")
-            {
-                isConst = true;
-                Advance();
-            }
-
+            var (ftype, flevel, fprefixConst, fptrConst) = ParseDeclSpec();
+            var (isPtr, pointedType) = DeclaratorShape(ftype, flevel);
             string fname = Expect(TokenType.Identifier).Value;
-            fields.Add((ftype, fname, isConst));
+
+            fields.Add(new StructField(
+                Type: ftype,
+                Name: fname,
+                PointerLevel: flevel,
+                IsConst: isPtr ? fptrConst : fprefixConst,
+                IsPointedConst: isPtr && fprefixConst,
+                PointedType: pointedType));
+
             Expect(TokenType.Punctuation, ";");
         }
         Expect(TokenType.Punctuation, "}");
-
-        if (Current.Type == TokenType.Punctuation && Current.Value == ";")
-            Advance();
-
+        if (Current.Value == ";") Advance();
         return new StructDeclNode(name, fields);
     }
+
     private void ParseIncludeDirective(ProgramNode program)
     {
         Expect(TokenType.Operator, "#");

@@ -10,6 +10,38 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.37.0] - 2026-12-10
+
+### Добавлено
+- `create-code-metrics.cs` скрипт для генерации метрик
+- поддержка полей-указателей в структурах `Nantuc C` (`struct node *next`, `struct node **ppnext`, `int * const p`): объявление поля принимает полную спецификацию через `ParseDeclSpec` (уровень `*` и `const` на каждом уровне);
+- `StructField` (`C/AST/StructField.cs`) - позиционный record с `Type` (базовое имя: `"node"`, `"int"`), `Name`, `PointerLevel`, `IsConst`, `IsPointedConst`, `PointedType` и вычисляемыми `IsPointer` / `ValueType` (`"node"` / `"node*"` / `"int"`); `Type` - ключ навигации по `_structTable`, `ValueType` - тип значения для `GetSizeForType` / `IsSignedType` / LOAD / STORE;
+- `FieldInfo.PointerLevel` / `PointedType` / `IsPointer` / `ValueType` - pointer-метаданные поля для кодогенерации;
+- `StructLayout.Resolve` разрешает self-reference (`struct node { struct node *next; }`) и взаимные указатели (`struct A { struct B *b; }; struct B { struct A *a; };`) в один проход: поле-указатель не создаёт зависимость от pointed-типа;
+- `ExpressionGenerator.PeelForArrow` - снятие `*` при навигации через `->`, чтобы `p->next->data` искал `data` в pointed-типе поля;
+- `StructTests` - 16 кейсов: `sizeof` поля-указателя (8) и структуры с ним (8/16/24 в зависимости от выравнивания), NULL, `&n.next`, self-ref `n.next == &n`, цепочки `p->next->val` / `p->next->next->val` / `n.next->val`, store и reassign через цепочку, `(*n.next).val`, разнотипные структуры (`b.f->x`), массив с полями-указателями, `(*pp)->val`.
+
+### Изменено
+- `git-commit-changelog.cs` вызывает `create-code-metrics` вместо собственной генерации метрик
+- **BREAKING:** `StructDeclNode.Fields`: `List<(string type, string fieldName, bool isConst)>` -> `List<StructField>` (AST не публичен, влияет только на код парсера и `StructLayout`)
+- `StructLayout`: принимает `List<StructField>`; size/alignment полей-указателей фиксированы (`8/8`), независимо от pointed-типа и от того, определён ли он уже;
+- `Parser.ParseStructDeclaration`: использует `ParseDeclSpec()` / `DeclaratorShape()` вместо «плоского» разбора; семантика `const` совпадает с `ParseScalarVariableTail`;
+- `ExpressionGenerator.ResolveMemberAccessType`: третье поле кортежа - `field.ValueType` вместо `field.Type`; `StatementTypeResolver.ResolveFieldInfo` возвращает `ValueType` (для навигации по цепочке внутри функции остаётся `field.Type`);
+- `ExpressionGenerator.MemberAccess`: все вызовы `CodeGenUtils.GetSizeForType` / `IsSignedType` / `EmitLoadInd` / `EmitCastToType` переведены с `field.Type` на `field.ValueType`;
+- `StatementTypeResolver.GetField` / `ExpressionGenerator.GetMemberTypeSize`: размер/знаковость поля по `field.ValueType`.
+
+### Исправлено
+- `Unknown type 'foo' for memory size` при чтении/записи поля-указателя на структуру (`b.f`, `n.next`): в `GetSizeForType` уходило базовое имя структуры вместо каноничного `"foo*"`;
+- `b.f->x` / `p->next->val` / `n.next->val` читали младшие 4 байта указателя как адрес поля: `GenerateMemberAddress` для `node.IsArrow` вызывал `GenerateMemberAddress(inner)`, а нужен `GenerateMemberAccess(inner)` (сам указатель, а не его адрес);
+- `sizeof(struct node)` для `struct node { int val; struct node *next; }` падал с `StructNotDefined` - self-reference не резолвился, потому что поле-указатель попадало в проверку «все вложенные типы разрешены».
+
+### Известные ограничения
+- forward-declaration `struct A;` без тела не поддерживается: взаимные указатели работают, только если обе структуры определены в одном файле (в любом порядке);
+- `typedef` для структур/указателей (`typedef struct node *NodePtr;`) не поддерживается; базовый `typedef` для скалярных и указательных типов ложится на существующий `ParseDeclSpec`, но требует отдельной фичи;
+- function-pointer typedef и поля-функции (`int (*fp)(int)`) не поддерживаются - в парсере нет типа «указатель на функцию»;
+- инициализатор-агрегат с полями-указателями (`struct node n = { 1, &x };`) парсится, но тип поля не валидируется - в компиляторе нет семантического анализа;
+- `const`-уровни по-прежнему моделируются парой `(prefixConst, ptrConst)`: `int const **` и `int * const *` не различаются (унаследовано от 0.31.0).
+
 ## [0.36.0] - 2026-12-09
 
 ### Добавлено

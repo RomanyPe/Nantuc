@@ -1,8 +1,24 @@
 ﻿namespace Nantuc.Compiler.C.AST;
 
-public class StructDeclNode(string name, List<(string type, string fieldName, bool isConst)> fields) : ASTNode
+public class StructDeclNode(string name, List<StructField> fields) : ASTNode
 {
     public string Name { get; set; } = name;
-    public List<(string type, string fieldName, bool isConst)> Fields { get; set; } = fields;
+    public List<StructField> Fields { get; } = fields;
     public override string NameNode => nameof(StructDeclNode);
+}
+
+// AST/StructField.cs
+// AST/StructField.cs
+public sealed record StructField(
+    string Type,          // "node" (без слова struct, как у VariableNode)
+    string Name,
+    int PointerLevel,     // 0, 1, 2...
+    bool IsConst,         // const на сам указатель / на поле
+    bool IsPointedConst,  // const на pointed-to type
+    string? PointedType)
+{
+    public bool IsPointer => PointerLevel > 0;
+
+    /// <summary>"node", "node*", "node**", "int", ... — тип значения поля.</summary>
+    public string ValueType => Type + new string('*', PointerLevel);
 }

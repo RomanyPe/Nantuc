@@ -2,6 +2,7 @@
   <Folder Name="/Элементы решения/">
     <File Path="CHANGELOG.md" />
     <File Path="CHANGELOG.ru.md" />
+    <File Path="create-code-metrics.cs" />
     <File Path="Directory.Build.props" />
     <File Path="git-commit-changelog.cs" />
     <File Path="README.md" />

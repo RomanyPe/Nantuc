@@ -189,49 +189,8 @@ static class Program
             File.WriteAllText(markdownPath, content);
         }
 
-        int mrc = RunVisible("codemetrics", "Nantuc.slnx", "--format", "markdown", "--output", "docs/METRICS.md");
-        if (mrc != 0)
-        {
-            Console.Error.WriteLine("error: codemetrics failed for Nantuc.slnx");
-            return mrc;
-        }
-        NormalizePaths("docs/METRICS.md");
-
-        string[] projects =
-        [
-            "src/Nantuc.CLI/Nantuc.CLI.csproj",
-            "src/Nantuc.Common/Nantuc.Common.csproj",
-            "src/Nantuc.Compiler/Nantuc.Compiler.csproj",
-            "src/Nantuc.Contracts/Nantuc.Contracts.csproj",
-            "src/Nantuc.Diagnostics/Nantuc.Diagnostics.csproj",
-            "src/Nantuc.Kernel/Nantuc.Kernel.csproj",
-            "src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj",
-            "src/Nantuc.VmApplication/Nantuc.VmApplication.csproj",
-            "samples/Nantuc.Samples.Minimal/Nantuc.Samples.Minimal.csproj",
-            "samples/Nantuc.Samples.Scratch/Nantuc.Samples.Scratch.csproj",
-            "samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj",
-            "benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj",
-            "benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj",
-            "benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj",
-            "tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj",
-            "tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj",
-        ];
-
-        foreach (var proj in projects)
-        {
-            string name = Path.GetFileNameWithoutExtension(proj);
-            string outputPath = $"docs/Metrics/METRICS-{name}.md";
-
-            int rc = RunVisible("codemetrics", proj, "--format", "markdown",
-                                "--output", outputPath);
-            if (rc != 0)
-            {
-                Console.Error.WriteLine($"warning: не удалось сгенерировать метрики для {proj}");
-                continue;
-            }
-
-            NormalizePaths(outputPath);
-        }
+        int metricsRc = RunCreateCodeMetrics();
+        if (metricsRc != 0) return metricsRc;
 
         // ---------- stage / commit ----------
         int addRc = RunVisible("git", "add", ".");
@@ -365,6 +324,20 @@ static class Program
             ? RunVisible("git", "tag", "-s", tag, "-F", msgFile, "--cleanup=verbatim")
             : RunVisible("git", "tag", "-a", tag, "-F", msgFile, "--cleanup=verbatim");
         return rc == 0;
+    }
+
+    private static int RunCreateCodeMetrics()
+    {
+        string script = Environment.GetEnvironmentVariable("CODEMETRICS_SCRIPT")
+                        ?? "create-code-metrics.cs";
+
+        if (!File.Exists(script))
+        {
+            Console.Error.WriteLine($"error: не найден скрипт метрик: {script}");
+            return 1;
+        }
+
+        return RunVisible("dotnet", "script", script);
     }
 
     private static void VerifyTag(string tag)

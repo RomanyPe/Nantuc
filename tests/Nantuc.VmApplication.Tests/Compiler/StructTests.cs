@@ -98,5 +98,192 @@ public class StructTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
         return y + p.x;   // 10 + 9 = 19
     }
     """, 19)]
+    // ============================================================
+    // Поля-указатели в структурах (struct node *next).
+    // ============================================================
+
+    // ---- sizeof поля-указателя: всегда 8 ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n;
+        return sizeof(n.next);
+    }
+    """, 8)]
+
+    // ---- sizeof структуры только с указателем ----
+    [InlineData("""
+    struct wrapper { struct wrapper *p; };
+    int main() { return sizeof(struct wrapper); }
+    """, 8)]
+
+    // ---- sizeof struct с указателем в начале ----
+    [InlineData("""
+    struct node { struct node *next; int val; };
+    int main() { return sizeof(struct node); }
+    """, 16)]
+
+    // ---- sizeof struct с указателем в середине ----
+    [InlineData("""
+    struct s { int a; struct s *p; int b; };
+    int main() { return sizeof(struct s); }
+    """, 24)]
+
+    // ---- NULL в поле-указателе (сравнение с 0) ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n;
+        n.next = 0;
+        if (n.next == 0) return 1;
+        return 0;
+    }
+    """, 1)]
+
+    // ---- Поле-указатель указывает на себя (сравнение pointer==pointer) ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n;
+        n.next = &n;
+        if (n.next == &n) return 1;
+        return 0;
+    }
+    """, 1)]
+
+    // ---- Чтение поля-указателя как значения (dot), без цепочки -> ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2;
+        n1.next = &n2;
+        n2.val = 55;
+        struct node *q = n1.next;
+        return q->val;
+    }
+    """, 55)]
+
+    // ---- p->next->val (цепочка через указатель) ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2;
+        n1.val = 10; n1.next = &n2;
+        n2.val = 20; n2.next = 0;
+        struct node *p = &n1;
+        return p->next->val;
+    }
+    """, 20)]
+
+    // ---- n.next->val (dot затем ->) ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2;
+        n1.next = &n2;
+        n2.val = 42;
+        return n1.next->val;
+    }
+    """, 42)]
+
+    // ---- Цепочка из трёх узлов ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2, n3;
+        n1.val = 1; n1.next = &n2;
+        n2.val = 2; n2.next = &n3;
+        n3.val = 3; n3.next = 0;
+        struct node *p = &n1;
+        return p->next->next->val;
+    }
+    """, 3)]
+
+    // ---- Запись через цепочку ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2;
+        n1.next = &n2;
+        n2.val = 0;
+        n1.next->val = 42;
+        return n2.val;
+    }
+    """, 42)]
+
+    // ---- Переназначение поля-указателя через цепочку ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2, n3;
+        n1.val = 1; n1.next = &n2;
+        n2.val = 2; n2.next = &n3;
+        n3.val = 3; n3.next = 0;
+        n1.next = n1.next->next;
+        return n1.next->val;
+    }
+    """, 3)]
+
+    // ---- Разыменование поля-указателя: (*n.next).val ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n1, n2;
+        n1.next = &n2;
+        n2.val = 88;
+        return (*n1.next).val;
+    }
+    """, 88)]
+
+    // ---- Разнотипные структуры через указатель ----
+    [InlineData("""
+    struct foo { int x; };
+    struct bar { int y; struct foo *f; };
+    int main() {
+        struct foo f;
+        struct bar b;
+        f.x = 7;
+        b.f = &f;
+        return b.f->x;
+    }
+    """, 7)]
+
+    // ---- Массив структур с полями-указателями (без цепочки ->) ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n[2];
+        n[0].next = &n[1];
+        n[1].val = 33;
+        struct node *p = n[0].next;
+        return p->val;
+    }
+    """, 33)]
+
+    // ---- Указатель-на-указатель-на-структуру ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n;
+        n.val = 42;
+        n.next = 0;
+        struct node *p = &n;
+        struct node **pp = &p;
+        return (*pp)->val;
+    }
+    """, 42)]
+
+    // ---- &n.next: адрес поля-указателя ----
+    [InlineData("""
+    struct node { int val; struct node *next; };
+    int main() {
+        struct node n;
+        struct node *a;
+        struct node *b;
+        a = &n.next;
+        b = &n.next;
+        return a == b;
+    }
+    """, 1)]
     public void Struct_Operations(string program, ulong res) => RunCompile(program, res);
 }
