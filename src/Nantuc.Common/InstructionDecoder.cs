@@ -45,7 +45,7 @@ public static class InstructionDecoder
     /// <returns>Тип первого регистра (<see cref="RegType"/>).</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static RegType GetReg1(uint rawInst) =>
-        (RegType)((rawInst >> 8) & 0x1F);
+        (RegType)((rawInst >> 8) & 31);
 
     /// <summary>
     /// Извлекает второй регистр-операнд (биты 13–17, 5 бит).

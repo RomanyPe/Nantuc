@@ -4,7 +4,6 @@ using Nantuc.Kernel.PortBusSystem;
 using Nantuc.Kernel.ProcessorSystem;
 using Nantuc.Kernel.RamSystem;
 using System.Diagnostics;
-using static Nantuc.Kernel.DeviceSystem.Device;
 
 namespace Nantuc.VmApplication.Extensions.AsyncDeviceExtensions;
 

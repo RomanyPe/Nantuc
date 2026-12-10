@@ -8,10 +8,10 @@ public sealed partial class Processor
     // Флаги: CMP/TEST, предикаты Zero/Negative, SetFlags.
     // ============================================================
 
-    private bool ZeroFlagSet => GetZeroFlagSet(_registers[RegType.rFL.Int()]);
-    private bool NegativeFlagSet => GetNegativeFlagSet(_registers[RegType.rFL.Int()]);
-    private bool CarryFlagSet => GetCarryFlagSet(_registers[RegType.rFL.Int()]);
-    private bool OverflowFlagSet => GetOverflowFlagSet(_registers[RegType.rFL.Int()]);
+    private bool ZeroFlagSet => GetZeroFlagSet(_registers[RegType.rFL]);
+    private bool NegativeFlagSet => GetNegativeFlagSet(_registers[RegType.rFL]);
+    private bool CarryFlagSet => GetCarryFlagSet(_registers[RegType.rFL]);
+    private bool OverflowFlagSet => GetOverflowFlagSet(_registers[RegType.rFL]);
 
     private static bool GetZeroFlagSet(ulong value) => (value & 1UL) != 0UL;
     private static bool GetNegativeFlagSet(ulong value) => (value & 2UL) != 0UL;
@@ -25,7 +25,7 @@ public sealed partial class Processor
 
         // Формируем регистр флагов: 
         // бит 0 = Zero, бит 1 = Negative, бит 2 = Carry, бит 3 = Overflow
-        _registers[RegType.rFL.Int()] = zeroFlag
+        _registers[RegType.rFL] = zeroFlag
                                       | (negativeFlag << 1)
                                       | (carryFlag << 2)
                                       | (overflowFlag << 3);
@@ -33,8 +33,8 @@ public sealed partial class Processor
 
     private BiosStatus InstructionCMP(RegType r1, RegType r2)
     {
-        ulong v1 = _registers[r1.Int()];
-        ulong v2 = _registers[r2.Int()];
+        ulong v1 = _registers[r1];
+        ulong v2 = _registers[r2];
         ulong res = v1 - v2;
 
         ulong carryFlag = (v1 < v2) ? 1UL : 0UL;
@@ -46,7 +46,7 @@ public sealed partial class Processor
 
     private BiosStatus InstructionTEST(RegType r1, RegType r2)
     {
-        ulong res = _registers[r1.Int()] & _registers[r2.Int()];
+        ulong res = _registers[r1] & _registers[r2];
 
         SetFlags(res, 0UL, 0UL);
         return BiosStatus.Success;

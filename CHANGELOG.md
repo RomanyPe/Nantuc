@@ -10,6 +10,11 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.37.1] - 2026-12-10
+
+### Changed
+- Use `fixed ulong[32]` in the internal `unsafe struct ArrayRegisters` of `Processor`; removed array bounds checks.
+
 ## [0.37.0] - 2026-12-10
 
 ### Added

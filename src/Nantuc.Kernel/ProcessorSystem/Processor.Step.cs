@@ -13,7 +13,7 @@ public sealed partial class Processor
         if (!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)) return;
 
         OpCode opCode = OpCode.NOP;
-        ulong ip = _registers[RegType.rIP.Int()];
+        ulong ip = _registers[RegType.rIP];
         ulong ipBefore = ip;
         BiosStatus dat;
         if (!_ram.TryReadInt32LE(ip, out uint rawInst))
@@ -25,7 +25,7 @@ public sealed partial class Processor
             opCode = GetOpCode(rawInst);
 
             ip += 4;
-            _registers[RegType.rIP.Int()] = ip;
+            _registers[RegType.rIP] = ip;
 
             dat = opCode switch
             {

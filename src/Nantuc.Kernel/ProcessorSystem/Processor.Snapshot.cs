@@ -16,7 +16,7 @@ public sealed partial class Processor
             Span<ulong> arr = stackalloc ulong[32];
             CopyRegisters(arr);
 
-            ulong ip = _registers[RegType.rIP.Int()];
+            ulong ip = _registers[RegType.rIP];
 
             var fetchStatus = _ram.TryPeekInt32LE(ip, out uint inst);
             if (fetchStatus != BiosStatus.Success)

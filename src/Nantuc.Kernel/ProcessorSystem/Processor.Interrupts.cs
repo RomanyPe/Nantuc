@@ -51,7 +51,7 @@ public sealed partial class Processor
         {
             if (result != BiosStatus.Success)
             {
-                _faultData = new(result, _lastFaultData, _registers[RegType.rIP.Int()], 0);
+                _faultData = new(result, _lastFaultData, _registers[RegType.rIP], 0);
                 Volatile.Write(ref _isRunning, !IsTerminal(result) && _processorPolicy.ShouldContinue(_faultData));
                 break;
             }

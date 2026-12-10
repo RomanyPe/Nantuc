@@ -8,15 +8,21 @@ public static class RegTypeExtension
     public const int LastValueInt = (int)LastValue;
     public const RegType LastValue = RegType.rIP;
 
+    public const int CountInt = LastValueInt + 1;
 
     extension(RegType r)
     {
         /// <summary>
         /// Возвращает числовое значение регистра, приведённое к <see cref="int"/>.
         /// </summary>
-        /// <returns>Значение <paramref name="reg"/> как <see cref="int"/>.</returns>
+        /// <returns>Значение <paramref name="r"/> как <see cref="int"/>.</returns>
+        public int Int
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => (int)r;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int Int() => (int)r;
         public uint ToUint() => (uint)r;
 
         public string AsText => r switch

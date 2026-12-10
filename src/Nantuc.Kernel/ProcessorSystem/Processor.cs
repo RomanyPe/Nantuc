@@ -27,10 +27,18 @@ namespace Nantuc.Kernel.ProcessorSystem;
 /// <param name="processorPolicy">Политика, определяющая, продолжать ли исполнение после сбоя.</param>
 public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessorPolicy processorPolicy)
 {
-    [InlineArray(CountReg)]
-    private struct ArrayRegisters { public ulong _element0; }
-
-    private const int CountReg = 32;
+    private unsafe struct ArrayRegisters
+    { 
+        public fixed ulong _data[RegTypeExtension.CountInt];
+        
+        public ulong this[RegType i]
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => _data[i.Int];
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            set => _data[i.Int] = value;
+        }
+    }
 
     private ArrayRegisters _registers;
 
@@ -79,23 +87,23 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void CopyRegisters(Span<ulong> destination)
     {
-        if (destination.Length < CountReg)
-            throw new ArgumentException($"At least {CountReg} elements are required", nameof(destination));
-        for (int i = 0; i < CountReg; i++)
-            destination[i] = _registers[i];
+        if (destination.Length < RegTypeExtension.CountInt)
+            throw new ArgumentException($"At least {RegTypeExtension.CountInt} elements are required", nameof(destination));
+        for (int i = 0; i < RegTypeExtension.CountInt; i++)
+            destination[i] = _registers[(RegType)i];
     }
 
     public void LaunchProgramm(ulong startAddress)
     {
         _faultData = NullFaultData;
         _isSleeping = false;
-        _registers[RegType.rIP.Int()] = startAddress;
+        _registers[RegType.rIP] = startAddress;
         _isRunning = true;
-        _registers[RegType.rFL.Int()] = 0;
+        _registers[RegType.rFL] = 0;
 
         ulong stackTop = _ram.Length & ~0x7UL;
         _stackBase = stackTop;
-        _registers[RegType.rSP.Int()] = stackTop;
+        _registers[RegType.rSP] = stackTop;
     }
 
     public void Reset()
@@ -113,10 +121,10 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
         _hasSimulationStatus = false;
     }
 
-    public void InitRegHP(ulong hpInit) => _registers[RegType.rHP.Int()] = hpInit;
+    public void InitRegHP(ulong hpInit) => _registers[RegType.rHP] = hpInit;
 
     private void ClearRegs()
     {
-        for (int i = 0; i < CountReg; i++) _registers[i] = 0UL;
+        for (RegType i = 0; i <= RegTypeExtension.LastValue; i++) _registers[i] = 0UL;
     }
 }

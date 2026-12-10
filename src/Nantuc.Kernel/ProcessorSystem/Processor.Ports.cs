@@ -10,20 +10,20 @@ public sealed partial class Processor
 
     private BiosStatus InstructionIN(RegType regDest, RegType regPort)
     {
-        ulong portAddress = _registers[regPort.Int()];
+        ulong portAddress = _registers[regPort];
         var result = _portBus.ReadPort(portAddress);
 
         if (result.Status != BiosStatus.Success)
             return RecordFaultContext(result.Status, portAddress);
 
-        _registers[regDest.Int()] = result.Data;
+        _registers[regDest] = result.Data;
         return BiosStatus.Success;
     }
 
     private BiosStatus InstructionOUT(RegType regSrc, RegType regPort)
     {
-        ulong portAddress = _registers[regPort.Int()];
-        byte value = (byte)(_registers[regSrc.Int()] & 0xFF);
+        ulong portAddress = _registers[regPort];
+        byte value = (byte)(_registers[regSrc] & 0xFF);
         var status = _portBus.WritePort(portAddress, value);
         if (status != BiosStatus.Success)
             return RecordFaultContext(status, portAddress);
@@ -33,10 +33,10 @@ public sealed partial class Processor
 
     private BiosStatus InstructionWAKE_INT(RegType reg1)
     {
-        ulong regV = _registers[reg1.Int()];
+        ulong regV = _registers[reg1];
         if (!_portBus.WakeProcessor(regV))
         {
-            return RecordFaultContext(BiosStatus.NullDeviceOutput, _registers[RegType.rIP.Int()]);
+            return RecordFaultContext(BiosStatus.NullDeviceOutput, _registers[RegType.rIP]);
         }
 
         return BiosStatus.Success;

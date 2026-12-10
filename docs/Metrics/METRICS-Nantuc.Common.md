@@ -8,7 +8,7 @@ Path: `src/Nantuc.Common/Nantuc.Common.csproj`
 | --- | ---: |
 | Members analysed | 126 |
 | C# files | 18 |
-| Total lines | 2118 |
+| Total lines | 2124 |
 | C# classes | 7 |
 | C# records | 3 |
 | C# enums | 5 |
@@ -48,7 +48,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 126 me
 | src/Nantuc.Common/PortSize.cs | 115 | PortSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/RamSize.cs | 153 | RamSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/OpCodeExtension.cs | 12 | OpCodeExtension. | AsText | 1 | 48 | 49 | 1 | 0 | 33.2 |
-| src/Nantuc.Common/RegTypeExtension.cs | 22 | RegTypeExtension. | AsText | 1 | 33 | 34 | 1 | 0 | 40.1 |
+| src/Nantuc.Common/RegTypeExtension.cs | 28 | RegTypeExtension. | AsText | 1 | 33 | 34 | 1 | 0 | 40.1 |
 | src/Nantuc.Common/BiosStatusExtension.cs | 10 | BiosStatusExtension. | AsText | 1 | 14 | 15 | 1 | 0 | 53.5 |
 | src/Nantuc.Common/InstructionDecoder.cs | 115 | InstructionDecoder | HasNeed64IntData | 1 | 14 | 16 | 1 | 1 | 54.5 |
 | src/Nantuc.Common/IdStateExtension.cs | 89 | IdStateExtension. | AsText | 1 | 7 | 8 | 1 | 0 | 62.9 |

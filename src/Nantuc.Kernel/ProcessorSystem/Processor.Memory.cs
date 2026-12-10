@@ -11,22 +11,22 @@ public sealed partial class Processor
 
     private BiosStatus Get64IntData(out ulong data)
     {
-        ulong ip = _registers[RegType.rIP.Int()].AlignUp(8UL);
+        ulong ip = _registers[RegType.rIP].AlignUp(8UL);
 
         if (!_ram.TryReadInt64LE(ip, out data))
             return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
         ip += 8;
-        _registers[RegType.rIP.Int()] = ip;
+        _registers[RegType.rIP] = ip;
         return BiosStatus.Success;
     }
 
     private ulong Get64IntDataUnSafe()
     {
-        ulong ip = _registers[RegType.rIP.Int()].AlignUp(8UL);
+        ulong ip = _registers[RegType.rIP].AlignUp(8UL);
         ulong data = _ram.ReadInt64LEUnSafe(ip);
         ip += 8;
-        _registers[RegType.rIP.Int()] = ip;
+        _registers[RegType.rIP] = ip;
         return data;
     }
 
@@ -40,7 +40,7 @@ public sealed partial class Processor
 
     private BiosStatus InstructionLOAD_IND(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
-        return InstructionBodyLOAD(sizeT, reg1, _registers[reg2.Int()]);
+        return InstructionBodyLOAD(sizeT, reg1, _registers[reg2]);
     }
 
     private BiosStatus InstructionSTORE(OpCodeSize sizeT, RegType reg)
@@ -53,7 +53,7 @@ public sealed partial class Processor
 
     private BiosStatus InstructionSTORE_IND(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
-        return InstructionBodySTORE(sizeT, reg1, _registers[reg2.Int()]);
+        return InstructionBodySTORE(sizeT, reg1, _registers[reg2]);
     }
 
     private BiosStatus InstructionLOAD_UNSAFE(OpCodeSize sizeT, RegType reg)
@@ -73,13 +73,13 @@ public sealed partial class Processor
     private BiosStatus InstructionLOAD_IND_UNSAFE(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
         if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
-        return InstructionBodyLOAD_UNSAFE(sizeT, reg1, _registers[reg2.Int()]);
+        return InstructionBodyLOAD_UNSAFE(sizeT, reg1, _registers[reg2]);
     }
 
     private BiosStatus InstructionSTORE_IND_UNSAFE(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
         if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
-        return InstructionBodySTORE_UNSAFE(sizeT, reg1, _registers[reg2.Int()]);
+        return InstructionBodySTORE_UNSAFE(sizeT, reg1, _registers[reg2]);
     }
 
     private BiosStatus InstructionBodyLOAD(OpCodeSize sizeT, RegType reg, ulong adress)
@@ -89,28 +89,28 @@ public sealed partial class Processor
             case OpCodeSize.S8:
                  if (!_ram.TryReadInt8LE(adress, out var data8))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
-                _registers[reg.Int()] = data8;
+                _registers[reg] = data8;
                 return BiosStatus.Success;
 
             case OpCodeSize.S16:
                 if (!_ram.TryReadInt16LE(adress, out var data16))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
-                _registers[reg.Int()] = data16;
+                _registers[reg] = data16;
                 return BiosStatus.Success;
 
             case OpCodeSize.S32:
                 if (!_ram.TryReadInt32LE(adress, out var data32))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
-                _registers[reg.Int()] = data32;
+                _registers[reg] = data32;
                 return BiosStatus.Success;
 
             case OpCodeSize.S64:
                 if (!_ram.TryReadInt64LE(adress, out var data64))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
 
-                _registers[reg.Int()] = data64;
+                _registers[reg] = data64;
                 return BiosStatus.Success;
 
             default:
@@ -124,24 +124,24 @@ public sealed partial class Processor
         switch (sizeT)
         {
             case OpCodeSize.S8:
-                if (!_ram.TryWriteInt8LE(adress, (byte)_registers[reg.Int()]))
+                if (!_ram.TryWriteInt8LE(adress, (byte)_registers[reg]))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
                 return BiosStatus.Success;
 
             case OpCodeSize.S16:
-                if (!_ram.TryWriteInt16LE(adress, (ushort)_registers[reg.Int()]))
+                if (!_ram.TryWriteInt16LE(adress, (ushort)_registers[reg]))
                 {
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
                 }
                 return BiosStatus.Success;
 
             case OpCodeSize.S32:
-                if(!_ram.TryWriteInt32LE(adress, (uint)_registers[reg.Int()]))
+                if(!_ram.TryWriteInt32LE(adress, (uint)_registers[reg]))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
                 return BiosStatus.Success;
 
             case OpCodeSize.S64:
-                if (!_ram.TryWriteInt64LE(adress, _registers[reg.Int()]))
+                if (!_ram.TryWriteInt64LE(adress, _registers[reg]))
                     return RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData);
                 return BiosStatus.Success;
 
@@ -156,22 +156,22 @@ public sealed partial class Processor
         switch (sizeT)
         {
             case OpCodeSize.S8:
-                var data8 = (byte)_registers[reg.Int()];
+                var data8 = (byte)_registers[reg];
                 _ram.WriteInt8LEUnSafe(adress, data8);
                 return BiosStatus.Success;
 
             case OpCodeSize.S16:
-                var data16 = (ushort)_registers[reg.Int()];
+                var data16 = (ushort)_registers[reg];
                 _ram.WriteInt16LEUnSafe(adress, data16);
                 return BiosStatus.Success;
 
             case OpCodeSize.S32:
-                var data32 = (uint)_registers[reg.Int()];
+                var data32 = (uint)_registers[reg];
                 _ram.WriteInt32LEUnSafe(adress, data32);
                 return BiosStatus.Success;
 
             case OpCodeSize.S64:
-                var data64 = _registers[reg.Int()];
+                var data64 = _registers[reg];
                 _ram.WriteInt64LEUnSafe(adress, data64);
                 return BiosStatus.Success;
         }
@@ -185,22 +185,22 @@ public sealed partial class Processor
         {
             case OpCodeSize.S8:
                 var data8 = _ram.ReadInt8LEUnSafe(adress);
-                _registers[reg.Int()] = data8;
+                _registers[reg] = data8;
                 return BiosStatus.Success;
 
             case OpCodeSize.S16:
                 var data16 = _ram.ReadInt16LEUnSafe(adress);
-                _registers[reg.Int()] = data16;
+                _registers[reg] = data16;
                 return BiosStatus.Success;
 
             case OpCodeSize.S32:
                 var data32 = _ram.ReadInt32LEUnSafe(adress);
-                _registers[reg.Int()] = data32;
+                _registers[reg] = data32;
                 return BiosStatus.Success;
 
             case OpCodeSize.S64:
                 var data64 = _ram.ReadInt64LEUnSafe(adress);
-                _registers[reg.Int()] = data64;
+                _registers[reg] = data64;
                 return BiosStatus.Success;
         }
         _lastFaultData = adress;

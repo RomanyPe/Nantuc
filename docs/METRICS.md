@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1797 |
+| Members analysed | 1799 |
 | C# files | 306 |
-| Total lines | 31500 |
+| Total lines | 31513 |
 | C# classes | 283 |
 | C# records | 31 |
 | C# enums | 14 |
-| Analysed LOC | 10785 |
+| Analysed LOC | 10787 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 4 |
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1663 |
+| Light | 0-5 | 1665 |
 | Moderate | 6-10 | 67 |
 | High | 11-20 | 50 |
 | Severe | 21+ | 17 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1797 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1799 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

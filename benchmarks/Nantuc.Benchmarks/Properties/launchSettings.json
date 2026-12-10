@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Nantuc.Benchmarks": {
+      "commandName": "Project",
+      "commandLineArgs": "-w 10"
+    }
+  }
+}

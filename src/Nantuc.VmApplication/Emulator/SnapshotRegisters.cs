@@ -46,7 +46,7 @@ public readonly struct SnapshotRegisters : IEquatable<SnapshotRegisters>
     public ulong this[RegType r]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _values[r.Int()];
+        get => _values[r.Int];
     }
 
 
