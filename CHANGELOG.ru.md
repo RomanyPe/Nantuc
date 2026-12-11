@@ -10,6 +10,29 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.40.0] - 2026-12-11
+
+### Добавлено
+- `IReadOnlyNativeBuffer` методы:
+	- `void CopyTo(Span<byte> destination, nuint start, nuint length);`
+	- `void CopyTo(Span<byte> destination, int start, int length);`
+	- `void CopyTo(Span<byte> destination, nuint length);`
+	- `void CopyTo(Span<byte> destination, int length);`
+	- `void CopyTo(Span<byte> destination);`
+- `ReadOnlyNativeBufferExtensions` - статичный класс расширения для `IReadOnlyNativeBuffer`
+- `Processor`: метод `Abort` и флаг `IsAborted`, проверяется в `Processor.Step` не дает выполнить какие либо инструкции процессора; вызывается при `DeviceCore.Dispose`
+- `Nantuc.Benchmarks`: добавлена информация об `elapsed`; соотношение C и Asm в длительности выполнения, не только MIPS; таблица времени выполнения 
+
+### Изменено
+- переписана логика для копирования ОЗУ в `Span`/`Array` на использование `ReadOnlyNativeBufferExtensions` вместо ручного цикла
+- `DeviceCore`: поля `Processor` и `MemoryBus` теперь `readonly`
+- `MempryBus`: поле `NativeMemoryBufer` теперь `readonly`, `Lenght` не пересчитывается из метода `NativeMemoryBufer`, а кешируется в `readonly` поле
+- `DeviceCore`: бросает `ObjectDisposedException` вместо `NRE`
+- обновлены пакеты для `Nantuc.Benchmarks.BenchmarkDotNet` и `Nantuc.CLI`
+
+### Известные ограничения
+- считать показатель MIPS в `Nantuc.Benchmarks` истинной не очень желательно (как просто показатель хоть какойто скорости можно), причина: `Nantuc C` код выдает больше MIPS часто из за большего количество простых инструкций (`CASTZ`, `CASTS`), а `Nanasm` работает по факту быстрее из за меньшего количество операций;
+
 ## [0.39.0] - 2026-12-11
 
 ### Добавлено

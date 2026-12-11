@@ -33,7 +33,7 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     /// <summary>
     /// Признак того, что буфер уже освобождён.
     /// </summary>
-    public bool IsDisposed => _disposed != 0;
+    public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     /// <summary>
     /// Размер буфера в байтах.
@@ -209,5 +209,21 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
 
         fixed (byte* src = prog)
             NativeMemory.Copy(src, _ptrRam + startProg, (nuint)prog.Length);
+    }
+
+
+    public void CopyTo(Span<byte> destination, nuint start, nuint length)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, (nuint)destination.Length);
+
+        if (start > _sizeRam|| length > _sizeRam- start)
+            throw new ArgumentOutOfRangeException(nameof(start), "Выход за пределы выделенной памяти.");
+
+        if (length == 0)
+            return;
+
+        fixed (byte* dst = destination)
+            NativeMemory.Copy(_ptrRam + start, dst, length);
     }
 }

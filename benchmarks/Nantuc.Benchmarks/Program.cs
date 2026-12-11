@@ -39,12 +39,16 @@ internal class Program
         string? Disassembly);
 
     private sealed record BenchSummary(
-        string GroupName,
-        bool IsAsm,
-        double TrimmedMips,
-        double PeakMips,
-        double CvPercent,
-        double NsPerInstr);
+         string GroupName,
+         bool IsAsm,
+         double TrimmedMips,
+         double PeakMips,
+         double CvPercent,
+         double NsPerInstr,
+         double TotalSeconds,   // сумма elapsed по всем прогонам
+         double MeanSeconds,    // среднее на прогон
+         double MinSeconds,
+         double MaxSeconds);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -362,26 +366,41 @@ internal class Program
     {
         var m = StatsResult.From(r.MipsLogs);
         var e = StatsResult.From(r.ElapsedSecondsLog);
+        double total = 0;
+        var es = r.ElapsedSecondsLog;
+        for (int i = 0; i < es.Count; i++) total += es[i];
+
         return new BenchSummary(
             GroupName: r.Case.Name.Replace("_Asm", "", StringComparison.Ordinal),
             IsAsm: r.Case.Name.EndsWith("_Asm", StringComparison.Ordinal),
             TrimmedMips: m.TrimmedMean10,
             PeakMips: r.PeakMips,
             CvPercent: m.CV * 100,
-            NsPerInstr: e.Min * 1e9 / Math.Max(1, r.StepsOnce));
+            NsPerInstr: e.Min * 1e9 / Math.Max(1, r.StepsOnce),
+            TotalSeconds: total,
+            MeanSeconds: e.Mean,
+            MinSeconds: e.Min,
+            MaxSeconds: e.Max);
     }
 
     private static BenchSummary FromDto(ChildResult d)
     {
         var m = StatsResult.From(d.Mips);
         var e = StatsResult.From(d.ElapsedSeconds);
+        double total = 0;
+        for (int i = 0; i < d.ElapsedSeconds.Length; i++) total += d.ElapsedSeconds[i];
+
         return new BenchSummary(
             GroupName: d.Name.Replace("_Asm", "", StringComparison.Ordinal),
             IsAsm: d.IsAsm,
             TrimmedMips: m.TrimmedMean10,
             PeakMips: d.StepsOnce / Math.Max(1e-9, e.Min) / 1_000_000.0,
             CvPercent: m.CV * 100,
-            NsPerInstr: e.Min * 1e9 / Math.Max(1, d.StepsOnce));
+            NsPerInstr: e.Min * 1e9 / Math.Max(1, d.StepsOnce),
+            TotalSeconds: total,
+            MeanSeconds: e.Mean,
+            MinSeconds: e.Min,
+            MaxSeconds: e.Max);
     }
 
     private static void PrintSummary(
@@ -420,6 +439,39 @@ internal class Program
                 $"{Num(c?.NsPerInstr, "F2"),8} {Num(a?.NsPerInstr, "F2"),8}");
         }
         sb.AppendLine("==============================================================================================================");
+        // ── вторая сводка: общее время ──
+        sb.AppendLine();
+        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine("  SUMMARY: TOTAL TIME   (elapsed across runs; Asm/C(t) = C_total / Asm_total, >1 ⇒ Asm быстрее)");
+        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine("  Benchmark        C total(s)  Asm total(s)   C mean(s)  Asm mean(s)   C min(s)  Asm min(s)  Asm/C(t)");
+        sb.AppendLine("  ──────────────────────────────────────────────────────────────────────────────────────────────────────────");
+
+        var timeGroups = all
+            .GroupBy(x => x.Case.Name.Replace("_Asm", "", StringComparison.Ordinal))
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var g in timeGroups)
+        {
+            var c = g.FirstOrDefault(x => !x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal)).Summary;
+            var a = g.FirstOrDefault(x => x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal)).Summary;
+
+            double ratio = c is { } cm && a is { } am && am.TotalSeconds > 0
+                ? cm.TotalSeconds / am.TotalSeconds
+                : double.NaN;
+            string ratioStr = double.IsNaN(ratio) ? "    -" : $"{ratio,5:F2}x";
+
+            sb.AppendLine(
+                $"  {g.Key,-15} " +
+                $"{Num(c?.TotalSeconds, "F3"),8} " +
+                $"{Num(a?.TotalSeconds, "F3"),10} " +
+                $"{Num(c?.MeanSeconds, "F4"),10} " +
+                $"{Num(a?.MeanSeconds, "F4"),10} " +
+                $"{Num(c?.MinSeconds, "F4"),9} " +
+                $"{Num(a?.MinSeconds, "F4"),9} " +
+                $"{ratioStr,8}");
+        }
+        sb.AppendLine("==============================================================================================================");
     }
 
     private static void AppendBenchReport(
@@ -432,10 +484,15 @@ internal class Program
         double peak = steps / Math.Max(1e-9, e.Min) / 1_000_000.0;
         double nsPer = e.Min * 1e9 / Math.Max(1, steps);
 
+        double totalSec = 0;
+        for (int i = 0; i < elapsed.Count; i++) totalSec += elapsed[i];
+
         sb.AppendLine($"Test '{name}':");
         sb.AppendLine();
         sb.AppendLine($"  MIPS peak={peak,7:F1}  trim10={m.TrimmedMean10,7:F1}  " +
                       $"CV={m.CV * 100,4:F1}%  ns/i={nsPer,6:F2}");
+        sb.AppendLine($"  Time total={totalSec,7:F3}s  mean={e.Mean,7:F4}s  " +
+                      $"min={e.Min,7:F4}s  max={e.Max,7:F4}s");
 
         if (_mode == OutputMode.Quiet)
         {

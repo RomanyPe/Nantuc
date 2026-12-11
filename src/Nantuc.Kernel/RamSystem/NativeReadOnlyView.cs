@@ -31,9 +31,31 @@ public class NativeReadOnlyView(NativeMemoryBuffer buffer) : IReadOnlyNativeBuff
     {
         get
         {
-            ObjectDisposedException.ThrowIf(buffer.IsDisposed, buffer);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, buffer.Length);
+            ObjectDisposedException.ThrowIf(buffer.IsDisposed, buffer);
             return buffer[index];
         }
     }
+
+    public void CopyTo(Span<byte> destination, nuint start, nuint length)
+        => buffer.CopyTo(destination, start, length);
+
+    public void CopyTo(Span<byte> destination, int start, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        buffer.CopyTo(destination, (nuint)start, (nuint)length);
+    }
+
+    public void CopyTo(Span<byte> destination, nuint length)
+        => buffer.CopyTo(destination, 0, length);
+
+    public void CopyTo(Span<byte> destination, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        buffer.CopyTo(destination, 0, (nuint)length);
+    }
+
+    public void CopyTo(Span<byte> destination)
+        => buffer.CopyTo(destination, 0, (nuint)destination.Length);
 }

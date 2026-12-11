@@ -10,7 +10,7 @@ public sealed partial class Processor
     public void Step()
     {
         CommandFetch();
-        if (!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)) return;
+        if (!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping) | Volatile.Read(ref _aborted)) return;
 
         OpCode opCode = OpCode.NOP;
         ulong ip = _registers[RegType.rIP];

@@ -49,18 +49,20 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
     private readonly PortBus _portBus = portBus;
 
     private ulong _stackBase;
-    private bool _isRunning;
-    private bool _hasSimulationStatus;
-    private bool _hasExternalCommand;
-    private bool _isSleeping;
-    private bool _hasCommand;
+    private bool _aborted = false;
+    private bool _isRunning = false;
+    private bool _hasSimulationStatus = false;
+    private bool _hasExternalCommand = false;
+    private bool _isSleeping = false;
+    private bool _hasCommand = false;
     private ulong _lastFaultData;
 
     private static ProcessorFault NullFaultData => new(BiosStatus.Success, 0, 0, OpCode.NOP);
     private ProcessorFault _faultData = NullFaultData;
 
-    public bool IsSleeping => _isSleeping;
-    public bool IsRunning => _isRunning;
+    public bool IsAborted => Volatile.Read(ref _aborted);
+    public bool IsSleeping => Volatile.Read(ref _isSleeping);
+    public bool IsRunning => Volatile.Read(ref _isRunning);
 
     public void InitHeap(ulong loadAddress, ulong length)
     {
@@ -101,7 +103,7 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
         _isRunning = true;
         _registers[RegType.rFL] = 0;
 
-        ulong stackTop = _ram.Length & ~0x7UL;
+        ulong stackTop = _ram.Length.AlignDown(8UL);
         _stackBase = stackTop;
         _registers[RegType.rSP] = stackTop;
     }
@@ -126,5 +128,10 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
     private void ClearRegs()
     {
         for (RegType i = 0; i <= RegTypeExtension.LastValue; i++) _registers[i] = 0UL;
+    }
+
+    public void Abort()
+    {
+        Volatile.Write(ref _aborted, true);
     }
 }

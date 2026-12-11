@@ -13,12 +13,11 @@ public sealed class DeviceCore : IDisposable
 
     public byte[] IoMemory { get; }
     public IProcessorPolicy ProcessorPolicy { get; }
-    private Processor _processor;
-    private MemoryBus _ram;
+    private readonly Processor _processor;
+    private readonly MemoryBus _ram;
 
-    public Processor Processor => _processor!;
-    public MemoryBus Ram => _ram!;
-
+    public Processor Processor => _processor;
+    public MemoryBus Ram => _ram;
     public IReadOnlyNativeBuffer NativeReadOnlyBuffer => Ram.NativeReadOnlyBuffer;
     public bool IsRunning => Processor.IsRunning;
     public ulong MaxRamSize => Ram.Length;
@@ -49,21 +48,40 @@ public sealed class DeviceCore : IDisposable
             IoMemory[offset] = value;
     }
 
-    public void WakeProcessor() 
-        => Processor.EnqueueExternalCommand((uint)OpCode.WAKE);
+    public void WakeProcessor()
+    {
+        Processor.EnqueueExternalCommand((uint)OpCode.WAKE);
+    }
 
-    public void EnqueueExternalCommand(uint instruction) 
-        => Processor.EnqueueExternalCommand(instruction);
+    public void EnqueueExternalCommand(uint instruction)
+    {
+        ThrowIfDisposed();
+        Processor.EnqueueExternalCommand(instruction);
+    }
 
-    public void Stop() 
-        => Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
-    public ProcessorFault GetLastFault() =>
-        Processor.GetDiagnosticData();
+    public void Stop()
+    {
+        ThrowIfDisposed();
+        Processor.EnqueueBiosStatus(BiosStatus.HostStopped);
+    }
 
-    public void CopyRegisters(Span<ulong> destination) 
-        => Processor.CopyRegisters(destination);
+    public ProcessorFault GetLastFault()
+    {
+        ThrowIfDisposed();
+        return Processor.GetDiagnosticData();
+    }
+
+    public void CopyRegisters(Span<ulong> destination)
+    {
+        ThrowIfDisposed();
+        Processor.CopyRegisters(destination);
+    }
+
     public void ClearRegisters()
-    => Processor.Reset();
+    {
+        ThrowIfDisposed();
+        Processor.Reset();
+    }
 
     public void LoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
     {
@@ -99,7 +117,11 @@ public sealed class DeviceCore : IDisposable
     /// <summary>
     /// Очищает ОЗУ устройства.
     /// </summary>
-    public void ResetMemoryRam() => Ram.ClearMemory();
+    public void ResetMemoryRam()
+    {
+        ThrowIfDisposed();
+        Ram.ClearMemory();
+    }
 
     public void ThrowIfDisposed()
     {
@@ -110,11 +132,8 @@ public sealed class DeviceCore : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
-        var processor = Interlocked.Exchange(ref _processor!, null);
-        processor?.EnqueueBiosStatus(BiosStatus.HostStopped);
-
-        var ram = Interlocked.Exchange(ref _ram!, null);
-        ram?.Dispose();
+        _processor.Abort();
+        _ram.Dispose();
         GC.SuppressFinalize(this);
     }
 }

@@ -22,14 +22,15 @@ namespace Nantuc.Kernel.RamSystem;
 /// на горячих путях процессора; корректность адреса целиком на совести вызывающего.
 /// </para>
 /// </remarks>
-public class MemoryBus(RamSize size) : IDisposable
+public class MemoryBus : IDisposable
 {
-    private NativeMemoryBuffer _memory = new(size);
+    private readonly NativeMemoryBuffer _memory;
+    private readonly ulong _length;
 
     /// <summary>
     /// Размер ОЗУ в байтах.
     /// </summary>
-    public ulong Length => _memory.Length;
+    public ulong Length => _length;
 
     /// <summary>
     /// Прямой доступ к ОЗУ только для чтения через нативное представление.
@@ -45,6 +46,13 @@ public class MemoryBus(RamSize size) : IDisposable
     /// <remarks>Актуально только сразу после неудачной проверяемой операции.</remarks>
     public ulong FaultData => _faultData;
     public BiosStatus LastStatus => _lastStatus;
+    public bool IsDisposed => _memory.IsDisposed;
+
+    public MemoryBus(RamSize size)
+    {
+        _memory = new(size);
+        _length = _memory.Length;
+    }
 
     /// <summary>
     /// Возвращает статус последней проверяемой операции и сбрасывает его в <see cref="BiosStatus.Success"/>.
@@ -72,7 +80,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         value = 0;
         Debug.Assert((address & 0x03) != 0, BiosStatus.AlignmentFault.AsText);
-        if (address > _memory.Length - 4) return BiosStatus.SegmentationFault;
+        if (address > _length - 4) return BiosStatus.SegmentationFault;
 
         value = _memory.ReadUInt32(address);
         return BiosStatus.Success;
@@ -82,7 +90,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         value = 0;
         Debug.Assert((address & 0x07) != 0, BiosStatus.AlignmentFault.AsText);
-        if (address > _memory.Length - 8) return BiosStatus.SegmentationFault;
+        if (address > _length - 8) return BiosStatus.SegmentationFault;
 
         value = _memory.ReadUInt64(address);
         return BiosStatus.Success;
@@ -109,7 +117,7 @@ public class MemoryBus(RamSize size) : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadInt8LE(ulong address, out byte value)
     {
-        if (address < _memory.Length)
+        if (address < _length)
         {
             value = _memory[address];
             return true;
@@ -131,7 +139,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 2)
+        if (address > _length - 2)
         { 
             value = 0;
             SetErrorStatus(BiosStatus.SegmentationFault, address);
@@ -153,7 +161,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 4)
+        if (address > _length - 4)
         { 
             value = 0;
             SetErrorStatus(BiosStatus.SegmentationFault, address);
@@ -176,7 +184,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 8)
+        if (address > _length - 8)
         {
             value = 0;
             SetErrorStatus(BiosStatus.SegmentationFault, address);
@@ -195,7 +203,7 @@ public class MemoryBus(RamSize size) : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWriteInt8LE(ulong address, byte value)
     {
-        if (address >= _memory.Length)
+        if (address >= _length)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
             return false;
@@ -215,7 +223,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 2)
+        if (address > _length - 2)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
             return false;
@@ -231,7 +239,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 4)
+        if (address > _length - 4)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
             return false;
@@ -252,7 +260,7 @@ public class MemoryBus(RamSize size) : IDisposable
     {
         Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
 
-        if (address > _memory.Length - 8)
+        if (address > _length - 8)
         {
             SetErrorStatus(BiosStatus.SegmentationFault, address);
             return false;
@@ -336,9 +344,6 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </summary>
     public void ClearMemory() => _memory.Clear();
 
-    private int _disposed;
-
-
     /// <summary>
     /// Освобождает нативный буфер ОЗУ.
     /// </summary>
@@ -348,11 +353,7 @@ public class MemoryBus(RamSize size) : IDisposable
     /// </remarks>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
-        var mem = Interlocked.Exchange(ref _memory!, null);
-        mem?.Dispose();
-
+        _memory.Dispose();
         GC.SuppressFinalize(this);
     }
 }

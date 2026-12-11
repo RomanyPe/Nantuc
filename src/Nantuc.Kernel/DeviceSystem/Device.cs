@@ -19,10 +19,9 @@ namespace Nantuc.Kernel.DeviceSystem;
 /// </remarks>
 public sealed partial class Device : IPortController
 {
-    private ManualResetEventSlim _wakeSignal = new(false);
-
+    private readonly ManualResetEventSlim _wakeSignal = new(false);
     private readonly DeviceCore _core;
-    private Processor _processor;
+    private readonly Processor _processor;
     private long _stepCounter = 0;
 
     public Device(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
@@ -38,27 +37,20 @@ public sealed partial class Device : IPortController
 
     public void Dispose()
     {
-        _core.Dispose();
-        Interlocked.Exchange(ref _processor!, null);
         if (_core.IsDisposed)
             return;
-        var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
-        if (wakeSignal is not null)
-        {
-            wakeSignal.Set();
-            wakeSignal.Dispose();
-        }
+        _core.Dispose();
+        _wakeSignal.Set();
+        _wakeSignal.Dispose();
         GC.SuppressFinalize(this);
     }
 
     ~Device()
     {
+        if (_core.IsDisposed)
+            return;
         _core.Dispose();
-        var wakeSignal = Interlocked.Exchange(ref _wakeSignal!, null);
-        if (wakeSignal is not null)
-        {
-            wakeSignal.Set();
-            wakeSignal.Dispose();
-        }
+        _wakeSignal.Set();
+        _wakeSignal.Dispose();
     }
 }

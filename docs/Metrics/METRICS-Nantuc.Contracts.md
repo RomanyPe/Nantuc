@@ -8,7 +8,7 @@ Path: `src/Nantuc.Contracts/Nantuc.Contracts.csproj`
 | --- | ---: |
 | Members analysed | 18 |
 | C# files | 10 |
-| Total lines | 256 |
+| Total lines | 262 |
 | C# classes | 1 |
 | C# records | 3 |
 | C# enums | 0 |
