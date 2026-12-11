@@ -29,22 +29,22 @@ public class LanguageDefinitionDriftTests
     [Fact]
     public void Asm_MnemonicRegex_matches_every_mnemonic()
     {
-        foreach (var m in AsmLanguageDefinition.Mnemonics)
-            Assert.Matches(AsmLanguageDefinition.MnemonicRegex, m);
+        foreach (var m in NanasmLanguageDefinition.Mnemonics)
+            Assert.Matches(NanasmLanguageDefinition.MnemonicRegex, m);
     }
 
     [Fact]
     public void Asm_RegisterRegex_matches_every_register()
     {
-        foreach (var r in AsmLanguageDefinition.Registers)
-            Assert.Matches(AsmLanguageDefinition.RegisterRegex, r);
+        foreach (var r in NanasmLanguageDefinition.Registers)
+            Assert.Matches(NanasmLanguageDefinition.RegisterRegex, r);
     }
 
     [Fact]
     public void Asm_RegisterRegex_does_not_match_prefix()
     {
         // \b(r1|r10)\b не должен матчить "r10" как "r1"
-        var match = AsmLanguageDefinition.RegisterRegex.Match("r10");
+        var match = NanasmLanguageDefinition.RegisterRegex.Match("r10");
         Assert.Equal("r10", match.Value);
     }
 }

@@ -1,0 +1,498 @@
+﻿/* ---------- Page shell ---------- */
+.editor-page {
+    --left-w: 220px;
+    --right-w: 270px;
+    --main-h: 480px;
+    --reg-h: 190px;
+    max-width: 1400px;
+    margin: 20px auto;
+    padding: 0 16px 24px;
+    font-family: system-ui, sans-serif;
+    color: #d4d4d4;
+}
+
+.editor-header {
+    margin-bottom: 16px;
+}
+
+    .editor-header h3 {
+        margin: 12px 0 0;
+        color: #e6e6e6;
+    }
+
+.btn-link {
+    display: inline-block;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    background: #0e639c;
+    color: #fff;
+    border-radius: 6px;
+}
+
+    .btn-link:hover {
+        background: #1177bb;
+    }
+
+/* ---------- Layout ---------- */
+.editor-main {
+    display: grid;
+    grid-template-columns: var(--left-w) 6px minmax(260px, 1fr) 6px var(--right-w);
+    gap: 4px;
+    height: var(--main-h);
+}
+
+.files-sidebar,
+.launch-sidebar {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+    background: #252526;
+    padding: 10px;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+.launch-controls {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.sidebar-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #cccccc;
+}
+
+/* ---------- Files list ---------- */
+.files-list {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.file-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    margin-bottom: 2px;
+    user-select: none;
+    color: #d4d4d4;
+}
+
+    .file-item:hover {
+        background: #2a2d2e;
+    }
+
+    .file-item.selected {
+        background: #094771;
+        color: #ffffff;
+    }
+
+.file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: monospace;
+}
+
+.file-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    background: #0e639c;
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+.file-delete {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 4px;
+}
+
+    .file-delete:hover {
+        color: #ff6b6b;
+    }
+
+.new-file-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+    .new-file-form input {
+        padding: 6px 8px;
+        border: 1px solid #3e3e42;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        border-radius: 4px;
+        font-size: 13px;
+        font-family: monospace;
+        outline: none;
+    }
+
+        .new-file-form input:focus {
+            border-color: #0e639c;
+        }
+
+.new-file-actions {
+    display: flex;
+    gap: 6px;
+}
+
+/* ---------- Editor ---------- */
+.editor-center {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.editor-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #2d2d30;
+    border-bottom: 1px solid #3e3e42;
+    font-size: 13px;
+    font-family: monospace;
+    color: #cccccc;
+}
+
+.editor-lang {
+    font-size: 11px;
+    color: #858585;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.code-editor-wrapper {
+    position: relative;
+    flex: 1;
+    background: #1e1e1e;
+    overflow: hidden;
+    min-height: 0;
+}
+
+    .code-editor-wrapper #codeHighlight,
+    .code-editor-wrapper #codeEditor {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 10px;
+        font-family: monospace;
+        font-size: 14px;
+        line-height: 1.5;
+        white-space: pre;
+        box-sizing: border-box;
+        border: none;
+    }
+
+    .code-editor-wrapper #codeHighlight {
+        overflow: hidden;
+        pointer-events: none;
+        color: #d4d4d4;
+        background: transparent;
+    }
+
+    .code-editor-wrapper #codeEditor {
+        overflow: auto;
+        background: transparent;
+        color: transparent;
+        caret-color: #aeafad;
+        resize: none;
+        outline: none;
+        tab-size: 4;
+    }
+
+/* ---------- Splitters ---------- */
+.splitter-v {
+    cursor: col-resize;
+    border-radius: 3px;
+    background: transparent;
+    transition: background 0.15s;
+    touch-action: none;
+}
+
+.splitter-h {
+    height: 6px;
+    cursor: row-resize;
+    border-radius: 3px;
+    background: transparent;
+    transition: background 0.15s;
+    touch-action: none;
+}
+
+.splitter-main {
+    margin: 6px 0 10px;
+}
+
+.splitter-inner {
+    margin: 6px 0;
+    flex-shrink: 0;
+}
+
+.splitter-v:hover,
+.splitter-v.dragging,
+.splitter-h:hover,
+.splitter-h.dragging {
+    background: #0e639c;
+}
+
+/* ---------- Launch sidebar ---------- */
+.launch-sidebar .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+
+    .launch-sidebar .field span {
+        font-weight: 500;
+        color: #cccccc;
+    }
+
+    .launch-sidebar .field input {
+        padding: 6px 8px;
+        border: 1px solid #3e3e42;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 13px;
+        outline: none;
+    }
+
+        .launch-sidebar .field input:focus {
+            border-color: #0e639c;
+        }
+
+.launch-sidebar .field-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    color: #cccccc;
+}
+
+/* ---------- Buttons ---------- */
+.btn-primary,
+.btn-secondary {
+    padding: 8px 14px;
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 6px;
+}
+
+.btn-primary {
+    background: #0e639c;
+    color: #fff;
+}
+
+    .btn-primary:hover:not(:disabled) {
+        background: #1177bb;
+    }
+
+.btn-secondary {
+    background: #3a3d41;
+    color: #d4d4d4;
+}
+
+    .btn-secondary:hover:not(:disabled) {
+        background: #45494e;
+    }
+
+    .btn-primary:disabled,
+    .btn-secondary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.btn-block {
+    display: block;
+    width: 100%;
+}
+
+.btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
+    margin: 0;
+}
+
+/* ---------- Output section ---------- */
+.output-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.output-window {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.output-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 6px;
+    color: #cccccc;
+}
+
+.output-panel {
+    margin: 0;
+    padding: 12px;
+    background: #1e1e1e;
+    color: #89d185;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+    min-height: 140px;
+    max-height: 320px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+    .output-panel.error {
+        color: #f48771;
+    }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .editor-main {
+        grid-template-columns: 1fr;
+        height: auto;
+        gap: 12px;
+    }
+
+    .splitter-v,
+    .splitter-main {
+        display: none;
+    }
+
+    .files-sidebar {
+        max-height: 220px;
+    }
+
+    .editor-center {
+        height: 340px;
+    }
+
+    .registers-panel {
+        height: 220px;
+    }
+
+    .output-section {
+        grid-template-columns: 1fr;
+    }
+}
+
+.runtime-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.exit-info {
+    padding: 10px 14px;
+    background: #252526;
+    border: 1px solid #3e3e42;
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 13px;
+    color: #d4d4d4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* ---------- Registers inside launch sidebar ---------- */
+.registers-panel {
+    display: flex;
+    flex-direction: column;
+    height: var(--reg-h);
+    flex-shrink: 0;
+    min-height: 90px;
+}
+
+.registers-scroll {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+    border: 1px solid #3e3e42;
+    border-radius: 4px;
+    background: #1e1e1e;
+}
+
+.registers-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+    .registers-table th {
+        position: sticky;
+        top: 0;
+        background: #2d2d30;
+        color: #cccccc;
+        font-weight: 600;
+        text-align: left;
+        padding: 4px 8px;
+        border-bottom: 1px solid #3e3e42;
+    }
+
+    .registers-table td {
+        padding: 3px 8px;
+        border-bottom: 1px solid #2a2d2e;
+    }
+
+    .registers-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .registers-table th:first-child,
+    .registers-table td:first-child {
+        border-right: 1px solid #3e3e42;
+        width: 34%;
+    }
+
+.reg-name {
+    color: #9cdcfe;
+    font-weight: 600;
+}
+
+.reg-value {
+    color: #b5cea8;
+}

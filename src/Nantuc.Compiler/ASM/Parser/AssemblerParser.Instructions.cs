@@ -20,7 +20,7 @@ public partial class AssemblerParser
         string mnemonic = tokens[0].ToUpperInvariant();
         (string baseMnemonic, OpCodeSize size) = SplitMnemonicAndSize(mnemonic);
 
-        if (!AsmLanguageDefinition.MnemonicMap.TryGetValue(baseMnemonic, out OpCode opCode))
+        if (!NanasmLanguageDefinition.MnemonicMap.TryGetValue(baseMnemonic, out OpCode opCode))
             _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
                 DiagnosticData.Of(baseMnemonic));
 

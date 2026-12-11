@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1834 |
+| Members analysed | 1839 |
 | C# files | 308 |
-| Total lines | 31914 |
+| Total lines | 32015 |
 | C# classes | 283 |
 | C# records | 33 |
 | C# enums | 15 |
-| Analysed LOC | 11040 |
+| Analysed LOC | 11050 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -21,7 +21,7 @@ Path: `Nantuc.slnx`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 6 |
 | Cyclomatic max | 56 |
-| MI avg | 76.7 |
+| MI avg | 76.8 |
 | MI minimum | 25.0 |
 
 Highest risk member: `InterferenceGraph.Build` (cognitive 53, cyclomatic 20) — `InterferenceGraph.cs:10`
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1694 |
+| Light | 0-5 | 1699 |
 | Moderate | 6-10 | 71 |
 | High | 11-20 | 52 |
 | Severe | 21+ | 17 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1834 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1839 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -54,7 +54,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1834 m
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 16 | ExpressionGenerator | GenerateFunctionCall | 25 | 17 | 34 | 3 | 1 | 41.0 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/VariableAccessAnalyzer.cs | 18 | VariableAccessAnalyzer | CollectAddressTakenVars | 24 | 28 | 59 | 4 | 1 | 34.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Conditions.cs | 83 | ExpressionGenerator | GenerateComparisonJump | 23 | 18 | 37 | 2 | 4 | 42.6 |
-| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 28 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |
+| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 25 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |
 | src/Nantuc.Compiler/Asm/IR/IROptimizer.cs | 15 | IROptimizer | Optimize | 22 | 9 | 24 | 5 | 2 | 49.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Statement/StatementTypeResolver.cs | 123 | StatementTypeResolver | ResolveRootStructType | 21 | 18 | 24 | 3 | 1 | 46.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |

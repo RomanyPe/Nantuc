@@ -5,17 +5,17 @@ public static class TokenTypeExtension
     extension(TokenType t)
     {
         public string AsText => t switch { 
-            TokenType.Identifier => "Identifier", 
-            TokenType.Number => "Number", 
-            TokenType.String => "String", 
-            TokenType.Char => "Char", 
-            TokenType.Keyword => "Keyword", 
-            TokenType.Operator => "Operator",
-            TokenType.Punctuation => "Punctuation", 
-            TokenType.Comment => "Comment", 
-            TokenType.Whitespace => "Whitespace", 
-            TokenType.EOF => "EOF", 
-            TokenType.Arrow => "Arrow",
+            TokenType.Identifier => nameof(TokenType.Identifier), 
+            TokenType.Number => nameof(TokenType.Number), 
+            TokenType.String => nameof(TokenType.String), 
+            TokenType.Char => nameof(TokenType.Char), 
+            TokenType.Keyword => nameof(TokenType.Keyword), 
+            TokenType.Operator => nameof(TokenType.Operator),
+            TokenType.Punctuation => nameof(TokenType.Punctuation), 
+            TokenType.Comment => nameof(TokenType.Comment), 
+            TokenType.Whitespace => nameof(TokenType.Whitespace), 
+            TokenType.EOF => nameof(TokenType.EOF), 
+            TokenType.Arrow => nameof(TokenType.Arrow),
             _ => $"Unknown TokenType ({(int)t})"
         };
     }

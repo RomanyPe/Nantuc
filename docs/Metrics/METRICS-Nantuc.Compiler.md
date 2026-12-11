@@ -6,13 +6,13 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 521 |
+| Members analysed | 522 |
 | C# files | 113 |
-| Total lines | 9164 |
+| Total lines | 9240 |
 | C# classes | 111 |
 | C# records | 6 |
 | C# enums | 1 |
-| Analysed LOC | 4050 |
+| Analysed LOC | 4056 |
 | Cognitive avg | 3.4 |
 | Cognitive median | 1 |
 | Cognitive p90 | 10 |
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 426 |
+| Light | 0-5 | 427 |
 | Moderate | 6-10 | 46 |
 | High | 11-20 | 35 |
 | Severe | 21+ | 14 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 521 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 522 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 521 me
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 16 | ExpressionGenerator | GenerateFunctionCall | 25 | 17 | 34 | 3 | 1 | 41.0 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/VariableAccessAnalyzer.cs | 18 | VariableAccessAnalyzer | CollectAddressTakenVars | 24 | 28 | 59 | 4 | 1 | 34.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Conditions.cs | 83 | ExpressionGenerator | GenerateComparisonJump | 23 | 18 | 37 | 2 | 4 | 42.6 |
-| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 28 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |
+| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 25 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |
 | src/Nantuc.Compiler/Asm/IR/IROptimizer.cs | 15 | IROptimizer | Optimize | 22 | 9 | 24 | 5 | 2 | 49.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Statement/StatementTypeResolver.cs | 123 | StatementTypeResolver | ResolveRootStructType | 21 | 18 | 24 | 3 | 1 | 46.5 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 48 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |

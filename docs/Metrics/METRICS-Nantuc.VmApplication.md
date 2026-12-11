@@ -6,14 +6,14 @@ Path: `src/Nantuc.VmApplication/Nantuc.VmApplication.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 134 |
+| Members analysed | 138 |
 | C# files | 30 |
-| Total lines | 2092 |
+| Total lines | 2118 |
 | C# classes | 20 |
 | C# records | 8 |
 | C# enums | 2 |
-| Analysed LOC | 414 |
-| Cognitive avg | 0.8 |
+| Analysed LOC | 418 |
+| Cognitive avg | 0.7 |
 | Cognitive median | 0 |
 | Cognitive p90 | 2 |
 | Cognitive max | 21 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.VmApplication/Nantuc.VmApplication.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 3 |
 | Cyclomatic max | 16 |
-| MI avg | 83.6 |
+| MI avg | 83.9 |
 | MI minimum | 42.2 |
 
 Highest risk member: `RamFileService.Normalize` (cognitive 21, cyclomatic 16) — `RamFileService.cs:80`
@@ -31,24 +31,24 @@ Lowest maintainability: `ProjectBuilder.Build` (MI 42.2) — `ProjectBuilder.cs:
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 131 |
+| Light | 0-5 | 135 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 1 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 134 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 138 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 25 | ProjectBuilder | Build | 10 | 11 | 35 | 1 | 7 | 42.2 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 94 | ProjectBuilder | ResolveIncludesRecursive | 6 | 6 | 17 | 2 | 7 | 53.6 |
-| src/Nantuc.VmApplication/Project/VmHostProject.cs | 159 | VmHostProject | OptimizationIR | 5 | 6 | 15 | 2 | 2 | 54.5 |
+| src/Nantuc.VmApplication/Project/VmHostProject.cs | 185 | VmHostProject | OptimizationIR | 5 | 6 | 15 | 2 | 2 | 54.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 63 | RamFileService | HasAnyExtension | 5 | 5 | 5 | 2 | 2 | 69.4 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 138 | ProjectBuilder | ReadInclude | 4 | 5 | 13 | 1 | 4 | 56.1 |
-| src/Nantuc.VmApplication/Project/VmHostProject.cs | 101 | VmHostProject | CompileInternal | 4 | 4 | 12 | 2 | 5 | 57.5 |
+| src/Nantuc.VmApplication/Project/VmHostProject.cs | 127 | VmHostProject | CompileInternal | 4 | 4 | 12 | 2 | 5 | 57.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 128 | RamFileService | IsUnderPath | 3 | 4 | 6 | 1 | 3 | 67.1 |
 | src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 63 | SnapshotRegisters | Equals | 3 | 3 | 4 | 2 | 1 | 72.2 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 172 | ProjectBuilder | GetSourceFiles | 3 | 3 | 7 | 2 | 2 | 64.8 |
@@ -61,5 +61,5 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 134 me
 | src/Nantuc.VmApplication/Project/CompilationResult.cs | 56 | CompilationResult | Success | 2 | 3 | 1 | 0 | 0 | 87.8 |
 | src/Nantuc.VmApplication/Project/CompilationToILResult.cs | 56 | CompilationToIRResult | Build | 2 | 3 | 7 | 1 | 0 | 65.8 |
 | src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 103 | SnapshotRegisters | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
-| src/Nantuc.VmApplication/Project/VmHostProject.cs | 234 | VmHostProject | Compile | 2 | 2 | 9 | 2 | 3 | 64.4 |
+| src/Nantuc.VmApplication/Project/VmHostProject.cs | 260 | VmHostProject | Compile | 2 | 2 | 9 | 2 | 3 | 64.4 |
 

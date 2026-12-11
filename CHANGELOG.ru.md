@@ -10,6 +10,103 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.41.0] - 2026-12-11
+
+### Добавлено
+- `VmHostProject` — расширенная фасадом для подсветки синтаксиса. К уже существующим
+  `NanasmMnemonics` (`NanasmLanguageDefinition.MnemonicRegex`), `AsmRegisters`
+  (`NanasmLanguageDefinition.RegisterRegex`) и `NantucCKeyword`
+  (`NantucCLanguageDefinition.KeywordRegex`) добавлены четыре новых статических
+  свойства:
+  - `NanasmOpCodeSizes` -> `NanasmLanguageDefinition.OpCodeSizeRegex` (модификаторы
+	размера операндов: `S8`/`S16`/`S32`/`S64`);
+  - `NanasmDirectives` -> `NanasmLanguageDefinition.DirectiveRegex` (директивы
+	ассемблера: `.section .text|.data|.bss`, `.byte`, `.word`, `.dword`,
+	`.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, …);
+  - `NantucCControlFlow` -> `NantucCLanguageDefinition.ControlFlowRegex`
+	(ветвления/циклы/переходы: `if`, `else`, `while`, `for`, `do`, `switch`,
+	`case`, `break`, `continue`, `return`, `goto`);
+  - `NantucCTypeAndStorage` -> `NantucCLanguageDefinition.TypeAndStorageRegex`
+	(встроенные типы, спецификаторы хранения, `const`/`static`/`volatile`/…).
+- **Nantuc.Samples.InWeb** (демо‑страница `Home.razor`): мультифайловый
+  редактор — список файлов в левой панели с бейджем `main`/`include`,
+  создание/удаление файлов, `Make main` (переключение `SaveFileProject` vs
+  `SaveFileInclude`); если ни один файл не помечен как `main`, первым
+  project‑файлом уходит первый в списке (компилятор всё равно ищет функцию
+  `main()`, а не файл, поэтому жёсткая проверка не нужна).
+- **Nantuc.Samples.InWeb**: автоматический выбор профиля подсветки по
+  расширению файла — `.nanasm` использует `NanasmMnemonics` /
+  `NanasmOpCodeSizes` / `NanasmDirectives` / `AsmRegisters`; всё остальное —
+  `NantucCKeyword` / `NantucCControlFlow` / `NantucCTypeAndStorage`.
+  Оба профиля дополнительно распознают комментарии (`//…` для Nanasm,
+  `//…` и `/*…*/` для Nantuc C), строковые литералы, числа (`0x…`, `0b…`,
+  десятичные) и идентификаторы перед `(` (подсветка вызовов, как в VS Code).
+- **Nantuc.Samples.InWeb**: единое окно вывода разделено на панели
+  **Вывод компилятора** и **Вывод ВМ (UART/console)**.
+- **Nantuc.Samples.InWeb**: боковая панель параметров запуска
+  (`StartAddress` в hex, `StepLimit`, `ShowTimer`) с прокидыванием значений
+  в `LaunchOptions`.
+- **Nantuc.Samples.InWeb**: кнопка **Дизассемблировать**, использующая
+  `CompilationResult.DisassembleToString()` (компиляция с `optimize: false`
+  для читаемости, ВМ не создаётся).
+- **Nantuc.Samples.InWeb**: живое обновление UART‑вывода. VM пишет в
+  потокобезопасный `TextWriter`, а фоновый pump раз в ~80 мс копирует
+  снимок в UI — вывод появляется инкрементально, не дожидаясь
+  завершения `Run`.
+- **Nantuc.Samples.InWeb**: строка `exit-info` после запуска — `r0`
+  (через `GetRegistersSnapshot()[RegType.r0]`), `BiosStatus.AsText`,
+  `IP` при fault, `steps` и `elapsed` (последние два — только при
+  включённом `ShowTimer`); панель **Регистры** дампит
+  `SnapshotRegisters.Enumerate()` в виде `regName: 0x…`.
+- **Nantuc.Samples.InWeb**: кнопка **Debug** зарезервирована (`disabled`,
+  tooltip «в разработке») — под будущие `DebugRun` / `RunStepMode` /
+  `StepDebug`.
+
+### Изменено
+- **Nantuc.Samples.InWeb**: переход с `CompileToIR(baseAddress, optimize)` на
+  `Compile(baseAddress, optimize)` — готовых оптимизаторов нет, флаг
+  `optimize` сейчас «на будущее»; для дизассемблирования он передаётся как
+  `false` (читаемость), для запуска — тоже `false` (паритет с CLI).
+- **Nantuc.Samples.InWeb**: при выводе статусов/опкодов/регистров
+  используются `AsText()`‑методы (`BiosStatus.AsText`, `IdState.AsText`,
+  `RegType.AsText` и т.д.) вместо `ToString()`.
+- **Nantuc.Samples.InWeb**: тёмная тема перенесена из scoped‑CSS компонента
+  в глобальный `app.css`; в scoped‑файле остались только правила для
+  `runtime-section` / `registers-panel`.
+- **Nantuc.Samples.InWeb**: хост `VmHostFactory.CreateDefault()`,
+  `SynchronousIOStream` и live‑писатель создаются на каждый запуск внутри
+  `using` — нативные дескрипторы не переживают метод, ручная очистка ресурсов
+  при смене страницы не требуется.
+
+### Исправлено
+- **Nantuc.Samples.InWeb**: именованная группа regex'а с дефисом
+  (`(?<opcode-size>…)`) роняла компонент на инициализации типа — .NET
+  интерпретирует `(?<a-b>…)` как **balanced group** и бросает
+  `RegexParseException` (`UndefinedNamedReference, b`). Группа переименована
+  в `opcodesize`. Общее правило: при оборачивании библиотечного regex'а
+  имена групп должны соответствовать `^\w+$`, дефисы недопустимы.
+- **Nantuc.Samples.InWeb**: неявные Razor‑выражения с вызовом метода и
+  строковым аргументом (`@regValue.ToString("X16")`) рендерили буквальный
+  текст `@…` — обёрнуты в явные `@( … )`.
+- **Nantuc.Samples.InWeb**: флаг занятости (`IsBusy`) сбрасывается в
+  `finally`, поэтому провал компиляции или fault ВМ больше не оставляет
+  кнопку **Запустить** навсегда выключенной.
+
+### Известные ограничения
+- `NanasmDirectives` (`DirectiveRegex`) использует неэкранированные точки в
+  альтернациях (`.section`, `.byte`, …), поэтому в редких случаях возможна
+  ложная подсветка вроде `Xsection`. Это поведение библиотечного regex'а,
+  sample использует его как есть.
+- `Nantuc.Samples.InWeb` использует один и тот же `StartAddress` для
+  `baseAddress` компиляции, `loadAddress` и адреса старта ВМ — разводить
+  эти три значения в UI можно, но в sample это не сделано (в библиотеке
+  `LaunchOptions.StartAddress` независим от адреса загрузки).
+- **Debug‑режим** (`DebugRun` / `RunStepMode` / `StepDebug`) в sample
+  пока не реализован — кнопка является заглушкой.
+- В редакторе нет семантической проверки кода: отсутствие `main()` или
+  его дубликат обнаруживаются только на этапе компиляции штатными
+  диагностиками компилятора.
+
 ## [0.40.0] - 2026-12-11
 
 ### Добавлено

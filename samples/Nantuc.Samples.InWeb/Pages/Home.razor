@@ -2,6 +2,9 @@
 @using System.Net
 @using System.Text
 @using System.Text.RegularExpressions
+@using System.Linq
+@using System.Threading
+@using Microsoft.AspNetCore.Components.Web
 @using Nantuc.VmApplication.Project
 @using Nantuc.Common
 @using Nantuc.VmApplication
@@ -9,137 +12,581 @@
 @using Nantuc.VmApplication.Extensions.Emulator.IO
 @using Nantuc.VmApplication.Extensions.Host
 @using Nantuc.VmApplication.Extensions.StdLibraries
+@using Nantuc.VmApplication.Extensions.Disassembler
 @using Nantuc.VmApplication.Extensions.AsyncDeviceExtensions
+@using Microsoft.JSInterop
+
+@inject IJSRuntime JS
 
 <PageTitle>Nantuc VM - WebAssembly Demo</PageTitle>
 
-<div style="max-width: 800px; margin: 20px auto; font-family: system-ui, sans-serif;">
-    <div style="margin-bottom: 16px;">
-        <a href="snake"
-           style="display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: 500; text-decoration: none; background: #198754; color: white; border-radius: 6px;">
-            Перейти к игре Змейка (snake)
-        </a>
+<div class="editor-page" id="editorPage">
+    <div class="editor-header">
+        <a href="snake" class="btn-link">Перейти к игре Змейка (snake)</a>
+        <h3>Nantuc VM в браузере (Blazor WebAssembly)</h3>
     </div>
 
-    <h3>Nantuc VM в браузере (Blazor WebAssembly)</h3>
+    <div class="editor-main">
 
-    <div style="margin-bottom: 12px;">
-        <label for="codeEditor" style="display: block; font-weight: 600; margin-bottom: 6px;">
-            Исходный код (main.nc):
-        </label>
+        <!-- ============ Files sidebar ============ -->
+        <aside class="files-sidebar">
+            <div class="sidebar-title">Файлы</div>
 
-        <div style="position: relative; width: 100%; height: 220px; border: 1px solid #ccc; border-radius: 6px; background: #1e1e1e; overflow: hidden;">
+            <ul class="files-list">
+                @foreach (var file in Files)
+                {
+                    <li class="file-item @(file == SelectedFile ? "selected" : "")"
+                        @onclick="() => SelectFile(file)">
+                        <span class="file-name" title="@file.Name">@file.Name</span>
+                        @if (file.IsMain)
+                        {
+                            <span class="file-badge">main</span>
+                        }
+                        else
+                        {
+                            <button class="file-delete"
+                                    title="Удалить файл"
+                                    @onclick:stopPropagation="true"
+                                    @onclick="() => DeleteFile(file)">
+                                ×
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
 
-            <pre id="codeHighlight"
-                 aria-hidden="true"
-                 style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 10px; font-family: monospace; font-size: 14px; line-height: 1.5; white-space: pre; overflow: hidden; pointer-events: none; color: #d4d4d4; box-sizing: border-box;"><code>@((MarkupString)HighlightedCode)</code></pre>
+            @if (!ShowNewFileInput)
+            {
+                <button class="btn-secondary btn-block" @onclick="StartNewFile">
+                    + Новый файл
+                </button>
+            }
+            else
+            {
+                <div class="new-file-form">
+                    <input type="text"
+                           placeholder="filename.nc | filename.nanasm"
+                           @bind="NewFileName"
+                           @bind:event="oninput"
+                           @onkeydown="OnNewFileKeyDown" />
+                    <div class="new-file-actions">
+                        <button class="btn-primary btn-sm" @onclick="CreateFile">ОК</button>
+                        <button class="btn-secondary btn-sm" @onclick="CancelNewFile">Отмена</button>
+                    </div>
+                </div>
+            }
 
-            <textarea id="codeEditor"
-                      @bind="SourceCode"
-                      @bind:event="oninput"
-                      spellcheck="false"
-                      onscroll="document.getElementById('codeHighlight').scrollTop = this.scrollTop; document.getElementById('codeHighlight').scrollLeft = this.scrollLeft;"
-                      onkeydown="if (event.key === 'Tab') { event.preventDefault(); const s = this.selectionStart; const e = this.selectionEnd; this.value = this.value.substring(0, s) + '    ' + this.value.substring(e); this.selectionStart = this.selectionEnd = s + 4; this.dispatchEvent(new Event('input', { bubbles: true })); }"
-                      style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 10px; font-family: monospace; font-size: 14px; line-height: 1.5; white-space: pre; overflow: auto; background: transparent; color: transparent; caret-color: #ffffff; border: none; resize: none; outline: none; box-sizing: border-box;"></textarea>
+            @if (SelectedFile is not null && !SelectedFile.IsMain)
+            {
+                <button class="btn-secondary btn-block" @onclick="MakeSelectedMain">
+                    Сделать main
+                </button>
+            }
+        </aside>
+
+        <!-- Вертикальный разделитель: Файлы | Редактор -->
+        <div class="splitter-v" data-resize="left" title="Изменить ширину панели файлов"></div>
+
+        <!-- ============ Editor ============ -->
+        <section class="editor-center">
+            <div class="editor-title">
+                @if (SelectedFile is not null)
+                {
+                    <span>@SelectedFile.Name&nbsp;@(SelectedFile.IsMain ? "(main)" : "(include)")</span>
+                    <span class="editor-lang">@(IsNanasm(SelectedFile.Name) ? "nanasm" : "nantuc-c")</span>
+                }
+                else
+                {
+                    <span>Нет выбранного файла</span>
+                }
+            </div>
+
+            <div class="code-editor-wrapper">
+                <pre id="codeHighlight"
+                     aria-hidden="true"><code>@((MarkupString)HighlightedCode)</code></pre>
+
+                <textarea id="codeEditor"
+                          @bind="CurrentContent"
+                          @bind:event="oninput"
+                          spellcheck="false"
+                          onscroll="document.getElementById('codeHighlight').scrollTop = this.scrollTop; document.getElementById('codeHighlight').scrollLeft = this.scrollLeft;"
+                          onkeydown="if (event.key === 'Tab') { event.preventDefault(); const s = this.selectionStart; const e = this.selectionEnd; this.value = this.value.substring(0, s) + '    ' + this.value.substring(e); this.selectionStart = this.selectionEnd = s + 4; this.dispatchEvent(new Event('input', { bubbles: true })); }">
+                </textarea>
+            </div>
+        </section>
+
+        <!-- Вертикальный разделитель: Редактор | Параметры запуска -->
+        <div class="splitter-v" data-resize="right" title="Изменить ширину правой панели"></div>
+
+        <!-- ============ Launch options & Registers ============ -->
+        <aside class="launch-sidebar">
+            <div class="launch-controls">
+                <div class="sidebar-title">Параметры запуска</div>
+
+                <label class="field">
+                    <span>Start Address (hex)</span>
+                    <input type="text" @bind="StartAddressText" @bind:event="oninput" />
+                </label>
+
+                <label class="field">
+                    <span>Step Limit (пусто = без лимита)</span>
+                    <input type="text" @bind="StepLimitText" @bind:event="oninput" />
+                </label>
+
+                <label class="field-checkbox">
+                    <input type="checkbox" @bind="ShowTimer" />
+                    <span>Show Timer</span>
+                </label>
+
+                <button class="btn-primary btn-block"
+                        disabled="@IsBusy"
+                        @onclick="RunAsync">
+                    @(IsBusy ? "Выполнение..." : "Скомпилировать и запустить")
+                </button>
+
+                <button class="btn-secondary btn-block" disabled title="В разработке">
+                    Debug (в разработке)
+                </button>
+
+                <button class="btn-secondary btn-block"
+                        disabled="@IsBusy"
+                        @onclick="DisassembleAsync">
+                    Дизассемблировать
+                </button>
+            </div>
+
+            @if (Registers is not null)
+            {
+                <!-- Горизонтальный разделитель внутри правой панели -->
+                <div class="splitter-h splitter-inner" data-resize="registers" title="Изменить высоту таблицы регистров"></div>
+
+                <div class="registers-panel">
+                    <div class="sidebar-title">Регистры</div>
+                    <div class="registers-scroll">
+                        <table class="registers-table">
+                            <thead>
+                                <tr>
+                                    <th>Регистр</th>
+                                    <th>Значение</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (regType, regValue) in Registers.Value.Enumerate())
+                                {
+                                    <tr>
+                                        <td class="reg-name">@regType.AsText</td>
+                                        <td class="reg-value">0x@(regValue.ToString("X16"))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </aside>
+    </div>
+
+    <!-- Горизонтальный разделитель между редактором и выводом -->
+    <div class="splitter-h splitter-main" data-resize="main-height" title="Изменить высоту области редактора"></div>
+
+    <!-- ============ Two outputs ============ -->
+    <div class="output-section">
+        <div class="output-window">
+            <div class="output-title">Вывод компилятора</div>
+            <pre class="output-panel @(HasCompilerError ? "error" : "")">@CompilerOutput</pre>
+        </div>
+        <div class="output-window">
+            <div class="output-title">Вывод ВМ (UART/console)</div>
+            <pre class="output-panel @(HasVmError ? "error" : "")">@VmOutput</pre>
         </div>
     </div>
 
-    <button @onclick="ExecuteAsync"
-            disabled="@IsRunning"
-            style="padding: 8px 18px; font-size: 15px; cursor: pointer; background: #0d6efd; color: white; border: none; border-radius: 6px;">
-        @(IsRunning ? "Выполнение..." : "Скомпилировать и запустить")
-    </button>
-
-    <div style="margin-top: 20px;">
-        <label style="display: block; font-weight: 600; margin-bottom: 6px;">
-            Вывод UART (console):
-        </label>
-        <pre style="background: #1e1e1e; color: @(HasError ? "#ff6b6b" : "#4af626"); padding: 14px; border-radius: 6px; min-height: 80px; white-space: pre-wrap;">@Output</pre>
-    </div>
+    <!-- ============ Exit info ============ -->
+    @if (ExitInfo is not null)
+    {
+        <div class="runtime-section">
+            <div class="exit-info">@ExitInfo</div>
+        </div>
+    }
 </div>
 
 @code {
-    private static readonly Regex TokenRegex = new(
-        $@"(?<string>""(?:\\.|[^""\\])*"")|(?<directive>#include\b)|(?<keyword>(?:{VmHostProject.NantucCKeyword}))",
+    private sealed class EditorFile
+    {
+        public string Name { get; set; } = "";
+        public string Content { get; set; } = "";
+        public bool IsMain { get; set; }
+    }
+
+    /// <summary>
+    /// Потокобезопасный TextWriter: VM пишет из фонового потока,
+    /// UI читает снимок через <see cref="Snapshot"/>.
+    /// </summary>
+    private sealed class LiveTextWriter : TextWriter
+    {
+        private readonly StringBuilder _sb = new();
+        private readonly object _lock = new();
+
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void Write(char value)
+        {
+            lock (_lock) _sb.Append(value);
+        }
+
+        public override void Write(string? value)
+        {
+            if (value is null) return;
+            lock (_lock) _sb.Append(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            lock (_lock) _sb.Append(buffer, index, count);
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            lock (_lock) _sb.Append(buffer);
+        }
+
+        public override void Flush()
+        {
+            // Никакого буфера — синхронизация уже на уровне lock в Write.
+        }
+
+        public string Snapshot()
+        {
+            lock (_lock) return _sb.ToString();
+        }
+    }
+
+    // -------- Highlighting regexes --------
+
+    private static readonly Regex NantucCRegex = new(
+        $@"(?<comment>//[^\n]*|/\*[\s\S]*?\*/)"
+        + $@"|(?<string>""(?:\\.|[^""\\])*"")"
+        + $@"|(?<directive>#include\b)"
+        + $@"|(?<control>(?:{VmHostProject.NantucCControlFlow}))"
+        + $@"|(?<keyword>(?:{VmHostProject.NantucCKeyword}))"
+        + $@"|(?<type>(?:{VmHostProject.NantucCTypeAndStorage}))"
+        + $@"|(?<method>\b[A-Za-z_]\w*(?=\s*\())"
+        + $@"|(?<number>\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)\b)",
         RegexOptions.Compiled);
 
-    private string SourceCode { get; set; } =
-        """
-        #include "print.nc"
+    private static readonly Regex NanasmRegex = new(
+        $@"(?<comment>//[^\n]*)"
+        + $@"|(?<string>""(?:\\.|[^""\\])*"")"
+        + $@"|(?<directive>(?:{VmHostProject.NanasmDirectives}))"
+        + $@"|(?<mnemonic>(?:{VmHostProject.NanasmMnemonics}))"
+        + $@"|(?<opcodesize>(?:{VmHostProject.NanasmOpCodeSizes}))"
+        + $@"|(?<register>(?:{VmHostProject.AsmRegisters}))"
+        + $@"|(?<number>\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)\b)",
+        RegexOptions.Compiled);
 
-        void main() { 
-            print(Hello world from WAsm!); 
+    private static bool IsNanasm(string? name) =>
+        name is not null && name.EndsWith(".nanasm", StringComparison.OrdinalIgnoreCase);
+
+    // ---- Files ----
+    private List<EditorFile> Files { get; } = new();
+    private EditorFile? SelectedFile { get; set; }
+    private bool ShowNewFileInput { get; set; }
+    private string NewFileName { get; set; } = "";
+
+    // ---- Outputs ----
+    private string CompilerOutput { get; set; } = "Готово к компиляции.";
+    private string VmOutput { get; set; } = "Ожидание запуска...";
+    private bool HasCompilerError { get; set; }
+    private bool HasVmError { get; set; }
+    private bool IsBusy { get; set; }
+
+    // ---- Runtime info ----
+    private SnapshotRegisters? Registers { get; set; }
+    private string? ExitInfo { get; set; }
+
+    // ---- Launch options ----
+    private string StartAddressText { get; set; } = "0x0";
+    private string StepLimitText { get; set; } = "";
+    private bool ShowTimer { get; set; }
+
+    private string CurrentContent
+    {
+        get => SelectedFile?.Content ?? "";
+        set
+        {
+            if (SelectedFile is not null)
+                SelectedFile.Content = value;
         }
-        """;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("initNantucSplitters", "editorPage");
+            }
+            catch (JSException)
+            {
+                // Игнорируем ошибку при отключённом JS или пререндеринге
+            }
+        }
+    }
 
     private string HighlightedCode
     {
         get
         {
-            if (string.IsNullOrEmpty(SourceCode))
-                return string.Empty;
+            var source = SelectedFile?.Content ?? "";
+            if (string.IsNullOrEmpty(source)) return string.Empty;
 
-            var sb = new StringBuilder(SourceCode.Length * 2);
+            var regex = IsNanasm(SelectedFile?.Name) ? NanasmRegex : NantucCRegex;
+            var sb = new StringBuilder(source.Length * 2);
             int lastIndex = 0;
 
-            foreach (Match match in TokenRegex.Matches(SourceCode))
+            foreach (Match match in regex.Matches(source))
             {
                 if (match.Index > lastIndex)
-                {
-                    sb.Append(WebUtility.HtmlEncode(SourceCode[lastIndex..match.Index]));
-                }
+                    sb.Append(WebUtility.HtmlEncode(source[lastIndex..match.Index]));
 
-                var encodedToken = WebUtility.HtmlEncode(match.Value);
+                var encoded = WebUtility.HtmlEncode(match.Value);
+                string? color = null;
+                string extra = "";
 
-                if (match.Groups["string"].Success)
-                {
-                    sb.Append($"<span style=\"color: #ce9178;\">{encodedToken}</span>");
-                }
-                else if (match.Groups["directive"].Success)
-                {
-                    sb.Append($"<span style=\"color: #c586c0;\">{encodedToken}</span>");
-                }
-                else if (match.Groups["keyword"].Success)
-                {
-                    sb.Append($"<span style=\"color: #569cd6; font-weight: bold;\">{encodedToken}</span>");
-                }
+                if (match.Groups["comment"].Success) color = "#6a9955";
+                else if (match.Groups["string"].Success) color = "#ce9178";
+                else if (match.Groups["directive"].Success) color = "#c586c0";
+                else if (match.Groups["control"].Success) color = "#c586c0";
+                else if (match.Groups["keyword"].Success) color = "#569cd6";
+                else if (match.Groups["type"].Success) color = "#4ec9b0";
+                else if (match.Groups["method"].Success) color = "#dcdcaa";
+                else if (match.Groups["mnemonic"].Success) { color = "#569cd6"; extra = "font-weight:bold;"; }
+                else if (match.Groups["opcodesize"].Success) color = "#4ec9b0";
+                else if (match.Groups["register"].Success) color = "#9cdcfe";
+                else if (match.Groups["number"].Success) color = "#b5cea8";
+
+                if (color is not null)
+                    sb.Append($"<span style=\"color:{color};{extra}\">{encoded}</span>");
+                else
+                    sb.Append(encoded);
 
                 lastIndex = match.Index + match.Length;
             }
 
-            if (lastIndex < SourceCode.Length)
-            {
-                sb.Append(WebUtility.HtmlEncode(SourceCode[lastIndex..]));
-            }
+            if (lastIndex < source.Length)
+                sb.Append(WebUtility.HtmlEncode(source[lastIndex..]));
 
-            if (SourceCode.EndsWith('\n'))
-            {
-                sb.Append(' ');
-            }
-
+            if (source.EndsWith('\n')) sb.Append(' ');
             return sb.ToString();
         }
     }
 
-    private string Output { get; set; } = "Нажмите кнопку для запуска программы...";
-    private bool IsRunning { get; set; }
-    private bool HasError { get; set; }
-
-    private async Task ExecuteAsync()
+    protected override void OnInitialized()
     {
-        IsRunning = true;
-        HasError = false;
-        Output = "Компиляция и запуск...";
+        var main = new EditorFile
+        {
+            Name = "main.nc",
+            Content =
+                """
+                #include "print.nc"
 
-        Output = await RunNantucVm(SourceCode);
-        HasError = Output.StartsWith("[ERROR]".AsSpan()) || Output.StartsWith("VM fault:".AsSpan());
+                void main() { 
+                    print("Hello world from WAsm!"); 
+                }
+                """,
+            IsMain = true
+        };
+        Files.Add(main);
+        SelectedFile = main;
     }
 
-    private static async ValueTask<string> RunNantucVm(string source)
+    // ---------- File management ----------
+
+    private void SelectFile(EditorFile file) => SelectedFile = file;
+
+    private void StartNewFile()
+    {
+        ShowNewFileInput = true;
+        NewFileName = "";
+    }
+
+    private void CancelNewFile()
+    {
+        ShowNewFileInput = false;
+        NewFileName = "";
+    }
+
+    private void OnNewFileKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") CreateFile();
+        else if (e.Key == "Escape") CancelNewFile();
+    }
+
+    private void CreateFile()
+    {
+        var name = NewFileName.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        if (Files.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) return;
+
+        var file = new EditorFile { Name = name, Content = "" };
+        Files.Add(file);
+        SelectedFile = file;
+        ShowNewFileInput = false;
+        NewFileName = "";
+    }
+
+    private void DeleteFile(EditorFile file)
+    {
+        if (file.IsMain) return;
+        Files.Remove(file);
+        if (SelectedFile == file) SelectedFile = Files.FirstOrDefault();
+    }
+
+    private void MakeSelectedMain()
+    {
+        if (SelectedFile is null) return;
+        foreach (var f in Files) f.IsMain = false;
+        SelectedFile.IsMain = true;
+    }
+
+    // ---------- Launch-option parsing ----------
+
+    private bool TryParseStartAddress(out ulong address)
+    {
+        address = 0;
+        var s = StartAddressText.Trim();
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];
+        if (s.Length == 0) return true;
+        return ulong.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out address);
+    }
+
+    private bool TryParseStepLimit(out long? limit)
+    {
+        limit = null;
+        var s = StepLimitText.Trim();
+        if (s.Length == 0) return true;
+        if (long.TryParse(s, out var v) && v > 0) { limit = v; return true; }
+        return false;
+    }
+
+    // ---------- Actions ----------
+
+    private async Task RunAsync()
+    {
+        if (IsBusy) return;
+
+        if (Files.Count == 0)
+        {
+            CompilerOutput = "[ERROR] Нет файлов для компиляции.";
+            HasCompilerError = true;
+            return;
+        }
+        if (!TryParseStartAddress(out var startAddr))
+        {
+            CompilerOutput = "[ERROR] Некорректный Start Address (ожидается hex).";
+            HasCompilerError = true;
+            return;
+        }
+        if (!TryParseStepLimit(out var stepLimit))
+        {
+            CompilerOutput = "[ERROR] Некорректный Step Limit (ожидается положительное число).";
+            HasCompilerError = true;
+            return;
+        }
+
+        IsBusy = true;
+        HasCompilerError = false;
+        HasVmError = false;
+        CompilerOutput = "Компиляция...";
+        VmOutput = "Выполнение...";
+        Registers = null;
+        ExitInfo = null;
+        await Task.Delay(1);
+
+        try
+        {
+            var options = new LaunchOptions(startAddr, stepLimit, ShowTimer);
+            var r = await ExecutePipelineAsync(startAddr, options, runVm: true);
+            CompilerOutput = r.CompilerOutput;
+            HasCompilerError = r.HasCompilerError;
+            VmOutput = r.VmOutput;
+            HasVmError = r.HasVmError;
+            Registers = r.Registers;
+            ExitInfo = r.ExitInfo;
+        }
+        catch (Exception ex)
+        {
+            CompilerOutput = $"[ERROR] Неожиданное исключение: {ex.Message}";
+            HasCompilerError = true;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task DisassembleAsync()
+    {
+        if (IsBusy) return;
+
+        if (Files.Count == 0)
+        {
+            CompilerOutput = "[ERROR] Нет файлов для компиляции.";
+            HasCompilerError = true;
+            return;
+        }
+        if (!TryParseStartAddress(out var startAddr))
+        {
+            CompilerOutput = "[ERROR] Некорректный Start Address.";
+            HasCompilerError = true;
+            return;
+        }
+
+        IsBusy = true;
+        HasCompilerError = false;
+        CompilerOutput = "Компиляция для дизассемблирования...";
+        VmOutput = "ВМ не запускалась (режим дизассемблирования).";
+        Registers = null;
+        ExitInfo = null;
+        await Task.Delay(1);
+
+        try
+        {
+            var r = await ExecutePipelineAsync(startAddr, launchOptions: null, runVm: false, disassemble: true);
+            CompilerOutput = r.CompilerOutput;
+            HasCompilerError = r.HasCompilerError;
+        }
+        catch (Exception ex)
+        {
+            CompilerOutput = $"[ERROR] Неожиданное исключение: {ex.Message}";
+            HasCompilerError = true;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    // ---------- Core pipeline ----------
+
+    private readonly record struct PipelineResult(
+        string CompilerOutput,
+        string VmOutput,
+        bool HasCompilerError,
+        bool HasVmError,
+        SnapshotRegisters? Registers,
+        string? ExitInfo);
+
+    private async Task<PipelineResult> ExecutePipelineAsync(
+        ulong startAddress,
+        LaunchOptions? launchOptions,
+        bool runVm,
+        bool disassemble = false)
     {
         using var host = VmHostFactory.CreateDefault();
 
-        host.Project.SaveFileProject("main.nc", source);
+        // 1) Встроенные библиотеки — пользовательские файлы ниже их переопределяют.
         host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
         host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
         host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);
@@ -148,39 +595,170 @@
         host.Project.SaveFileInclude("imath.nc", Libraries.imath_nc);
         host.Project.SaveFileInclude("ovf.nc", Libraries.ovf_nc);
 
+        // 2) Пользовательские файлы. Явно выбранный main (если есть) — project,
+        //    остальные — include. Отсутствие main-файла — не ошибка: компилятор
+        //    сам ищет функцию main().
+        var projectFile = Files.FirstOrDefault(f => f.IsMain) ?? Files.FirstOrDefault();
+        if (projectFile is null)
+            return new PipelineResult("[ERROR] Нет файлов для компиляции.", "", true, false, null, null);
+
+        foreach (var file in Files)
+        {
+            if (string.IsNullOrWhiteSpace(file.Name)) continue;
+            if (ReferenceEquals(file, projectFile))
+                host.Project.SaveFileProject(file.Name, file.Content);
+            else
+                host.Project.SaveFileInclude(file.Name, file.Content);
+        }
+
+        // 3) Компиляция.
+        var compilation = host.Project.Compile(baseAddress: startAddress, optimize: false);
+
+        if (!compilation.Success)
+        {
+            var errors = compilation.Errors is { Count: > 0 }
+                ? string.Join(Environment.NewLine, compilation.Errors)
+                : "(ошибки не указаны)";
+            return new PipelineResult(
+                $"[ERROR] Компиляция не удалась:{Environment.NewLine}{errors}",
+                "", true, false, null, null);
+        }
+
+        // 4) Дизассемблирование — и на этом всё.
+        if (disassemble)
+        {
+            try
+            {
+                return new PipelineResult(compilation.DisassembleToString(), "", false, false, null, null);
+            }
+            catch (Exception ex)
+            {
+                return new PipelineResult($"[ERROR] Дизассемблирование: {ex.Message}", "", true, false, null, null);
+            }
+        }
+
+        if (!runVm || launchOptions is null)
+            return new PipelineResult("Компиляция успешна.", "", false, false, null, null);
+
+        // 5) Регистрация устройств.
         var vmState = host.Emulator.TryRegisterAsyncDevice(
             DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM"),
             sector: 0,
             out int vmId);
 
         if (vmState != IdState.Valid)
-            return $"[ERROR] register vm: {vmState.AsText}";
+            return new PipelineResult($"[ERROR] register vm: {vmState.AsText}", "", true, false, null, null);
 
-        using var wr = new StringWriter();
+        using var live = new LiveTextWriter();
         var uartState = host.Emulator.TryRegisterDevice(
-            new SynchronousIOStream(wr, PortCharEncoding.Utf16),
+            new SynchronousIOStream(live, PortCharEncoding.Utf16),
             name: "console",
             sector: 1,
             out _);
 
         if (uartState != IdState.Valid)
-            return $"[ERROR] register uart: {uartState}";
+            return new PipelineResult($"[ERROR] register uart: {uartState.AsText}", "", true, false, null, null);
 
         if (!host.Emulator.TryGetAsyncDeviceContext(vmId, out var vm))
-            return "[ERROR] no ctx";
+            return new PipelineResult("[ERROR] Не удалось получить контекст ВМ.", "", true, false, null, null);
 
-        var compilation = host.Project.CompileToIR(baseAddress: 0, optimize: true).Build();
-        if (!compilation.Success)
-            return $"[ERROR] {string.Join("\n", compilation.Errors!)}";
+        if (!vm.TryLoadProgram(compilation.Program!, loadAddress: startAddress, out var error))
+            return new PipelineResult($"[ERROR] {error}", "", true, false, null, null);
 
-        if (!vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error))
-            return $"[ERROR] {error}";
+        // 6) Запуск VM с живым апдейтом UART-вывода в UI.
+        using var pumpCts = new CancellationTokenSource();
+        var pumpTask = PumpUiAsync(live, pumpCts.Token);
 
-        ProcessorResult fault = await vm.Run();
-        if (fault.Fault.Status != BiosStatus.EndProgram)
-            return $"VM fault: {fault.Fault.Status} at IP=0x{fault.Fault.InstructionPointer:X}";
+        ProcessorResult result;
+        try
+        {
+            result = await vm.Run(launchOptions);
+        }
+        catch (Exception ex)
+        {
+            return new PipelineResult("Компиляция успешна.", $"VM error: {ex.Message}", false, true, null, null);
+        }
+        finally
+        {
+            pumpCts.Cancel();
+            try { await pumpTask; }
+            catch (OperationCanceledException) { }
+            VmOutput = live.Snapshot();
+        }
 
-        wr.Flush();
-        return wr.ToString();
+        // 7) Снимок регистров и exit-info (VM уже остановлена).
+        SnapshotRegisters? regs = null;
+        try { regs = vm.GetRegistersSnapshot(); }
+        catch { /* регистры недоступны — не критично */ }
+
+        var exitInfo = BuildExitInfo(result, regs, launchOptions.Value);
+
+        // 8) Итоговый вывод ВМ.
+        var vmOut = new StringBuilder();
+        bool vmFault = result.Fault.Status != BiosStatus.EndProgram;
+
+        if (vmFault)
+            vmOut.AppendLine($"VM fault: {result.Fault.Status.AsText} at IP=0x{result.Fault.InstructionPointer:X}");
+
+        var uartText = live.Snapshot();
+        if (!string.IsNullOrEmpty(uartText)) vmOut.Append(uartText);
+        if (vmOut.Length == 0) vmOut.Append("(пустой вывод)");
+
+        return new PipelineResult(
+            "Компиляция успешна.",
+            vmOut.ToString(),
+            false,
+            vmFault,
+            regs,
+            exitInfo);
+    }
+
+    /// <summary>
+    /// Фоновый таймер, который раз в ~80 мс вытаскивает снимок UART-вывода
+    /// и применяет его к UI, пока ВМ ещё выполняется.
+    /// </summary>
+    private async Task PumpUiAsync(LiveTextWriter live, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(80, ct);
+                var snapshot = live.Snapshot();
+                await InvokeAsync(() =>
+                {
+                    VmOutput = snapshot;
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// Формирует строку exit-info: r0, статус, (опц.) IP, (опц.) steps/elapsed.
+    /// </summary>
+    private static string BuildExitInfo(ProcessorResult result, SnapshotRegisters? regs, LaunchOptions opts)
+    {
+        var sb = new StringBuilder();
+
+        if (regs is not null)
+        {
+            var r0 = regs.Value[RegType.r0];
+            sb.Append($"r0 = 0x{r0:X} ({r0})");
+        }
+
+        sb.Append(" | status: ").Append(result.Fault.Status.AsText);
+
+        if (result.Fault.Status != BiosStatus.EndProgram)
+            sb.Append(" | IP: 0x").Append(result.Fault.InstructionPointer.ToString("X"));
+
+        if (opts.ShowTimer)
+        {
+            sb.Append(" | steps: ").Append(result.Steps);
+            sb.Append(" | elapsed: ").Append(result.Elapsed.TotalMilliseconds.ToString("F2")).Append(" ms");
+        }
+
+        return sb.ToString();
     }
 }

@@ -48,7 +48,7 @@ public partial class ExpressionGenerator
 
     /// <summary>
     /// Ищет идентификатор-указатель в основании выражения:
-    /// bp, (bp + k), (k + bp), (bp - k), (T*)bp + k, (T*)&x → x, **pp (для проверки const).
+    /// bp, (bp + k), (k + bp), (bp - k), (T*)bp + k, (T*)&x -> x, **pp (для проверки const).
     /// </summary>
     private static string? TryGetBasePointerName(ASTNode operand) => operand switch
     {

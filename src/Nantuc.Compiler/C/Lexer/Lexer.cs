@@ -22,9 +22,6 @@ public partial class Lexer(string source, ErrorReporter errorReporter)
     private int _line = 1;
     private int _column = 1;
 
-    private static readonly FrozenSet<char> Punctuation =
-        ['(', ')', '{', '}', '[', ']', ';', ',', '.', ':'];
-
     public List<Token> Tokenize()
     {
         while (_position < _source.Length)
@@ -41,7 +38,7 @@ public partial class Lexer(string source, ErrorReporter errorReporter)
             if (c == '\'') { ReadChar(); continue; }
             if (NantucCLanguageDefinition.Operators.Contains(c)) { ReadOperator(); continue; }
 
-            if (Punctuation.Contains(c))
+            if (NantucCLanguageDefinition.Punctuation.Contains(c))
             {
                 _tokens.Add(new Token(TokenType.Punctuation, c.ToString(), _line, _column));
                 Advance();

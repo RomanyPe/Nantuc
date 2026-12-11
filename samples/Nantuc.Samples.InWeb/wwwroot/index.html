@@ -8,6 +8,7 @@
     <base href="/" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="Nantuc.Samples.InWeb.styles.css" />
     <script type="importmap"></script>
 </head>
 
@@ -29,3 +30,62 @@
 </body>
 
 </html>
+
+<script>
+    window.initNantucSplitters = function (containerId) {
+        const root = document.getElementById(containerId);
+        if (!root || root.dataset.splittersInit === "1") return;
+        root.dataset.splittersInit = "1";
+
+        root.addEventListener("pointerdown", function (e) {
+            const splitter = e.target.closest("[data-resize]");
+            if (!splitter) return;
+
+            e.preventDefault();
+            splitter.setPointerCapture(e.pointerId);
+            splitter.classList.add("dragging");
+
+            const mode = splitter.dataset.resize;
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const styles = getComputedStyle(root);
+
+            const startLeft = parseFloat(styles.getPropertyValue("--left-w")) || 220;
+            const startRight = parseFloat(styles.getPropertyValue("--right-w")) || 260;
+            const startMainH = parseFloat(styles.getPropertyValue("--main-h")) || 480;
+            const regPanel = root.querySelector(".registers-panel");
+            const startRegH = regPanel ? regPanel.getBoundingClientRect().height : 180;
+
+            function onMove(ev) {
+                const dx = ev.clientX - startX;
+                const dy = ev.clientY - startY;
+
+                if (mode === "left") {
+                    const next = Math.min(480, Math.max(140, startLeft + dx));
+                    root.style.setProperty("--left-w", next + "px");
+                } else if (mode === "right") {
+                    const next = Math.min(520, Math.max(200, startRight - dx));
+                    root.style.setProperty("--right-w", next + "px");
+                } else if (mode === "main-height") {
+                    const next = Math.min(900, Math.max(260, startMainH + dy));
+                    root.style.setProperty("--main-h", next + "px");
+                } else if (mode === "registers") {
+                    const next = Math.min(600, Math.max(90, startRegH - dy));
+                    root.style.setProperty("--reg-h", next + "px");
+                }
+            }
+
+            function onUp(ev) {
+                splitter.classList.remove("dragging");
+                splitter.releasePointerCapture(ev.pointerId);
+                splitter.removeEventListener("pointermove", onMove);
+                splitter.removeEventListener("pointerup", onUp);
+                splitter.removeEventListener("pointercancel", onUp);
+            }
+
+            splitter.addEventListener("pointermove", onMove);
+            splitter.addEventListener("pointerup", onUp);
+            splitter.addEventListener("pointercancel", onUp);
+        });
+    };
+</script>

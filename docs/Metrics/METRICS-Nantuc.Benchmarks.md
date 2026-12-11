@@ -8,7 +8,7 @@ Path: `benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj`
 | --- | ---: |
 | Members analysed | 34 |
 | C# files | 2 |
-| Total lines | 867 |
+| Total lines | 866 |
 | C# classes | 3 |
 | C# records | 2 |
 | C# enums | 1 |
@@ -51,15 +51,15 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 34 mem
 | benchmarks/Nantuc.Benchmarks/Program.cs | 591 | Program | SaveAndPrint | 7 | 5 | 22 | 3 | 2 | 49.1 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 324 | Program | MakeChildPsi | 6 | 7 | 27 | 2 | 4 | 47.0 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 704 | Program | ParseArgs | 5 | 21 | 28 | 2 | 1 | 43.8 |
-| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 38 | BenchRunner | TryPrepare | 4 | 5 | 20 | 2 | 0 | 50.7 |
+| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 37 | BenchRunner | TryPrepare | 4 | 5 | 20 | 2 | 0 | 50.7 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 59 | Program | Main | 4 | 5 | 8 | 1 | 1 | 64.3 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 575 | Program | AppendIterations | 2 | 3 | 9 | 1 | 3 | 61.8 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 629 | Program | PrintTestHeader | 2 | 3 | 4 | 1 | 6 | 70.2 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 690 | Program | FormatTime | 2 | 3 | 3 | 1 | 1 | 72.6 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 741 | Program | TryReadInt | 2 | 3 | 10 | 1 | 3 | 59.9 |
-| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 26 | BenchRunner | PeakMips | 1 | 2 | 3 | 1 | 0 | 76.7 |
-| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 30 | BenchRunner | StepsOnce | 1 | 2 | 1 | 1 | 0 | 88.3 |
-| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 32 | BenchRunner | StepsVariance | 1 | 2 | 3 | 2 | 0 | 76.1 |
-| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 98 | ListExtensions. | ComputeVariance | 1 | 2 | 3 | 1 | 0 | 74.3 |
+| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 25 | BenchRunner | PeakMips | 1 | 2 | 3 | 1 | 0 | 76.7 |
+| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 29 | BenchRunner | StepsOnce | 1 | 2 | 1 | 1 | 0 | 88.3 |
+| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 31 | BenchRunner | StepsVariance | 1 | 2 | 3 | 2 | 0 | 76.1 |
+| benchmarks/Nantuc.Benchmarks/BenchRunner.cs | 97 | ListExtensions. | ComputeVariance | 1 | 2 | 3 | 1 | 0 | 74.3 |
 | benchmarks/Nantuc.Benchmarks/Program.cs | 365 | Program | FromRunner | 1 | 2 | 16 | 1 | 1 | 53.4 |
 

@@ -25,12 +25,22 @@ public sealed class VmHostProject(CompilerContext ctx)
     /// <summary>
     /// Регулярное выражение мнемоник Nanasm.
     /// </summary>
-    public static Regex AsmMnemonics => AsmLanguageDefinition.MnemonicRegex;
+    public static Regex NanasmMnemonics => NanasmLanguageDefinition.MnemonicRegex;
 
     /// <summary>
     /// Регулярное выражение регистров Nanasm.
     /// </summary>
-    public static Regex AsmRegisters => AsmLanguageDefinition.RegisterRegex;
+    public static Regex AsmRegisters => NanasmLanguageDefinition.RegisterRegex;
+
+    /// <summary>
+    /// Регулярное выражение модификаторов размера операндов Nanasm.
+    /// </summary>
+    public static Regex NanasmOpCodeSizes => NanasmLanguageDefinition.OpCodeSizeRegex;
+
+    /// <summary>
+    /// Регулярное выражение директив Nanasm.
+    /// </summary>
+    public static Regex NanasmDirectives => NanasmLanguageDefinition.DirectiveRegex;
 
     /// <summary>
     /// Регулярное выражение ключевых слов (не мнемоник) Nantuc C.
@@ -40,7 +50,23 @@ public sealed class VmHostProject(CompilerContext ctx)
     /// возвращает регулярное выражение ключевых слов языка, а не мнемоник.
     /// </remarks>
     public static Regex NantucCKeyword => NantucCLanguageDefinition.KeywordRegex;
+    /// <summary>
+    /// Регулярное выражение управляющих конструкций (Control Flow) Nantuc C.
+    /// </summary>
+    /// <remarks>
+    /// Возвращает <see cref="NantucCLanguageDefinition.ControlFlowRegex"/> 
+    /// для подсветки ветвлений, циклов и операторов перехода.
+    /// </remarks>
+    public static Regex NantucCControlFlow => NantucCLanguageDefinition.ControlFlowRegex;
 
+    /// <summary>
+    /// Регулярное выражение типов данных и модификаторов Nantuc C.
+    /// </summary>
+    /// <remarks>
+    /// Возвращает <see cref="NantucCLanguageDefinition.TypeAndStorageRegex"/> 
+    /// для подсветки встроенных типов, структур и спецификаторов.
+    /// </remarks>
+    public static Regex NantucCTypeAndStorage => NantucCLanguageDefinition.TypeAndStorageRegex;
     /// <summary>
     /// Оптимизатор, связанный с текущим контекстом компилятора.
     /// </summary>

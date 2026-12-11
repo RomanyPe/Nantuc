@@ -223,7 +223,7 @@ done:
     END
 """;
 
-    // DIV/MOD пишут в первый регистр → нужен temp через MOV.
+    // DIV/MOD пишут в первый регистр -> нужен temp через MOV.
     public const string divModMc = """
 main:
     LDI r0, 1000000

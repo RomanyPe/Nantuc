@@ -1,3 +1,16 @@
+/* wwwroot/css/app.css */
+html, body {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    margin: 0;
+    min-height: 100%;
+}
+
+::selection {
+    background: #264f78;
+}
+
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
@@ -56,3 +69,333 @@ html, body {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
+
+
+.editor-page {
+    max-width: 1280px;
+    margin: 20px auto;
+    padding: 0 16px;
+    font-family: system-ui, sans-serif;
+}
+
+.editor-header {
+    margin-bottom: 16px;
+}
+
+    .editor-header h3 {
+        margin: 12px 0 0;
+    }
+
+.btn-link {
+    display: inline-block;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    background: #198754;
+    color: #fff;
+    border-radius: 6px;
+}
+
+    .btn-link:hover {
+        background: #157347;
+    }
+
+/* ---------- Layout ---------- */
+.editor-main {
+    display: grid;
+    grid-template-columns: 220px 1fr 260px;
+    gap: 12px;
+    height: 480px;
+    margin-bottom: 16px;
+}
+
+.files-sidebar,
+.launch-sidebar {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #f8f9fa;
+    padding: 10px;
+    overflow: hidden;
+}
+
+.sidebar-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+/* ---------- Files list ---------- */
+.files-list {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.file-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    margin-bottom: 2px;
+    user-select: none;
+}
+
+    .file-item:hover {
+        background: #e9ecef;
+    }
+
+    .file-item.selected {
+        background: #cfe2ff;
+    }
+
+.file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: monospace;
+}
+
+.file-badge {
+    flex-shrink: 0;
+    font-size: 10px;
+    background: #0d6efd;
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+.file-delete {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 4px;
+}
+
+    .file-delete:hover {
+        color: #d33;
+    }
+
+.new-file-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+    .new-file-form input {
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-size: 13px;
+        font-family: monospace;
+    }
+
+.new-file-actions {
+    display: flex;
+    gap: 6px;
+}
+
+/* ---------- Editor ---------- */
+.editor-center {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.editor-title {
+    padding: 8px 12px;
+    background: #e9ecef;
+    border-bottom: 1px solid #ccc;
+    font-size: 13px;
+    font-family: monospace;
+}
+
+.code-editor-wrapper {
+    position: relative;
+    flex: 1;
+    background: #1e1e1e;
+    overflow: hidden;
+    min-height: 0;
+}
+
+    .code-editor-wrapper #codeHighlight,
+    .code-editor-wrapper #codeEditor {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 10px;
+        font-family: monospace;
+        font-size: 14px;
+        line-height: 1.5;
+        white-space: pre;
+        box-sizing: border-box;
+        border: none;
+    }
+
+    .code-editor-wrapper #codeHighlight {
+        overflow: hidden;
+        pointer-events: none;
+        color: #d4d4d4;
+        background: transparent;
+    }
+
+    .code-editor-wrapper #codeEditor {
+        overflow: auto;
+        background: transparent;
+        color: transparent;
+        caret-color: #fff;
+        resize: none;
+        outline: none;
+    }
+
+/* ---------- Launch sidebar ---------- */
+.launch-sidebar .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+
+    .launch-sidebar .field span {
+        font-weight: 500;
+    }
+
+    .launch-sidebar .field input {
+        padding: 6px 8px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 13px;
+    }
+
+.launch-sidebar .field-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* ---------- Buttons ---------- */
+.btn-primary,
+.btn-secondary {
+    padding: 8px 14px;
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 6px;
+}
+
+.btn-primary {
+    background: #0d6efd;
+    color: #fff;
+}
+
+    .btn-primary:hover:not(:disabled) {
+        background: #0b5ed7;
+    }
+
+.btn-secondary {
+    background: #6c757d;
+    color: #fff;
+}
+
+    .btn-secondary:hover:not(:disabled) {
+        background: #5c636a;
+    }
+
+    .btn-primary:disabled,
+    .btn-secondary:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+.btn-block {
+    display: block;
+    width: 100%;
+}
+
+.btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
+    margin: 0;
+}
+
+/* ---------- Output section ---------- */
+.output-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.output-window {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.output-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 6px;
+}
+
+.output-panel {
+    margin: 0;
+    padding: 12px;
+    background: #1e1e1e;
+    color: #4af626;
+    border-radius: 6px;
+    min-height: 140px;
+    max-height: 320px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+    .output-panel.error {
+        color: #ff6b6b;
+    }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .editor-main {
+        grid-template-columns: 1fr;
+        height: auto;
+    }
+
+    .files-sidebar {
+        max-height: 220px;
+    }
+
+    .editor-center {
+        height: 340px;
+    }
+
+    .output-section {
+        grid-template-columns: 1fr;
+    }
+}

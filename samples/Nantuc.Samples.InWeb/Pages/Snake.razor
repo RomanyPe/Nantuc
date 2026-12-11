@@ -224,7 +224,16 @@
     protected override async Task OnAfterRenderAsync(bool first)
     {
         if (!first) return;
-        _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/snake.js");
+
+        try
+        {
+            _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/snake.js");
+        }
+        catch (JSException ex)
+        {
+            // Ошибка загрузки или выполнения JS-модуля (например, 404 при публикации на GitHub Pages)
+            Console.Error.WriteLine($"Failed to load snake.js: {ex.Message}");
+        }
     }
 
     private void HandleKeyDown(KeyboardEventArgs e)
@@ -252,7 +261,6 @@
     {
         if (_running || _disposed) return;
         _status = "Compiling...";
-        StateHasChanged();
         await Task.Yield();
 
         try
@@ -301,7 +309,6 @@
         {
             _running = false;
             _status = "Start failed: " + ex.Message;
-            StateHasChanged();
         }
     }
 
@@ -310,7 +317,6 @@
         if (!_running) return;
         _running = false;
         _status = "Stopping...";
-        StateHasChanged();
 
         try { _cts?.Cancel(); } catch { }
         try { if (_loopTask is not null) await _loopTask; } catch { }
@@ -326,7 +332,6 @@
         while (_input.TryDequeue(out _)) { }
 
         _status = "Stopped. Press Start.";
-        StateHasChanged();
     }
 
     private async Task GameLoopAsync(CancellationToken ct)

@@ -1,5 +1,4 @@
 ﻿using Nantuc.Benchmarks.Core;
-using Nantuc.Contracts;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
 using Nantuc.VmApplication.Extensions.Host;
