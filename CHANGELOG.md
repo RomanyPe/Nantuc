@@ -10,6 +10,11 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.41.1] - 2026-12-11
+
+### Fixed
+- background display; the background is now set to a specific color
+
 ## [0.41.0] - 2026-12-11
 
 ### Added

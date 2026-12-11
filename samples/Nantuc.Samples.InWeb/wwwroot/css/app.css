@@ -1,5 +1,6 @@
 /* wwwroot/css/app.css */
 html, body {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     background: #1e1e1e;
     color: #d4d4d4;
     margin: 0;
@@ -8,11 +9,6 @@ html, body {
 
 ::selection {
     background: #264f78;
-}
-
-
-html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 #blazor-error-ui {
