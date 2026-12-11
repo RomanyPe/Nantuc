@@ -33,8 +33,8 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      - name: Restore workloads
-        run: dotnet workload restore samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj
+      - name: Install wasm-tools workload
+        run: sudo env "PATH=$PATH" DOTNET_ROOT=/usr/share/dotnet dotnet workload install wasm-tools
 
       - name: Publish Blazor WASM with AOT
         run: dotnet publish samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj -c Release -p:RunAOTCompilation=true -p:WasmEnableThreads=false -o release
