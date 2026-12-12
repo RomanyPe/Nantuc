@@ -8,11 +8,11 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | --- | ---: |
 | Members analysed | 285 |
 | C# files | 36 |
-| Total lines | 6438 |
+| Total lines | 6437 |
 | C# classes | 51 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 2237 |
+| Analysed LOC | 2236 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |

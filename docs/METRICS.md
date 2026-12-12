@@ -8,11 +8,11 @@ Path: `Nantuc.slnx`
 | --- | ---: |
 | Members analysed | 1841 |
 | C# files | 308 |
-| Total lines | 32027 |
+| Total lines | 32026 |
 | C# classes | 283 |
 | C# records | 33 |
 | C# enums | 15 |
-| Analysed LOC | 11058 |
+| Analysed LOC | 11057 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |

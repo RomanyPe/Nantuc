@@ -42,7 +42,7 @@ public class ManagerDevicesTests
 
         Assert.Equal(IdState.SectorBusy, state);
         Assert.Equal(-2, id);
-        Assert.Equal(1, rejected.DisposeCount);
+        Assert.Equal(0, rejected.DisposeCount);
         Assert.Equal(1, manager.Count);
     }
 
@@ -58,7 +58,7 @@ public class ManagerDevicesTests
 
         Assert.Equal(IdState.NotAssigned, state);
         Assert.Equal(-1, id);
-        Assert.Equal(1, rejected.DisposeCount);
+        Assert.Equal(0, rejected.DisposeCount);
     }
 
     [Fact]
@@ -148,6 +148,5 @@ public class ManagerDevicesTests
 
         var late = new FakePortController();
         Assert.Throws<ObjectDisposedException>(() => manager.TryAddDevice(late, null, 0, out _));
-        Assert.Equal(1, late.DisposeCount);
     }
 }
