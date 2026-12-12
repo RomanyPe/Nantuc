@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1841 |
+| Members analysed | 1842 |
 | C# files | 308 |
-| Total lines | 32026 |
+| Total lines | 32234 |
 | C# classes | 283 |
 | C# records | 33 |
 | C# enums | 15 |
-| Analysed LOC | 11057 |
+| Analysed LOC | 11077 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -21,7 +21,7 @@ Path: `Nantuc.slnx`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 6 |
 | Cyclomatic max | 56 |
-| MI avg | 76.8 |
+| MI avg | 76.7 |
 | MI minimum | 25.0 |
 
 Highest risk member: `InterferenceGraph.Build` (cognitive 53, cyclomatic 20) — `InterferenceGraph.cs:10`
@@ -33,12 +33,12 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 | --- | --- | ---: |
 | Light | 0-5 | 1701 |
 | Moderate | 6-10 | 71 |
-| High | 11-20 | 52 |
+| High | 11-20 | 53 |
 | Severe | 21+ | 17 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1841 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1842 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,8 +50,8 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1841 m
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/CfgBuilder.cs | 258 | CfgBuilder | Expr | 33 | 25 | 64 | 3 | 2 | 34.5 |
 | src/Nantuc.VmApplication.Extension/Disassembler/Disassembler.cs | 12 | Disassembler. | Disassemble | 31 | 16 | 70 | 4 | 1 | 33.4 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Binary.cs | 13 | ExpressionGenerator | GenerateBinaryOp | 26 | 31 | 63 | 2 | 2 | 32.2 |
+| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 16 | ExpressionGenerator | GenerateFunctionCall | 26 | 18 | 36 | 3 | 2 | 40.2 |
 | src/Nantuc.VmApplication.Extension/Disassembler/StringDisassembler.cs | 105 | StringDisassembler | WriteSectionData | 26 | 11 | 21 | 4 | 6 | 48.5 |
-| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 16 | ExpressionGenerator | GenerateFunctionCall | 25 | 17 | 34 | 3 | 1 | 41.0 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/VariableAccessAnalyzer.cs | 18 | VariableAccessAnalyzer | CollectAddressTakenVars | 24 | 28 | 59 | 4 | 1 | 34.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Conditions.cs | 83 | ExpressionGenerator | GenerateComparisonJump | 23 | 18 | 37 | 2 | 4 | 42.6 |
 | src/Nantuc.Compiler/C/Lexer/Lexer.cs | 25 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |

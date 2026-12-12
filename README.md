@@ -310,13 +310,13 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Metrics & Quality
-- **Test Coverage (xUnit):** **667 automated tests** across two projects (`Nantuc.Tests` - 614, `Nantuc.CLI.Tests` - 36), with a full run taking ~2.5 seconds:
-  - **Compiler (354):** `const`-correctness checks (61), operators (49), type casts (46), pointers (27), control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
-  - **Diagnostics (91):** error message providers (39 `ErrorCode` cases + 52 direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
-  - **VM & Host (64):** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.
-  - **Kernel (76):** processor execution, flags and branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port bus, device registry, `Dispose` contracts, and nanasm byte-parity.
-  - **Utilities & CLI (76):** virtual file system (`RamFileServiceTests`, 40) and end-to-end CLI command tests (36).
-  - **Compliance Checks (5):** ensuring all system `enum` elements have their corresponding `MaxValue` and `AsText`.
+- **Test Coverage (xUnit):** **683 automated tests** across two projects (`Nantuc.Tests` - 647, `Nantuc.CLI.Tests` - 36), with a full run taking ~2.5 seconds:
+  - **Compiler:** `const`-correctness checks, operators, type casts, pointers, control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
+  - **Diagnostics:** error message providers (`ErrorCode` cases + direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
+  - **VM & Host:** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.
+  - **Kernel:** processor execution, flags and branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port bus, device registry, `Dispose` contracts, and nanasm byte-parity.
+  - **Utilities & CLI:** virtual file system (`RamFileServiceTests`) and end-to-end CLI command tests.
+  - **Compliance Checks:** ensuring all system `enum` elements have their corresponding `MaxValue` and `AsText`.
 - Full metrics table - [docs/METRICS.md](docs/METRICS.md).
 
 **In progress / plans:**

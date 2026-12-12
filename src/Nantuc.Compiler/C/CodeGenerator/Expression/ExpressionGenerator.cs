@@ -58,7 +58,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
             case IdentifierNode id: EmitIdentifierToReg(id, RegType.r0); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, RegType.r0); break;
             case UnaryOpNode unop: GenerateUnaryOp(unop, RegType.r0); break;
-            case FunctionCallNode call: GenerateFunctionCall(call); break;
+            case FunctionCallNode call: GenerateFunctionCall(call, RegType.r0); break;
             case ArrayAccessNode arr: LoadArrayElementToR0(arr.ArrayName, arr.Index, RegType.r0); break;
             case AddressOfNode addrOf: GenerateAddressOf(addrOf, RegType.r0); break;
             case MemberAccessNode member: GenerateMemberAccess(member, RegType.r0); break;
@@ -85,6 +85,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
             case NumberNode num: _asm.EmitLdi(targetReg, (ulong)num.Value); break;
             case StringLiteralNode str: _asm.EmitLdi(targetReg, _stringLiterals.GetLabel(str)); break;
             case IdentifierNode id: EmitIdentifierToReg(id, targetReg); break;
+            case FunctionCallNode call: GenerateFunctionCall(call, targetReg); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, targetReg); break;
             case UnaryOpNode unop: GenerateUnaryOp(unop, targetReg); break;
             case ArrayAccessNode arr: LoadArrayElementToR0(arr.ArrayName, arr.Index, targetReg); break;

@@ -64,6 +64,38 @@ public class ComplexTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
             return x;  // 24
         }
         """,24)]
+    [InlineData("""
+        int main() {
+            int i = 5;
+            int x = (i = i + 1) * 2;
+            return x + i;   // новое i: 12 + 6 = 18; старое i: 10 + 6 = 16
+        }
+        """, 18)]
+    [InlineData("""
+        int main() {
+            int last = 0;
+            for (int i = 0; i < 3; i = i + 1)
+                last = (i = i + 1);   // теперь результат выражения реально нужен
+            return last;               // ожидание: последнее i после ++, т.е. 3
+        }
+        """, 3)]
+
+    [InlineData("""
+        int main() {
+            int i = 5;
+            int x = (i += 1);   // должно быть 6 (новое)
+            return x * 10 + i;  // 60 + 6 = 66
+        }
+        """, 66)]
+
+    [InlineData("""
+        int main() {
+            int i = 5;
+            int x = (i = i + 1);
+            return x * 10 + i;   // правильно: 60 + 6 = 66; post-inc баг: 50 + 6 = 56
+        }
+        """, 66)]
+
     public void Run(string s, ulong v) => RunCompile(s,v);
    
 }

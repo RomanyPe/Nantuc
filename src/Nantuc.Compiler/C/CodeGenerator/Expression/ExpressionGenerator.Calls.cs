@@ -13,14 +13,14 @@ public partial class ExpressionGenerator
     // (только для прямых вызовов).
     // ============================================================
 
-    private void GenerateFunctionCall(FunctionCallNode call)
+    private void GenerateFunctionCall(FunctionCallNode call, RegType targetReg)
     {
         if (!_functionTable.TryGetValue(call.Name, out var targetFunc))
         {
             // Может, это указатель на функцию?
             if (_funcCtx.VarMap.TryGetValue(call.Name, out _) || _globalMem.Contains(call.Name))
             {
-                GenerateIndirectCall(call);
+                GenerateIndirectCall(call, targetReg);
                 return;
             }
             _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownFunction, DiagnosticData.Of(call.Name));
@@ -77,6 +77,8 @@ public partial class ExpressionGenerator
                 RestoreRegFromStack(slots![i], (RegType)i);
 
         _asm.EmitCall($"func_{call.Name}");
+        if (targetReg != RegType.r0)
+            _asm.EmitMov(targetReg, RegType.r0);
     }
 
     /// <summary>
@@ -118,7 +120,7 @@ public partial class ExpressionGenerator
     /// <summary>
     /// Косвенный вызов через именованную переменную-указатель на функцию.
     /// </summary>
-    private void GenerateIndirectCall(FunctionCallNode call)
+    private void GenerateIndirectCall(FunctionCallNode call, RegType targetReg)
     {
         if (call.Arguments.Count > 4)
             _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
@@ -139,5 +141,7 @@ public partial class ExpressionGenerator
             RestoreRegFromStack(slots[i], (RegType)i);
 
         _asm.EmitInstU(OpCode.CALL_IND, RegType.r4);
+        if (targetReg != RegType.r0)
+            _asm.EmitMov(targetReg, RegType.r0);
     }
 }

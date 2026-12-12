@@ -8,7 +8,7 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | --- | ---: |
 | Members analysed | 285 |
 | C# files | 36 |
-| Total lines | 6437 |
+| Total lines | 6586 |
 | C# classes | 51 |
 | C# records | 0 |
 | C# enums | 0 |

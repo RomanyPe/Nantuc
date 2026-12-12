@@ -10,6 +10,17 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.42.1] - 2026-12-12
+
+### Added
+- Several compiler regression tests for recent changes
+
+### Changed
+- `ExpressionGenerator.GenerateFunctionCall` now accepts `RegType targetReg` as its second parameter, ensuring full symmetry with other generation methods
+
+### Fixed
+- `x = value` assignment path now emits directly into the home register of `x`
+
 ## [0.42.0] - 2026-12-11
 
 ### Added

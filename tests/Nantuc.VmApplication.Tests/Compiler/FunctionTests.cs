@@ -79,5 +79,27 @@ public class FunctionTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
         return add((x -= 8), (y += 5)) + x + y;   // add(2,25)=27, + x(=2) + y(=25) = 54
     }
     """, 54)]
+
+    [InlineData("""
+    int sq(int x) { return x * x; }
+    int main() {
+        int s = 0;
+        for (int i = 1; i <= 3; i = i + 1) {
+            s = s + sq(i);   // sq(i) -> targetReg = r1 в add
+        }
+        return s;   // 1 + 4 + 9 = 14
+    }
+    """, 14)]
+
+    [InlineData("""
+    int s4(int a, int b, int c, int d) { return a + b + c + d; }
+    int main() {
+        int s = 0;
+        for (int i = 1; i <= 3; i = i + 1) {
+            s = s + s4(i, i, i, i);
+        }
+        return s;   // 4+8+12 = 24
+    }
+    """, 24)]
     public void Function_Calls(string program, ulong res) => RunCompile(program, res);
 }

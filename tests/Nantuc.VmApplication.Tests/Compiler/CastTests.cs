@@ -219,5 +219,58 @@ int main() {
     return *(byte*)&x;
 }
 """, 0x78)]
+    [InlineData("""
+    int main() {
+        long y = 0x100000001;
+        int x = 0;
+        long r = (x = y);
+        return x == 1;   // 1: int должен быть усечён до 1
+    }
+    """, 1)]
+
+    [InlineData("""
+    int main() {
+        long y = 0x100000000;
+        int x = 0;
+        long r = (x = y);
+        return x == 0;   // 1: младшие 32 бита = 0
+    }
+    """, 1)]
+
+    [InlineData("""
+    int main() {
+        long y = 0x100000001;
+        int x = 0;
+        if ((x = y) == 1) return 1;
+        return 0;
+    }
+    """, 1)]
+
+    [InlineData("""
+    int main() {
+        long y = 0x100000001;
+        int x = 0;
+        long r = (x = y) + 2;
+        return x == 1;   // 1: присваивание внутри большего выражения
+    }
+    """, 1)]
+
+    [InlineData("""
+    int main() {
+        long y = 0x12345;
+        char x = 0;
+        long r = (x = y);
+        return x == 0x2345;   // 1: char в Nantuc C — 16-бит (UTF-16)
+    }
+    """, 1)]
+
+    [InlineData("""
+    int main() {
+        ulong y = 0xFFFFFFFF00000002;
+        uint x = 0;
+        long r = (x = y);
+        return x == 2;   // 1: uint, младшие 32 бита = 2
+    }
+    """, 1)]
     public void Casts(string program, ulong res) => RunCompile(program, res);
 }

@@ -121,23 +121,77 @@ public partial class ExpressionGenerator
         }
 
         // x = value
-        GenerateExpression(assign.Value, targetReg);
-        _varAccessor.StoreFromRegister(assign.Name, targetReg, alreadyCanonical: true);
+        GenerateSimpleAssignment(assign.Name, assign.Value, targetReg);
+    }
 
-        OpCodeSize resSize = OpCodeSize.S64;
-        bool resSigned = false;
-        if (_funcCtx.VarMap.TryGetValue(assign.Name, out var vloc) && !vloc.IsPointer)
-        { resSize = vloc.TypeSize; resSigned = vloc.IsSigned; }
-        else if (_globalMem.Contains(assign.Name))
+    /// <summary>
+    /// Присваивание простому идентификатору: <c>x = value</c>.
+    ///
+    /// ИНВАРИАНТ: после возврата <paramref name="targetReg"/> содержит
+    /// каноническое значение типа приёмника (см. комментарий
+    /// "register уже канонический" в <see cref="VariableAccessor.LoadToRegister"/>).
+    ///
+    /// Для register-allocated приёмника значение генерируется СРАЗУ
+    /// в home-регистр и CAST-ится ДО копирования в targetReg. Раньше
+    /// <c>StoreFromRegister(..., alreadyCanonical: true)</c> копировал
+    /// «сырое» 64-битное значение в home-регистр, а последующий CAST
+    /// чинил только targetReg — home-регистр оставался неканоническим,
+    /// и следующий <c>LoadToRegister(x)</c> возвращал мусор в старших битах.
+    /// </summary>
+    private void GenerateSimpleAssignment(string name, ASTNode value, RegType targetReg)
+    {
+        // === Register-allocated приёмник: home-регистр ===
+        if (_funcCtx.VarMap.TryGetValue(name, out var vloc) && vloc.IsRegister)
         {
-            var g = _globalMem.GetInfo(assign.Name)!.Value;
+            RegType homeReg = vloc.Register;
+
+            OpCodeSize size = vloc.IsPointer ? OpCodeSize.S64 : vloc.TypeSize;
+            bool signed = !vloc.IsPointer && vloc.IsSigned;
+
+            if (homeReg == targetReg)
+            {
+                // Совпадает: одна точка CAST — и home-регистр, и targetReg
+                // обновляются одной инструкцией.
+                GenerateExpression(value, targetReg);
+                if (!IsCanonicalValue(value, vloc))
+                    _asm.EmitCastToType(targetReg, size, signed);
+                return;
+            }
+
+            // Разные: генерируем в homeReg, CAST-им его (инвариант
+            // «register всегда канонический»), затем MOV в targetReg.
+            GenerateExpression(value, homeReg);
+            if (!IsCanonicalValue(value, vloc))
+                _asm.EmitCastToType(homeReg, size, signed);
+            _asm.EmitMov(targetReg, homeReg);
+            return;
+        }
+
+        // === Стек / глобал ===
+        // STORE.* физически усекает значение при записи в память,
+        // поэтому отдельная канонизация home-регистра не нужна
+        // (его и нет). CAST-им только targetReg — он содержит
+        // результат выражения для вызывающего кода.
+        OpCodeSize dstSize = OpCodeSize.S64;
+        bool dstSigned = false;
+
+        if (_funcCtx.VarMap.TryGetValue(name, out var loc))
+        {
+            if (!loc.IsPointer) { dstSize = loc.TypeSize; dstSigned = loc.IsSigned; }
+        }
+        else if (_globalMem.Contains(name))
+        {
+            var g = _globalMem.GetInfo(name)!.Value;
             if (!g.IsPointer)
             {
-                resSize = CodeGenUtils.GetSizeForType(g.Type, _asm.ErrorReporter);
-                resSigned = g.IsSigned;
+                dstSize = CodeGenUtils.GetSizeForType(g.Type, _asm.ErrorReporter);
+                dstSigned = g.IsSigned;
             }
         }
-        _asm.EmitCastToType(targetReg, resSize, resSigned);
+
+        GenerateExpression(value, targetReg);
+        _varAccessor.StoreFromRegister(name, targetReg, alreadyCanonical: false);
+        _asm.EmitCastToType(targetReg, dstSize, dstSigned);
     }
 
     // ------------------------------------------------------------

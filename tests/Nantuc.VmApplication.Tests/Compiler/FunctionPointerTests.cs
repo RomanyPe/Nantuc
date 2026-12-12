@@ -106,5 +106,47 @@ public class FunctionPointerTests(ITestOutputHelper outPut) : CompileTestBase(ou
         return x + y + z;                    // 40
     }
     """, 40)]
+    [InlineData("""
+    int fact(int n, void *self) {
+        if (n <= 1) return 1;
+        return n * self(n - 1, self);
+    }
+    int main() { return fact(5, fact); }
+    """, 120)]
+
+    [InlineData("""
+    void *g_self;
+    int fact(int n) {
+        if (n <= 1) return 1;
+        return n * g_self(n - 1);
+    }
+    int main() { g_self = fact; return fact(5); }
+    """, 120)]
+
+    [InlineData("""
+    int inc(int x) { return x + 1; }
+    int main() {
+        void *f = inc;
+        int s = 0;
+        for (int i = 0; i < 5; i = i + 1) {
+            s = s + f(i);
+        }
+        return s;   // 1+2+3+4+5 = 15
+    }
+    """, 15)]
+    
+    [InlineData("""
+    int a() { return 1; }
+    int b() { return 2; }
+    int c() { return 3; }
+    int main() {
+        void *tab[3] = { a, b, c };
+        int s = 0;
+        for (int i = 0; i < 3; i = i + 1) {
+            s = s + tab[i]();
+        }
+        return s;   // 6
+    }
+    """, 6)]
     public void Function_Pointers(string program, ulong res) => RunCompile(program, res);
 }
