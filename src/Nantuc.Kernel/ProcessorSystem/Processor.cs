@@ -97,6 +97,8 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void LaunchProgramm(ulong startAddress)
     {
+        if (IsAborted)
+            return;
         _faultData = NullFaultData;
         _isSleeping = false;
         _registers[RegType.rIP] = startAddress;
@@ -110,6 +112,8 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void Reset()
     {
+        if (IsAborted)
+            return;
         _stackBase = 0;
         _faultData = NullFaultData;
         _lastFaultData = 0;

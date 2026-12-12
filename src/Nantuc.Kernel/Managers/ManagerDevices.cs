@@ -43,12 +43,11 @@ public class ManagerDevices : IDisposable
 
 	private readonly Dictionary<int, DeviceEntry> _devices;
 	private readonly int _count;
-	private readonly PortBus _portBus;
-	private readonly Lock _disposeLock = new();
-	private int _nextId = 0;
-	private volatile bool _disposed = false;
+	private readonly PortBus _portBus;	private int _nextId = 0;
+	private int _disposed = 0;
 	private int _liveCount;
 
+	public bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 	/// <summary>
 	/// Шина портов только для чтения/записи портов. Регистрация устройств
 	/// выполняется исключительно через <see cref="TryAddDevice"/>/<see cref="RemoveDevice"/>.
@@ -69,7 +68,7 @@ public class ManagerDevices : IDisposable
 		_count = (int)_portBus.SectorCount;
 	}
 
-	private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+	private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
 	/// <summary>
 	/// Количество живых (не освобождённых) устройств в реестре.
@@ -169,24 +168,16 @@ public class ManagerDevices : IDisposable
 		uint sector, out int id)
 	{
 		ArgumentNullException.ThrowIfNull(device);
-		// Реестр освобождён: слот не будет выделен, поэтому устройство
-		// освобождаем сами, чтобы не оставить его в подвешенном состоянии.
-		if (_disposed)
-		{
-			device.Dispose();
-			throw new ObjectDisposedException(nameof(ManagerDevices));
-		}
+		ThrowIfDisposed();
 
 		if (Count >= _count)
 		{
-			device.Dispose();
 			id = -1;
 			return IdState.NotAssigned;
 		}
 
 		if (!_portBus.IsFreeSector(sector))
 		{
-			device.Dispose();
 			id = -2;
 			return IdState.SectorBusy;
 		}
@@ -194,14 +185,13 @@ public class ManagerDevices : IDisposable
 		var slot = FindFreeSlot();
 		if (slot == null && _nextId >= _count)
 		{
-			device.Dispose();
 			id = -3;
 			return IdState.NoFreeSlot;
 		}
 
+		// no-op проверка, внутри проверяется только IsFreeSector(sector), хотя в коде выше есть проверка
 		if (!_portBus.RegisterDevice(device, sector))
 		{
-			device.Dispose();
 			id = -4;
 			return IdState.Rejected;
 		}
@@ -271,25 +261,23 @@ public class ManagerDevices : IDisposable
 	/// <remarks>Повторный и конкурентный вызовы безопасны (идемпотентно).</remarks>
 	public void Dispose()
 	{
-		lock (_disposeLock)
+		if (Interlocked.Exchange(ref _disposed, 1) != 0)
+			return;
+
+		_liveCount = 0;
+		for (uint i = 0; i < _portBus.SectorCount; i++)
+			_portBus.UnregisterDevice(i);
+
+		foreach (var e in _devices.Values)
 		{
-			if (_disposed) return;
-			_disposed = true;
-
-			_liveCount = 0;
-			for (uint i = 0; i < _portBus.SectorCount; i++)
-				_portBus.UnregisterDevice(i);
-
-			foreach (var e in _devices.Values)
-			{
-				e.Device?.Dispose();
-				e.Device = null;
-				e.Name = null;
-				e.IsFreed = true;
-			}
-			_devices.Clear();
-			_nextId = 0;
+			e.Device?.Dispose();
+			e.Device = null;
+			e.Name = null;
+			e.IsFreed = true;
 		}
+		_devices.Clear();
+		_nextId = 0;
+		
 		GC.SuppressFinalize(this);
 	}
 }

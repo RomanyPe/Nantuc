@@ -10,6 +10,20 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.42.0] - 2026-12-11
+
+### Added
+- `live-objects.md`: added file to document the lifecycle of unmanaged objects
+
+### Changed
+- `ManagerDevices`: replaced `lock` with `Interlocked` for `Dispose`
+- `ManagerDevices`: no longer calls `Dispose` automatically if device registration fails
+- `VmEmulator`: added checks to verify that `Device` is registered; calls `Dispose` on the `Device` if registration is rejected
+- `Processor.Abort()`: prevents modifying the `IsRunning` flag; forcefully halts the processor in `Step` when `_aborted = true`
+
+### Fixed
+- prevented `LaunchProgramm` and `Reset` from modifying processor state (setting the `IsRunning` flag to `true`) after `Processor.Abort()` is called
+
 ## [0.41.1] - 2026-12-11
 
 ### Fixed
@@ -20,16 +34,16 @@ Short labels:
 ### Added
 - `VmHostProject` — extended with a syntax highlighting facade. In addition to the existing `NanasmMnemonics` (`NanasmLanguageDefinition.MnemonicRegex`), `AsmRegisters` (`NanasmLanguageDefinition.RegisterRegex`), and `NantucCKeyword` (`NantucCLanguageDefinition.KeywordRegex`), four new static properties have been added:
   - `NanasmOpCodeSizes` -> `NanasmLanguageDefinition.OpCodeSizeRegex` (operand size modifiers: `S8`/`S16`/`S32`/`S64`);
-  - `NanasmDirectives` -> `NanasmLanguageDefinition.DirectiveRegex` (assembler directives: `.section .text|.data|.bss`, `.byte`, `.word`, `.dword`, `.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, …);
-  - `NantucCControlFlow` -> `NantucCLanguageDefinition.ControlFlowRegex` (branching/loops/jumps: `if`, `else`, `while`, `for`, `do`, `switch`, `case`, `break`, `continue`, `return`, `goto`);
-  - `NantucCTypeAndStorage` -> `NantucCLanguageDefinition.TypeAndStorageRegex` (built-in types, storage class specifiers, `const`/`static`/`volatile`/…).
+  - `NanasmDirectives` -> `NanasmLanguageDefinition.DirectiveRegex` (assembler directives: `.section .text|.data|.bss`, `.byte`, `.word`, `.dword`, `.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, ...);
+  - `NantucCControlFlow` -> `NantucCLanguageDefinition.ControlFlowRegex` (branching/loops/jumps: `if`, `else`, `while`, `for`, `do`, `break`, `continue`, `return`);
+  - `NantucCTypeAndStorage` -> `NantucCLanguageDefinition.TypeAndStorageRegex` (built-in types, storage class specifiers, `const`/`int`/`ulong`/`void`/...).
 - **Nantuc.Samples.InWeb** (`Home.razor` demo page): multi-file editor — a file list in the left panel with `main`/`include` badges, file creation/deletion, and `Make main` (toggling between `SaveFileProject` and `SaveFileInclude`). If no file is marked as `main`, the first file in the list is passed as the primary project file (the compiler searches for the `main()` function rather than a specific file, so strict validation isn't necessary).
-- **Nantuc.Samples.InWeb**: automatic syntax highlighting profile selection based on file extension — `.nanasm` uses `NanasmMnemonics` / `NanasmOpCodeSizes` / `NanasmDirectives` / `AsmRegisters`; all other files use `NantucCKeyword` / `NantucCControlFlow` / `NantucCTypeAndStorage`. Both profiles also recognize comments (`//…` for Nanasm, `//…` and `/*…*/` for Nantuc C), string literals, numbers (`0x…`, `0b…`, decimal), and identifiers before `(` (call highlighting, similar to VS Code).
+- **Nantuc.Samples.InWeb**: automatic syntax highlighting profile selection based on file extension — `.nanasm` uses `NanasmMnemonics` / `NanasmOpCodeSizes` / `NanasmDirectives` / `AsmRegisters`; all other files use `NantucCKeyword` / `NantucCControlFlow` / `NantucCTypeAndStorage`. Both profiles also recognize comments (`//...` for Nanasm, `//...` and `/*...*/` for Nantuc C), string literals, numbers (`0x...`, `0b...`, decimal), and identifiers before `(` (call highlighting, similar to VS Code).
 - **Nantuc.Samples.InWeb**: split the single output window into **Compiler Output** and **VM Output (UART/console)** panels.
 - **Nantuc.Samples.InWeb**: added a sidebar for launch parameters (`StartAddress` in hex, `StepLimit`, `ShowTimer`), passing values directly into `LaunchOptions`.
 - **Nantuc.Samples.InWeb**: added a **Disassemble** button using `CompilationResult.DisassembleToString()` (compiles with `optimize: false` for readability without instantiating a VM).
 - **Nantuc.Samples.InWeb**: live UART output updates. The VM writes to a thread-safe `TextWriter`, while a background pump copies a snapshot to the UI every ~80 ms — output appears incrementally rather than waiting for `Run` to finish.
-- **Nantuc.Samples.InWeb**: added an `exit-info` status line after execution — displaying `r0` (via `GetRegistersSnapshot()[RegType.r0]`), `BiosStatus.AsText`, `IP` on fault, `steps`, and `elapsed` (the last two appear only when `ShowTimer` is enabled); the **Registers** panel dumps `SnapshotRegisters.Enumerate()` formatted as `regName: 0x…`.
+- **Nantuc.Samples.InWeb**: added an `exit-info` status line after execution — displaying `r0` (via `GetRegistersSnapshot()[RegType.r0]`), `BiosStatus.AsText`, `IP` on fault, `steps`, and `elapsed` (the last two appear only when `ShowTimer` is enabled); the **Registers** panel dumps `SnapshotRegisters.Enumerate()` formatted as `regName: 0x...`.
 - **Nantuc.Samples.InWeb**: reserved a **Debug** button (`disabled`, with an "in development" tooltip) for upcoming `DebugRun` / `RunStepMode` / `StepDebug` features.
 
 ### Changed
@@ -39,12 +53,12 @@ Short labels:
 - **Nantuc.Samples.InWeb**: `VmHostFactory.CreateDefault()`, `SynchronousIOStream`, and the live writer are now instantiated per run inside `using` blocks — native handles do not outlive the method, eliminating the need for manual resource cleanup on page navigation.
 
 ### Fixed
-- **Nantuc.Samples.InWeb**: a named regex group containing a hyphen (`(?<opcode-size>…)`) crashed the component during type initialization — .NET interprets `(?<a-b>…)` as a **balanced group** and throws a `RegexParseException` (`UndefinedNamedReference, b`). Renamed the group to `opcodesize`. General rule: when wrapping library regexes, group names must match `^\w+$` (hyphens are invalid).
-- **Nantuc.Samples.InWeb**: implicit Razor expressions containing a method call with a string argument (`@regValue.ToString("X16")`) rendered as literal `@…` text — wrapped them in explicit `@( … )` expressions.
+- **Nantuc.Samples.InWeb**: a named regex group containing a hyphen (`(?<opcode-size>...)`) crashed the component during type initialization — .NET interprets `(?<a-b>...)` as a **balanced group** and throws a `RegexParseException` (`UndefinedNamedReference, b`). Renamed the group to `opcodesize`. General rule: when wrapping library regexes, group names must match `^\w+$` (hyphens are invalid).
+- **Nantuc.Samples.InWeb**: implicit Razor expressions containing a method call with a string argument (`@regValue.ToString("X16")`) rendered as literal `@...` text — wrapped them in explicit `@( ... )` expressions.
 - **Nantuc.Samples.InWeb**: the busy flag (`IsBusy`) is now reset inside a `finally` block so that compilation failures or VM faults no longer leave the **Run** button permanently disabled.
 
 ### Known Limitations
-- `NanasmDirectives` (`DirectiveRegex`) uses unescaped dots in alternations (`.section`, `.byte`, …), which can occasionally cause false-positive highlighting on strings like `Xsection`. This is expected behavior from the library regex, and the sample uses it as-is.
+- `NanasmDirectives` (`DirectiveRegex`) uses unescaped dots in alternations (`.section`, `.byte`, ...), which can occasionally cause false-positive highlighting on strings like `Xsection`. This is expected behavior from the library regex, and the sample uses it as-is.
 - `Nantuc.Samples.InWeb` uses the same `StartAddress` for compilation `baseAddress`, `loadAddress`, and the VM start address — while these three values can be separated in the UI, the sample keeps them unified (in the library, `LaunchOptions.StartAddress` is independent of the load address).
 - **Debug mode** (`DebugRun` / `RunStepMode` / `StepDebug`) is not yet implemented in the sample — the button acts as a placeholder.
 - The editor lacks semantic code analysis: a missing or duplicate `main()` function is only caught during compilation via standard compiler diagnostics.

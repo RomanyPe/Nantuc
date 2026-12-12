@@ -10,6 +10,20 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.42.0] - 2026-12-12
+
+### Добавлено
+- `live-objects.md`: файл для документирования жизненного цикла для неуправляемых объектов
+
+### Изменено
+- `ManagerDevices`: `lock` заменен на `Interlocked` для `Dispose`; 
+- `ManagerDevices`: если менеджер не регистрирует устройство, то оно теперь не вызывает `Dispose` автоматически
+- `VmEmulator`: добавлены проверки что `Device` зарегистрировано, при отказе он вызывает `Dispose` для `Device`
+- `Processor.Abort()`: блокирует возможность менять флаг `IsRunning`; при `_aborted = true` в `Step` жестко останавливает процессор
+
+### Исправлено
+- после вызова `Processor.Abort()` методы `LaunchProgramm` и `Reset` не позволяют процессору менять свои данные (поменять флаг IsRunning на true)
+
 ## [0.41.1] - 2026-12-11
 
 ## Исправлено
@@ -27,12 +41,11 @@
 	размера операндов: `S8`/`S16`/`S32`/`S64`);
   - `NanasmDirectives` -> `NanasmLanguageDefinition.DirectiveRegex` (директивы
 	ассемблера: `.section .text|.data|.bss`, `.byte`, `.word`, `.dword`,
-	`.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, …);
+	`.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, ...);
   - `NantucCControlFlow` -> `NantucCLanguageDefinition.ControlFlowRegex`
-	(ветвления/циклы/переходы: `if`, `else`, `while`, `for`, `do`, `switch`,
-	`case`, `break`, `continue`, `return`, `goto`);
+	(ветвления/циклы/переходы: `if`, `else`, `while`, `for`, `do`, `break`, `continue`, `return`);
   - `NantucCTypeAndStorage` -> `NantucCLanguageDefinition.TypeAndStorageRegex`
-	(встроенные типы, спецификаторы хранения, `const`/`static`/`volatile`/…).
+	(встроенные типы, спецификаторы хранения, `const`/`int`/`ulong`/`void`/...).
 - **Nantuc.Samples.InWeb** (демо‑страница `Home.razor`): мультифайловый
   редактор — список файлов в левой панели с бейджем `main`/`include`,
   создание/удаление файлов, `Make main` (переключение `SaveFileProject` vs
@@ -43,8 +56,8 @@
   расширению файла — `.nanasm` использует `NanasmMnemonics` /
   `NanasmOpCodeSizes` / `NanasmDirectives` / `AsmRegisters`; всё остальное —
   `NantucCKeyword` / `NantucCControlFlow` / `NantucCTypeAndStorage`.
-  Оба профиля дополнительно распознают комментарии (`//…` для Nanasm,
-  `//…` и `/*…*/` для Nantuc C), строковые литералы, числа (`0x…`, `0b…`,
+  Оба профиля дополнительно распознают комментарии (`//...` для Nanasm,
+  `//...` и `/*...*/` для Nantuc C), строковые литералы, числа (`0x...`, `0b...`,
   десятичные) и идентификаторы перед `(` (подсветка вызовов, как в VS Code).
 - **Nantuc.Samples.InWeb**: единое окно вывода разделено на панели
   **Вывод компилятора** и **Вывод ВМ (UART/console)**.
@@ -62,7 +75,7 @@
   (через `GetRegistersSnapshot()[RegType.r0]`), `BiosStatus.AsText`,
   `IP` при fault, `steps` и `elapsed` (последние два — только при
   включённом `ShowTimer`); панель **Регистры** дампит
-  `SnapshotRegisters.Enumerate()` в виде `regName: 0x…`.
+  `SnapshotRegisters.Enumerate()` в виде `regName: 0x...`.
 - **Nantuc.Samples.InWeb**: кнопка **Debug** зарезервирована (`disabled`,
   tooltip «в разработке») — под будущие `DebugRun` / `RunStepMode` /
   `StepDebug`.
@@ -73,7 +86,7 @@
   `optimize` сейчас «на будущее»; для дизассемблирования он передаётся как
   `false` (читаемость), для запуска — тоже `false` (паритет с CLI).
 - **Nantuc.Samples.InWeb**: при выводе статусов/опкодов/регистров
-  используются `AsText()`‑методы (`BiosStatus.AsText`, `IdState.AsText`,
+  используются `AsText`‑методы (`BiosStatus.AsText`, `IdState.AsText`,
   `RegType.AsText` и т.д.) вместо `ToString()`.
 - **Nantuc.Samples.InWeb**: тёмная тема перенесена из scoped‑CSS компонента
   в глобальный `app.css`; в scoped‑файле остались только правила для
@@ -85,21 +98,21 @@
 
 ### Исправлено
 - **Nantuc.Samples.InWeb**: именованная группа regex'а с дефисом
-  (`(?<opcode-size>…)`) роняла компонент на инициализации типа — .NET
-  интерпретирует `(?<a-b>…)` как **balanced group** и бросает
+  (`(?<opcode-size>...)`) роняла компонент на инициализации типа — .NET
+  интерпретирует `(?<a-b>...)` как **balanced group** и бросает
   `RegexParseException` (`UndefinedNamedReference, b`). Группа переименована
   в `opcodesize`. Общее правило: при оборачивании библиотечного regex'а
   имена групп должны соответствовать `^\w+$`, дефисы недопустимы.
 - **Nantuc.Samples.InWeb**: неявные Razor‑выражения с вызовом метода и
   строковым аргументом (`@regValue.ToString("X16")`) рендерили буквальный
-  текст `@…` — обёрнуты в явные `@( … )`.
+  текст `@...` — обёрнуты в явные `@( ... )`.
 - **Nantuc.Samples.InWeb**: флаг занятости (`IsBusy`) сбрасывается в
   `finally`, поэтому провал компиляции или fault ВМ больше не оставляет
   кнопку **Запустить** навсегда выключенной.
 
 ### Известные ограничения
 - `NanasmDirectives` (`DirectiveRegex`) использует неэкранированные точки в
-  альтернациях (`.section`, `.byte`, …), поэтому в редких случаях возможна
+  альтернациях (`.section`, `.byte`, ...), поэтому в редких случаях возможна
   ложная подсветка вроде `Xsection`. Это поведение библиотечного regex'а,
   sample использует его как есть.
 - `Nantuc.Samples.InWeb` использует один и тот же `StartAddress` для

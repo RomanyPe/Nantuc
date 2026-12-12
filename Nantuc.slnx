@@ -5,6 +5,7 @@
     <File Path="create-code-metrics.cs" />
     <File Path="Directory.Build.props" />
     <File Path="git-commit-changelog.cs" />
+    <File Path="live-objects.md" />
     <File Path="README.md" />
     <File Path="README.ru.md" />
     <File Path="ROADMAP.md" />
@@ -67,6 +68,7 @@
     <File Path="docs/bytecode.ru.md" />
     <File Path="docs/error-codes.md" />
     <File Path="docs/error-codes.ru.md" />
+    <File Path="docs/live-objects.md" />
     <File Path="docs/METRICS.md" />
   </Folder>
   <Folder Name="/Элементы решения/docs/Metrics/">

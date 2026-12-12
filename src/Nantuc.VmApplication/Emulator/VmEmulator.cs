@@ -58,8 +58,7 @@ public sealed class VmEmulator(ManagerDevices emulator) : IDisposable
     /// <returns>возвращает либо код ошибки (все отрицательные числа), либо Id в системе</returns>
     public int RegisterDevice(DeviceSpec spec, uint sector)
     {
-        var device = _emulator.CreateDevice(spec.RamSize, spec.ProcessorFaultPolicy);
-        return RegisterDevice(device, spec.Name, sector);
+        return NativeRegisterDevice(spec, sector).Id;
     }
 
     /// <summary>
@@ -87,9 +86,22 @@ public sealed class VmEmulator(ManagerDevices emulator) : IDisposable
     public IdState TryRegisterDevice(DeviceSpec spec,
         uint sector, out int id)
     {
-        var device = _emulator.CreateDevice(spec.RamSize, spec.ProcessorFaultPolicy);
-        return _emulator.TryAddDevice(device, spec.Name, sector, out id);
+        var (State, Id) = NativeRegisterDevice(spec, sector);
+        id = Id;
+        return State;
     }
+
+    private (IdState State, int Id) NativeRegisterDevice(DeviceSpec spec,uint sector)
+    {
+        //создаём device только если реестр жив; иначе ObjectDisposedException из TryAddDevice оставит device неосвобождённым ObjectDisposedException.ThrowIf(_emulator.IsDisposed, this);
+        ObjectDisposedException.ThrowIf(_emulator.IsDisposed, this);
+        var device = _emulator.CreateDevice(spec.RamSize, spec.ProcessorFaultPolicy);
+        var state = _emulator.TryAddDevice(device, spec.Name, sector, out int id);
+        if (state != IdState.Valid)
+            device.Dispose();
+        return (state, id);
+    }
+
     /// <summary>
     /// Метод для получения контекста Nantuc устройства, не рекомендуется если регистрация происходит динамически, тоесть параметры не константны
     /// </summary>
