@@ -7,7 +7,7 @@ script, parses output of the form
 
     <Name>  <seconds> s  (result=<N>)
 
-and writes results.json + results.csv + prints a summary pivot table.
+and writes bin/results.json + bin/results.csv + prints a summary pivot table.
 
 Usage:
     python run.py
@@ -87,7 +87,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Run OtherLangs benchmarks")
     ap.add_argument("--langs",  nargs="*", default=[], help="filter by language id")
     ap.add_argument("--cases",  nargs="*", default=[], help="filter by case name")
-    ap.add_argument("-o", "--output", default="results.json")
+    ap.add_argument(
+        "-o", "--output",
+        default="bin/results.json",
+        help="output JSON path (default: bin/results.json, relative to script dir)",
+    )
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--repeat",  type=int, default=1)
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -177,7 +181,12 @@ def main() -> int:
         print("\nERROR: no results collected.", file=sys.stderr)
         return 2
 
+    # ── resolve output path: relative -> script_dir, ensure bin/ exists ───
     out = Path(args.output)
+    if not out.is_absolute():
+        out = script_dir / out
+    out.parent.mkdir(parents=True, exist_ok=True)
+
     out.write_text(json.dumps(all_results, indent=2, ensure_ascii=False),
                    encoding="utf-8")
     csv_path = out.with_suffix(".csv")

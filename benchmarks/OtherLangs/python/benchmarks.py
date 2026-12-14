@@ -3,21 +3,21 @@ import sys
 
 def bench_call():
     def sum_(a, b): return a + b
-    r0, r1 = 0, 3_000_000
+    r0, r1 = 0, 50_000
     while r1 != 0:
         r0 = sum_(r0, r1)
         r1 -= 1
     return r0
 
 def bench_math():
-    r0, r1 = 0, 3_000_000
+    r0, r1 = 0, 80_000
     while r1 != 0:
         r0 += r1
         r1 -= 1
     return r0
 
 def bench_alu_tput1():
-    r0, r7, r6 = 0, 1, 800_000
+    r0, r7, r6 = 0, 1, 50_000
     while r6 != 0:
         r0 += r7; r0 += r7; r0 += r7; r0 += r7
         r6 -= 1
@@ -25,7 +25,7 @@ def bench_alu_tput1():
 
 def bench_alu_tput4():
     r0 = r1 = r2 = r3 = 0
-    r7, r6 = 1, 800_000
+    r7, r6 = 1, 50_000
     while r6 != 0:
         r0 += r7; r1 += r7; r2 += r7; r3 += r7
         r6 -= 1
@@ -33,7 +33,7 @@ def bench_alu_tput4():
 
 def bench_alu_tput_mixed():
     r0 = r1 = r2 = r3 = 0
-    r7, r6 = 1, 800_000
+    r7, r6 = 1, 50_000
     while r6 != 0:
         r0 += r7
         r1 -= r7
@@ -45,11 +45,11 @@ def bench_alu_tput_mixed():
 def bench_memory():
     arr = [0] * 25_000
     total = 0
-    for _ in range(20):
+    for _ in range(1):
         for i in range(25_000):
             arr[i] = i
         s = 0
-        for x in arr:        # честный Python-цикл вместо sum()
+        for x in arr:
             s += x
         total += s
     return total
@@ -57,7 +57,7 @@ def bench_memory():
 def bench_bit_ops():
     r0 = r1 = 1
     r2 = r3 = r4 = 0
-    r6 = 3_000_000
+    r6 = 50_000
     while r6 != 0:
         r0 >>= r1
         r2 &= r0
@@ -67,7 +67,7 @@ def bench_bit_ops():
     return r0 + r2 + r3 + r4
 
 def bench_mul():
-    r0, r1, r6 = 1, 3, 3_000_000
+    r0, r1, r6 = 1, 3, 80_000
     mask = 0xFFFFFFFFFFFFFFFF
     while r6 != 0:
         r0 = (r0 * r1) & mask
@@ -75,7 +75,7 @@ def bench_mul():
     return r0 if r0 < 0x8000000000000000 else r0 - 0x10000000000000000
 
 def bench_branch():
-    r5, r6, r2, r3 = 500_000, 0, 0, 0
+    r5, r6, r2, r3 = 50_000, 0, 0, 0
     while r5 != 0:
         r6 += 1
         if r6 & 1:
@@ -86,7 +86,7 @@ def bench_branch():
     return r2 + r3
 
 def bench_div_mod():
-    r0, r1, r2, r6 = 1_000_000, 7, 0, 500_000
+    r0, r1, r2, r6 = 1_000_000, 7, 0, 30_000
     while r6 != 0:
         r2 += r0 // r1
         r2 += r0 % r1
@@ -99,27 +99,25 @@ def bench_recursion():
         if n <= 0: return 0
         return down(n - 1)
     total = 0
-    for _ in range(500):
+    for _ in range(200):
         total += down(500)
     return total
 
 def bench_pointer():
-    # В Python указателей нет; эмулируем через список и индексы.
     arr = [0] * 1000
     n = 1000
     for i in range(n):
         arr[i] = i
     s = 0
-    for _ in range(2000):
+    for _ in range(40):
         for i in range(n):
             s += arr[i]
     return s
 
 def bench_struct():
-    # Эмуляция структуры: список кортежей (x, y).
     pts = [(0, 0)] * 1000
     total = 0
-    for _ in range(200):
+    for _ in range(15):
         for i in range(1000):
             pts[i] = (i, i + 1)
         s = 0
@@ -131,10 +129,9 @@ def bench_struct():
 def bench_sort():
     arr = [0] * 200
     total = 0
-    for rep in range(50, 0, -1):
+    for rep in range(2, 0, -1):
         for i in range(200):
             arr[i] = (i * 37 + rep * 13) % 1000
-        # Пузырьковая сортировка (как в Nantuc C)
         for pass_ in range(199):
             for j in range(199 - pass_):
                 if arr[j] > arr[j + 1]:

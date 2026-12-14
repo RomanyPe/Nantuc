@@ -3,6 +3,10 @@
     "Nantuc.Benchmarks": {
       "commandName": "Project",
       "commandLineArgs": "--isolate -v"
+    },
+    "WSL": {
+      "commandName": "WSL2",
+      "distributionName": ""
     }
   }
 }

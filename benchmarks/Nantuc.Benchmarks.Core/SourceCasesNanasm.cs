@@ -5,11 +5,10 @@ namespace Nantuc.Benchmarks.Core;
 public static class SourceCasesNanasm
 {
     // Call: sum(r0, r1) в цикле. Args в r0/r1, return в r0.
-    // Ожидаемо ~7 инструкций на итерацию против ~55 у Nantuc C.
     public const string callMc = """
 main:
     LDI r0, 0
-    LDI r1, 3000000
+    LDI r1, 50000
     LDI r2, 0
 loop:
     CMP r1, r2
@@ -27,7 +26,7 @@ sum:
     public const string mathMc = """
 main:
     LDI r0, 0
-    LDI r1, 3000000
+    LDI r1, 80000
     LDI r2, 0
 loop:
     CMP r1, r2
@@ -43,7 +42,7 @@ done:
 main:
     LDI r0, 0
     LDI r7, 1
-    LDI r6, 800000
+    LDI r6, 50000
     LDI r2, 0
 loop:
     CMP r6, r2
@@ -65,7 +64,7 @@ main:
     LDI r2, 0
     LDI r3, 0
     LDI r7, 1
-    LDI r6, 800000
+    LDI r6, 50000
     LDI r5, 0
 loop:
     CMP r6, r5
@@ -90,7 +89,7 @@ main:
     LDI r2, 0
     LDI r3, 0
     LDI r7, 1
-    LDI r6, 800000
+    LDI r6, 50000
     LDI r5, 0
 loop:
     CMP r6, r5
@@ -109,10 +108,9 @@ done:
 """;
 
     // Memory: arr[25000] base=0x10000, int = 64-bit, shift 3 = *8
-    // r0=outer, r1=total, r2=0, r3=n, r4=base, r5=3, r6=i, r7=off, r8=addr, r9=sum, r10=val
     public const string memoryMc = """
 main:
-    LDI r0, 20
+    LDI r0, 1
     LDI r1, 0
     LDI r2, 0
     LDI r3, 25000
@@ -163,7 +161,7 @@ main:
     LDI r2, 0
     LDI r3, 0
     LDI r4, 0
-    LDI r6, 3000000
+    LDI r6, 50000
     LDI r5, 0
 loop:
     CMP r6, r5
@@ -185,7 +183,7 @@ done:
 main:
     LDI r0, 1
     LDI r1, 3
-    LDI r6, 3000000
+    LDI r6, 80000
     LDI r2, 0
 loop:
     CMP r6, r2
@@ -199,7 +197,7 @@ done:
 
     public const string branchMc = """
 main:
-    LDI r5, 500000
+    LDI r5, 50000
     LDI r6, 0
     LDI r2, 0
     LDI r3, 0
@@ -229,7 +227,7 @@ main:
     LDI r0, 1000000
     LDI r1, 7
     LDI r2, 0
-    LDI r6, 500000
+    LDI r6, 30000
     LDI r4, 0
 loop:
     CMP r6, r4
@@ -248,11 +246,10 @@ done:
 """;
 
     // Recursion: down(n) = n>0 ? down(n-1) : 0.
-    // r0 = аргумент/результат, r1 = outer, r2 = 0, r3 = total.
     public const string recursionMc = """
 main:
     LDI r3, 0
-    LDI r1, 500
+    LDI r1, 200
     LDI r2, 0
 outer:
     CMP r1, r2
@@ -276,7 +273,6 @@ down_base:
 """;
 
     // Pointer: arr[1000] base=0x10000.
-    // r0=p, r1=n, r2=0, r3=3, r4=i, r5=off, r6=addr, r7=sum, r8=rep, r9=val
     public const string pointerMc = """
 main:
     LDI r0, 0x10000
@@ -298,7 +294,7 @@ fill:
 fill_done:
     // sum loop
     LDI r7, 0
-    LDI r8, 2000
+    LDI r8, 40
 rep:
     CMP r8, r2
     JZ done
@@ -322,8 +318,6 @@ done:
 """;
 
     // Struct: pts[1000], Point{int x; int y} = 16 байт/элемент, base=0x10000.
-    // r0=base, r1=n, r2=0, r3=4, r4=8, r5=rep, r6=total, r7=i,
-    // r8=off, r9=addrX, r10=addrY, r11=tmp, r12=sum, r13=vx, r14=vy, r15=1
     public const string structMc = """
 main:
     LDI r0, 0x10000
@@ -332,7 +326,7 @@ main:
     LDI r3, 4
     LDI r4, 8
     LDI r15, 1
-    LDI r5, 200
+    LDI r5, 15
     LDI r6, 0
 outer:
     CMP r5, r2
@@ -382,10 +376,6 @@ done:
 """;
 
     // Sort: arr[200] base=0x10000, bubble sort.
-    // r0=base, r1=200, r2=0, r3=3, r4=8, r5=rep, r6=total,
-    // r7=i/j, r8=off, r9=addr, r10=tmp, r11=tmp2,
-    // r12=199, r13=1000, r14=37, r15=13,
-    // r16=addr_j, r17=addr_j1, r18=vj, r19=vj1, r20=pass/arr0, r21=1592/tmp
     public const string sortMc = """
 main:
     LDI r0, 0x10000
@@ -397,7 +387,7 @@ main:
     LDI r13, 1000
     LDI r14, 37
     LDI r15, 13
-    LDI r5, 50
+    LDI r5, 2
     LDI r6, 0
 outer:
     CMP r5, r2
@@ -468,5 +458,4 @@ pass_done:
 done:
     END
 """;
-
 }

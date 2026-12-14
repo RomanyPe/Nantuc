@@ -13,31 +13,31 @@ __attribute__((noinline))
 static int sum_fn(int a, int b) { return a + b; }
 
 static long long bench_call(void) {
-    int r0 = 0, r1 = 3000000;
+    int r0 = 0, r1 = 50000;
     while (r1 != 0) { r0 = sum_fn(r0, r1); r1--; }
     return r0;
 }
 
 static long long bench_math(void) {
-    int r0 = 0, r1 = 3000000;
+    int r0 = 0, r1 = 80000;
     while (r1 != 0) { r0 += r1; r1--; }
     return r0;
 }
 
 static long long bench_alu_tput1(void) {
-    int r0 = 0, r7 = 1, r6 = 800000;
+    int r0 = 0, r7 = 1, r6 = 50000;
     while (r6 != 0) { r0 += r7; r0 += r7; r0 += r7; r0 += r7; r6--; }
     return r0;
 }
 
 static long long bench_alu_tput4(void) {
-    int r0 = 0, r1 = 0, r2 = 0, r3 = 0, r7 = 1, r6 = 800000;
+    int r0 = 0, r1 = 0, r2 = 0, r3 = 0, r7 = 1, r6 = 50000;
     while (r6 != 0) { r0 += r7; r1 += r7; r2 += r7; r3 += r7; r6--; }
     return (long long)r0 + r1 + r2 + r3;
 }
 
 static long long bench_alu_tput_mixed(void) {
-    int r0 = 0, r1 = 0, r2 = 0, r3 = 0, r7 = 1, r6 = 800000;
+    int r0 = 0, r1 = 0, r2 = 0, r3 = 0, r7 = 1, r6 = 50000;
     while (r6 != 0) { r0 += r7; r1 -= r7; r2 &= r7; r3 |= r7; r6--; }
     return (long long)r0 + r1 + r2 + r3;
 }
@@ -47,7 +47,7 @@ static int mem_arr[MEM_N];
 
 static long long bench_memory(void) {
     long long total = 0;
-    for (int outer = 0; outer < 20; outer++) {
+    for (int outer = 0; outer < 1; outer++) {
         for (int i = 0; i < MEM_N; i++) mem_arr[i] = i;
         long long sum = 0;
         for (int i = 0; i < MEM_N; i++) sum += mem_arr[i];
@@ -57,19 +57,19 @@ static long long bench_memory(void) {
 }
 
 static long long bench_bit_ops(void) {
-    int r0 = 1, r1 = 1, r2 = 0, r3 = 0, r4 = 0, r6 = 3000000;
+    int r0 = 1, r1 = 1, r2 = 0, r3 = 0, r4 = 0, r6 = 50000;
     while (r6 != 0) { r0 >>= r1; r2 &= r0; r3 |= r0; r4 ^= r0; r6--; }
     return (long long)r0 + r2 + r3 + r4;
 }
 
 static long long bench_mul(void) {
-    int r0 = 1, r1 = 3, r6 = 3000000;
+    int r0 = 1, r1 = 3, r6 = 80000;
     while (r6 != 0) { r0 *= r1; r6--; }
     return r0;
 }
 
 static long long bench_branch(void) {
-    int r5 = 500000, r6 = 0;
+    int r5 = 50000, r6 = 0;
     long long r2 = 0, r3 = 0;
     while (r5 != 0) {
         r6++;
@@ -80,7 +80,7 @@ static long long bench_branch(void) {
 }
 
 static long long bench_div_mod(void) {
-    int r0 = 1000000, r1 = 7, r6 = 500000;
+    int r0 = 1000000, r1 = 7, r6 = 30000;
     long long r2 = 0;
     while (r6 != 0) { r2 += r0 / r1; r2 += r0 % r1; r0++; r6--; }
     return r2;
@@ -90,16 +90,16 @@ static int down(int n) { return n <= 0 ? 0 : down(n - 1); }
 
 static long long bench_recursion(void) {
     long long total = 0;
-    for (int outer = 0; outer < 500; outer++) total += down(500);
+    for (int outer = 0; outer < 200; outer++) total += down(500);
     return total;
 }
 
 static long long bench_pointer(void) {
     int arr[1000];
-    int *p = arr;
+    int* p = arr;
     for (int i = 0; i < 1000; i++) *(p + i) = i;
     long long sum = 0;
-    for (int rep = 0; rep < 2000; rep++)
+    for (int rep = 0; rep < 40; rep++)
         for (int i = 0; i < 1000; i++) sum += *(p + i);
     return sum;
 }
@@ -109,7 +109,7 @@ static struct Point pts[1000];
 
 static long long bench_struct(void) {
     long long total = 0;
-    for (int rep = 0; rep < 200; rep++) {
+    for (int rep = 0; rep < 15; rep++) {
         for (int i = 0; i < 1000; i++) { pts[i].x = i; pts[i].y = i + 1; }
         long long sum = 0;
         for (int i = 0; i < 1000; i++) sum += pts[i].x + pts[i].y;
@@ -122,7 +122,7 @@ static int sort_arr[200];
 
 static long long bench_sort(void) {
     long long total = 0;
-    for (int rep = 50; rep > 0; rep--) {
+    for (int rep = 2; rep > 0; rep--) {
         for (int i = 0; i < 200; i++) sort_arr[i] = (i * 37 + rep * 13) % 1000;
         for (int pass = 0; pass < 199; pass++)
             for (int j = 0; j < 199 - pass; j++)
@@ -136,21 +136,21 @@ static long long bench_sort(void) {
     return total;
 }
 
-typedef struct { const char *name; long long (*fn)(void); } Bench;
+typedef struct { const char* name; long long (*fn)(void); } Bench;
 
 int main(void) {
     Bench benches[] = {
-        {"Call", bench_call}, {"Math", bench_math},
-        {"AluTput1", bench_alu_tput1}, {"AluTput4", bench_alu_tput4},
-        {"AluTputMixed", bench_alu_tput_mixed}, {"Memory", bench_memory},
-        {"BitOps", bench_bit_ops}, {"Mul", bench_mul},
-        {"Branch", bench_branch}, {"DivMod", bench_div_mod},
-        {"Recursion", bench_recursion}, {"Pointer", bench_pointer},
-        {"Struct", bench_struct}, {"Sort", bench_sort},
+        { "Call", bench_call },{ "Math", bench_math },
+        { "AluTput1", bench_alu_tput1 },{ "AluTput4", bench_alu_tput4 },
+        { "AluTputMixed", bench_alu_tput_mixed },{ "Memory", bench_memory },
+        { "BitOps", bench_bit_ops },{ "Mul", bench_mul },
+        { "Branch", bench_branch },{ "DivMod", bench_div_mod },
+        { "Recursion", bench_recursion },{ "Pointer", bench_pointer },
+        { "Struct", bench_struct },{ "Sort", bench_sort },
     };
     int n = sizeof(benches) / sizeof(benches[0]);
     for (int i = 0; i < n; i++) {
-        benches[i].fn();                        // warmup
+        benches[i].fn();
         double t0 = now();
         long long res = benches[i].fn();
         double dt = now() - t0;

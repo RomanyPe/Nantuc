@@ -92,23 +92,59 @@ public partial class Device
 
     private void RunSimulationLoop()
     {
+        long localSteps = _stepCounter;
+
         while (_processor.IsRunning)
-            Step();
+        {
+            _processor.Step();
+
+            if (_processor.IsSleeping)
+            {
+                HandleSleepAndSync(ref localSteps);
+            }
+            else if (_processor.IsRunning)
+            {
+                localSteps++;
+                if ((localSteps & 0xFFF) == 0)
+                {
+                    Volatile.Write(ref _stepCounter, localSteps);
+                }
+            }
+        }
+
+        Volatile.Write(ref _stepCounter, localSteps);
     }
 
     private void RunSimulationLoopWithLimit(long stepLimit)
     {
+        long localSteps = _stepCounter;
+
         while (_processor.IsRunning)
         {
-            if (_stepCounter >= stepLimit)
+            if (localSteps >= stepLimit)
             {
                 _processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _processor.Step();
                 break;
             }
 
-            Step();
+            _processor.Step();
+
+            if (_processor.IsSleeping)
+            {
+                HandleSleepAndSync(ref localSteps);
+            }
+            else if (_processor.IsRunning)
+            {
+                localSteps++;
+                if ((localSteps & 4095) == 0)
+                {
+                    Volatile.Write(ref _stepCounter, localSteps);
+                }
+            }
         }
+
+        Volatile.Write(ref _stepCounter, localSteps);
     }
 
     private void RunSimulationLoopDebug(int delay,
@@ -116,9 +152,11 @@ public partial class Device
                                         long stepLimit,
                                         Action<ProcessorSnapshot>? onStep)
     {
+
         while (_processor.IsRunning)
         {
             onStep?.Invoke(_processor.CurrentProcessorSnapshot);
+
             if (_stepCounter >= stepLimit)
             {
                 _processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
@@ -131,6 +169,7 @@ public partial class Device
             if (useSleepMode) Thread.Sleep(delay);
         }
     }
+
 
     private void GlobalInit(ulong startIndex)
     {
@@ -156,4 +195,12 @@ public partial class Device
         _wakeSignal.Wait(_core.ProcessorPolicy.SleepWaitTimeout);
         _wakeSignal.Reset();
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void HandleSleepAndSync(ref long localSteps)
+    {
+        Volatile.Write(ref _stepCounter, localSteps);
+        ProcessorSleepWait();
+    }
+
 }

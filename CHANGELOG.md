@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.42.2] - 2026-12-14
+
+### Added
+- `Nantuc.Benchmarks`: Added total step count per case to the output.
+
+### Changed
+- `Nantuc.Benchmarks.Core`: Reduced benchmark case execution time.
+- `Nantuc.Kernel.Device`: Inlined the `Step` method into `RunSimulation*`; `StepCounter` is now updated every 4,095 steps and whenever the processor enters a sleep/idle state.
+
 ## [0.42.1] - 2026-12-12
 
 ### Added

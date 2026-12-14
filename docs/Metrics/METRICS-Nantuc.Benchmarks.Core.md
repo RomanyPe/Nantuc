@@ -8,7 +8,7 @@ Path: `benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj`
 | --- | ---: |
 | Members analysed | 37 |
 | C# files | 5 |
-| Total lines | 934 |
+| Total lines | 921 |
 | C# classes | 3 |
 | C# records | 2 |
 | C# enums | 0 |

@@ -2,7 +2,7 @@
 
 def bench_call
   sum = ->(a, b) { a + b }
-  r0, r1 = 0, 3_000_000
+  r0, r1 = 0, 50_000
   while r1 != 0
     r0 = sum.call(r0, r1)
     r1 -= 1
@@ -11,7 +11,7 @@ def bench_call
 end
 
 def bench_math
-  r0, r1 = 0, 3_000_000
+  r0, r1 = 0, 80_000
   while r1 != 0
     r0 += r1
     r1 -= 1
@@ -20,7 +20,7 @@ def bench_math
 end
 
 def bench_alu_tput1
-  r0, r7, r6 = 0, 1, 800_000
+  r0, r7, r6 = 0, 1, 50_000
   while r6 != 0
     r0 += r7; r0 += r7; r0 += r7; r0 += r7
     r6 -= 1
@@ -30,7 +30,7 @@ end
 
 def bench_alu_tput4
   r0 = r1 = r2 = r3 = 0
-  r7, r6 = 1, 800_000
+  r7, r6 = 1, 50_000
   while r6 != 0
     r0 += r7; r1 += r7; r2 += r7; r3 += r7
     r6 -= 1
@@ -40,7 +40,7 @@ end
 
 def bench_alu_tput_mixed
   r0 = r1 = r2 = r3 = 0
-  r7, r6 = 1, 800_000
+  r7, r6 = 1, 50_000
   while r6 != 0
     r0 += r7
     r1 -= r7
@@ -54,7 +54,7 @@ end
 def bench_memory
   arr = Array.new(25_000, 0)
   total = 0
-  20.times do
+  1.times do
     25_000.times { |i| arr[i] = i }
     total += arr.sum
   end
@@ -64,7 +64,7 @@ end
 def bench_bit_ops
   r0 = r1 = 1
   r2 = r3 = r4 = 0
-  r6 = 3_000_000
+  r6 = 50_000
   while r6 != 0
     r0 >>= r1
     r2 &= r0
@@ -78,7 +78,7 @@ end
 def bench_mul
   r0 = 1
   r1 = 3
-  r6 = 3_000_000
+  r6 = 80_000
   mask = 0xFFFFFFFFFFFFFFFF
   while r6 != 0
     r0 = (r0 * r1) & mask
@@ -88,7 +88,7 @@ def bench_mul
 end
 
 def bench_branch
-  r5, r6, r2, r3 = 500_000, 0, 0, 0
+  r5, r6, r2, r3 = 50_000, 0, 0, 0
   while r5 != 0
     r6 += 1
     if (r6 & 1) != 0
@@ -102,7 +102,7 @@ def bench_branch
 end
 
 def bench_div_mod
-  r0, r1, r2, r6 = 1_000_000, 7, 0, 500_000
+  r0, r1, r2, r6 = 1_000_000, 7, 0, 30_000
   while r6 != 0
     r2 += r0 / r1
     r2 += r0 % r1
@@ -115,25 +115,23 @@ end
 def bench_recursion
   down = ->(n) { n <= 0 ? 0 : down.call(n - 1) }
   total = 0
-  500.times { total += down.call(500) }
+  200.times { total += down.call(500) }
   total
 end
 
 def bench_pointer
-  # В Ruby указателей нет; эмулируем через массив.
   arr = Array.new(1000) { |i| i }
   s = 0
-  2000.times do
+  40.times do
     1000.times { |i| s += arr[i] }
   end
   s
 end
 
 def bench_struct
-  # Эмуляция структуры: массив пар [x, y].
   pts = Array.new(1000) { [0, 0] }
   total = 0
-  200.times do
+  15.times do
     1000.times { |i| pts[i] = [i, i + 1] }
     s = 0
     pts.each { |x, y| s += x + y }
@@ -145,7 +143,7 @@ end
 def bench_sort
   arr = Array.new(200, 0)
   total = 0
-  50.downto(1) do |rep|
+  2.downto(1) do |rep|
     200.times { |i| arr[i] = (i * 37 + rep * 13) % 1000 }
     (0...199).each do |pass|
       (0...(199 - pass)).each do |j|

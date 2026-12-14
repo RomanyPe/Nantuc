@@ -17,8 +17,8 @@ internal class Program
     // ─────────── Режим и опции ───────────
     private enum OutputMode { Quiet, Normal, Verbose }
 
-    private static int _runs = 20;
-    private static int _runsWarmup = 10;
+    private static int _runs = 40;
+    private static int _runsWarmup = 40;
     private static bool _diz = false;
     private static OutputMode _mode = OutputMode.Normal;
     private static bool _isolate = false;
@@ -48,7 +48,8 @@ internal class Program
          double TotalSeconds,   // сумма elapsed по всем прогонам
          double MeanSeconds,    // среднее на прогон
          double MinSeconds,
-         double MaxSeconds);
+         double MaxSeconds,
+         long StepsOnce);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -380,7 +381,8 @@ internal class Program
             TotalSeconds: total,
             MeanSeconds: e.Mean,
             MinSeconds: e.Min,
-            MaxSeconds: e.Max);
+            MaxSeconds: e.Max,
+            StepsOnce: r.StepsOnce);
     }
 
     private static BenchSummary FromDto(ChildResult d)
@@ -400,78 +402,97 @@ internal class Program
             TotalSeconds: total,
             MeanSeconds: e.Mean,
             MinSeconds: e.Min,
-            MaxSeconds: e.Max);
+            MaxSeconds: e.Max,
+            StepsOnce: d.StepsOnce);
+
     }
 
     private static void PrintSummary(
         StringBuilder sb,
         IReadOnlyList<(BenchCase Case, BenchSummary? Summary)> all)
     {
-        sb.AppendLine();
-        sb.AppendLine("==============================================================================================================");
+        const string Suffix = "_Asm";
+
+        var pairs = all
+            .GroupBy(
+                x => x.Case.Name.EndsWith(Suffix, StringComparison.Ordinal)
+                    ? x.Case.Name[..^Suffix.Length]
+                    : x.Case.Name,
+                StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (
+                Name: g.Key,
+                C: g.FirstOrDefault(x => !x.Case.Name.EndsWith(Suffix, StringComparison.Ordinal)).Summary,
+                Asm: g.FirstOrDefault(x => x.Case.Name.EndsWith(Suffix, StringComparison.Ordinal)).Summary
+            ))
+            .ToList();
+
+        // ── 1. Сводка по инструкциям и MIPS ──
+        string sep1 = new('=', 124);
+        string subSep1 = "  " + new string('─', 122);
+
+        sb.AppendLine(sep1);
         sb.AppendLine("  SUMMARY   (MIPS: trim10 = устойчиво к JIT/GC; Asm/C = во сколько раз asm быстрее C)");
-        sb.AppendLine("==============================================================================================================");
-        sb.AppendLine("  Benchmark        C MIPS    C peak   Asm MIPS   Asm peak   Asm/C      C CV%   Asm CV%    C ns/i   Asm ns/i");
-        sb.AppendLine("  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────");
+        sb.AppendLine("  Asm/C(t) ≈ Steps C/Asm × MIPS Asm/C — быстрый шаг даёт MIPS, меньший шаг даёт Steps; произведение даёт время");
+        sb.AppendLine(sep1);
+        sb.AppendLine($"  {"Benchmark",-15} {"C steps(M)",11} {"Asm steps(M)",13} {"Steps C/Asm",12} {"C MIPS",8} {"Asm MIPS",10} {"MIPS Asm/C",11} {"C CV%",7} {"Asm CV%",9} {"C ns/i",8} {"Asm ns/i",9}");
+        sb.AppendLine(subSep1);
 
-        var groups = all
-            .GroupBy(x => x.Case.Name.Replace("_Asm", "", StringComparison.Ordinal))
-            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var g in groups)
+        foreach (var (name, c, a) in pairs)
         {
-            var c = g.FirstOrDefault(x => !x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal))
-                .Summary;
-            var a = g.FirstOrDefault(x => x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal))
-                .Summary;
-
-            double ratio = c is { } cm && a is { } am && cm.TrimmedMips > 0
-                ? am.TrimmedMips / cm.TrimmedMips
-                : double.NaN;
-            string ratioStr = double.IsNaN(ratio) ? "    -" : $"{ratio,5:F2}x";
+            string stepsRatio = FormatRatio(c?.StepsOnce, a?.StepsOnce);
+            string mipsRatio = FormatRatio(a?.TrimmedMips, c?.TrimmedMips);
 
             sb.AppendLine(
-                $"  {g.Key,-15} " +
-                $"{Num(c?.TrimmedMips),8} {Num(c?.PeakMips),8} " +
-                $"{Num(a?.TrimmedMips),10} {Num(a?.PeakMips),10} " +
-                $"{ratioStr,7}  " +
-                $"{Num(c?.CvPercent),7} {Num(a?.CvPercent),9}  " +
-                $"{Num(c?.NsPerInstr, "F2"),8} {Num(a?.NsPerInstr, "F2"),8}");
+                $"  {name,-15} " +
+                $"{Num(c?.StepsOnce / 1e6, "F2"),11} " +
+                $"{Num(a?.StepsOnce / 1e6, "F2"),13} " +
+                $"{stepsRatio,12} " +
+                $"{Num(c?.TrimmedMips),8} " +
+                $"{Num(a?.TrimmedMips),10} " +
+                $"{mipsRatio,11} " +
+                $"{Num(c?.CvPercent),7} " +
+                $"{Num(a?.CvPercent),9} " +
+                $"{Num(c?.NsPerInstr, "F2"),8} " +
+                $"{Num(a?.NsPerInstr, "F2"),9}");
         }
-        sb.AppendLine("==============================================================================================================");
-        // ── вторая сводка: общее время ──
+        sb.AppendLine(sep1);
+
+        // ── 2. Сводка по общему времени ──
+        string sep2 = new('=', 128);
+        string subSep2 = "  " + new string('─', 126);
+
         sb.AppendLine();
-        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine(sep2);
         sb.AppendLine("  SUMMARY: TOTAL TIME   (elapsed across runs; Asm/C(t) = C_total / Asm_total, >1 ⇒ Asm быстрее)");
-        sb.AppendLine("==============================================================================================================");
-        sb.AppendLine("  Benchmark        C total(s)  Asm total(s)   C mean(s)  Asm mean(s)   C min(s)  Asm min(s)  Asm/C(t)");
-        sb.AppendLine("  ──────────────────────────────────────────────────────────────────────────────────────────────────────────");
+        sb.AppendLine(sep2);
+        sb.AppendLine($"  {"Benchmark",-15} {"C steps(M)",11} {"Asm steps(M)",13} {"C total(s)",11} {"Asm total(s)",13} {"C mean(s)",11} {"Asm mean(s)",12} {"C min(s)",10} {"Asm min(s)",11} {"Asm/C(t)",9}");
+        sb.AppendLine(subSep2);
 
-        var timeGroups = all
-            .GroupBy(x => x.Case.Name.Replace("_Asm", "", StringComparison.Ordinal))
-            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var g in timeGroups)
+        foreach (var (name, c, a) in pairs)
         {
-            var c = g.FirstOrDefault(x => !x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal)).Summary;
-            var a = g.FirstOrDefault(x => x.Case.Name.EndsWith("_Asm", StringComparison.Ordinal)).Summary;
-
-            double ratio = c is { } cm && a is { } am && am.TotalSeconds > 0
-                ? cm.TotalSeconds / am.TotalSeconds
-                : double.NaN;
-            string ratioStr = double.IsNaN(ratio) ? "    -" : $"{ratio,5:F2}x";
+            string timeRatio = FormatRatio(c?.TotalSeconds, a?.TotalSeconds);
 
             sb.AppendLine(
-                $"  {g.Key,-15} " +
-                $"{Num(c?.TotalSeconds, "F3"),8} " +
-                $"{Num(a?.TotalSeconds, "F3"),10} " +
-                $"{Num(c?.MeanSeconds, "F4"),10} " +
-                $"{Num(a?.MeanSeconds, "F4"),10} " +
-                $"{Num(c?.MinSeconds, "F4"),9} " +
-                $"{Num(a?.MinSeconds, "F4"),9} " +
-                $"{ratioStr,8}");
+                $"  {name,-15} " +
+                $"{Num(c?.StepsOnce / 1e6, "F2"),11} " +
+                $"{Num(a?.StepsOnce / 1e6, "F2"),13} " +
+                $"{Num(c?.TotalSeconds, "F3"),11} " +
+                $"{Num(a?.TotalSeconds, "F3"),13} " +
+                $"{Num(c?.MeanSeconds, "F4"),11} " +
+                $"{Num(a?.MeanSeconds, "F4"),12} " +
+                $"{Num(c?.MinSeconds, "F4"),10} " +
+                $"{Num(a?.MinSeconds, "F4"),11} " +
+                $"{timeRatio,9}");
         }
-        sb.AppendLine("==============================================================================================================");
+        sb.AppendLine(sep2);
+    }
+
+    private static string FormatRatio(double? numerator, double? denominator)
+    {
+        if (numerator is > 0 && denominator is > 0)
+            return $"{numerator.Value / denominator.Value:F2}x";
+        return "-";
     }
 
     private static void AppendBenchReport(
@@ -489,7 +510,7 @@ internal class Program
 
         sb.AppendLine($"Test '{name}':");
         sb.AppendLine();
-        sb.AppendLine($"  MIPS peak={peak,7:F1}  trim10={m.TrimmedMean10,7:F1}  " +
+        sb.AppendLine($"  Steps={steps,13:N0}  MIPS peak={peak,7:F1}  trim10={m.TrimmedMean10,7:F1}  " +
                       $"CV={m.CV * 100,4:F1}%  ns/i={nsPer,6:F2}");
         sb.AppendLine($"  Time total={totalSec,7:F3}s  mean={e.Mean,7:F4}s  " +
                       $"min={e.Min,7:F4}s  max={e.Max,7:F4}s");

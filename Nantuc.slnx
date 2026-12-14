@@ -56,7 +56,6 @@
     <File Path="benchmarks/OtherLangs/ruby/benchmarks.rb" />
   </Folder>
   <Folder Name="/Элементы решения/benchmarks/OtherLangs/runner/">
-    <File Path="benchmarks/OtherLangs/runner/run.ps1" />
     <File Path="benchmarks/OtherLangs/runner/run.py" />
   </Folder>
   <Folder Name="/Элементы решения/benchmarks/OtherLangs/rust/">

@@ -1,22 +1,20 @@
-﻿using System.Collections.Generic;
-
-namespace Nantuc.Benchmarks.Core;
+﻿namespace Nantuc.Benchmarks.Core;
 
 public static class SourceCasesNantucC
 {
     // ────────── Nantuc C-источники ──────────
 
-    // Вызов функции: sum(r0, r1) в цикле. Аналог CALL-бенчмарка.
+    // Вызов функции: sum(r0, r1) в цикле.
     public const string callMc =
     """
 int sum(int a, int b) { return a + b; }
 
 int main() {
     int r0 = 0;
-    int r1 = 3000000;
+    int r1 = 50000;
     while (r1 != 0) {
         r0 = sum(r0, r1);
-        r1 = r1 - 1;
+        r1--;
     }
     return r0;
 }
@@ -27,10 +25,10 @@ int main() {
     """
 int main() {
     int r0 = 0;
-    int r1 = 3000000;
+    int r1 = 80000;
     while (r1 != 0) {
-        r0 = r0 + r1;
-        r1 = r1 - 1;
+        r0 += r1;
+        r1--;
     }
     return r0;
 }
@@ -42,13 +40,13 @@ int main() {
 int main() {
     int r0 = 0;
     int r7 = 1;
-    int r6 = 800000;
+    int r6 = 50000;
     while (r6 != 0) {
-        r0 = r0 + r7;
-        r0 = r0 + r7;
-        r0 = r0 + r7;
-        r0 = r0 + r7;
-        r6 = r6 - 1;
+        r0 += r7;
+        r0 += r7;
+        r0 += r7;
+        r0 += r7;
+        r6--;
     }
     return r0;
 }
@@ -63,13 +61,13 @@ int main() {
     int r2 = 0;
     int r3 = 0;
     int r7 = 1;
-    int r6 = 800000;
+    int r6 = 50000;
     while (r6 != 0) {
-        r0 = r0 + r7;
-        r1 = r1 + r7;
-        r2 = r2 + r7;
-        r3 = r3 + r7;
-        r6 = r6 - 1;
+        r0 += r7;
+        r1 += r7;
+        r2 += r7;
+        r3 += r7;
+        r6--;
     }
     return r0 + r1 + r2 + r3;
 }
@@ -84,13 +82,13 @@ int main() {
     int r2 = 0;
     int r3 = 0;
     int r7 = 1;
-    int r6 = 800000;
+    int r6 = 50000;
     while (r6 != 0) {
-        r0 = r0 + r7;
-        r1 = r1 - r7;
-        r2 = r2 & r7;
-        r3 = r3 | r7;
-        r6 = r6 - 1;
+        r0 += r7;
+        r1 -= r7;
+        r2 &= r7;
+        r3 |= r7;
+        r6--;
     }
     return r0 + r1 + r2 + r3;
 }
@@ -102,22 +100,22 @@ int main() {
 int arr[25000];
 
 int main() {
-    int outer = 20;
+    int outer = 1;
     int total = 0;
     while (outer != 0) {
         int i = 0;
         while (i < 25000) {
             arr[i] = i;
-            i = i + 1;
+            i++;
         }
         int sum = 0;
         i = 0;
         while (i < 25000) {
-            sum = sum + arr[i];
-            i = i + 1;
+            sum += arr[i];
+            i++;
         }
-        total = total + sum;
-        outer = outer - 1;
+        total += sum;
+        outer--;
     }
     return total;
 }
@@ -132,13 +130,13 @@ int main() {
     int r2 = 0;
     int r3 = 0;
     int r4 = 0;
-    int r6 = 3000000;
+    int r6 = 50000;
     while (r6 != 0) {
-        r0 = r0 >> r1;
-        r2 = r2 & r0;
-        r3 = r3 | r0;
-        r4 = r4 ^ r0;
-        r6 = r6 - 1;
+        r0 >>= r1;
+        r2 &= r0;
+        r3 |= r0;
+        r4 ^= r0;
+        r6--;
     }
     return r0 + r2 + r3 + r4;
 }
@@ -150,10 +148,10 @@ int main() {
 int main() {
     int r0 = 1;
     int r1 = 3;
-    int r6 = 3000000;
+    int r6 = 80000;
     while (r6 != 0) {
-        r0 = r0 * r1;
-        r6 = r6 - 1;
+        r0 *= r1;
+        r6--;
     }
     return r0;
 }
@@ -163,42 +161,42 @@ int main() {
     public const string branchMc =
     """
 int main() {
-    int r5 = 500000;
+    int r5 = 50000;
     int r6 = 0;
     int r2 = 0;
     int r3 = 0;
     while (r5 != 0) {
-        r6 = r6 + 1;
+        r6++;
         if ((r6 & 1) != 0) {
-            r2 = r2 + 1;
+            r2++;
         } else {
-            r3 = r3 + 1;
+            r3++;
         }
-        r5 = r5 - 1;
+        r5--;
     }
     return r2 + r3;
 }
 """;
 
-    // NEW: DIV + MOD.
+    // DIV + MOD.
     public const string divModMc =
     """
 int main() {
     int r0 = 1000000;
     int r1 = 7;
     int r2 = 0;
-    int r6 = 500000;
+    int r6 = 30000;
     while (r6 != 0) {
-        r2 = r2 + (r0 / r1);
-        r2 = r2 + (r0 % r1);
-        r0 = r0 + 1;
-        r6 = r6 - 1;
+        r2 += r0 / r1;
+        r2 += r0 % r1;
+        r0++;
+        r6--;
     }
     return r2;
 }
 """;
 
-    // NEW: Рекурсия (заменяет PushPop - нагрузка на стек через кадры).
+    // Рекурсия.
     public const string recursionMc =
     """
 int down(int n) {
@@ -208,16 +206,16 @@ int down(int n) {
 
 int main() {
     int total = 0;
-    int outer = 500;
+    int outer = 200;
     while (outer != 0) {
-        total = total + down(500);
-        outer = outer - 1;
+        total += down(500);
+        outer--;
     }
     return total;
 }
 """;
 
-    // NEW: Арифметика указателей + чтение/запись через *p.
+    // Арифметика указателей + чтение/запись через *p.
     public const string pointerMc =
     """
 int main() {
@@ -227,23 +225,23 @@ int main() {
     int i = 0;
     while (i < n) {
         *(p + i) = i;
-        i = i + 1;
+        i++;
     }
     int sum = 0;
-    int rep = 2000;
+    int rep = 40;
     while (rep != 0) {
         i = 0;
         while (i < n) {
-            sum = sum + *(p + i);
-            i = i + 1;
+            sum += *(p + i);
+            i++;
         }
-        rep = rep - 1;
+        rep--;
     }
     return sum;
 }
 """;
 
-    // NEW: Доступ к полям структур в массиве.
+    // Доступ к полям структур в массиве.
     public const string structMc =
     """
 struct Point { int x; int y; };
@@ -251,41 +249,41 @@ struct Point { int x; int y; };
 struct Point pts[1000];
 
 int main() {
-    int rep = 200;
+    int rep = 15;
     int total = 0;
     while (rep != 0) {
         int i = 0;
         while (i < 1000) {
             pts[i].x = i;
             pts[i].y = i + 1;
-            i = i + 1;
+            i++;
         }
         int sum = 0;
         i = 0;
         while (i < 1000) {
-            sum = sum + pts[i].x + pts[i].y;
-            i = i + 1;
+            sum += pts[i].x + pts[i].y;
+            i++;
         }
-        total = total + sum;
-        rep = rep - 1;
+        total += sum;
+        rep--;
     }
     return total;
 }
 """;
 
-    // NEW: Пузырьковая сортировка - комплексный алгоритм.
+    // Пузырьковая сортировка.
     public const string sortMc =
     """
 int arr[200];
 
 int main() {
-    int rep = 50;
+    int rep = 2;
     int total = 0;
     while (rep != 0) {
         int i = 0;
         while (i < 200) {
             arr[i] = (i * 37 + rep * 13) % 1000;
-            i = i + 1;
+            i++;
         }
         int pass = 0;
         while (pass < 199) {
@@ -296,12 +294,12 @@ int main() {
                     arr[j] = arr[j + 1];
                     arr[j + 1] = tmp;
                 }
-                j = j + 1;
+                j++;
             }
-            pass = pass + 1;
+            pass++;
         }
-        total = total + arr[0] + arr[199];
-        rep = rep - 1;
+        total += arr[0] + arr[199];
+        rep--;
     }
     return total;
 }
