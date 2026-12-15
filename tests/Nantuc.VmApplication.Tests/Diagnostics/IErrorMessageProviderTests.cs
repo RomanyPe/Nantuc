@@ -19,8 +19,8 @@ public class IErrorMessageProviderTests
     [Fact]
     public void Default_ProducesMessageForKnownCode()
     {
-        Assert.Equal("Invalid assignment target",
-            IErrorMessageProvider.Default.GetMessage(ErrorCode.Parser_InvalidAssignment));
+        Assert.Equal("main.nc: invalid assignment target",
+            IErrorMessageProvider.Default.GetMessage(ErrorCode.Parser_InvalidAssignment, DiagnosticData.Of("main.nc")));
     }
 }
 

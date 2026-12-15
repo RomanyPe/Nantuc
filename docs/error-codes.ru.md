@@ -1,159 +1,170 @@
-# Коды ошибок компилятора
+# Compiler Error Codes
 
-> Справочник по `ErrorCode` (`Nantuc.Kernel.Diagnostics`).
-> Числовые значения - **стабильный контракт**: попадают в логи, телеметрию,
-> JSON и тесты. Существующие значения менять нельзя, новые - только
-> в конец своей сотни.
+> Reference for `ErrorCode` (`Nantuc.Kernel.Diagnostics`).
+> Numeric values are a **stable contract**: they appear in logs, telemetry,
+> JSON, and tests. Existing values must not be changed; new ones may only be
+> added at the end of their hundred.
 >
-> `[← Корень](../README.md), [Kernel.Diagnostics](../../src/Nantuc.Kernel.Diagnostics/README.md)`
+> `[← Root](../README.md), [Kernel.Diagnostics](../../src/Nantuc.Kernel.Diagnostics/README.md)`
 
-## Содержание
+## Table of contents
 
-- [Соглашения](#соглашения)
-- [Диапазоны](#диапазоны)
-- [Общие коды (1000–1099)](#общие-коды-10001099)
-- [Лексер (1100–1199)](#лексер-11001199)
-- [Парсер (1200–1299)](#парсер-12001299)
-- [Генератор кода (1300–1399)](#генератор-кода-13001399)
-- [Ассемблер (1400–1499)](#ассемблер-14001499)
-- [Как добавить новый код](#как-добавить-новый-код)
-- [Как переопределить текст](#как-переопределить-текст)
-- [Примеры](#примеры)
+- [Conventions](#conventions)
+- [Ranges](#ranges)
+- [General codes (1000–1099)](#general-codes-10001099)
+- [Lexer (1100–1199)](#lexer-11001199)
+- [Parser (1200–1299)](#parser-12001299)
+- [Code generator (1300–1399)](#code-generator-13001399)
+- [DirectAssembler (1400–1499)](#assembler-14001499)
+- [How to add a new code](#how-to-add-a-new-code)
+- [How to override text](#how-to-override-text)
+- [Examples](#examples)
 
-## Соглашения
+## Conventions
 
-1. **Числа стабильны.** `NumericCode` из `CodeException` - часть контракта.
-   Если код попал в релиз, его число менять нельзя никогда.
-2. **Один код - один шаблон.** Каждый `ErrorCode` обязан иметь запись
-   в `DefaultErrorMessageProvider.templates`. Инвариант проверяется тестом
+1. **Numbers are stable.** `NumericCode` from `CodeException` is part of the contract.
+   Once a code has shipped in a release, its number must never be changed.
+2. **One code - one template.** Every `ErrorCode` must have an entry
+   in `DefaultErrorMessageProvider.templates`. This invariant is checked by the test
    `DefaultTemplates_HasEntryForEveryDefinedCode`.
-3. **Плейсхолдеры - `string.Format`.** Шаблон получает `{0}`, `{1}`, ... из
-   `DiagnosticData`. Число плейсхолдеров должно совпадать с числом аргументов
-   на месте вызова; компилятор этого не проверяет.
-4. **Никакой рефлексии.** Тексты - константы в `FrozenDictionary`. Это
-   AOT/trimming-совместимо и работает в WAsm.
-5. **Локализация** - через `IErrorMessageProvider` (см.
-   [Как переопределить текст](#как-переопределить-текст)). Встроенный набор -
-   только английский.
+3. **Placeholders - `string.Format`.** The template receives `{0}`, `{1}`, ... from
+   `DiagnosticData`. The number of placeholders must match the number of arguments
+   at the call site; the compiler does not check this.
+3. **Placeholders - `string.Format`.** The template receives `{0}`, `{1}`, ... from
+   `DiagnosticData`. The number of placeholders must match the number of arguments
+   at the call site; the compiler does not check this.
+4. **File prefix for lexer/parser codes.** Templates in the `Lexer_*` (1100–1102)
+   and `Parser_*` (1200–1210, except include codes 1208/1209) ranges start with
+   `{0}` = source file name. This lets the tooling show
+   `main.nc: expected ';', got '}' at 10:5` without parsing the message text.
+   `Lexer` gets the file name via `Lexer._fileName`, `Parser` — via
+   `Parser._fileName`; both are passed from `ProjectBuilder.ParseCFile`.
+5. **Localization** - via `IErrorMessageProvider` (see
+   [How to override text](#how-to-override-text)). The built-in set is
+   English only.
 
-## Диапазоны
+## Ranges
 
-| Диапазон | Подсистема | Кол-во | Статус |
+| Range | Subsystem | Count | Status |
 |---|---|---|---|
-| 1000–1099 | Общие | 2 | стабильно |
-| 1100–1199 | Лексер | 3 | стабильно |
-| 1200–1299 | Парсер | 9 | стабильно |
-| 1300–1399 | Генератор кода (CodeGen) | 18 | стабильно |
-| 1400–1499 | Ассемблер | 5 | стабильно |
-| 1500+ | - | 0 | свободно |
+| 1000–1099 | General | 2 | stable |
+| 1100–1199 | Lexer | 3 | stable |
+| 1200–1299 | Parser | 11 | stable |
+| 1300–1399 | Code generator (CodeGen) | 18 | stable |
+| 1400–1499 | DirectAssembler | 5 | stable |
+| 1500+ | - | 0 | free |
 
-Всего определено **37** кодов.
+**39** codes are defined in total.
 
 ---
 
-## Общие коды (1000–1099)
+## General codes (1000–1099)
 
-| Код | Значение | Шаблон | Когда возникает |
+| Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `NotSupported` | 1000 | `Not supported: {0}` | Операция/функция недоступна в текущей конфигурации. Используется редко - в основном для фич, отключённых флагом сборки. |
-| `NotImplemented` | 1001 | `Feature not implemented: {0}` | Функциональность ещё не реализована. Обычно - заглушки в незаконченных ветках. |
+| `NotSupported` | 1000 | `Not supported: {0}` | The operation/function is unavailable in the current configuration. Used rarely - mainly for features disabled by a build flag. |
+| `NotImplemented` | 1001 | `Feature not implemented: {0}` | The functionality is not implemented yet. Usually - stubs in unfinished branches. |
 
 ---
 
-## Лексер (1100–1199)
+## Lexer (1100–1199)
 
-| Код | Значение | Шаблон | Когда возникает |
+| Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `Lexer_UnexpectedCharacter` | 1100 | `Unexpected character '{0}' at line {1}, column {2}` | Символ не может начать ни один токен. Плейсхолдеры: символ, строка, столбец. |
-| `Lexer_InvalidNumber` | 1101 | `Invalid number literal '{0}' at {1}:{2}` | Неверный формат или переполнение числового литерала. |
-| `Lexer_UnterminatedString` | 1102 | `Unterminated string starting at {0}:{1}` | Строковый литерал не закрыт до конца строки/файла. |
+| `Lexer_UnexpectedCharacter` | 1100 | `Unexpected character '{0}' at line {1}, column {2}` | The character cannot start any token. Placeholders: character, line, column. |
+| `Lexer_InvalidNumber` | 1101 | `Invalid number literal '{0}' at {1}:{2}` | Invalid format or overflow of a numeric literal. |
+| `Lexer_UnterminatedString` | 1102 | `Unterminated string starting at {0}:{1}` | A string literal is not closed before the end of the line/file. |
 
 ---
 
-## Парсер (1200–1299)
+## Parser (1200–1299)
 
-| Код | Значение | Шаблон | Когда возникает |
+> **File prefix convention.** All error codes in the 1200–1210 range, except
+> `Parser_IncludeAmbiguous` and `Parser_IncludeNotFound`, start their template
+> with `{0}` = source file name (provided by `Parser._fileName`).
+> The two include-related codes are thrown from `ProjectBuilder.ReadInclude`, where
+> the file name is already included in the message text, so they do not require the prefix.
+
+| Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `Parser_UnknownType` | 1200 | `Unknown type '{0}'` | Неизвестный тип в объявлении или выражении. |
-| `Parser_ExpectedToken` | 1201 | `Expected {0}, got {1} at {2}:{3}` | Ожидался конкретный токен, получен другой. Плейсхолдеры: ожидаемый, полученный, строка, столбец. |
-| `Parser_UnexpectedToken` | 1202 | `Unexpected token {0} ('{1}') at column {2}` | Токен неожиданен в данной грамматической позиции. Плейсхолдеры: тип токена, значение токена, строка, столбец. |
-| `Parser_InvalidAssignment` | 1203 | `Invalid assignment target` | LHS присваивания - не lvalue, либо типы несовместимы. |
-| `Parser_ArraySizeNotConstant` | 1204 | `Array size must be constant` | Размер массива не сводится к константному выражению. |
-| `Parser_UnknownDirective` | 1205 | `Unknown preprocessor directive: #{0}` | Директива препроцессора/ассемблера не распознана. |
-| `Parser_StructNotDefined` | 1206 | `Struct '{0}' is not defined` | Использована необъявленная структура. |
-| `Parser_InvalidCharLiteral` | 1207 | `Char literal '{0}' is invalid` | Символьный литерал пуст или слишком длинный. |
-| `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` нашёл несколько кандидатов с одинаковым именем. Плейсхолдеры: файл, путь 1, путь 2. |
-| `Parser_IncludeNotFound` | 1209 | `The file {0} not found in \"{1}\" and \"{2}\"` | `include` не найдет в файлах проекта и папке `include` |
-| `Parser_NestingTooDeep` | 1210 | `Nesting level exceeds the limit of {0}` | Рекурсивный спуск превысил допустимую глубину вложенности. Плейсхолдер: максимальная разрешённая глубина. Защита от переполнения стека на вложенных скобках, унарных операторах и цепочках присваивания. |
+| `Parser_UnknownType` | 1200 | `{0}: unknown type '{1}'` | Unknown type in a declaration or expression. Placeholders: file, type name. |
+| `Parser_ExpectedToken` | 1201 | `{0}: expected '{1}', got '{2}' at {3}:{4}` | A specific token was expected, but another was received. Placeholders: file, expected, received, line, column. |
+| `Parser_UnexpectedToken` | 1202 | `{0}: unexpected token {1} ('{2}') at {3}:{4}` | The token is unexpected in this grammatical position. Placeholders: file, token type, token value, line, column. |
+| `Parser_InvalidAssignment` | 1203 | `{0}: invalid assignment target` | The LHS of an assignment is not an lvalue, or the types are incompatible. Placeholder: file. |
+| `Parser_ArraySizeNotConstant` | 1204 | `{0}: array size must be constant` | The array size does not reduce to a constant expression. Placeholder: file. |
+| `Parser_UnknownDirective` | 1205 | `{0}: unknown preprocessor directive: #{1}` | A preprocessor/assembler directive is not recognized. Placeholders: file, directive. |
+| `Parser_StructNotDefined` | 1206 | `{0}: struct '{1}' is not defined` | An undeclared struct is used. Placeholders: file, struct name. |
+| `Parser_InvalidCharLiteral` | 1207 | `{0}: char literal '{1}' is invalid` | The character literal is empty or too long. Placeholders: file, literal. |
+| `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` found multiple candidates with the same name. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
+| `Parser_IncludeNotFound` | 1209 | `The file {0} not found in "{1}" and "{2}"` | The `include` was not found in the project files or the `include` folder. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
+| `Parser_NestingTooDeep` | 1210 | `{0}: nesting level exceeds the limit of {1}` | The recursive descent exceeded the allowed nesting depth. Placeholders: file, the maximum allowed depth. Guards against stack overflow on nested parentheses, unary operators, and assignment chains. |
 
----
+## Code generator (1300–1399)
 
-## Генератор кода (1300–1399)
-
-| Код | Значение | Шаблон | Когда возникает |
+| Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `CodeGen_UnknownTypeSize` | 1300 | `Unknown type '{0}' for memory size` | Не удалось определить размер типа при генерации. |
-| `CodeGen_UnknownOpCodeSize` | 1301 | `Unknown opcode size: {0}` | Неизвестный код размера операнда. |
-| `CodeGen_UnknownStructType` | 1302 | `Unknown struct type '{0}'` | Неизвестный тип структуры. |
-| `CodeGen_UnknownField` | 1303 | `Field '{0}' not found in struct '{1}'` | Обращение к несуществующему полю. |
-| `CodeGen_NonStructAccess` | 1304 | `'{0}' is not a struct or pointer to struct` | Доступ к полю у не-структуры. |
-| `CodeGen_InvalidDotAccess` | 1305 | `Dot access only for simple variables` | Доступ через точку к недопустимому члену. |
-| `CodeGen_UndefinedVariable` | 1306 | `Undefined variable '{0}'` | Использование необъявленной переменной. |
-| `CodeGen_CannotGetRegisterAddress` | 1307 | `Cannot take address of register variable '{0}'` | Попытка взять адрес регистровой переменной. |
-| `CodeGen_NonIndexableType` | 1308 | `'{0}' is not an array or pointer` | Индексация не-массива и не-указателя. |
-| `CodeGen_UnknownFunction` | 1309 | `Function '{0}' not found` | Вызов неизвестной функции. |
-| `CodeGen_ArgumentCountMismatch` | 1310 | `Argument count mismatch for function '{0}'` | Число аргументов не совпадает с сигнатурой. |
-| `CodeGen_ParameterNotInRegister` | 1311 | `Parameter '{0}' not allocated to a register` | Параметр должен быть в регистре, но не размещён. |
-| `CodeGen_UnknownPointedType` | 1312 | `Cannot determine pointed type for dereference` | Тип по указателю не определён. |
-| `CodeGen_DirectStructLoadStore` | 1313 | `Direct load/store of struct variable '{0}' is not supported` | Прямая загрузка/сохранение структуры без доступа к полям. |
-| `CodeGen_BreakOutsideLoop` | 1314 | `Operator "break" outside loop` | `break` вне цикла. |
-| `CodeGen_ContinueOutsideLoop` | 1315 | `Operator "continue" outside loop` | `continue` вне цикла. |
-| `CodeGen_AssignmentToConst` | 1316 | `Cannot assign to const '{0}'` | Присваивание `const`-сущности (`=`, `+=`, `*p =`, `arr[i] =`). См. раздел "Константность" в README компилятора. |
-| `CodeGen_IncrementOfConst` | 1317 | `Cannot increment/decrement const '{0}'` | `++`/`--` у `const` (префикс и постфикс, `*p`, `arr[i]`). |
+| `CodeGen_UnknownTypeSize` | 1300 | `Unknown type '{0}' for memory size` | Failed to determine the type size during generation. |
+| `CodeGen_UnknownOpCodeSize` | 1301 | `Unknown opcode size: {0}` | Unknown operand size code. |
+| `CodeGen_UnknownStructType` | 1302 | `Unknown struct type '{0}'` | Unknown struct type. |
+| `CodeGen_UnknownField` | 1303 | `Field '{0}' not found in struct '{1}'` | Access to a nonexistent field. |
+| `CodeGen_NonStructAccess` | 1304 | `'{0}' is not a struct or pointer to struct` | Field access on a non-struct. |
+| `CodeGen_InvalidDotAccess` | 1305 | `Dot access only for simple variables` | Dot access to an invalid member. |
+| `CodeGen_UndefinedVariable` | 1306 | `Undefined variable '{0}'` | Use of an undeclared variable. |
+| `CodeGen_CannotGetRegisterAddress` | 1307 | `Cannot take address of register variable '{0}'` | Attempt to take the address of a register variable. |
+| `CodeGen_NonIndexableType` | 1308 | `'{0}' is not an array or pointer` | Indexing a non-array and non-pointer. |
+| `CodeGen_UnknownFunction` | 1309 | `Function '{0}' not found` | Call to an unknown function. |
+| `CodeGen_ArgumentCountMismatch` | 1310 | `Argument count mismatch for function '{0}'` | The number of arguments does not match the signature. |
+| `CodeGen_ParameterNotInRegister` | 1311 | `Parameter '{0}' not allocated to a register` | The parameter must be in a register but is not allocated. |
+| `CodeGen_UnknownPointedType` | 1312 | `Cannot determine pointed type for dereference` | The pointed-to type is not determined. |
+| `CodeGen_DirectStructLoadStore` | 1313 | `Direct load/store of struct variable '{0}' is not supported` | Direct load/store of a struct without accessing fields. |
+| `CodeGen_BreakOutsideLoop` | 1314 | `Operator "break" outside loop` | `break` outside a loop. |
+| `CodeGen_ContinueOutsideLoop` | 1315 | `Operator "continue" outside loop` | `continue` outside a loop. |
+| `CodeGen_AssignmentToConst` | 1316 | `Cannot assign to const '{0}'` | Assignment to a `const` entity (`=`, `+=`, `*p =`, `arr[i] =`). See the "Constness" section in the compiler README. |
+| `CodeGen_IncrementOfConst` | 1317 | `Cannot increment/decrement const '{0}'` | `++`/`--` on a `const` (prefix and postfix, `*p`, `arr[i]`). |
 
-> **Группа `const`-correctness** (1316–1317) добавлена в 0.7.2. Если
-> добавляете новый `const`-код - только `1318+`, не переиспользуйте 1316/1317.
+> The **`const`-correctness group** (1316–1317) was added in 0.7.2. If
+> you add a new `const` code, use only `1318+`; do not reuse 1316/1317.
 
 ---
 
-## Ассемблер (1400–1499)
+## DirectAssembler (1400–1499)
 
-| Код | Значение | Шаблон | Когда возникает |
+| Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `Asm_UndefinedLabel` | 1400 | `Undefined label '{0}' at position '{1}'` | Ссылка на неопределённую метку. |
-| `Asm_DuplicateLabel` | 1401 | `Label '{0}' already defined at position {1}` | Метка объявлена повторно. |
-| `Asm_InvalidInstruction` | 1402 | `Invalid instruction syntax: {0}` | Неверные операнды или формат инструкции. |
-| `Asm_UnknownRegister` | 1403 | `Unknown register '{0}'` | Регистр не распознан. |
-| `Asm_UnknownMnemonic` | 1404 | `Unknown mnemonic '{0}'` | Мнемоника не распознана. |
+| `Asm_UndefinedLabel` | 1400 | `Undefined label '{0}' at position '{1}'` | Reference to an undefined label. |
+| `Asm_DuplicateLabel` | 1401 | `Label '{0}' already defined at position {1}` | A label is declared more than once. |
+| `Asm_InvalidInstruction` | 1402 | `Invalid instruction syntax: {0}` | Invalid operands or instruction format. |
+| `Asm_UnknownRegister` | 1403 | `Unknown register '{0}'` | The register is not recognized. |
+| `Asm_UnknownMnemonic` | 1404 | `Unknown mnemonic '{0}'` | The mnemonic is not recognized. |
 
-> **Замечание по `Asm_UndefinedLabel`:** шаблон оборачивает `{1}` в кавычки
-> (`at position '{1}'`), в отличие от `Asm_DuplicateLabel` (`at position {1}`).
-> Скорее всего, опечатка. Пока не исправлено - тест
-> `NumericContract_IsStable` фиксирует число, но **не** текст; если будете
-> править шаблон, добавьте регресс-тест на точную строку.
+> **Note on `Asm_UndefinedLabel`:** the template wraps `{1}` in quotes
+> (`at position '{1}'`), unlike `Asm_DuplicateLabel` (`at position {1}`).
+> This is most likely a typo. It has not been fixed yet - the test
+> `NumericContract_IsStable` pins the number but **not** the text; if you
+> change the template, add a regression test for the exact string.
 
 ---
 
-## Как добавить новый код
+## How to add a new code
 
-1. **Выберите число** в конце соответствующей сотни. Никогда не переиспользуйте
-   удалённые числа - они могли попасть в чьи-то логи.
-2. **Добавьте в `ErrorCode.cs`** в конец своей группы, с `///`-описанием
-   и `<remarks>`, если семантика неочевидна.
-3. **Добавьте в `DefaultErrorMessageProvider.templates`** запись
+1. **Choose a number** at the end of the corresponding hundred. Never reuse
+   deleted numbers - they may have made it into someone's logs.
+2. **Add it to `ErrorCode.cs`** at the end of its group, with a `///` description
+   and `<remarks>` if the semantics are non-obvious.
+3. **Add an entry to `DefaultErrorMessageProvider.templates`**:
    `{ ErrorCode.YourCode, "Your template with {0}" }`.
-4. **Добавьте `[InlineData]` в `NumericContract_IsStable`** - фиксирует число.
-5. **Добавьте `[InlineData]` в `GetMessage_*`-тест** - фиксирует текст
-   (иначе случайная правка шаблона проскочит).
-6. **Обновите эту таблицу** и `docs/METRICS.md`, если там считается число кодов.
+4. **Add `[InlineData]` to `NumericContract_IsStable`** - this pins the number.
+5. **Add `[InlineData]` to the `GetMessage_*` test** - this pins the text
+   (otherwise an accidental template edit will slip through).
+6. **Update this table** and `docs/METRICS.md` if it counts the number of codes.
 
-Инварианты, которые проверяются тестами автоматически:
+Invariants checked automatically by tests:
 
-- `DefaultTemplates_HasEntryForEveryDefinedCode` - каждый `ErrorCode` есть в словаре.
-- `GetMessage_EveryDefinedCode_DoesNotThrow` - ни один код не падает без аргументов.
-- `NumericContract_IsStable` - захардкоженные числа не поехали.
+- `DefaultTemplates_HasEntryForEveryDefinedCode` - every `ErrorCode` is in the dictionary.
+- `GetMessage_EveryDefinedCode_DoesNotThrow` - no code throws without arguments.
+- `NumericContract_IsStable` - the hardcoded numbers have not moved.
 
-## Как переопределить текст
+## How to override text
 
 ```csharp
 using System.Collections.Frozen;
@@ -161,56 +172,57 @@ using Nantuc.Kernel.Diagnostics;
 
 var overrides = new Dictionary<ErrorCode, string>
 {
-    [ErrorCode.Parser_UnknownType] = "Неизвестный тип "{0}"",
-    [ErrorCode.CodeGen_AssignmentToConst] = "Нельзя присвоить const-переменной "{0}"",
+    [ErrorCode.Parser_UnknownType] = "Unknown type "{0}"",
+    [ErrorCode.CodeGen_AssignmentToConst] = "Cannot assign to const variable "{0}"",
 }.ToFrozenDictionary();
 
 var provider = new DefaultErrorMessageProvider(overrides);
 var thrower = new ErrorReporter(provider);
 
-// Дальше - как обычно:
+// Then - as usual:
 thrower.Throw(ErrorCode.Parser_UnknownType, (DiagnosticData)"Foo");
-// -> CodeException: "Неизвестный тип "Foo""
+// -> CodeException: "Unknown type "Foo""
 ```
 
-Семантика - **мерж поверх дефолтов**, не замена: коды, которых нет в
-`overrides`, продолжают работать из стандартного набора. Это регресс-тест
+The semantics are a **merge over the defaults**, not a replacement: codes that are not in
+`overrides` continue to work from the standard set. This is the regression test
 `Overrides_MergeWithDefaults_Regression`.
 
-`IErrorMessageProvider.Default` - синглтон со стандартным набором. Для
-глобальной локализации подмените провайдер на уровне `ErrorReporter`
-(создайте новый экземпляр) - `Default` не мутируется.
+`IErrorMessageProvider.Default` is a singleton with the standard set. For
+global localization, replace the provider at the `ErrorReporter` level
+(create a new instance) - `Default` is not mutated.
 
-## Примеры
+## Examples
 
-**Базовое использование:**
+**Basic usage:**
 
 ```csharp
 var thrower = new ErrorReporter(provider: null); // -> Default
 
-// Один аргумент
+// One argument
 thrower.Throw(ErrorCode.Parser_UnknownType, (DiagnosticData)"Foo");
 // CodeException: "Unknown type 'Foo'"
 
-// Несколько аргументов, смешанные типы
+// Multiple arguments, mixed types
 thrower.Throw(
     ErrorCode.Parser_ExpectedToken,
-    (DiagnosticData)"';'",
-    (DiagnosticData)"'}'",
-    (DiagnosticData)10,
-    (DiagnosticData)5);
-// CodeException: "Expected ';', got '}' at 10:5"
+    (DiagnosticData)"main.nc",     // file
+    (DiagnosticData)"';'",         // expected
+    (DiagnosticData)"'}'",         // got
+    (DiagnosticData)10,            // line
+    (DiagnosticData)5);            // column
+// CodeException: "main.nc: expected ';', got '}' at 10:5"
 ```
 
-**В выражении (generic-форма):**
+**In an expression (generic form):**
 
 ```csharp
-// Не нужна отдельная ветка throw
+// No separate throw branch needed
 string? value = null;
 return value ?? thrower.Throw<string>(ErrorCode.NotSupported, (DiagnosticData)"missing");
 ```
 
-**Ловля и разбор:**
+**Catching and parsing:**
 
 ```csharp
 try
@@ -220,20 +232,20 @@ try
 catch (CodeException ex)
 {
     Console.Error.WriteLine($"[{ex.NumericCode}] {ex.ErrorCode}: {ex.Message}");
-    // [1200] Parser_UnknownType: Unknown type 'Foo'
+    // [1200] Parser_UnknownType: main.nc: unknown type 'Foo'
 }
 ```
 
-**Culture-invariance:** числа в `DiagnosticData` форматируются через
-`CultureInfo.InvariantCulture`. Это проверяется тестом
-`ImplicitConversions_AreCultureIndependent` - сообщения в логах/JSON не
-зависят от текущей культуры потока.
+**Culture-invariance:** numbers in `DiagnosticData` are formatted via
+`CultureInfo.InvariantCulture`. This is checked by the test
+`ImplicitConversions_AreCultureIndependent` - messages in logs/JSON do not
+depend on the current thread culture.
 
-## Ссылки
+## Links
 
-- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) - определения.
-- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) - шаблоны.
-- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) - аргументы.
-- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) - фасад.
-- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) - исключение.
-- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) - обзор модуля.
+- [`ErrorCode.cs`](../src/Nantuc.Diagnostics/ErrorCode.cs) - definitions.
+- [`DefaultErrorMessageProvider.cs`](../src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs) - templates.
+- [`DiagnosticData.cs`](../src/Nantuc.Diagnostics/DiagnosticData.cs) - arguments.
+- [`ErrorReporter.cs`](../src/Nantuc.Diagnostics/ErrorReporter.cs) - facade.
+- [`CodeException.cs`](../src/Nantuc.Diagnostics/CodeException.cs) - exception.
+- [`Nantuc.Diagnostics/README.md`](../src/Nantuc.Diagnostics/README.md) - module overview.

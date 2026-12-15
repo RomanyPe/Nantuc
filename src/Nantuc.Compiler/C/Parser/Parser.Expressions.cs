@@ -68,7 +68,8 @@ public partial class Parser
                     ArrayAccessNode arr => new AssignmentNode(arr.ArrayName, right, arr.Index) { LValue = left, CompoundOp = op },
                     MemberAccessNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
                     DereferenceNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
-                    _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment),
+                    _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment, 
+                        DiagnosticData.Of(_fileName)),
                 };
             }
             return left;
@@ -292,8 +293,10 @@ public partial class Parser
             return ParseStringAtom();
 
         _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
-            DiagnosticData.Of(Current.Type.AsText), 
-            DiagnosticData.Of(Current.Value), 
+            DiagnosticData.Of(_fileName),
+            DiagnosticData.Of(Current.Type.AsText),
+            DiagnosticData.Of(Current.Value),
+            DiagnosticData.Of(Current.Line),
             DiagnosticData.Of(Current.Column));
         return null!;
     }

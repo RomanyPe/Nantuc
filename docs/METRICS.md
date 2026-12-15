@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1844 |
+| Members analysed | 1847 |
 | C# files | 308 |
-| Total lines | 32308 |
+| Total lines | 32368 |
 | C# classes | 283 |
 | C# records | 33 |
 | C# enums | 15 |
-| Analysed LOC | 11108 |
+| Analysed LOC | 11144 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1702 |
+| Light | 0-5 | 1705 |
 | Moderate | 6-10 | 73 |
 | High | 11-20 | 52 |
 | Severe | 21+ | 17 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1844 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1847 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -54,12 +54,12 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1844 m
 | src/Nantuc.VmApplication.Extension/Disassembler/StringDisassembler.cs | 105 | StringDisassembler | WriteSectionData | 26 | 11 | 21 | 4 | 6 | 48.5 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/VariableAccessAnalyzer.cs | 18 | VariableAccessAnalyzer | CollectAddressTakenVars | 24 | 28 | 59 | 4 | 1 | 34.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Conditions.cs | 83 | ExpressionGenerator | GenerateComparisonJump | 23 | 18 | 37 | 2 | 4 | 42.6 |
-| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 25 | Lexer | Tokenize | 22 | 14 | 20 | 2 | 0 | 49.6 |
+| src/Nantuc.Compiler/C/Lexer/Lexer.cs | 26 | Lexer | Tokenize | 22 | 14 | 21 | 2 | 0 | 49.0 |
 | src/Nantuc.Compiler/Asm/IR/IROptimizer.cs | 15 | IROptimizer | Optimize | 22 | 9 | 24 | 5 | 2 | 49.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Statement/StatementTypeResolver.cs | 123 | StatementTypeResolver | ResolveRootStructType | 21 | 18 | 24 | 3 | 1 | 46.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 48 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |
 | src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
-| src/Nantuc.Compiler/C/Parser/Parser.Expressions.cs | 200 | Parser | ParseUnary | 19 | 22 | 26 | 2 | 0 | 45.4 |
+| src/Nantuc.Compiler/C/Parser/Parser.Expressions.cs | 201 | Parser | ParseUnary | 19 | 22 | 26 | 2 | 0 | 45.4 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 87 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
 

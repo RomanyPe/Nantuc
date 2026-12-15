@@ -45,7 +45,15 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
 
         Assert.True(deviceCtx.TryLoadProgram(comp.Program!, 0, out var err), err);
 
-        deviceCtx.Run();
+
+        var resultRun = deviceCtx.Run(new LaunchOptions(StepLimit: 100_000));
+        bool ca = resultRun.Fault.Status == BiosStatus.EndProgram;
+
+        if (!ca)
+        {
+            _outPut.WriteLine(resultRun.ToString());
+        }
+        Assert.True(ca);
         var regs = deviceCtx.GetRegistersSnapshot();
 
         if (res != regs[RegType.r0])
@@ -150,7 +158,7 @@ public abstract class CompileTestBase(ITestOutputHelper outPut)
         var comp = res1;
         Assert.True(deviceCtx.TryLoadProgram(comp.Program!, 0, out var err), err);
 
-        var resultRun = deviceCtx.Run();
+        var resultRun = deviceCtx.Run(new LaunchOptions(StepLimit: 100_000));
         bool c = resultRun.Fault.Status == BiosStatus.EndProgram;
 
         if (!c)

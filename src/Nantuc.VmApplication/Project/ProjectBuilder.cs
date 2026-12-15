@@ -32,7 +32,7 @@ public static class ProjectBuilder
 
         foreach (var file in files.Where(file => file.Language == SourceLanguage.NantucC))
         {
-            var ast = ParseCFile(file.Content, ErrorReporter);
+            var ast = ParseCFile(file.Name, file.Content, ErrorReporter);
             cAsts.Add(ast);
 
             ResolveIncludesRecursive(ast.IncludesList, processedIncludes, cAsts, asmIncludes, fileService, paths, ErrorReporter);
@@ -103,7 +103,7 @@ public static class ProjectBuilder
             switch (lang)
             {
                 case SourceLanguage.NantucC:
-                    var ast = ParseCFile(code, ErrorReporter);
+                    var ast = ParseCFile(inc, code, ErrorReporter);
                     cAsts.Add(ast);
                     ResolveIncludesRecursive(ast.IncludesList, processed, cAsts, asmIncludes, fileService, paths, ErrorReporter);
                     break;
@@ -120,12 +120,11 @@ public static class ProjectBuilder
         }
     }
 
-    private static ProgramNode ParseCFile(string content, ErrorReporter ErrorReporter)
+    private static ProgramNode ParseCFile(string fileName, string content, ErrorReporter erRep)
     {
-        var tokens = new Lexer(content, ErrorReporter).Tokenize();
-        return new Parser(tokens, ErrorReporter).Parse();
+        var tokens = new Lexer(content, erRep, fileName).Tokenize();
+        return new Parser(tokens, erRep, fileName).Parse();
     }
-
     /// <summary>
     /// Читает 1 include файл, сам находит его либо в <see cref="IProjectFilesConfig.ProjectPath"/>, либо в <see cref="IProjectFilesConfig.IncludePath"/>
     /// </summary>

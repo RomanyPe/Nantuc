@@ -10,6 +10,11 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.43.0] - 2026-12-15
+
+### Changed
+- **BREAKING:** Updated the convention for `ErrorCode.Parser_*` and `ErrorCode.Lexer_*` to require 1 argument (the file name); error messages now display the file where the error occurred.
+
 ## [0.42.2] - 2026-12-14
 
 ### Added

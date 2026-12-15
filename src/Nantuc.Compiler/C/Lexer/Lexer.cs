@@ -12,8 +12,9 @@ namespace Nantuc.Compiler.C.Lexer;
 //   - Lexer.Literals.cs    - идентификаторы, числа, строки, символы
 //   - Lexer.Operators.cs   - операторы (табличный разбор)
 // ============================================================
-public partial class Lexer(string source, ErrorReporter errorReporter)
+public partial class Lexer(string source, ErrorReporter errorReporter, string fileName)
 {
+    private readonly string _fileName = fileName;
     private readonly string _source = source;
     private readonly ErrorReporter _erRep = errorReporter;
     private readonly List<Token> _tokens = [];
@@ -45,9 +46,10 @@ public partial class Lexer(string source, ErrorReporter errorReporter)
                 continue;
             }
 
-            _erRep.Throw(ErrorCode.Lexer_UnexpectedCharacter, 
-                DiagnosticData.Of(c), 
-                DiagnosticData.Of(_line), 
+            _erRep.Throw(ErrorCode.Lexer_UnexpectedCharacter,
+                DiagnosticData.Of(_fileName),
+                DiagnosticData.Of(c),
+                DiagnosticData.Of(_line),
                 DiagnosticData.Of(_column));
         }
 

@@ -36,7 +36,8 @@ public class DefaultErrorMessageProviderTests
     public void GetMessage_NoArgs_ReturnsTemplateVerbatim()
     {
         var provider = new DefaultErrorMessageProvider();
-        Assert.Equal("Invalid assignment target",
+        // No args → raw template; плейсхолдер {0} остаётся литералом.
+        Assert.Equal("{0}: invalid assignment target",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
     }
 
@@ -44,21 +45,36 @@ public class DefaultErrorMessageProviderTests
     public void GetMessage_OneArg_FormatsTemplate()
     {
         var provider = new DefaultErrorMessageProvider();
-        Assert.Equal("Unknown type 'Foo'",
-            provider.GetMessage(ErrorCode.Parser_UnknownType, DiagnosticData.Of("Foo")));
+        // Один плейсхолдер {0} = имя файла.
+        Assert.Equal("main.nc: invalid assignment target",
+            provider.GetMessage(ErrorCode.Parser_InvalidAssignment,
+                DiagnosticData.Of("main.nc")));
+    }
+
+    [Fact]
+    public void GetMessage_TwoArgs_FormatsTemplate()
+    {
+        var provider = new DefaultErrorMessageProvider();
+        // {0} = file, {1} = type name.
+        Assert.Equal("main.nc: unknown type 'Foo'",
+            provider.GetMessage(ErrorCode.Parser_UnknownType,
+                DiagnosticData.Of("main.nc"),
+                DiagnosticData.Of("Foo")));
     }
 
     [Fact]
     public void GetMessage_MultipleMixedArgs_FormatsInOrder()
     {
         var provider = new DefaultErrorMessageProvider();
+        // {0}=file, {1}=expected, {2}=got, {3}=line, {4}=column.
         var message = provider.GetMessage(
             ErrorCode.Parser_ExpectedToken,
+            DiagnosticData.Of("main.nc"),
             DiagnosticData.Of(";"),
             DiagnosticData.Of("}"),
             DiagnosticData.Of(10),
             DiagnosticData.Of(5));
-        Assert.Equal("Expected ';', got '}' at 10:5", message);
+        Assert.Equal("main.nc: expected ';', got '}' at 10:5", message);
     }
 
     // ── overrides: регресс на "замена vs мерж" ───────────────────────
@@ -74,19 +90,24 @@ public class DefaultErrorMessageProviderTests
 
         var provider = new DefaultErrorMessageProvider(overrides);
 
+        // Override с одним плейсхолдером — {0} подставляется первым аргументом.
         Assert.Equal("custom: Foo",
-            provider.GetMessage(ErrorCode.Parser_UnknownType, DiagnosticData.Of("Foo")));
+            provider.GetMessage(ErrorCode.Parser_UnknownType,
+                DiagnosticData.Of("Foo")));
 
-        // Код, которого нет в overrides - должен по-прежнему работать.
-        Assert.Equal("Invalid assignment target",
-            provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
+        // Код, которого нет в overrides — работает из дефолтов,
+        // включая новый file-префикс.
+        Assert.Equal("main.nc: invalid assignment target",
+            provider.GetMessage(ErrorCode.Parser_InvalidAssignment,
+                DiagnosticData.Of("main.nc")));
     }
 
     [Fact]
     public void Overrides_Empty_FallsBackToDefaults()
     {
         var provider = new DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>.Empty);
-        Assert.Equal("Invalid assignment target",
+        // No args → verbatim template (с литеральным {0}).
+        Assert.Equal("{0}: invalid assignment target",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
     }
 
@@ -94,7 +115,8 @@ public class DefaultErrorMessageProviderTests
     public void Overrides_Null_FallsBackToDefaults()
     {
         var provider = new DefaultErrorMessageProvider(overrides: null);
-        Assert.Equal("Invalid assignment target",
+        // No args → verbatim template (с литеральным {0}).
+        Assert.Equal("{0}: invalid assignment target",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
     }
 
@@ -108,7 +130,9 @@ public class DefaultErrorMessageProviderTests
         var provider = new DefaultErrorMessageProvider(overrides);
 
         Assert.Equal("custom: {0}", provider.Templates[ErrorCode.Parser_UnknownType]);
-        Assert.Equal("Invalid assignment target", provider.Templates[ErrorCode.Parser_InvalidAssignment]);
+        // В дефолтном шаблоне теперь есть file-префикс {0}.
+        Assert.Equal("{0}: invalid assignment target",
+            provider.Templates[ErrorCode.Parser_InvalidAssignment]);
     }
 
     // ── TryGetTemplate как точка расширения ──────────────────────────
@@ -118,7 +142,7 @@ public class DefaultErrorMessageProviderTests
         var provider = new MarkerProvider();
         Assert.Equal("marker",
             provider.GetMessage(ErrorCode.Parser_InvalidAssignment));
-        // Все прочие коды - из базового словаря.
+        // Все прочие коды — из базового словаря.
         Assert.Equal("Not supported: x",
             provider.GetMessage(ErrorCode.NotSupported, DiagnosticData.Of("x")));
     }
@@ -131,5 +155,3 @@ public class DefaultErrorMessageProviderTests
                 : base.TryGetTemplate(code);
     }
 }
-
-

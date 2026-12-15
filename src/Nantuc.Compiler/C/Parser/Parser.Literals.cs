@@ -1,6 +1,7 @@
-﻿using System.Text;
-using Nantuc.Compiler.C.AST;
+﻿using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace Nantuc.Compiler.C.Parser;
 
@@ -38,7 +39,7 @@ public partial class Parser
 
             i++;
             if (i >= inner.Length)
-                _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(raw));
+                ThrowInvalidChar(raw);
 
             char esc = inner[i];
             switch (esc)
@@ -52,12 +53,12 @@ public partial class Parser
                 case '"': text.Append('"'); break;
                 case 'x':
                     if (i + 2 >= inner.Length)
-                        _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(raw));
+                        ThrowInvalidChar(raw);
                     text.Append((char)Convert.ToInt32(inner.Substring(i + 1, 2), 16));
                     i += 2;
                     break;
                 default:
-                    _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(raw));
+                    ThrowInvalidChar(raw);
                     break;
             }
         }
@@ -80,17 +81,17 @@ public partial class Parser
     private int ParseCharLiteral(string text)
     {
         if (string.IsNullOrEmpty(text))
-            _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(text));
+            ThrowInvalidChar(text);
 
         if (text[0] != '\\')
         {
             if (text.Length != 1)
-                _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(text));
+                ThrowInvalidChar(text);
             return text[0];
         }
 
         if (text.Length < 2)
-            _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(text));
+            ThrowInvalidChar(text);
 
         char escape = text[1];
         return escape switch
@@ -103,14 +104,25 @@ public partial class Parser
             '\'' => '\'',
             '"' => '"',
             'x' => ParseHexChar(text),
-            _ => _erRep.Throw<int>(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(text)),
+            _ => ThrowInvalidChar<int>(text),
         };
     }
 
     private int ParseHexChar(string text)
     {
         if (text.Length != 4)
-            _erRep.Throw(ErrorCode.Parser_InvalidCharLiteral, DiagnosticData.Of(text));
+            ThrowInvalidChar(text);
         return Convert.ToInt32(text.Substring(2, 2), 16);
     }
+
+    [DoesNotReturn]
+    private void ThrowInvalidChar(string literal)
+        => ThrowInvalidChar<bool>(literal);
+
+    [DoesNotReturn]
+    private T ThrowInvalidChar<T>(string literal)
+        => _erRep.Throw<T>(ErrorCode.Parser_InvalidCharLiteral,
+        DiagnosticData.Of(_fileName),
+        DiagnosticData.Of(literal));
+
 }

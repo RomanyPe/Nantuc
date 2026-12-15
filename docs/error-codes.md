@@ -30,8 +30,15 @@
 3. **Placeholders - `string.Format`.** The template receives `{0}`, `{1}`, ... from
    `DiagnosticData`. The number of placeholders must match the number of arguments
    at the call site; the compiler does not check this.
-4. **No reflection.** Texts are constants in a `FrozenDictionary`. This is
-   AOT/trimming-compatible and works in WAsm.
+3. **Placeholders - `string.Format`.** The template receives `{0}`, `{1}`, ... from
+   `DiagnosticData`. The number of placeholders must match the number of arguments
+   at the call site; the compiler does not check this.
+4. **File prefix for lexer/parser codes.** Templates in the `Lexer_*` (1100–1102)
+   and `Parser_*` (1200–1210, кроме include-кодов 1208/1209) ranges start with
+   `{0}` = source file name. This lets the tooling show
+   `main.nc: expected ';', got '}' at 10:5` without parsing the message text.
+   `Lexer` gets the file name через `Lexer._fileName`, `Parser` — через
+   `Parser._fileName`; оба пробрасываются из `ProjectBuilder.ParseCFile`.
 5. **Localization** - via `IErrorMessageProvider` (see
    [How to override text](#how-to-override-text)). The built-in set is
    English only.
@@ -42,12 +49,12 @@
 |---|---|---|---|
 | 1000–1099 | General | 2 | stable |
 | 1100–1199 | Lexer | 3 | stable |
-| 1200–1299 | Parser | 9 | stable |
+| 1200–1299 | Parser | 11 | stable |
 | 1300–1399 | Code generator (CodeGen) | 18 | stable |
 | 1400–1499 | DirectAssembler | 5 | stable |
 | 1500+ | - | 0 | free |
 
-**38** codes are defined in total.
+**39** codes are defined in total.
 
 ---
 
@@ -72,19 +79,25 @@
 
 ## Parser (1200–1299)
 
+> **File prefix convention.** All error codes in the 1200–1210 range, except
+> `Parser_IncludeAmbiguous` and `Parser_IncludeNotFound`, start their template
+> with `{0}` = source file name (provided by `Parser._fileName`).
+> The two include-related codes are thrown from `ProjectBuilder.ReadInclude`, where
+> the file name is already included in the message text, so they do not require the prefix.
+
 | Code | Value | Template | When it occurs |
 |---|---:|---|---|
-| `Parser_UnknownType` | 1200 | `Unknown type '{0}'` | Unknown type in a declaration or expression. |
-| `Parser_ExpectedToken` | 1201 | `Expected {0}, got {1} at {2}:{3}` | A specific token was expected, but another was received. Placeholders: expected, received, line, column. |
-| `Parser_UnexpectedToken` | 1202 | `Unexpected token {0} ('{1}') at column {2}` | The token is unexpected in this grammatical position. Placeholders: token type, token value, line, column. |
-| `Parser_InvalidAssignment` | 1203 | `Invalid assignment target` | The LHS of an assignment is not an lvalue, or the types are incompatible. |
-| `Parser_ArraySizeNotConstant` | 1204 | `Array size must be constant` | The array size does not reduce to a constant expression. |
-| `Parser_UnknownDirective` | 1205 | `Unknown preprocessor directive: #{0}` | A preprocessor/assembler directive is not recognized. |
-| `Parser_StructNotDefined` | 1206 | `Struct '{0}' is not defined` | An undeclared struct is used. |
-| `Parser_InvalidCharLiteral` | 1207 | `Char literal '{0}' is invalid` | The character literal is empty or too long. |
-| `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` found multiple candidates with the same name. Placeholders: file, path 1, path 2. |
-| `Parser_IncludeNotFound` | 1209 | `The file {0} not found in "{1}" and "{2}"` | The `include` was not found in the project files or the `include` folder |
-| `Parser_NestingTooDeep` | 1210 | `Nesting level exceeds the limit of {0}` | The recursive descent exceeded the allowed nesting depth. Placeholder: the maximum allowed depth. Guards against stack overflow on nested parentheses, unary operators, and assignment chains. |---
+| `Parser_UnknownType` | 1200 | `{0}: unknown type '{1}'` | Unknown type in a declaration or expression. Placeholders: file, type name. |
+| `Parser_ExpectedToken` | 1201 | `{0}: expected '{1}', got '{2}' at {3}:{4}` | A specific token was expected, but another was received. Placeholders: file, expected, received, line, column. |
+| `Parser_UnexpectedToken` | 1202 | `{0}: unexpected token {1} ('{2}') at {3}:{4}` | The token is unexpected in this grammatical position. Placeholders: file, token type, token value, line, column. |
+| `Parser_InvalidAssignment` | 1203 | `{0}: invalid assignment target` | The LHS of an assignment is not an lvalue, or the types are incompatible. Placeholder: file. |
+| `Parser_ArraySizeNotConstant` | 1204 | `{0}: array size must be constant` | The array size does not reduce to a constant expression. Placeholder: file. |
+| `Parser_UnknownDirective` | 1205 | `{0}: unknown preprocessor directive: #{1}` | A preprocessor/assembler directive is not recognized. Placeholders: file, directive. |
+| `Parser_StructNotDefined` | 1206 | `{0}: struct '{1}' is not defined` | An undeclared struct is used. Placeholders: file, struct name. |
+| `Parser_InvalidCharLiteral` | 1207 | `{0}: char literal '{1}' is invalid` | The character literal is empty or too long. Placeholders: file, literal. |
+| `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` found multiple candidates with the same name. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
+| `Parser_IncludeNotFound` | 1209 | `The file {0} not found in "{1}" and "{2}"` | The `include` was not found in the project files or the `include` folder. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
+| `Parser_NestingTooDeep` | 1210 | `{0}: nesting level exceeds the limit of {1}` | The recursive descent exceeded the allowed nesting depth. Placeholders: file, the maximum allowed depth. Guards against stack overflow on nested parentheses, unary operators, and assignment chains. |
 
 ## Code generator (1300–1399)
 
@@ -193,11 +206,12 @@ thrower.Throw(ErrorCode.Parser_UnknownType, (DiagnosticData)"Foo");
 // Multiple arguments, mixed types
 thrower.Throw(
     ErrorCode.Parser_ExpectedToken,
-    (DiagnosticData)"';'",
-    (DiagnosticData)"'}'",
-    (DiagnosticData)10,
-    (DiagnosticData)5);
-// CodeException: "Expected ';', got '}' at 10:5"
+    (DiagnosticData)"main.nc",     // file
+    (DiagnosticData)"';'",         // expected
+    (DiagnosticData)"'}'",         // got
+    (DiagnosticData)10,            // line
+    (DiagnosticData)5);            // column
+// CodeException: "main.nc: expected ';', got '}' at 10:5"
 ```
 
 **In an expression (generic form):**
@@ -218,7 +232,7 @@ try
 catch (CodeException ex)
 {
     Console.Error.WriteLine($"[{ex.NumericCode}] {ex.ErrorCode}: {ex.Message}");
-    // [1200] Parser_UnknownType: Unknown type 'Foo'
+    // [1200] Parser_UnknownType: main.nc: unknown type 'Foo'
 }
 ```
 
@@ -229,9 +243,9 @@ depend on the current thread culture.
 
 ## Links
 
-- [`ErrorCode.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorCode.cs) - definitions.
-- [`DefaultErrorMessageProvider.cs`](../../src/Nantuc.Kernel.Diagnostics/DefaultErrorMessageProvider.cs) - templates.
-- [`DiagnosticData.cs`](../../src/Nantuc.Kernel.Diagnostics/DiagnosticData.cs) - arguments.
-- [`ErrorReporter.cs`](../../src/Nantuc.Kernel.Diagnostics/ErrorReporter.cs) - facade.
-- [`CodeException.cs`](../../src/Nantuc.Kernel.Diagnostics/CodeException.cs) - exception.
-- [`Nantuc.Kernel.Diagnostics/README.md`](../../src/Nantuc.Kernel.Diagnostics/README.md) - module overview.
+- [`ErrorCode.cs`](../src/Nantuc.Diagnostics/ErrorCode.cs) - definitions.
+- [`DefaultErrorMessageProvider.cs`](../src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs) - templates.
+- [`DiagnosticData.cs`](../src/Nantuc.Diagnostics/DiagnosticData.cs) - arguments.
+- [`ErrorReporter.cs`](../src/Nantuc.Diagnostics/ErrorReporter.cs) - facade.
+- [`CodeException.cs`](../src/Nantuc.Diagnostics/CodeException.cs) - exception.
+- [`Nantuc.Diagnostics/README.md`](../src/Nantuc.Diagnostics/README.md) - module overview.

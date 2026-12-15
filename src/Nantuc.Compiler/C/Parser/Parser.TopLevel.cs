@@ -37,8 +37,10 @@ public partial class Parser
         }
 
         _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
-            DiagnosticData.Of(Current.Type.AsText), 
-            DiagnosticData.Of(Current.Value), 
+            DiagnosticData.Of(_fileName),
+            DiagnosticData.Of(Current.Type.AsText),
+            DiagnosticData.Of(Current.Value),
+            DiagnosticData.Of(Current.Line),
             DiagnosticData.Of(Current.Column));
     }
 
@@ -82,7 +84,9 @@ public partial class Parser
         Expect(TokenType.Operator, "#");
         string directive = Expect(TokenType.Identifier).Value;
         if (directive != "include")
-            _erRep.Throw(ErrorCode.Parser_UnknownDirective, DiagnosticData.Of(directive));
+            _erRep.Throw(ErrorCode.Parser_UnknownDirective,
+                DiagnosticData.Of(_fileName),
+                DiagnosticData.Of(directive));
 
         string filePath = Expect(TokenType.String).Value.Trim('"');
         program.IncludesList.Add(filePath);

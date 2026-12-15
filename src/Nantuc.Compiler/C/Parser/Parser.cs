@@ -15,10 +15,10 @@ using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.Parser;
 
-public partial class Parser(List<Token> tokens, ErrorReporter erRep)
+public partial class Parser(List<Token> tokens, ErrorReporter erRep, string fileName)
 {
     private const int MaxRecursionDepth = 256;
-
+    private readonly string _fileName = fileName;
 
     private readonly List<Token> _tokens = tokens;
     private readonly ErrorReporter _erRep = erRep;
@@ -43,7 +43,8 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep)
     private Token Expect(TokenType type, string? value = null)
     {
         if (Current.Type != type)
-            _erRep.Throw(ErrorCode.Parser_ExpectedToken,
+            _erRep.Throw(ErrorCode.Parser_ExpectedToken, 
+                DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(type.AsText), 
                 DiagnosticData.Of(Current.Value), 
                 DiagnosticData.Of(Current.Line), 
@@ -51,6 +52,7 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep)
 
         if (value != null && Current.Value != value)
             _erRep.Throw(ErrorCode.Parser_ExpectedToken,
+                DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(type.AsText),
                 DiagnosticData.Of(value),
                 DiagnosticData.Of(Current.Line),
@@ -64,6 +66,7 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep)
     {
         if (++_recursionDepth > MaxRecursionDepth)
             _erRep.Throw(ErrorCode.Parser_NestingTooDeep,
+                DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(MaxRecursionDepth));
     }
 

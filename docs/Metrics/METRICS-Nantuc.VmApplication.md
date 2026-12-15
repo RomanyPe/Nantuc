@@ -8,7 +8,7 @@ Path: `src/Nantuc.VmApplication/Nantuc.VmApplication.csproj`
 | --- | ---: |
 | Members analysed | 139 |
 | C# files | 30 |
-| Total lines | 2130 |
+| Total lines | 2129 |
 | C# classes | 20 |
 | C# records | 8 |
 | C# enums | 2 |
@@ -47,13 +47,13 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 139 me
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 94 | ProjectBuilder | ResolveIncludesRecursive | 6 | 6 | 17 | 2 | 7 | 53.6 |
 | src/Nantuc.VmApplication/Project/VmHostProject.cs | 185 | VmHostProject | OptimizationIR | 5 | 6 | 15 | 2 | 2 | 54.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 63 | RamFileService | HasAnyExtension | 5 | 5 | 5 | 2 | 2 | 69.4 |
-| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 138 | ProjectBuilder | ReadInclude | 4 | 5 | 13 | 1 | 4 | 56.1 |
+| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 137 | ProjectBuilder | ReadInclude | 4 | 5 | 13 | 1 | 4 | 56.1 |
 | src/Nantuc.VmApplication/Project/VmHostProject.cs | 127 | VmHostProject | CompileInternal | 4 | 4 | 12 | 2 | 5 | 57.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 128 | RamFileService | IsUnderPath | 3 | 4 | 6 | 1 | 3 | 67.1 |
 | src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 63 | SnapshotRegisters | Equals | 3 | 3 | 4 | 2 | 1 | 72.2 |
-| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 172 | ProjectBuilder | GetSourceFiles | 3 | 3 | 7 | 2 | 2 | 64.8 |
-| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 199 | ProjectBuilder | HasExtension | 3 | 3 | 4 | 2 | 2 | 73.5 |
-| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 208 | ProjectBuilder | FindLang | 3 | 3 | 3 | 1 | 2 | 75.9 |
+| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 171 | ProjectBuilder | GetSourceFiles | 3 | 3 | 7 | 2 | 2 | 64.8 |
+| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 198 | ProjectBuilder | HasExtension | 3 | 3 | 4 | 2 | 2 | 73.5 |
+| src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 207 | ProjectBuilder | FindLang | 3 | 3 | 3 | 1 | 2 | 75.9 |
 | src/Nantuc.VmApplication/Project/VmHostProjectBuilder.cs | 52 | VmHostProjectBuilder | Build | 2 | 4 | 3 | 1 | 0 | 75.0 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 28 | RamFileService | RamFileService.ctor | 2 | 3 | 4 | 1 | 2 | 71.3 |
 | src/Nantuc.VmApplication/Emulator/DeviceContext.cs | 112 | DeviceContext | TryLoadProgram | 2 | 3 | 8 | 1 | 3 | 65.0 |

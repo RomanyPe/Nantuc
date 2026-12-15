@@ -18,19 +18,21 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         [ErrorCode.NotSupported] = "Not supported: {0}",
         [ErrorCode.NotImplemented] = "Feature not implemented: {0}",
 
-        [ErrorCode.Lexer_UnexpectedCharacter] = "Unexpected character '{0}' at line {1}, column {2}",
+        [ErrorCode.Lexer_UnexpectedCharacter] = "{0}: unexpected character '{1}' at {2}:{3}",
+        [ErrorCode.Lexer_InvalidNumber] = "{0}: invalid number literal '{1}' at {2}:{3}",
+        [ErrorCode.Lexer_UnterminatedString] = "{0}: unterminated string starting at {1}:{2}",
 
-        [ErrorCode.Parser_UnknownType] = "Unknown type '{0}'",
-        [ErrorCode.Parser_ExpectedToken] = "Expected '{0}', got '{1}' at {2}:{3}",
-        [ErrorCode.Parser_UnexpectedToken] = "Unexpected token {0} ('{1}') at column {2}",
-        [ErrorCode.Parser_InvalidAssignment] = "Invalid assignment target",
-        [ErrorCode.Parser_ArraySizeNotConstant] = "Array size must be constant",
-        [ErrorCode.Parser_UnknownDirective] = "Unknown preprocessor directive: #{0}",
-        [ErrorCode.Parser_StructNotDefined] = "Struct '{0}' is not defined",
-        [ErrorCode.Parser_InvalidCharLiteral] = "Char literal '{0}' is invalid",
+        [ErrorCode.Parser_UnknownType] = "{0}: unknown type '{1}'",
+        [ErrorCode.Parser_ExpectedToken] = "{0}: expected '{1}', got '{2}' at {3}:{4}",
+        [ErrorCode.Parser_UnexpectedToken] = "{0}: unexpected token {1} ('{2}') at {3}:{4}",
+        [ErrorCode.Parser_InvalidAssignment] = "{0}: invalid assignment target",
+        [ErrorCode.Parser_ArraySizeNotConstant] = "{0}: array size must be constant",
+        [ErrorCode.Parser_UnknownDirective] = "{0}: unknown directive #{1}",
+        [ErrorCode.Parser_StructNotDefined] = "{0}: struct '{1}' is not defined",
+        [ErrorCode.Parser_InvalidCharLiteral] = "{0}: char literal '{1}' is invalid",
         [ErrorCode.Parser_IncludeAmbiguous] = "The file {0} exists in both {1} and {2}; please select a specific file.",
         [ErrorCode.Parser_IncludeNotFound] = "The file {0} not found in \"{1}\" and \"{2}\"",
-        [ErrorCode.Parser_NestingTooDeep] = "Nesting level exceeds the limit of {0}",
+        [ErrorCode.Parser_NestingTooDeep] = "{0}: nesting level exceeds the limit of {1}",
 
         [ErrorCode.CodeGen_UnknownTypeSize] = "Unknown type '{0}' for memory size",
         [ErrorCode.CodeGen_UnknownOpCodeSize] = "Unknown opcode size: {0}",
@@ -57,9 +59,7 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         [ErrorCode.Asm_DuplicateLabel] = "Label '{0}' already defined at position {1}",
         [ErrorCode.Asm_InvalidInstruction] = "Invalid instruction syntax: {0}",
         [ErrorCode.Asm_UnknownRegister] = "Unknown register '{0}'",
-        [ErrorCode.Asm_UnknownMnemonic] = "Unknown mnemonic '{0}'",
-        [ErrorCode.Lexer_InvalidNumber] = "Invalid number literal '{0}' at {1}:{2}",
-        [ErrorCode.Lexer_UnterminatedString] = "Unterminated string starting at {0}:{1}"
+        [ErrorCode.Asm_UnknownMnemonic] = "Unknown mnemonic '{0}'"
     }.ToFrozenDictionary();
     /// <summary>
     /// Стандартные <see cref="FrozenDictionary"/> шаблонов ошибок.

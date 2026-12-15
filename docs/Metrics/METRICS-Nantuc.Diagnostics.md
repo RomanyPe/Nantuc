@@ -54,6 +54,6 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 14 of 14 mem
 | src/Nantuc.Diagnostics/DefaultErrorMessageProvider.cs | 72 | DefaultErrorMessageProvider | Templates | 0 | 1 | 1 | 0 | 0 | 97.8 |
 | src/Nantuc.Diagnostics/DiagnosticData.cs | 13 | DiagnosticData | ToString | 0 | 1 | 1 | 0 | 0 | 97.8 |
 | src/Nantuc.Diagnostics/DiagnosticData.cs | 19 | DiagnosticData | Of | 0 | 1 | 1 | 0 | 1 | 89.8 |
-| src/Nantuc.Diagnostics/ThrowCompiler.cs | 56 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
-| src/Nantuc.Diagnostics/ThrowCompiler.cs | 82 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
+| src/Nantuc.Diagnostics/ErrorReporter.cs | 56 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
+| src/Nantuc.Diagnostics/ErrorReporter.cs | 82 | ErrorReporter | Throw | 0 | 1 | 2 | 0 | 2 | 81.7 |
 

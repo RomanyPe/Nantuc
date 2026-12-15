@@ -11,10 +11,10 @@ public class ThrowCompilerTests
     {
         var thrower = new ErrorReporter(null);
         var ex = Assert.Throws<CodeException>(
-            () => thrower.Throw(ErrorCode.Parser_UnknownType, DiagnosticData.Of("Foo")));
+            () => thrower.Throw(ErrorCode.Parser_UnknownType, DiagnosticData.Of("main.nc"), DiagnosticData.Of("Foo")));
 
         Assert.Equal(ErrorCode.Parser_UnknownType, ex.ErrorCode);
-        Assert.Equal("Unknown type 'Foo'", ex.Message);
+        Assert.Equal("main.nc: unknown type 'Foo'", ex.Message);
     }
 
     [Fact]
@@ -22,8 +22,8 @@ public class ThrowCompilerTests
     {
         var thrower = new ErrorReporter(null);
         var ex = Assert.Throws<CodeException>(
-            () => thrower.Throw(ErrorCode.Parser_InvalidAssignment));
-        Assert.Equal("Invalid assignment target", ex.Message);
+            () => thrower.Throw(ErrorCode.Parser_InvalidAssignment, DiagnosticData.Of("main.nc")));
+        Assert.Equal("main.nc: invalid assignment target", ex.Message);
     }
 
     // ── Throw<T> ─────────────────────────────────────────────────────
