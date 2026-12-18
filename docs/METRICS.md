@@ -6,17 +6,17 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 1847 |
-| C# files | 308 |
-| Total lines | 32368 |
-| C# classes | 283 |
-| C# records | 33 |
+| Members analysed | 1866 |
+| C# files | 310 |
+| Total lines | 32925 |
+| C# classes | 286 |
+| C# records | 34 |
 | C# enums | 15 |
-| Analysed LOC | 11144 |
-| Cognitive avg | 1.6 |
+| Analysed LOC | 11379 |
+| Cognitive avg | 1.7 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
-| Cognitive max | 53 |
+| Cognitive max | 55 |
 | Cyclomatic avg | 2.7 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 6 |
@@ -24,25 +24,27 @@ Path: `Nantuc.slnx`
 | MI avg | 76.7 |
 | MI minimum | 25.0 |
 
-Highest risk member: `InterferenceGraph.Build` (cognitive 53, cyclomatic 20) — `InterferenceGraph.cs:10`
+Highest risk member: `FunctionAbiTable.Build` (cognitive 55, cyclomatic 28) — `FunctionAbiTable.cs:59`
 Lowest maintainability: `CfgBuilder.Stmt` (MI 25.0) — `CfgBuilder.cs:76`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1705 |
-| Moderate | 6-10 | 73 |
+| Light | 0-5 | 1720 |
+| Moderate | 6-10 | 75 |
 | High | 11-20 | 52 |
-| Severe | 21+ | 17 |
+| Severe | 21+ | 19 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1847 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1866 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| src/Nantuc.Compiler/C/CodeGenerator/FunctionCtx/FunctionAbiTable.cs | 59 | FunctionAbiTable | Build | 55 | 28 | 51 | 4 | 2 | 35.2 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/InterferenceGraph.cs | 10 | InterferenceGraph | Build | 53 | 20 | 25 | 6 | 3 | 44.3 |
+| src/Nantuc.Compiler/C/CodeGenerator/FunctionCtx/FunctionAbiTable.cs | 167 | FunctionAbiTable | Visit | 46 | 34 | 87 | 3 | 3 | 29.5 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/RegisterAllocator.cs | 31 | RegisterAllocator | AllocateRegisters | 45 | 24 | 44 | 5 | 3 | 37.3 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/Liveness.cs | 11 | Liveness | Run | 41 | 18 | 27 | 4 | 2 | 44.0 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/CfgBuilder.cs | 76 | CfgBuilder | Stmt | 36 | 28 | 131 | 3 | 1 | 25.0 |
@@ -50,7 +52,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1847 m
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/CfgBuilder.cs | 258 | CfgBuilder | Expr | 33 | 25 | 64 | 3 | 2 | 34.5 |
 | src/Nantuc.VmApplication.Extension/Disassembler/Disassembler.cs | 12 | Disassembler. | Disassemble | 31 | 16 | 70 | 4 | 1 | 33.4 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Binary.cs | 13 | ExpressionGenerator | GenerateBinaryOp | 26 | 31 | 63 | 2 | 2 | 32.2 |
-| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 16 | ExpressionGenerator | GenerateFunctionCall | 26 | 18 | 36 | 3 | 2 | 40.2 |
+| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Calls.cs | 43 | ExpressionGenerator | GenerateFunctionCall | 26 | 19 | 38 | 3 | 2 | 39.3 |
 | src/Nantuc.VmApplication.Extension/Disassembler/StringDisassembler.cs | 105 | StringDisassembler | WriteSectionData | 26 | 11 | 21 | 4 | 6 | 48.5 |
 | src/Nantuc.Compiler/C/CodeGenerator/RegistersAlloc/VariableAccessAnalyzer.cs | 18 | VariableAccessAnalyzer | CollectAddressTakenVars | 24 | 28 | 59 | 4 | 1 | 34.6 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Conditions.cs | 83 | ExpressionGenerator | GenerateComparisonJump | 23 | 18 | 37 | 2 | 4 | 42.6 |
@@ -60,6 +62,4 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 1847 m
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 48 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |
 | src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
-| src/Nantuc.Compiler/C/Parser/Parser.Expressions.cs | 201 | Parser | ParseUnary | 19 | 22 | 26 | 2 | 0 | 45.4 |
-| src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 87 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
 

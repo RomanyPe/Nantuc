@@ -4,21 +4,21 @@ namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
 internal sealed class CoalescingColorer(InterferenceGraph g, List<RegType> regs)
 {
-    readonly InterferenceGraph _g = g;
-    readonly List<RegType> _regs = regs;
-    readonly int _k = regs.Count;
+    private readonly InterferenceGraph _g = g;
+    private readonly List<RegType> _regs = regs;
+    private readonly int _k = regs.Count;
 
     // Исходные соседи (Adj разрушается при simplify) + объединение при coalesce
-    readonly Dictionary<string, HashSet<string>> _nb0 = new(StringComparer.Ordinal);
-    readonly Dictionary<string, string> _alias = new(StringComparer.Ordinal);
-    readonly HashSet<string> _coalesced = new(StringComparer.Ordinal);
-    readonly SortedSet<string> _simplify = new(StringComparer.Ordinal);
-    readonly SortedSet<string> _freeze = new(StringComparer.Ordinal);
-    readonly SortedSet<string> _spill = new(StringComparer.Ordinal);
-    readonly Stack<string> _stack = new();
-    readonly List<IrInstruction> _moves = [];
-    readonly HashSet<IrInstruction> _active = [];
-    readonly Dictionary<string, RegType> _color = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _nb0 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _alias = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _coalesced = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _simplify = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _freeze = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _spill = new(StringComparer.Ordinal);
+    private readonly Stack<string> _stack = new();
+    private readonly List<IrInstruction> _moves = [];
+    private readonly HashSet<IrInstruction> _active = [];
+    private readonly Dictionary<string, RegType> _color = new(StringComparer.Ordinal);
 
     public Dictionary<string, RegType> Color => _color;
     public List<string> Spills { get; } = [];

@@ -1,4 +1,4 @@
-﻿using Xunit.Abstractions;
+using Xunit.Abstractions;
 
 namespace Nantuc.CLI.Tests;
 
@@ -96,6 +96,29 @@ public class CLITest(ITestOutputHelper log)
         Assert.Equal(0, r.ExitCode);
         Assert.Contains("Usage:", r.Stdout);
         Assert.Equal("", r.Stderr);
+    }
+
+    [Fact]
+    public void Compile_LeafFunction_HasNoPrologueSaves()
+    {
+        var ctx = new CliTestContext();
+        ctx.WriteProjectFile("prog.nc",
+            """
+            int sum(int a, int b) { return a + b; }
+            int main() { return sum(20, 22); }
+            """);
+
+        var compile = ctx.Run("compile", "-s", "bin");
+        DumpOnFailure(compile.ExitCode == 0, log, compile);
+        Assert.Equal(0, compile.ExitCode);
+
+        var disasm = ctx.Run("disasm", "-f", ctx.ProjectPath("bin/program.bin"));
+        DumpOnFailure(disasm.ExitCode == 0, log, disasm);
+        Assert.Equal(0, disasm.ExitCode);
+        Assert.DoesNotContain("PUSH", disasm.Stdout);
+        Assert.DoesNotContain("POP", disasm.Stdout);
+        Assert.Contains("CALL", disasm.Stdout);
+        Assert.Contains("RET", disasm.Stdout);
     }
 
     private static void DumpOnFailure(bool ok, ITestOutputHelper log, CliResult r)

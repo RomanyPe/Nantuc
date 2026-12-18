@@ -1,7 +1,6 @@
 using Nantuc.Common;
 using Nantuc.Contracts;
 using System.Diagnostics;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Nantuc.Kernel.RamSystem;
@@ -73,14 +72,24 @@ public class MemoryBus : IDisposable
         return 0;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private BiosStatus AnalizeStatus(ulong address, ulong mask, ulong size)
+    {
+        if (address > _length - size)
+            return BiosStatus.SegmentationFault;
+        if ((address & mask) != 0)
+            return BiosStatus.AlignmentFault;
+        return BiosStatus.SegmentationFault;
+    }
+
     /// <summary>
     /// Безопасное чтение для отладки/снимков без изменения _lastStatus и _faultData.
     /// </summary>
     public BiosStatus TryPeekInt32LE(ulong address, out uint value)
     {
         value = 0;
-        Debug.Assert((address & 0x03) != 0, BiosStatus.AlignmentFault.AsText);
-        if (address > _length - 4) return BiosStatus.SegmentationFault;
+        // используется битовая OR чтобы убрать быстрый выход из функции
+        if (address > _length - 4 | (address & 0x03) != 0) return AnalizeStatus(address, 0x03, 4);
 
         value = _memory.ReadUInt32(address);
         return BiosStatus.Success;
@@ -89,8 +98,7 @@ public class MemoryBus : IDisposable
     public BiosStatus TryPeekInt64LE(ulong address, out ulong value)
     {
         value = 0;
-        Debug.Assert((address & 0x07) != 0, BiosStatus.AlignmentFault.AsText);
-        if (address > _length - 8) return BiosStatus.SegmentationFault;
+        if (address > _length - 8 | (address & 0x07) != 0) return AnalizeStatus(address, 0x07, 8);
 
         value = _memory.ReadUInt64(address);
         return BiosStatus.Success;
@@ -137,12 +145,10 @@ public class MemoryBus : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadInt16LE(ulong address, out ushort value)
     {
-        Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 2)
-        { 
+        if (address > _length - 2 | (address & 0x01) != 0)
+        {
             value = 0;
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x01, 2), address);
             return false;
         }
 
@@ -159,18 +165,15 @@ public class MemoryBus : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadInt32LE(ulong address, out uint value)
     {
-        Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 4)
-        { 
+        if (address > _length - 4 | (address & 0x03) != 0)
+        {
             value = 0;
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x03, 4), address);
             return false;
         }
 
         value = _memory.ReadUInt32(address);
         return true;
-        
     }
 
     /// <summary>
@@ -182,12 +185,10 @@ public class MemoryBus : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryReadInt64LE(ulong address, out ulong value)
     {
-        Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 8)
+        if (address > _length - 8 | (address & 0x07) != 0)
         {
             value = 0;
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x07, 8), address);
             return false;
         }
 
@@ -221,11 +222,9 @@ public class MemoryBus : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWriteInt16LE(ulong address, ushort value)
     {
-        Debug.Assert((address & 0x01) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 2)
+        if (address > _length - 2 | (address & 0x01) != 0)
         {
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x01, 2), address);
             return false;
         }
 
@@ -233,15 +232,13 @@ public class MemoryBus : IDisposable
         return true;
     }
 
-    
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWriteInt32LE(ulong address, uint value)
     {
-        Debug.Assert((address & 0x03) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 4)
+        if (address > _length - 4 | (address & 0x03) != 0)
         {
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x03, 4), address);
             return false;
         }
 
@@ -258,11 +255,9 @@ public class MemoryBus : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWriteInt64LE(ulong address, ulong value)
     {
-        Debug.Assert((address & 0x07) == 0, BiosStatus.AlignmentFault.AsText);
-
-        if (address > _length - 8)
+        if (address > _length - 8 | (address & 0x07) != 0)
         {
-            SetErrorStatus(BiosStatus.SegmentationFault, address);
+            SetErrorStatus(AnalizeStatus(address, 0x07, 8), address);
             return false;
         }
 

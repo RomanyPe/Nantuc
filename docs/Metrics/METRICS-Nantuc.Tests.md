@@ -6,13 +6,13 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 286 |
-| C# files | 36 |
-| Total lines | 6615 |
-| C# classes | 51 |
-| C# records | 0 |
+| Members analysed | 292 |
+| C# files | 37 |
+| Total lines | 6800 |
+| C# classes | 52 |
+| C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2250 |
+| Analysed LOC | 2297 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,7 +21,7 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 71.8 |
+| MI avg | 71.7 |
 | MI minimum | 30.7 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
@@ -31,14 +31,14 @@ Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleIn
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 284 |
+| Light | 0-5 | 290 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 286 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 292 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -47,7 +47,9 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 286 me
 | tests/Nantuc.VmApplication.Tests/Compiler/CompileTestBase.cs | 15 | CompileTestBase | RunCompile | 5 | 8 | 32 | 2 | 2 | 43.4 |
 | tests/Nantuc.VmApplication.Tests/HaltWakeTests.cs | 98 | HaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_StepMode | 5 | 5 | 26 | 3 | 0 | 47.5 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncHaltWakeTests.cs | 106 | AsyncHaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_StepMode_Async | 5 | 5 | 26 | 3 | 0 | 47.5 |
+| tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs | 23 | AbiTests | ParseDisassembly | 5 | 4 | 15 | 2 | 1 | 54.6 |
 | tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 37 | KernelTestHelpers | RunToCompletion | 4 | 4 | 5 | 2 | 2 | 69.5 |
+| tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs | 55 | AbiTests | FunctionAt | 3 | 4 | 7 | 2 | 2 | 63.1 |
 | tests/Nantuc.VmApplication.Tests/HaltWakeTests.cs | 40 | HaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun | 3 | 4 | 38 | 2 | 0 | 43.0 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncHaltWakeTests.cs | 45 | AsyncHaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun_Async | 3 | 4 | 38 | 2 | 0 | 43.1 |
 | tests/Nantuc.VmApplication.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 85 | 2 | 0 | 30.7 |
@@ -60,6 +62,4 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 286 me
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 26 | DefaultErrorMessageProviderTests | DefaultTemplates_HasEntryForEveryDefinedCode | 1 | 2 | 3 | 1 | 0 | 75.4 |
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 152 | DefaultErrorMessageProviderTests.MarkerProvider | TryGetTemplate | 1 | 2 | 3 | 1 | 1 | 77.7 |
 | tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 111 | ProgramBuilder | PatchUInt64 | 1 | 2 | 3 | 1 | 2 | 75.1 |
-| tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 118 | ProgramBuilder | Align | 1 | 2 | 3 | 1 | 1 | 78.0 |
-| tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 127 | ProgramBuilder | EmitUInt64 | 1 | 2 | 2 | 1 | 1 | 80.1 |
 

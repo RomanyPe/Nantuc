@@ -23,6 +23,9 @@ public class FunctionContext
     public bool ReturnIsSigned { get; private set; }
     public bool ReturnIsVoid { get; private set; }
 
+    /// <summary>ABI-таблица всей программы (заполняется FunctionGenerator после Create).</summary>
+    internal FunctionAbiTable? Abi { get; set; }
+
     public static FunctionContext Create(
         FunctionNode func,
         Dictionary<string, VariableNode> localVarNodes,
@@ -133,4 +136,3 @@ public class FunctionContext
         ctx.ReturnIsSigned = CodeGenUtils.IsSignedType(func.ReturnType);
     }
 }
-

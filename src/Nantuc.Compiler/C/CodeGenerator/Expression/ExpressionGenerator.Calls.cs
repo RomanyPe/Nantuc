@@ -8,6 +8,33 @@ namespace Nantuc.Compiler.C.CodeGenerator.Expression;
 public partial class ExpressionGenerator
 {
     // ============================================================
+    // Caller-saved сохранение для вызовов leaf-функций и косвенных вызовов.
+    // Кладём на стек только регистры, которые вызывающий реально использует
+    // и которые callee может затереть. Стек сбалансирован до/после CALL,
+    // поэтому rSP-относительные слоты save-area не задействованы, пока
+    // сохранённые регистры лежат на стеке.
+    // ============================================================
+    private List<RegType> EmitCallerSaves(IReadOnlySet<RegType>? clobbered)
+    {
+        if (clobbered is null || clobbered.Count == 0 || _funcCtx.UsedRegisters.Count == 0)
+            return [];
+
+        var saved = new List<RegType>();
+        foreach (var reg in _funcCtx.UsedRegisters)
+            if (clobbered.Contains(reg)) saved.Add(reg);
+        saved.Sort((a, b) => ((int)a).CompareTo((int)b));
+
+        foreach (var reg in saved) _asm.EmitPush(reg);
+        return saved;
+    }
+
+    private void EmitCallerRestores(List<RegType> saved)
+    {
+        for (int i = saved.Count - 1; i >= 0; i--)
+            _asm.EmitPop(saved[i]);
+    }
+
+    // ============================================================
     // Вызовы функций: прямые и косвенные (через указатель).
     // Соглашение: args 0..3 -> r0..r3, args 4+ - через pseudo-globals
     // (только для прямых вызовов).
@@ -76,7 +103,9 @@ public partial class ExpressionGenerator
             for (int i = 0; i < regCount; i++)
                 RestoreRegFromStack(slots![i], (RegType)i);
 
+        var saved = EmitCallerSaves(_funcCtx.Abi?.GetClobbersForDirect(call.Name));
         _asm.EmitCall($"func_{call.Name}");
+        EmitCallerRestores(saved);
         if (targetReg != RegType.r0)
             _asm.EmitMov(targetReg, RegType.r0);
     }
@@ -111,8 +140,11 @@ public partial class ExpressionGenerator
         for (int i = 0; i < regCount; i++)
             RestoreRegFromStack(argSlots[i], (RegType)i);
 
-        // 5) CALL_IND r4
+        // 5) CALL_IND r4 (цель неизвестна -> сохраняем пересечение с объединением
+        //    затираемых регистров всех несохраняющих функций)
+        var saved = EmitCallerSaves(_funcCtx.Abi?.IndirectClobbers);
         _asm.EmitInstU(OpCode.CALL_IND, RegType.r4);
+        EmitCallerRestores(saved);
 
         if (targetReg != RegType.r0) _asm.EmitMov(targetReg, RegType.r0);
     }
@@ -140,7 +172,9 @@ public partial class ExpressionGenerator
         for (int i = 0; i < regCount; i++)
             RestoreRegFromStack(slots[i], (RegType)i);
 
+        var saved = EmitCallerSaves(_funcCtx.Abi?.IndirectClobbers);
         _asm.EmitInstU(OpCode.CALL_IND, RegType.r4);
+        EmitCallerRestores(saved);
         if (targetReg != RegType.r0)
             _asm.EmitMov(targetReg, RegType.r0);
     }

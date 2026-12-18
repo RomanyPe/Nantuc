@@ -23,7 +23,8 @@ public partial class FunctionGenerator
         }
 
         int stackAlloc = funcCtx.TotalLocalSize + funcCtx.SaveAreaSize;
-        var savedRegs = funcCtx.UsedRegisters.OrderBy(r => (int)r).ToList();
+        bool isLeaf = _abi.IsLeaf(func.Name);
+        var savedRegs = _abi.GetSavedRegisters(func.Name).OrderBy(r => (int)r).ToList();
 
         if (stackAlloc > 0)
         {
@@ -31,8 +32,9 @@ public partial class FunctionGenerator
             _asm.EmitAdd(RegType.rSP, CodeGenUtils.ADDR_SCRATCH_REG_EN);
         }
 
-        for (int i = savedRegs.Count - 1; i >= 0; i--)
-            _asm.EmitPop(savedRegs[i]);
+        if (!isLeaf)
+            for (int i = savedRegs.Count - 1; i >= 0; i--)
+                _asm.EmitPop(savedRegs[i]);
 
         _asm.EmitRet();
     }

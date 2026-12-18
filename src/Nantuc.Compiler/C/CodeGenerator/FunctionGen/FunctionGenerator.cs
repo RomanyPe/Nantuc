@@ -31,9 +31,11 @@ public partial class FunctionGenerator(
 	private readonly Dictionary<string, StructLayout> _structTable = structTable;
 	private readonly ErrorReporter _erRep = errorReporter;
 	private readonly Dictionary<string, FunctionNode> _functionTable = [];
+	private readonly Dictionary<string, FunctionContext> _contexts = new(StringComparer.Ordinal);
 
 	private GlobalMemoryManager _globalMem = null!;
 	private StringLiteralPool _stringLiterals = null!;
+	private FunctionAbiTable _abi = null!;
 	private int _labelCounter;
 
 	public void Generate(ProgramNode program)
@@ -50,6 +52,19 @@ public partial class FunctionGenerator(
 		_functionTable.Clear();
 		foreach (var f in program.FunctionNodes)
 			_functionTable[f.Name] = f;
+
+		// 2.5) Контексты всех функций и ABI-классификация (leaf / callee-saved).
+		// Нужны до генерации: вызов может ссылаться на функцию, которая будет
+		// сгенерирована позже.
+		_contexts.Clear();
+		foreach (var f in program.FunctionNodes)
+		{
+			if (f.IsExternal) continue;
+			var localVarNodes = LocalVarCollector.Collect(f.Body);
+			_contexts[f.Name] = FunctionContext.Create(f, localVarNodes, _structTable, _erRep, _functionTable);
+		}
+		_abi = FunctionAbiTable.Build(program.FunctionNodes, _contexts);
+		foreach (var ctx in _contexts.Values) ctx.Abi = _abi;
 
 		// 3) Генерация кода
 		_asm.MarkLabel("__global_init");
@@ -70,8 +85,7 @@ public partial class FunctionGenerator(
 		_asm.MarkLabel($"func_{func.Name}");
 
 		// Контекст
-		var localVarNodes = LocalVarCollector.Collect(func.Body);
-		var funcCtx = FunctionContext.Create(func, localVarNodes, _structTable, _erRep, _functionTable);
+		var funcCtx = _contexts[func.Name];
 
 		// Генераторы
 		var varAccessor = new VariableAccessor(_asm, funcCtx, _globalMem);
@@ -89,7 +103,10 @@ public partial class FunctionGenerator(
 	private void GenerateGlobalInit(ProgramNode program)
 	{
 		// Временный контекст: global initializers не должны обращаться к локальным.
-		var dummyCtx = new FunctionContext();
+		var dummyCtx = new FunctionContext
+		{
+			Abi = _abi
+		};
 		var varAccessor = new VariableAccessor(_asm, dummyCtx, _globalMem);
 		var exprGen = new ExpressionGenerator(_asm, _globalMem, dummyCtx, _functionTable,
 											  GetLabel, _structTable, varAccessor, _stringLiterals);

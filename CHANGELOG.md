@@ -10,6 +10,13 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [Unreleased]
+
+### Changed
+- **Nantuc.Kernel**: restored alignment checks for memory read methods.
+- **`Nantuc C` ABI**: leaf functions (no calls/indirect calls/inline asm) no longer save/restore registers in their prologue/epilogue; callers save only the intersection of their used registers with the callee's clobber set. Non-leaf functions save the transitive clobber set of leaf functions they call (including indirect calls). `int sum(int a, int b) { return a + b; }` shrank from 10 to 6 instructions.
+- **Tests**: added `AbiTests` (disassembly length/no `PUSH`/`POP` for leaf functions + caller-before-callee preservation regressions) and a CLI test for the shorter leaf ABI.
+
 ## [0.43.0] - 2026-12-15
 
 ### Changed

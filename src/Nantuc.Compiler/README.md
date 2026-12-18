@@ -309,6 +309,14 @@ Organization notes:
 - Spill loop: spilled variables are removed from the tracked set and the pipeline is repeated for the rest.
 - Returns `RegisterAllocationResult`: `VarToRegister`, `UsedRegisters`, `ElideCopies` (coalesced copies), `DeadAfterUse`, `SpillCount`, `CoalescedCount`.
 
+**ABI for leaf functions** (`FunctionAbiTable`, `FunctionContext.Abi`, `FunctionGenerator.Prologue/Epilogue`, `ExpressionGenerator.Calls`):
+- `r0..r4` and `r27` remain reserved scratch/ABI registers; allocatable home registers are still `r5..r26`.
+- A **leaf function** (no calls, indirect calls or inline asm in its body) does not `PUSH`/`POP` its `UsedRegisters` in the prologue/epilogue. Its `UsedRegisters` is its clobber set; the caller saves only the intersection with its own `UsedRegisters` around the `CALL`.
+- Indirect calls may target any leaf function (or `main`), so the caller saves its `UsedRegisters` intersected with the union of their clobber sets.
+- A non-leaf function preserves the caller-saved contract: it saves in its own prologue the **transitive** clobber set (own `UsedRegisters` + leaf callees it calls directly/indirectly + inline asm), so its caller saves nothing. Without the transitive part a leaf call inside a non-leaf function could silently clobber a register the outer caller owns.
+- `main` participates in the analysis as a clobbering function (its epilogue is `END`, not `RET`), but never emits prologue/epilogue saves itself.
+- Effect for `int sum(int a, int b) { return a + b; }`: 10 instructions before (2 `PUSH`, 2 parameter `MOV`, body, 2 `POP`, `RET`) -> 6 after (`MOV r6,r0; MOV r5,r1; MOV r0,r6; ADD r0,r5; CASTS.S32 r0; RET`). Covered by `tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs`.
+
 **`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: names `x` to which `&x` is applied (address-taken variables are excluded from coloring). Def/use positions are now computed by `CfgBuilder` per basic block.
 
 **`ExpressionGenerator`** - `partial class` of 14 files (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, folder `Expression/`). Public API is single - `GenerateExpression(expr)` (into `r0`) and `GenerateExpression(expr, targetReg)`; internally distributed across partials:

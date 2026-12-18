@@ -16,10 +16,12 @@ public partial class FunctionGenerator
     {
         bool isMain = func.Name == "main";
         int stackAlloc = funcCtx.TotalLocalSize + funcCtx.SaveAreaSize;
-        var savedRegs = funcCtx.UsedRegisters.OrderBy(r => (int)r).ToList();
+        bool isLeaf = _abi.IsLeaf(func.Name);
+        var savedRegs = _abi.GetSavedRegisters(func.Name).OrderBy(r => (int)r).ToList();
 
-        // 1) Сохраняем callee-saved регистры (кроме main)
-        if (!isMain)
+        // 1) Сохраняем callee-saved регистры (кроме main и leaf-функций:
+        //    для leaf вызывающий сам сохраняет пересечение со своими UsedRegisters).
+        if (!isMain && !isLeaf)
             foreach (var reg in savedRegs)
                 _asm.EmitPush(reg);
 

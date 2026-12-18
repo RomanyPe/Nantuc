@@ -6,13 +6,13 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 226 |
+| Members analysed | 227 |
 | C# files | 23 |
-| Total lines | 2739 |
+| Total lines | 2734 |
 | C# classes | 24 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 968 |
+| Analysed LOC | 965 |
 | Cognitive avg | 1.0 |
 | Cognitive median | 0 |
 | Cognitive p90 | 3 |
@@ -31,14 +31,14 @@ Lowest maintainability: `Processor.Step` (MI 27.8) — `Processor.Step.cs:9`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 220 |
+| Light | 0-5 | 221 |
 | Moderate | 6-10 | 6 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 226 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 227 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

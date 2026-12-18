@@ -2,7 +2,7 @@
   "profiles": {
     "Nantuc.Benchmarks": {
       "commandName": "Project",
-      "commandLineArgs": "--isolate -v"
+      "commandLineArgs": "--isolate -q"
     },
     "WSL": {
       "commandName": "WSL2",
