@@ -10,7 +10,7 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
-## [Unreleased]
+## [0.44.0] - 2026-12-18
 
 ### Changed
 - **Nantuc.Kernel**: restored alignment checks for memory read methods.
