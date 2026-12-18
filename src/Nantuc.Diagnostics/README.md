@@ -13,18 +13,17 @@
 - [What was fixed in this version](#what-was-fixed-in-this-version)
 - [Special information](#special-information)
   - [`DiagnosticData` and AOT](#diagnosticdata-and-aot) **[NEW]**
-- [What to fix](#what-to-fix)
 
 ## About this module
 
-`Nantuc.Diagnostics` is a standalone diagnostics module that serves the Nantuc C compiler, the Nanasm assembler, and potentially any other backends/extensions. Despite `Kernel` in the namespace name, this project does not depend on any other Nantuc project - there is not a single `ProjectReference` in the `.csproj`. This is intentional: a compiler author should not have to pull in the kernel (`Processor`, `MemoryBus`, native buffers, unsafe) just to throw meaningful errors with codes.
+`Nantuc.Diagnostics` is a standalone diagnostics module that serves the Nantuc C compiler, the Nanasm assembler, and potentially any other backends/extensions. The namespace is `Nantuc.Diagnostics`, and this project does not depend on any other Nantuc project - there is not a single `ProjectReference` in the `.csproj`. This is intentional: a compiler author should not have to pull in the kernel (`Processor`, `MemoryBus`, native buffers, unsafe) just to throw meaningful errors with codes.
 
 Key roles:
-- `ErrorCode` - a single enum of error codes, grouped by subsystem (Lexer, Parser, CodeGen, Asm).
+- `ErrorCode` - a single enum of error codes, grouped by subsystem (General, Lexer, Parser, CodeGen, Asm).
 - `IErrorMessageProvider` - an extension point for localization and message customization; contains `static Default`.
 - `DefaultErrorMessageProvider` - built-in provider with English templates; `overrides` are **merged** on top of the standard templates.
-- `DiagnosticData` - **typed diagnostic argument** (replaces `object`); AOT-safe, no reflection, no boxing. **[NEW]**
-- `ErrorReporter` - an **instance class** (not static) for throwing errors; stores `ErrorMessageProvider` as an instance field, no global mutable state. **[BREAKING]**
+- `DiagnosticData` - **typed diagnostic argument** (replaces `object`); created explicitly via `DiagnosticData.Of(...)` or the constructor (no implicit conversions). **[NEW]**
+- `ErrorReporter` - an **instance class** (not static) for throwing errors; exposes `ErrorMessageProvider` as a get-only instance property, no global mutable state. **[BREAKING]**
 - `CodeException` - an `Exception` with `ErrorCode` and `NumericCode`.
 
 The module's philosophy: an error code is a stable contract (a number, not a string), a message is a replaceable resource (a template, not hardcoded), and arguments are typed `DiagnosticData` (not `object`). This enables:
@@ -33,7 +32,7 @@ The module's philosophy: an error code is a stable contract (a number, not a str
 - Giving the end user Russian/English/any language through their own `IErrorMessageProvider`.
 - Guaranteeing AOT compatibility at the level of diagnostic arguments (no reflection, no boxing of enums).
 
-> **XML documentation has been expanded.** `ErrorCode` (every member), `ErrorReporter` (class and methods), `DiagnosticData` (partially), `DefaultErrorMessageProvider` (class and public members), `CodeException` (class and members) are fully documented. Without `///` - `IErrorMessageProvider.GetMessage` (only `<summary>`), `TryGetTemplate`. Details - in [What to fix](#what-to-fix).
+> **XML documentation:** `ErrorCode` (every member), `ErrorReporter` (class and methods), `IErrorMessageProvider` (interface, `Default`, `GetMessage`), `DefaultErrorMessageProvider` (class and public members), `CodeException` (class and members) are documented. `DiagnosticData` is only partially documented: `Text` has XML, while the constructor and the `Of` factories do not.
 
 ## Local project tree
 
@@ -59,8 +58,8 @@ Nantuc.Diagnostics/
 | `ErrorCode` | `enum` | - | Stable numeric error codes |
 | `IErrorMessageProvider` | `interface` | **yes, via `static Default`** | Formatting a message by code and typed arguments |
 | `DefaultErrorMessageProvider` | `class` | - | Built-in English templates + `overrides` (merge) + `TryGetTemplate` |
-| **`DiagnosticData`** | `readonly record struct` | - | **Typed diagnostic argument (replaces `object`)** **[NEW]** |
-| **`ErrorReporter`** | **`class`** (not `static`) **[BREAKING]** | - | Instance facade for throwing `CodeException` |
+| **`DiagnosticData`** | `readonly record struct` | - | **Typed diagnostic argument (replaces `object`); explicit factories, no implicit conversions** **[NEW]** |
+| **`ErrorReporter`** | **`sealed class`** (not `static`) **[BREAKING]** | - | Instance facade for throwing `CodeException` |
 | `CodeException` | `class : Exception` | - | Exception with `ErrorCode` and `NumericCode` |
 
 **A default implementation of the interface exists only for `IErrorMessageProvider`** - via `static IErrorMessageProvider Default { get; } = new DefaultErrorMessageProvider();`. This is consistent with `IProcessorPolicy.Default` in `Contracts` and provides a unified pattern for "where the default lives" - on the interface itself, not on `ErrorReporter`.
@@ -73,9 +72,11 @@ Grouped by subsystem, numeric ranges:
 |---|---|---|
 | 1000–1001 | General | `NotSupported`, `NotImplemented` |
 | 1100–1102 | Lexer | `Lexer_UnexpectedCharacter`, `Lexer_InvalidNumber`, `Lexer_UnterminatedString` |
-| 1200–1208 | Parser | `Parser_UnknownType`, `Parser_ExpectedToken`, `Parser_UnexpectedToken`, `Parser_InvalidAssignment`, `Parser_ArraySizeNotConstant`, `Parser_UnknownDirective`, `Parser_StructNotDefined`, `Parser_InvalidCharLiteral`, `Parser_IncludeAmbiguous` |
+| 1200–1210 | Parser | `Parser_UnknownType` (1200), `Parser_ExpectedToken` (1201), `Parser_UnexpectedToken` (1202), `Parser_InvalidAssignment` (1203), `Parser_ArraySizeNotConstant` (1204), `Parser_UnknownDirective` (1205), `Parser_StructNotDefined` (1206), `Parser_InvalidCharLiteral` (1207), `Parser_IncludeAmbiguous` (1208), `Parser_IncludeNotFound` (1209), `Parser_NestingTooDeep` (1210) |
 | 1300–1317 | CodeGen | `CodeGen_UnknownTypeSize` (1300) ... `CodeGen_DirectStructLoadStore` (1313), `CodeGen_BreakOutsideLoop` (1314), `CodeGen_ContinueOutsideLoop` (1315), **`CodeGen_AssignmentToConst` (1316)**, **`CodeGen_IncrementOfConst` (1317)** **[NEW]** |
 | 1400–1404 | Asm | `Asm_UndefinedLabel`, `Asm_DuplicateLabel`, `Asm_InvalidInstruction`, `Asm_UnknownRegister`, `Asm_UnknownMnemonic` |
+
+**File-name prefix convention (0.43, breaking):** the templates of `Lexer_*` (1100–1102) and `Parser_*` (1200–1207, 1210) start with `{0}` = source file name, so the caller must pass `DiagnosticData.Of(fileName)` as the first argument. `Parser_IncludeAmbiguous` (1208) and `Parser_IncludeNotFound` (1209) keep their own three-argument layouts and do not take a separate file-name prefix.
 
 Rule "an error code is a contract": **do not change the numbers of existing codes** after release. Compiler tests and external tools will rely on them. New codes - only with a new number.
 
@@ -90,8 +91,8 @@ public interface IErrorMessageProvider
 ```
 
 - `static Default` - a single point for "what the default provider is". `ErrorReporter` is initialized through it, rather than creating `new DefaultErrorMessageProvider()` itself.
-- `params ReadOnlySpan<DiagnosticData>` - C# 13+ (`params` for `ReadOnlySpan`). For `DiagnosticData` (a value type), an empty set -> `ReadOnlySpan<DiagnosticData>.Empty`, no allocations; 1+ arguments - allocation of `DiagnosticData[]` (not `object[]`, no boxing). **[NEW]**
-- The contract does not require throwing from `GetMessage` for an unknown code - the implementation decides. `DefaultErrorMessageProvider` throws `InvalidOperationException`, but a custom provider is free to return `$"Error {(int)code}"`.
+- `params ReadOnlySpan<DiagnosticData>` - C# 13+ (`params` for `ReadOnlySpan`). For `DiagnosticData` (a value type), an empty set -> `ReadOnlySpan<DiagnosticData>.Empty`; the arguments remain `DiagnosticData` values and are not boxed into `object[]`. **[NEW]**
+- The contract does not require throwing from `GetMessage` for an unknown code - the implementation decides. `DefaultErrorMessageProvider` returns the fallback string `$"No message template for error code {(int)code}"`; a custom provider is free to return `$"Error {(int)code}"`.
 
 ### `DiagnosticData` - typed diagnostic argument **[NEW]**
 
@@ -99,24 +100,24 @@ public interface IErrorMessageProvider
 public readonly record struct DiagnosticData
 {
     public string Text { get; }
-    public DiagnosticData(string? text);
+    public DiagnosticData(string? text) => Text = text ?? string.Empty;
     public override string ToString() => Text;
 
     public static DiagnosticData Of(bool value) => new(value ? "true" : "false");
-    public static DiagnosticData Of(string? value) => new(value);
+    public static DiagnosticData Of(string? value) => new(value ?? "null");
     public static DiagnosticData Of<T>(T value) where T : IBinaryNumber<T>
         => new(value.ToString(null, CultureInfo.InvariantCulture));
     public static DiagnosticData Of<T>(T? value) where T : struct, IBinaryNumber<T>
-        => new(value?.ToString(null, CultureInfo.InvariantCulture));
+        => new(value?.ToString(null, CultureInfo.InvariantCulture) ?? "null");
 }
 ```
 
-- Stores a **ready-made string** (`Text`) built at creation time. No `string.Format(object[])`, no virtual `ToString()` at format time, no boxing of int/char/enum.
-- **Implicit conversions** - for `string`, `char`, `int`, `uint`, `long`, `ulong`. Convenient: `ErrorReporter.Throw(code, "x", 42)` works without explicit `new DiagnosticData(...)`.
-- **Explicit factories** - `Of(bool)` (otherwise `bool` -> `int` via implicit conversions would give `"0"`/`"1"`), `Of<T>(T?)` (fallback via `ToString()`, **only for your own types** - see [Special information](#diagnosticdata-and-aot)).
-- **`implicit operator DiagnosticData(Enum)` is intentionally absent** - it would lead to `Enum.ToString()` (reflection-adjacent, AOT risk). For enums, use explicit switch helpers (e.g., `TokenTypeExtension.AsText` in the compiler). **[AOT]**
+- Stores a **ready-made string** (`Text`) built at creation time. `Text` is never `null`: `new DiagnosticData(null)` produces `""`, while `Of((string?)null)` produces the string `"null"`. No `string.Format(object[])`, no virtual `ToString()` at format time, no boxing of int/char/enum.
+- **There are no implicit conversions** (removed in 0.16.3): every argument is created explicitly with `DiagnosticData.Of(...)` or `new DiagnosticData(text)`. Example: `thrower.Throw(code, DiagnosticData.Of("x"), DiagnosticData.Of(42))`.
+- **Explicit factories** - `Of(bool)` gives lowercase `"true"`/`"false"`; `Of(string?)` gives the string or `"null"` for `null`; `Of<T>(T)` is constrained to `IBinaryNumber<T>` and formats with `InvariantCulture`; `Of<T>(T?)` (also `T : struct, IBinaryNumber<T>`) returns `"null"` for `null`.
+- **No implicit operator for enums** - it would lead to `Enum.ToString()` (reflection-adjacent, AOT risk). For enums, use explicit switch helpers (e.g., `TokenTypeExtension.AsText` in the compiler) and wrap the resulting string with `DiagnosticData.Of(...)`. **[AOT]**
 
-**Convention:** a `DiagnosticData` argument for an enum must arrive either as a `string` or as a `DiagnosticData` built without `Enum.ToString()`. For `char`/`int`/`uint`/`long`/`ulong`, the implicit operators produce `InvariantCulture.ToString()` - without reflection.
+**Convention:** a `DiagnosticData` argument for an enum must arrive as a `string` or as a `DiagnosticData` built without `Enum.ToString()`. For numeric arguments, `DiagnosticData.Of(...)` formats with `InvariantCulture`.
 
 ### `DefaultErrorMessageProvider` - built-in templates
 
@@ -138,28 +139,30 @@ public class DefaultErrorMessageProvider(
 - `TryGetTemplate` - a `protected virtual` extension point. `GetMessage` actually calls `TryGetTemplate`, so overriding works.
 - **`overrides` are now merged on top of the standard ones** (previously they replaced them). Matching keys are overwritten, the rest are inherited from the default set. `MergeTemplates` copies `templates` into a new `Dictionary`, then overlays `overrides`. **[FIX]**
 - `string.Format(template, parts)` - where `parts` is a `string[]` built from `args[i].Text`. `string[]` is covariant with `object[]`, so `string.Format` receives the same array without a copy. No boxing: the elements are already strings.
+- If no arguments are passed (`args.IsEmpty`), `GetMessage` returns the template verbatim, so placeholders such as `{0}` stay in the string.
+- For a code without a template, `GetMessage` returns the fallback `$"No message template for error code {(int)code}"` - it does not throw and does not call `ErrorCode.ToString()`.
 - Messages are in English. Localization - by replacing `IErrorMessageProvider`, not by editing this class.
 
 Template examples:
 
 | Code | Template | Arguments (`DiagnosticData`) |
 |---|---|---|
-| `Lexer_UnexpectedCharacter` | `"Unexpected character '{0}' at line {1}, column {2}"` | `char`, `int line`, `int col` |
-| `Parser_ExpectedToken` | `"Expected '{0}', got '{1}' at {2}:{3}"` | `string expected`, `string got`, `int line`, `int col` |
+| `Lexer_UnexpectedCharacter` | `"{0}: unexpected character '{1}' at {2}:{3}"` | `string file`, `char`, `int line`, `int col` |
+| `Parser_ExpectedToken` | `"{0}: expected '{1}', got '{2}' at {3}:{4}"` | `string file`, `string expected`, `string got`, `int line`, `int col` |
 | `CodeGen_UnknownField` | `"Field '{0}' not found in struct '{1}'"` | `string field`, `string struct` |
 | `Asm_DuplicateLabel` | `"Label '{0}' already defined at position {1}"` | `string label`, `int pos` |
 | `CodeGen_BreakOutsideLoop` | `"Operator \"break\" outside loop"` | - |
 | **`CodeGen_AssignmentToConst`** | **`"Cannot assign to const '{0}'"`** | **`string varName`** **[NEW]** |
 | **`CodeGen_IncrementOfConst`** | **`"Cannot increment/decrement const '{0}'"`** | **`string varName`** **[NEW]** |
 
-The argument order is not documented anywhere except the code (`DefaultErrorMessageProvider.templates`). See [What to fix, item 3](#what-to-fix).
+The full argument order is defined by the template dictionary in `DefaultErrorMessageProvider`; the table above lists the most common cases.
 
 ### `ErrorReporter` - instance facade **[BREAKING]**
 
 ```csharp
-public class ErrorReporter(IErrorMessageProvider? provider)
+public sealed class ErrorReporter(IErrorMessageProvider? provider)
 {
-    public IErrorMessageProvider ErrorMessageProvider = provider ?? IErrorMessageProvider.Default;   // instance field
+    public IErrorMessageProvider ErrorMessageProvider { get; } = provider ?? IErrorMessageProvider.Default;
 
     [DoesNotReturn] [MethodImpl(MethodImplOptions.NoInlining)]
     public void Throw(ErrorCode code, params ReadOnlySpan<DiagnosticData> args);
@@ -170,11 +173,11 @@ public class ErrorReporter(IErrorMessageProvider? provider)
 ```
 
 - **Not a `static class`.** `ErrorReporter` is now an instance class. Each compiler/assembler creates its own instance: `new ErrorReporter(provider)` and passes it as a dependency.
-- `ErrorMessageProvider` - an **instance field** (not a static property). There is no global mutable state. This eliminates the previous thread-safety issue with replacing the provider at runtime.
+- `ErrorMessageProvider` - a **get-only instance property** initialized once in the constructor (the remarks describe the instance as immutable after construction). There is no global mutable state; to change the policy, create a new `ErrorReporter`.
 - **`provider == null`** -> uses `IErrorMessageProvider.Default`.
-- `Throw(code, args)` - throws `CodeException(code, provider.GetMessage(code, args))`. `[DoesNotReturn]` + `[MethodImpl(NoInlining)]` - the JIT does not inline the throwing path.
+- `Throw(code, args)` - throws `CodeException(code, ErrorMessageProvider.GetMessage(code, args))`. `[DoesNotReturn]` + `[MethodImpl(NoInlining)]` - the JIT does not inline the throwing path.
 - `Throw<T>(code, args)` - same, but returns `T` so it can be used in expressions: `return x ?? thrower.Throw<Foo>(code)`. `[DoesNotReturn]` guarantees that the compiler will not complain about "not all code paths return a value".
-- **Extension methods `ValidateAllCodesCovered`/`TryValidateAllCodesCovered` removed.** Coverage validation is now the job of tests (see [What to fix, item 9](#what-to-fix)). **[BREAKING]**
+- **Extension methods `ValidateAllCodesCovered`/`TryValidateAllCodesCovered` removed.** Coverage validation is now the job of tests. **[BREAKING]**
 
 ### `CodeException` - exception
 
@@ -188,7 +191,7 @@ public class CodeException(ErrorCode errorCode, string message) : Exception(mess
 
 - Inherits `Exception`, `Message` - the formatted message.
 - `ErrorCode` - typed code for `catch`/logic. `NumericCode` - for logs and external systems.
-- Primary constructor (C# 12+) - concise, but there is no constructor with `innerException`. See [What to fix, item 2](#what-to-fix).
+- Primary constructor (C# 12+) - concise, but there is no constructor with `innerException`.
 - No `[Serializable]`/`ISerializable` - in modern .NET this is no longer required.
 
 ## API examples
@@ -202,7 +205,8 @@ using Nantuc.Diagnostics;
 var thrower = new ErrorReporter(provider: null);   // -> IErrorMessageProvider.Default
 
 if (current is null)
-    thrower.Throw(ErrorCode.Lexer_UnexpectedCharacter, c, line, col);
+    thrower.Throw(ErrorCode.Lexer_UnexpectedCharacter,
+        DiagnosticData.Of("main.nc"), DiagnosticData.Of(c), DiagnosticData.Of(line), DiagnosticData.Of(col));
 // the compiler knows the code after this is unreachable (DoesNotReturn)
 ```
 
@@ -210,7 +214,7 @@ if (current is null)
 
 ```csharp
 Foo foo = MaybeGet() ?? thrower.Throw<Foo>(
-    ErrorCode.CodeGen_UndefinedVariable, variableName);
+    ErrorCode.CodeGen_UndefinedVariable, DiagnosticData.Of(variableName));
 ```
 
 **Catching by code:**
@@ -238,8 +242,8 @@ public sealed class RussianMessageProvider : IErrorMessageProvider
     private static readonly FrozenDictionary<ErrorCode, string> _t =
         new Dictionary<ErrorCode, string>
         {
-            [ErrorCode.Lexer_UnexpectedCharacter] = "Неожиданный символ '{0}' в строке {1}, столбец {2}",
-            [ErrorCode.Parser_ExpectedToken]      = "Ожидался {0}, получен {1} в {2}:{3}",
+            [ErrorCode.Lexer_UnexpectedCharacter] = "{0}: неожиданный символ '{1}' в {2}:{3}",
+            [ErrorCode.Parser_ExpectedToken]      = "{0}: ожидался '{1}', получен '{2}' в {3}:{4}",
             [ErrorCode.CodeGen_AssignmentToConst] = "Нельзя присвоить значение const-переменной '{0}'",
             // ...
         }.ToFrozenDictionary();
@@ -261,7 +265,7 @@ public sealed class MyProvider : DefaultErrorMessageProvider
     // TryGetTemplate is actually called from GetMessage - the override works
     protected override string? TryGetTemplate(ErrorCode code) => code switch
     {
-        ErrorCode.Parser_ExpectedToken => "Ожидался {0}, получен {1} ({2}:{3})",
+        ErrorCode.Parser_ExpectedToken => "{0}: ожидался '{1}', получен '{2}' ({3}:{4})",
         _ => base.TryGetTemplate(code),   // fallback to the built-in English
     };
 }
@@ -280,7 +284,7 @@ var p = new DefaultErrorMessageProvider(new Dictionary<ErrorCode, string>
 }.ToFrozenDictionary());
 
 // Works for codes that are not in overrides too:
-p.GetMessage(ErrorCode.CodeGen_UndefinedVariable, "x");
+p.GetMessage(ErrorCode.CodeGen_UndefinedVariable, DiagnosticData.Of("x"));
 // -> "Undefined variable 'x'" (from the standard templates)
 ```
 
@@ -299,7 +303,7 @@ Medium. For the end user (the one who writes in Nantuc C/nanasm) the module is i
 
 - Language user: sees `ex.Message` in the console. If the language is localized via `thrower.ErrorMessageProvider` - sees it in their language. They do not need to import this module.
 - Compiler author (Nantuc C, Nanasm, third-party): creates `ErrorReporter` with the desired provider and uses `thrower.Throw` + `ErrorCode`. Can replace the provider via the constructor.
-- Host application author (IDE, REPL, CI): catches `CodeException`, parses `ErrorCode`/`NumericCode`. Can create a `ErrorReporter` with their own provider per request/session.
+- Host application author (IDE, REPL, CI): catches `CodeException`, parses `ErrorCode`/`NumericCode`. Can create an `ErrorReporter` with their own provider per request/session.
 - Kernel author - should not use this module for internal errors. The kernel works with `BiosStatus`/`ProcessorFault` (`Common`), not with `CodeException`.
 
 **What you should do:**
@@ -307,30 +311,35 @@ Medium. For the end user (the one who writes in Nantuc C/nanasm) the module is i
 - **Create `ErrorReporter` once per compiler/session and pass it as a dependency** (constructor injection). The compiler already does this: `FunctionGenerator(asm, structTable, ErrorReporter)`.
 - In tests, catch `CodeException` and check `ex.ErrorCode`, not `ex.Message` - messages may be localized.
 - Use `thrower.Throw<T>` in expressions (`??`, ternaries) - that is its primary purpose.
-- Pass `DiagnosticData`-compatible types (`string`, `char`, `int`, `uint`, `long`, `ulong`) as arguments - the implicit conversions will work.
+- Wrap arguments explicitly with `DiagnosticData.Of(...)` (or `new DiagnosticData(text)`) - there are no implicit conversions.
 
 **What you should not do:**
 - Use `ErrorReporter` in `Kernel`/`Contracts`/`Common` - they have their own error model (`BiosStatus`).
 - Rely on global mutable state for the provider - it no longer exists; create a new `ErrorReporter` when needed.
 - Throw `CodeException` manually (`new CodeException(...)`) - use `thrower.Throw` so the message goes through the provider.
-- Pass `object` as arguments (boxing enums/structs) - use `DiagnosticData` to preserve AOT compatibility.
+- Pass raw strings/numbers directly as arguments - there are no implicit conversions; wrap them with `DiagnosticData.Of(...)`, and do not pass `object` (boxing enums/structs).
 - Rely on `Enum.ToString()` for arguments - use explicit switch helpers (e.g., `TokenTypeExtension.AsText` in the compiler).
 
 ## What was fixed in this version
 
 Compared to the previous snapshot of `Nantuc.Diagnostics`:
 
+- **Lexer/Parser templates start with the source file name (0.43, breaking).** `Lexer_*` (1100–1102) and `Parser_*` (1200–1207, 1210) templates begin with `{0}` = source file name; `Parser_IncludeAmbiguous` (1208) and `Parser_IncludeNotFound` (1209) keep their previous argument layouts. Callers pass `DiagnosticData.Of(fileName)` as the first argument. **[BREAKING]**
+- **`Parser_IncludeNotFound = 1209` and `Parser_NestingTooDeep = 1210`** are listed in the `ErrorCode` table and have templates in `DefaultErrorMessageProvider`.
+- **`DiagnosticData` has no implicit conversions.** All arguments are created with `DiagnosticData.Of(...)` or `new DiagnosticData(text)`; `new DiagnosticData(null)` -> `""`, `Of((string?)null)` -> `"null"`, `Of<T>(T?)` with `null` -> `"null"`.
+- **`DefaultErrorMessageProvider.GetMessage` returns a fallback string for a missing template** (`"No message template for error code {number}"`) instead of throwing; the fallback uses `(int)code` and no longer calls `ErrorCode.ToString()`. **[FIX]**
+- **`ErrorReporter` is `sealed` and `ErrorMessageProvider` is a get-only instance property** (the remarks describe the instance as immutable after construction), not a mutable field. Create a new `ErrorReporter` to change the policy.
 - **`ErrorReporter` - instance, not `static`.** **[BREAKING]** Removed the global mutable `ErrorMessageProvider` static field. Now each compiler has its own provider; thread safety is by construction. `Throw`/`Throw<T>` are instance methods.
 - **`DiagnosticData` - typed arguments instead of `object`.** **[BREAKING]** `GetMessage(ErrorCode, params ReadOnlySpan<DiagnosticData>)`. Removed boxing of `int`/`char`/enum, removed reflection at format time. The `DiagnosticData(string? text)` argument builds the string at creation time.
-- **`implicit operator DiagnosticData(Enum)` is intentionally absent** - it would lead to `Enum.ToString()` (AOT risk). Enums must arrive as `string` or via explicit switch helpers.
+- **No implicit conversion from an enum** - it would lead to `Enum.ToString()` (AOT risk). Enums arrive as a `string` prepared by an explicit switch helper and wrapped with `DiagnosticData.Of(...)`.
 - **`overrides` in `DefaultErrorMessageProvider` are now merged, not replacing.** **[FIX]** `MergeTemplates(templates, overrides)` copies the standard templates and overlays `overrides`. Previously, passing a single custom message cut off all built-in ones - fixed.
 - **`overrides` accepts `FrozenDictionary<ErrorCode, string>` instead of `Dictionary`.** **[BREAKING]** A guarantee that the passed dictionary will not be mutated after construction.
 - **`ErrorCode` received XML documentation for every member.** Fully, including `<remarks>` for `CodeGen_AssignmentToConst`/`CodeGen_IncrementOfConst` listing the triggers. **[FIX]**
 - **New `ErrorCode.CodeGen_AssignmentToConst = 1316` and `CodeGen_IncrementOfConst = 1317`** - for `const` violations. With templates in `DefaultErrorMessageProvider`. **[NEW]**
-- **`ValidateAllCodesCovered`/`TryValidateAllCodesCovered` removed.** **[BREAKING]** Coverage validation is the job of tests, not a runtime API. See [What to fix, item 9](#what-to-fix).
+- **`ValidateAllCodesCovered`/`TryValidateAllCodesCovered` removed.** **[BREAKING]** Coverage validation is the job of tests, not a runtime API.
 - **`ErrorReporter` XML documentation added.** `<summary>`, `<param>`, `<remarks>`, `<exception>` on the class and both `Throw`/`Throw<T>`. **[FIX]**
 - **`DefaultErrorMessageProvider` XML documentation added.** `<summary>` explicitly mentioning the merge, `<param>` on `overrides`. **[FIX]**
-- **`CodeException` XML documentation added** (with typos `ошиибки`/`ввиде` - see [What to fix, item 14](#what-to-fix)).
+- **`CodeException` XML documentation added** (with typos `ошиибки`/`ввиде`).
 - **`params ReadOnlySpan<DiagnosticData>`** - for `DiagnosticData` (a value type), an empty set -> `ReadOnlySpan.Empty`, no allocations. The `string[]` for `string.Format` is covariant with `object[]`, no copy.
 
 ## Special information
@@ -366,22 +375,21 @@ This is a C# 11+ static interface member with a default implementation. It is no
 
 | Mechanism | AOT risk | What to do |
 |---|---|---|
-| `implicit operator DiagnosticData(string?)` | no | - |
-| `implicit operator DiagnosticData(char)` | no (`char.ToString()` - BCL, no reflection) | - |
-| `implicit operator DiagnosticData(int/uint/long/ulong)` | no (`IFormattable`/`ToString(InvariantCulture)`, no reflection) | - |
-| `Of(bool)` | no | - |
-| `Of<T>(T?)` | **yes**, if `T` is a reference type without a `ToString()` override -> will call `Object.ToString()` -> type metadata | Use only for known types (`Type`, `Enum`, your own classes with `ToString()`) |
-| `implicit operator DiagnosticData(Enum)` | **does not exist intentionally** - would lead to `Enum.ToString()` (reflection-adjacent) | Pass the enum as a `string` via an explicit switch helper |
+| `new DiagnosticData(string?)` | no | `null` becomes `""` |
+| `DiagnosticData.Of(string?)` | no | `null` becomes `"null"` |
+| `DiagnosticData.Of(bool)` | no | `"true"` / `"false"` |
+| `DiagnosticData.Of<T>(T)` / `Of<T>(T?)`, `T : IBinaryNumber<T>` | no reflection; constrained `ToString(null, CultureInfo.InvariantCulture)` | Binary-number types (`int`, `uint`, `long`, `ulong`, `char`, ...); `null` becomes `"null"` |
+| enum arguments | there is no implicit conversion from enum | Convert with an explicit switch helper (e.g. `TokenTypeExtension.AsText`) and wrap the resulting string with `DiagnosticData.Of(...)` |
 | `string.Format(template, string[])` | no (the elements are already strings, no `IFormattable` path) | - |
-| `$"No message template for error code {code}"` in `GetMessage` | **yes**: `ErrorCode.ToString()` -> reflection-adjacent | Only a fallback path for a forgotten template; for AOT purity - replace with `((int)code).ToString(InvariantCulture)` |
+| fallback in `GetMessage` | no: uses `(int)code` | - |
 
-**Bottom line:** `DiagnosticData` is fully AOT-safe for all typical calls (`string`, `char`, `int`, `uint`, `long`, `ulong`, `bool`). For `Of<T>` and `Enum` - the convention "pass a ready-made string" applies.
+**Bottom line:** `DiagnosticData` is AOT-safe for all typical calls (`string`, `bool`, numeric types). There are no implicit conversions: create arguments explicitly with `DiagnosticData.Of(...)` or `new DiagnosticData(...)`. For enums, pass a ready-made string from an explicit switch helper.
 
 ### `params ReadOnlySpan<DiagnosticData>` - specifics
 
-- Requires C# 13+ (for `params` on `ReadOnlySpan<T>`) and `net9.0+` (for `string.Format(string, params ReadOnlySpan<object?>)` - but here `string.Format(template, string[])` is used, which exists earlier). On `net10.0` - works.
-- `DiagnosticData` is a `readonly record struct`, a value type: an empty set of arguments -> `ReadOnlySpan<DiagnosticData>.Empty`, no allocations. One or more -> allocation of `DiagnosticData[]` (not `object[]`, **no boxing** of int/char).
-- `DiagnosticData` contains a `string Text` (reference), so the internal strings are boxed only on `new DiagnosticData(someInt.ToString())` - this is unavoidable for a string representation. But there is no boxing of the `int`/`char` itself into `object`.
+- Requires C# 13+ (for `params` on `ReadOnlySpan<T>`); the project targets `net10.0`, where it works.
+- `DiagnosticData` is a `readonly record struct`, a value type: an empty set of arguments -> `ReadOnlySpan<DiagnosticData>.Empty`. Arguments remain `DiagnosticData` values - they are not boxed into `object[]`.
+- `DiagnosticData` already contains its ready-made `string Text`; the string is created when the argument is built (`DiagnosticData.Of(...)` or the constructor), not at format time.
 - If the caller already has a `ReadOnlySpan<DiagnosticData>` - they can pass it directly, without a wrapper.
 
 ### Platform limitations

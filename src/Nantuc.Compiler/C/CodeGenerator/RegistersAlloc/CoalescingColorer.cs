@@ -2,10 +2,16 @@
 
 namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
-internal sealed class CoalescingColorer(InterferenceGraph g, List<RegType> regs)
+internal sealed class CoalescingColorer(
+    InterferenceGraph g,
+    List<RegType> regs,
+    IReadOnlyDictionary<string, RegType>? preferredColors = null,
+    IReadOnlyDictionary<string, HashSet<RegType>>? forbiddenColors = null)
 {
     private readonly InterferenceGraph _g = g;
     private readonly List<RegType> _regs = regs;
+    private readonly IReadOnlyDictionary<string, RegType>? _preferredColors = preferredColors;
+    private readonly IReadOnlyDictionary<string, HashSet<RegType>>? _forbiddenColors = forbiddenColors;
     private readonly int _k = regs.Count;
 
     // Исходные соседи (Adj разрушается при simplify) + объединение при coalesce
@@ -179,14 +185,40 @@ internal sealed class CoalescingColorer(InterferenceGraph g, List<RegType> regs)
 
     private void AssignColors()
     {
+        var preferredByRoot = new Dictionary<string, RegType>(StringComparer.Ordinal);
+        if (_preferredColors is not null)
+        {
+            foreach (var (name, reg) in _preferredColors)
+            {
+                if (_g.Adj.ContainsKey(name)) preferredByRoot[Alias(name)] = reg;
+            }
+        }
+
+        var forbiddenByRoot = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
+        if (_forbiddenColors is not null)
+        {
+            foreach (var (name, forbidden) in _forbiddenColors)
+            {
+                if (!_g.Adj.ContainsKey(name)) continue;
+                var root = Alias(name);
+                if (!forbiddenByRoot.TryGetValue(root, out var set))
+                    forbiddenByRoot[root] = set = new HashSet<RegType>();
+                set.UnionWith(forbidden);
+            }
+        }
+
         while (_stack.Count > 0)
         {
             var n = _stack.Pop();
             var free = new List<RegType>(_regs);
+            if (forbiddenByRoot.TryGetValue(Alias(n), out var forbidden))
+                free.RemoveAll(forbidden.Contains);
             foreach (var w in _nb0[n])
                 if (_color.TryGetValue(Alias(w), out var c)) free.Remove(c);
 
             if (free.Count == 0) Spills.Add(n);   // реальный спилл, не потенциальный
+            else if (preferredByRoot.TryGetValue(Alias(n), out var preferred) && free.Contains(preferred))
+                _color[n] = preferred;
             else _color[n] = free[0];
         }
         foreach (var n in _coalesced)

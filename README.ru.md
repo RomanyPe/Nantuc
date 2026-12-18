@@ -18,7 +18,7 @@
 
 Вот объединённое описание:
 
-**Nantuc** - это мини-фреймворк и безопасный низкоуровневый скриптовый движок для .NET, предназначенный для случаев, когда нужен контроль уровня C, но коду нельзя доверять. Он включает C-подобный язык Nantuc C и ассемблер Nanasm с дизассемблером и пошаговой отладкой, а также полный конвейер: лексер, парсер, оптимизатор AST, генератор байткода, ассемблер и регистровую VM с памятью и портовой шиной. В состав входят устройства ввода-вывода, явные In/Out, API для встраивания, тонкий CLI (`nantuc`) и изоляция, благодаря которой падение скрипта не приводит к падению хоста.
+**Nantuc** - это безопасный низкоуровневый скриптовый движок для .NET, предназначенный для случаев, когда нужен контроль уровня C, но коду нельзя доверять. Он включает C-подобный язык Nantuc C и ассемблер Nanasm с дизассемблером и пошаговой отладкой, а также полный конвейер: лексер, парсер, оптимизатор AST, генератор байткода, ассемблер и регистровую VM с памятью и портовой шиной. В состав входят устройства ввода-вывода, явные In/Out, API для встраивания, тонкий CLI (`nantuc`) и изоляция, благодаря которой падение скрипта не приводит к падению хоста.
 
 В репозитории: Hello world на Nantuc C, играбельная змейка (консоль и браузер), тест аллокатора, WAsm-демо (Blazor WebAssembly) и два бенчмарка VM.
 
@@ -43,6 +43,7 @@
 ```csharp
 using Nantuc.Common;
 using Nantuc.VmApplication.Extensions.Host;
+using Nantuc.VmApplication.Extensions.StdLibraries;
 
 const string source =
     """
@@ -107,7 +108,8 @@ if (!vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error))
     return;
 }
 
-ProcessorFault fault = vm.Run(new LaunchOptions(ShowTimer: true));
+ProcessorResult result = vm.Run(new LaunchOptions(ShowTimer: true));
+var fault = result.Fault;
 if (fault.Status != BiosStatus.EndProgram)
     Console.Error.WriteLine($"VM fault: {fault.Status} at IP=0x{fault.InstructionPointer:X}");
 ```
@@ -141,7 +143,7 @@ nantuc lib exist print.nc
 - **Два языка**: Nantuc C (C-подобный: структуры, указатели, массивы, `const`, `sizeof`, inline `asm`, `extern`, `#include`) и Nanasm (ассемблер с метками и размерными суффиксами). Спецификации - в [`src/Nantuc.Compiler/README.ru.md`](src/Nantuc.Compiler/README.ru.md).
 - **Компилятор с нуля**: лексер, рекурсивный парсер, AST, жадная раскраска регистров, кодогенерация в 32-битный байткод, `const`-correctness.
 - **VM с изолированным `unsafe`**: нативная RAM через `NativeMemory`, регистры в `InlineArray` (без аллокаций на шаг), порт-шина с маршрутизацией `address -> (device, offset)`.
-- **Безопасный API**: `TryRegisterDevice`/`TryGetDeviceContext` вместо `id < 0` + `!`, `IdState` вместо магических `-1..-4`, `ProcessorFault` из `Run`/`DebugRun`, `TryLoadProgram` вместо исключений, `Pause()`/`Resume()` для управления из другого потока.
+- **Безопасный API**: `TryRegisterDevice`/`TryGetDeviceContext` вместо `id < 0` + `!`, `IdState` вместо магических `-1..-4`, `ProcessorResult` из `Run`/`DebugRun`, `TryLoadProgram` вместо исключений, `Pause()`/`Resume()` для управления из другого потока.
 - **Устройства как first-class**: VM сама является устройством (`IPortController`) - можно вкладывать VM друг в друга, подключать UART, мониторы, клавиатуры.
 - **Публичный API без хаков**: `VmHost` / `DeviceContext` / `VmHostProject` - весь unsafe и нативные буферы спрятаны в `Nantuc.Kernel`.
 - **Дизассемблер и отладчик**: секции кода/данных, текстовый и структурный вывод; `Debugger` поверх `DeviceContext` с `Step`/`StepOver`/`StepOut`/`Continue`/`RunToEnd`, точками останова, `RequestStop` из другого потока, best-effort стеком вызовов, чтением RAM.
@@ -152,21 +154,22 @@ nantuc lib exist print.nc
 
 ## Безопасный API
 
-Публичный API `Nantuc.VmApplication` следует паттерну "Try + IdState + ProcessorFault":
+Публичный API `Nantuc.VmApplication` следует паттерну "Try + IdState + ProcessorResult":
 
 | Сценарий | Старый (raw) путь | Безопасный путь |
 |---|---|---|
 | Регистрация устройства | `int id = RegisterDevice(...)` + проверка `id < 0` | `TryRegisterDevice(..., out int id)` -> `IdState` |
 | Получение `DeviceContext` | `GetDeviceContext(id)!` | `TryGetDeviceContext(id, out ctx)` |
 | Загрузка программы | `LoadProgram(...)` (бросает) | `TryLoadProgram(..., out error)` |
-| Запуск VM | `Run()` -> `void` | `Run(opt)` -> `ProcessorFault` |
+| Запуск VM | `Run()` -> `void` | `Run(opt)` -> `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
 | Остановка по лимиту | `RunWithLimit(...)` | `Run(new LaunchOptions(StepLimit: N))` |
 | Пауза/возобновление | - (было только `Stop`) | `Pause()` / `Resume()` - queue-based, безопасно из другого потока |
 | Пошаговое исполнение | - | `Debugger` (в `VmApplication.Extensions`) поверх `RunStepMode`/`StepDebug` |
 
 - **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - неинициализированное значение трактуется как успех, поэтому инициализируйте явно, если нужно отличать "не присвоено".
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. На успехе `Status == EndProgram`; на падении - `DivOnZero`/`SegmentationFault`/... с точным `IP` и `OpCode`.
-- **`IProcessorPolicy`** - используется **внутри** VM; возврат из `Run`/`DebugRun` - уже `ProcessorFault`, отдельная политика не нужна.
+- **`ProcessorResult`** (`Nantuc.Common`) - `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; возвращается из `Run`/`DebugRun`. Итог запуска проверяйте через `result.Fault.Status`, а длительность и число шагов берите из `Elapsed`/`Steps`.
+- **`IProcessorPolicy`** - используется **внутри** VM; `Run`/`DebugRun` возвращают уже `ProcessorResult` с готовым `Fault`, отдельная политика не нужна.
 - **`Debugger`** (`Nantuc.VmApplication.Extensions.Debugging`) - не добавляет контрактов в `Kernel`/`VmApplication`, работает через публичный API. Подробности - в [`Nantuc.VmApplication.Extension/README.ru.md`](src/Nantuc.VmApplication.Extension/README.ru.md#отладчик).
 
 ## Архитектура
@@ -221,10 +224,10 @@ nantuc lib exist print.nc
 
 | Пакет | Назначение | README |
 |---|---|---|
-| `Nantuc.Common` | Опкоды, регистры, размеры RAM/портов, `BiosStatus`, `ProcessorFault`, `IdState` (default = `Valid`), декодер | [README](src/Nantuc.Common/README.ru.md) |
+| `Nantuc.Common` | Опкоды, регистры, размеры RAM/портов, `BiosStatus`, `ProcessorFault`, `ProcessorResult`, `IdState` (default = `Valid`), декодер | [README](src/Nantuc.Common/README.ru.md) |
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.ru.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.ru.md) |
-| `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.ru.md) |
+| `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorResult`) | [README](src/Nantuc.Kernel/README.ru.md) |
 | `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `DirectAssembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.ru.md) |
 | `Nantuc.VmApplication` | `VmHost`, `DeviceContext`, `VmEmulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `VmHostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.VmApplication/README.ru.md) |
 | `Nantuc.VmApplication.Extensions` | Дизассемблер, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.VmApplication.Extension/README.ru.md) |
@@ -299,7 +302,7 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 
 | Пример | Что показывает | README |
 |---|---|---|
-| `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorFault`, порты `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.ru.md) |
+| `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorResult`, порты `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.ru.md) |
 | `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE-цикл, ANSI-рендер; тест аллокатора (`Libraries.alloc_nc`) | [README](samples/Nantuc.Samples.Scratch/README.ru.md) |
 | `Nantuc.Samples.InWeb` | **[Онлайн-демо](https://romanype.github.io/Nantuc/)** (Blazor WebAssembly AOT): `/` - компиляция и запуск Nantuc C в браузере (UART, подсветка синтаксиса), `/snake` - змейка на `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, двойная буферизация кадров) | [README](samples/Nantuc.Samples.InWeb/README.md) |
 | `Nantuc.Benchmarks` | Ручной бенчмарк 14 Nantuc C-кейсов: MIPS, стабильность, перцентили, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.ru.md) |
@@ -310,8 +313,8 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 Дополнительные примеры (полный цикл с диагностикой, пошаговая отладка, своя оптимизация, Pause/Resume) - в README соответствующих модулей (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Метрики и качество
-- **Тестовое покрытие (xUnit):** **697 автоматических теста** в двух проектах (`Nantuc.Tests` - 660, `Nantuc.CLI.Tests` - 37), полный прогон занимает ~2.5 секунды:
-  - **Компилятор:** проверка `const`-корректности, операторы, приведения типов, указатели, управление потоком, указатели на функции, структуры, массивы, переполнения и комплексные проверки в виде стандартных библиотек.
+- **Тестовое покрытие (xUnit):** **717 автоматических тестов** в двух проектах (`Nantuc.Tests` - 680, `Nantuc.CLI.Tests` - 37):
+  - **Компилятор:** проверка `const`-корректности, операторы, приведения типов, указатели, управление потоком, указатели на функции, структуры, массивы, переполнения, ABI/аллокация регистров, inline asm с операндами и комплексные проверки в виде стандартных библиотек.
   - **Диагностика:** провайдеры сообщений об ошибках (кейсы `ErrorCode` + прямые проверки), AOT-безопасные данные диагностики, обработка исключений и проверки ошибок компилятора.
   - **VM и хост:** изоляция памяти и безопасность (`VmSecurityTests`), защита от небезопасных опкодов (`UnsafeOpCodeTests`), цикл `HALT/WAKE`, переиспользование VM и контроль расхождения спецификации языка.
   - **Ядро:** исполнение инструкций, флаги и переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, шина портов, реестр устройств, контракты `Dispose` и побайтовая сверка с nanasm.

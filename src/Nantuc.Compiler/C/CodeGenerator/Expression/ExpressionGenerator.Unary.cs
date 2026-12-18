@@ -22,7 +22,7 @@ public partial class ExpressionGenerator
 
             case "!":
                 GenerateExpression(unop.Operand, targetReg);
-                RegType scratch = targetReg == RegType.r1 ? RegType.r2 : RegType.r1;
+                RegType scratch = targetReg == Regs.Scratch1 ? Regs.Scratch2 : Regs.Scratch1;
                 _asm.EmitLdi(scratch, 0);
                 _asm.EmitCmp(targetReg, scratch);
 

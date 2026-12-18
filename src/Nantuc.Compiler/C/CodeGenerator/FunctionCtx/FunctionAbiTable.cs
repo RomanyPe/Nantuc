@@ -7,13 +7,14 @@ namespace Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
 // ABI-информация по функциям одной программы.
 //
 // Соглашение:
-//   • r0..r4 и r27 - scratch/ABI-регистры (caller-saved);
-//   • r5..r26 - регистры, выделенные аллокатором под переменные.
+//   • r22..r27 - scratch-регистры кодогенерации (caller-saved);
+//   • r0..r3 - ABI-регистры аргументов/возврата (caller-saved);
+//   • r4..r21 - callee-saved домашние регистры переменных.
 //     Обычная (не-leaf) функция сохраняет и восстанавливает в
 //     прологе/эпилоге всё множество Clobbers - свои UsedRegisters
 //     плюс транзитивно затираемые регистры вызываемых leaf-функций
 //     и косвенных вызовов. Поэтому с точки зрения вызывающего она
-//     сохраняет все r5..r26 (callee-saved поведение).
+//     сохраняет все r4..r21 (callee-saved поведение).
 //   • leaf-функция (в теле нет вызовов и inline asm) не сохраняет
 //     регистры: она затирает ровно свои UsedRegisters, а вызывающий
 //     сохраняет пересечение их со своими UsedRegisters вокруг CALL.
@@ -134,7 +135,13 @@ internal sealed class FunctionAbiTable
             }
 
             meta.Clobbers = clobbers;
-            table._savedRegisters[meta.Name] = clobbers;
+            // r0..r3 - caller-saved ABI-регистры (аргументы/возврат): callee их не сохраняет.
+            var saved = new HashSet<RegType>(clobbers);
+            saved.Remove(RegType.r0);
+            saved.Remove(RegType.r1);
+            saved.Remove(RegType.r2);
+            saved.Remove(RegType.r3);
+            table._savedRegisters[meta.Name] = saved;
             // Не-leaf функция сохраняет все Clobbers => для вызывающего она
             // callee-saved: он ничего не сохраняет вокруг прямого вызова.
             table._directClobbers[meta.Name] = Empty;
@@ -154,9 +161,23 @@ internal sealed class FunctionAbiTable
     private static RegType[] BuildHomeRegisters()
     {
         var result = new List<RegType>();
-        for (int i = (int)RegType.r5; i <= (int)RegType.r26; i++)
+        for (int i = (int)RegType.r4; i <= (int)RegType.r21; i++)
             result.Add((RegType)i);
         return [.. result];
+    }
+
+    internal static bool IsLeafFunction(FunctionNode func)
+    {
+        var meta = new FunctionMeta(func.Name, []);
+        Visit(func.Body, new HashSet<string>(StringComparer.Ordinal), meta);
+        return meta.IsLeaf;
+    }
+
+    internal static bool HasInlineAsm(FunctionNode func)
+    {
+        var meta = new FunctionMeta(func.Name, []);
+        Visit(func.Body, new HashSet<string>(StringComparer.Ordinal), meta);
+        return meta.HasInlineAsm;
     }
 
     // ------------------------------------------------------------
@@ -191,8 +212,10 @@ internal sealed class FunctionAbiTable
                 foreach (var arg in indirect.Arguments) Visit(arg, functionNames, meta);
                 return;
 
-            case InlineAsmNode:
+            case InlineAsmNode asmNode:
                 meta.HasInlineAsm = true;
+                foreach (var operand in asmNode.Operands)
+                    Visit(operand.Value, functionNames, meta);
                 return;
 
             case BlockNode block:

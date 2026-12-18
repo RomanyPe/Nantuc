@@ -39,8 +39,8 @@ public partial class ExpressionGenerator
         var (_, field, _) = ResolveMemberAccessType(node);
         if (field.Offset > 0)
         {
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)field.Offset);
-            _asm.EmitAdd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+            _asm.EmitLdi(Regs.AddrScratch, (ulong)field.Offset);
+            _asm.EmitAdd(targetReg, Regs.AddrScratch);
         }
     }
 
@@ -81,8 +81,8 @@ public partial class ExpressionGenerator
                 ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, targetReg);
                 if (fieldArr.Offset > 0)
                 {
-                    _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)fieldArr.Offset);
-                    _asm.EmitAdd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+                    _asm.EmitLdi(Regs.AddrScratch, (ulong)fieldArr.Offset);
+                    _asm.EmitAdd(targetReg, Regs.AddrScratch);
                 }
                 OpCodeSize fs = CodeGenUtils.GetSizeForType(fieldArr.ValueType, _asm.ErrorReporter);
                 _asm.EmitLoadInd(targetReg, targetReg, fs);
@@ -120,8 +120,8 @@ public partial class ExpressionGenerator
 
         if (field.Offset > 0)
         {
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)field.Offset);
-            _asm.EmitAdd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+            _asm.EmitLdi(Regs.AddrScratch, (ulong)field.Offset);
+            _asm.EmitAdd(targetReg, Regs.AddrScratch);
         }
 
         OpCodeSize fieldSizeFinal = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);

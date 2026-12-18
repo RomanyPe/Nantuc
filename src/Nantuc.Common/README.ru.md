@@ -28,7 +28,7 @@
 
 Проект - листовой по зависимостям: `net10.0`, без `ProjectReference`. Любое изменение публичного типа здесь - потенциальный breaking change для всей платформы.
 
-> **Состояние документации.** XML-документация почти полная. Закрывающие теги в `DevicePortSize.cs` исправлены, `HasNeed64IntData` теперь покрывает `LOAD_UNSAFE`/`STORE_UNSAFE` и проверяет диапазон через `OpCodeExtension.LastValue`. **Один breaking-контракт по `IdState`:** `Valid = 0` (значение по умолчанию), `Unknown = -5`. Подробности - в разделе [Что исправить](#что-исправить).
+> **Состояние документации (после 0.44.0).** XML-документация почти полная. Закрывающие теги в `DevicePortSize.cs` исправлены, `HasNeed64IntData` покрывает `LOAD_UNSAFE`/`STORE_UNSAFE` и проверяет диапазон через `OpCodeExtension.LastValue`. Актуальные изменения: `ProcessorResult` (в `ProcessorFault.cs`), `RegTypeExtension.Int` теперь свойство (плюс `CountInt`), `OpCodeExtension` предоставляет `ToUint()`/`IsDefined()`/`AsText`, `IdStateExtension` предоставляет `AsText`, а `ProcessorSnapshot.GetRegister` возвращает `0` для регистра вне диапазона. **Один breaking-контракт по `IdState`:** `Valid = 0` (значение по умолчанию), `Unknown = -5`.
 
 ## Дерево локального проекта
 
@@ -43,24 +43,26 @@ Nantuc.Common/
 ├── DecodeInstructionResult.cs     # readonly record struct
 ├── DevicePortSize.cs              # readonly struct
 ├── IdState.cs                     # enum IdState (Valid = 0, Unknown = -5)
-├── IdStateExtension.cs            # static class IdStateExtension (ToIdState)
+├── IdStateExtension.cs            # static class IdStateExtension (ToIdState, AsText)
 ├── InstructionDecoder.cs          # static class InstructionDecoder
 ├── OpCode.cs                      # enum OpCode : byte
-├── OpCodeExtension.cs             # static class OpCodeExtension (LastValue)
+├── OpCodeExtension.cs             # static class OpCodeExtension (ToUint, IsDefined, AsText, LastValue)
 ├── OpCodeSize.cs                  # enum OpCodeSize
 ├── OpCodeSizeExtension.cs         # static class OpCodeSizeExtension (ToUint, SizeName)
 ├── PortSize.cs                    # readonly struct PortSize
-├── ProcessorFault.cs              # readonly record struct
+├── ProcessorFault.cs              # readonly record struct ProcessorFault + ProcessorResult
 ├── ProcessorSnapshot.cs           # readonly struct ProcessorSnapshot, [InlineArray(32)]
 ├── RamSize.cs                     # readonly struct RamSize
 ├── RegType.cs                     # enum RegType : byte
-└── RegTypeExtension.cs            # static class RegTypeExtension (Int, ToUint, RegName)
+└── RegTypeExtension.cs            # static class RegTypeExtension (свойство Int, ToUint, AsText, CountInt)
 ```
 
 Замечания по организации:
 - `ProcessorFault` вынесен из `BiosStatus.cs` в отдельный `ProcessorFault.cs`.
+- `ProcessorResult` объявлен рядом с `ProcessorFault` в том же файле `ProcessorFault.cs`.
 - `AlignmentExtensions.cs` вынесен из `InstructionDecoder.cs`.
 - Каждый enum снабжён companion-классом `*Extension` с именующими/преобразующими extension-членами и константами `LastValue`/`LastValueInt`.
+- `RegTypeExtension.Int` теперь свойство (`r.Int`), а не метод; `RegTypeExtension.CountInt == 32`.
 - `PortSize` и `RamSize` симметричны: оба имеют `KB2` и `KB32`.
 - `ProcessorSnapshot` - `readonly struct` с `[InlineArray(RegisterCount)] (RegisterCount = 32)` для хранения копии регистров. Два конструктора:
     - `(ReadOnlySpan<ulong> span, bool isRunning, bool isSleeping, uint rawInstruction, ulong dataByInstruction)` - `FetchStatus = BiosStatus.Success`;
@@ -75,35 +77,36 @@ Nantuc.Common/
 
 | Тип | Вид | Назначение |
 |---|---|---|
-| `OpCode` | `enum : byte` | Опкоды VM (~60 значений), полная XML-документация |
+| `OpCode` | `enum : byte` | Опкоды VM (47 значений), полная XML-документация |
 | `OpCodeSize` | `enum` | Размер операнда: `S8`/`S16`/`S32`/`S64` |
 | `RegType` | `enum : byte` | 32 регистра: `r0..r27`, `rFL`, `rSP`, `rHP`, `rIP` |
 | `BiosStatus` | `enum : byte` | Статус завершения/ошибки (13 членов) |
 | `IdState` | `enum : int` | Классификация `-1..-5` от `ManagerDevices.AddDevice` |
-| `ProcessorFault` | `readonly record struct` | `(BiosStatus, ulong FaultData, ulong IP, OpCode)` |
+| `ProcessorFault` | `readonly record struct` | `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)` |
+| `ProcessorResult` | `readonly record struct` | `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)` - результат `Device.Run`/`DebugRun` |
 | `RamSize` | `readonly struct` | Размер ОЗУ, лог2, 64 B ... 2 GiB |
 | `PortSize` | `readonly struct` | Размер порт-пространства, лог2, 64 B ... 512 KiB |
-| `DevicePortSize` | `readonly struct` | Размер блока портов устройства, лог2, 8 B ... 256 B |
+| `DevicePortSize` | `readonly struct` | Размер блока портов устройства, лог2, 8 B ... 1 KiB |
 | `DecodeInstructionResult` | `readonly record struct` | Результат декодирования |
 | `InstructionDecoder` | `static class` | Разбор 32-битной инструкции + таблица immediate |
-| `AlignmentExtensions` | `static class` | `AlignUp`/`AlignDown`/`AlignUpArithmetic` для `IBinaryInteger<T>` |
-| `RegTypeExtension` | `static class` | `Int()`, `ToUint()`, `AsText`, `LastValue` |
+| `AlignmentExtensions` | `static class` | `AlignUp`/`AlignDown` для `IBinaryInteger<T>` (проверка alignment только в DEBUG) |
+| `RegTypeExtension` | `static class` | `Int` (свойство), `ToUint()`, `AsText`, `LastValue`, `LastValueInt`, `CountInt` |
 | `OpCodeSizeExtension` | `static class` | `ToUint()`, `AsText`, `LastValue` |
 | `BiosStatusExtension` | `static class` | `AsText`, `LastValue` |
-| `IdStateExtension` | `static class` | `ToIdState` (extension-свойство на `int`) |
-| `OpCodeExtension` | `static class` | `LastValue` (последний опкод, для range-check) |
+| `IdStateExtension` | `static class` | `ToIdState` (extension-свойство на `int`), `AsText` (на `IdState`) |
+| `OpCodeExtension` | `static class` | `ToUint()`, `IsDefined()`, `AsText`, `LastValue`, `LastValueInt` |
 | `ProcessorSnapshot` | `readonly struct` | `IsRunning`, `IsSleeping`, `GetRegister(RegType)`; `[InlineArray(RegisterCount)]`-хранилище (32); `RawInstruction`, `DataByInstruction`, `FetchStatus`, `DataFault`; декодированные из `RawInstruction`: `OpCode`, `FirstRegister`, `SecondRegister`, `DataSizeCode`|
 
 
 ### Перечисления
 
-**`OpCode : byte`** - около 60 значений, каждый с `///` и подробным `<remarks>`. Группы:
+**`OpCode : byte`** - 47 значений, каждый с `///` и подробным `<remarks>`. Группы:
 
 - Системные: `NOP`, `END` (`END` завершает программу, сбрасывает `IsRunning`; `HALT` - приостановка).
 - Память: `MOV`, `LOAD`/`STORE` (проверяемые через `MemoryBus`), `LDI` (64-битный immediate из потока), `LOAD_IND`/`STORE_IND` (адрес из регистра).
 - Арифметика: `ADD`, `SUB`, `MULT_INT` (wrap-around), `SHR`/`SHL` (величина сдвига - младший байт `R2`), `INC`, `DEC`, `DIV` (`DivOnZero`), `MOD` (`DivOnZero`).
 - Логика: `AND`, `OR`, `XOR` (для обнуления `XOR R1, R1`), `NOT`.
-- Управление потоком: `JMP`, `JZ`, `JNZ`, `JG` (сброшены Zero и Negative), `JL` (установлен Negative), `JMP_IND` (косвенный переход по адресу из регистра, с проверкой границ).
+- Управление потоком: `JMP`, `JZ`, `JNZ`, `JG`, `JL`, `JA`, `JB`, `JMP_IND` (косвенный переход по адресу из регистра, с проверкой границ). `JA`/`JB` - беззнаковые переходы выше/ниже (`!C & !Z` / `C`); `JG`/`JL` используют `Z`/`N`/`OF`.
 - Стек: `PUSH` (`rSP -= 8`, коллизия с кучей -> `SegmentationFault`), `POP` (`rSP += 8`), `CALL` (сохраняет адрес возврата), `RET` (пустой стек -> `StackUnderflow`), `CALL_IND` (косвенный вызов по адресу из регистра).
 - I/O: `IN`, `OUT` (младший байт регистра-источника).
 - Сон: `HALT` (`IsSleeping = true`), `WAKE` (внешняя команда), `WAKE_INT` (через порт, нет порта -> `NullDeviceOutput`).
@@ -113,7 +116,7 @@ Nantuc.Common/
 
 **`OpCodeSize`** - `S8 = 0b00` (1 байт), `S16 = 0b01` (2 байта), `S32 = 0b10` (4 байта), `S64 = 0b11` (8 байт). Полный XML, включая `<remarks>` о битовой кодировке. `OpCodeSizeExtension.LastValue == OpCodeSize.S64`.
 
-**`RegType : byte`** - 32 значения: `r0..r27` (регистры общего назначения, все с `///`), `rFL` (флаги Zero/Negative), `rSP` (stack pointer), `rHP` (heap pointer), `rIP` (instruction pointer). `<remarks>` на enum фиксирует: 32 регистра по 64 бита в `ArrayRegisters` (`[InlineArray(32)]` из `ulong`), нет аппаратно-занулённого регистра (обнуление через `XOR rN, rN`), порядок 0..31 - часть контракта. Ровно 32 = 5 бит.
+**`RegType : byte`** - 32 значения: `r0..r27` (регистры общего назначения, все с `///`), `rFL` (флаги Zero/Negative/Carry/Overflow), `rSP` (stack pointer), `rHP` (heap pointer), `rIP` (instruction pointer). `<remarks>` на enum описывает 32 регистра по 64 бита в `ArrayRegisters`; в текущем `Processor` это `fixed ulong[32]` внутри `unsafe struct ArrayRegisters` (в комментариях всё ещё упомянут `[InlineArray(32)]`), нет аппаратно-занулённого регистра (обнуление через `XOR rN, rN`), порядок 0..31 - часть контракта. Ровно 32 = 5 бит.
 
 **`BiosStatus : byte`** - **13 членов** (в этой версии добавлены `HostStopped` и `UnsafeOpCodeForbidden`):
 
@@ -184,7 +187,9 @@ public readonly record struct ProcessorFault(
 |---|---|---|---|
 | `RamSize` | 6 | 31 | 64 B ... 2 GiB |
 | `PortSize` | 6 | 19 | 64 B ... 512 KiB |
-| `DevicePortSize` | 3 | 8 | 8 B ... 1 KiB |
+| `DevicePortSize` | 3 | 10 | 8 B ... 1 KiB |
+
+XML-summary в `DevicePortSize.cs` всё ещё упоминает 8...256 байт, но `MaxLog2 = 10` и фабрики `B512`/`KB1` дают фактический допустимый диапазон `3..10` (8 B...1 KiB); таблица следует коду.
 
 `default(T)` даёт `IsValid == false`, но `Bytes` для `default` возвращает `1` (следствие `1UL << 0`). У всех трёх: `Bytes => 1UL << Log2`, операторы `==`/`!=`/`<`/`>`/`<=`/`>=`, `IEquatable<T>`, `IComparable<T>`, `ToString()`. Сравнение - по сырому `Log2`, поэтому невалидное значение по умолчанию меньше любого валидного.
 

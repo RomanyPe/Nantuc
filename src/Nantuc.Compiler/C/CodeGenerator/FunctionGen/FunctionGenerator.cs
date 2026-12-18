@@ -114,39 +114,39 @@ public partial class FunctionGenerator(
 		foreach (var g in program.GlobalVarNodes)
 		{
 			if (g.ArrayInitializer != null && g.IsPointer)
-				EmitPointerArrayGlobalInit(g, exprGen);
+				EmitPointerArrayGlobalInit(g, exprGen, dummyCtx.Registers);
 
 			if (g.Initializer != null)
-				EmitScalarGlobalInit(g, exprGen);
+				EmitScalarGlobalInit(g, exprGen, dummyCtx.Registers);
 		}
 	}
 
-	private void EmitPointerArrayGlobalInit(VariableNode g, ExpressionGenerator exprGen)
+	private void EmitPointerArrayGlobalInit(VariableNode g, ExpressionGenerator exprGen, RegisterMap regs)
 	{
 		const OpCodeSize elemSize = OpCodeSize.S64;
 		const int elemBytes = 8;
 
 		for (int i = 0; i < g.ArrayInitializer!.Count; i++)
 		{
-			exprGen.GenerateExpression(g.ArrayInitializer[i]);
-			_asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, GlobalMemoryManager.GetLabel(g.Name));
-			_asm.EmitLdi(RegType.r1, (ulong)(i * elemBytes));
-			_asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.r1);
-			_asm.EmitStoreInd(RegType.r0, CodeGenUtils.ADDR_SCRATCH_REG_EN, elemSize);
+			exprGen.GenerateExpression(g.ArrayInitializer[i], regs.Scratch0);
+			_asm.EmitLdi(regs.AddrScratch, GlobalMemoryManager.GetLabel(g.Name));
+			_asm.EmitLdi(regs.Scratch1, (ulong)(i * elemBytes));
+			_asm.EmitAdd(regs.AddrScratch, regs.Scratch1);
+			_asm.EmitStoreInd(regs.Scratch0, regs.AddrScratch, elemSize);
 		}
 	}
 
-	private void EmitScalarGlobalInit(VariableNode g, ExpressionGenerator exprGen)
+	private void EmitScalarGlobalInit(VariableNode g, ExpressionGenerator exprGen, RegisterMap regs)
 	{
 		if (CodeGenUtils.IsStructType(g.Type, _structTable))
 			_erRep.Throw(ErrorCode.NotSupported,
 				DiagnosticData.Of(
 					$"Struct initializer for global variable '{g.Name}' is not supported"));
 
-		exprGen.GenerateExpression(g.Initializer!);
+		exprGen.GenerateExpression(g.Initializer!, regs.Scratch0);
 		OpCodeSize opSize = g.IsPointer ? OpCodeSize.S64
 										: CodeGenUtils.GetSizeForType(g.Type, _erRep);
-		_asm.EmitStore(RegType.r0, opSize, GlobalMemoryManager.GetLabel(g.Name));
+		_asm.EmitStore(regs.Scratch0, opSize, GlobalMemoryManager.GetLabel(g.Name));
 	}
 
 	private string GetLabel() => $"L{_labelCounter++}";

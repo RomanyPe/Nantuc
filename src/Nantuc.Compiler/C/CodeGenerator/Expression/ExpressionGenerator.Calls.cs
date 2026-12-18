@@ -21,7 +21,13 @@ public partial class ExpressionGenerator
 
         var saved = new List<RegType>();
         foreach (var reg in _funcCtx.UsedRegisters)
-            if (clobbered.Contains(reg)) saved.Add(reg);
+        {
+            // r0..r3 - caller-saved ABI-регистры. RA не размещает в них
+            // переменные, живые на входе в вызов, поэтому сохранять их
+            // вокруг CALL не нужно; восстановление r0 затрёт результат вызова.
+            if ((int)reg >= (int)RegType.r4 && clobbered.Contains(reg))
+                saved.Add(reg);
+        }
         saved.Sort((a, b) => ((int)a).CompareTo((int)b));
 
         foreach (var reg in saved) _asm.EmitPush(reg);
@@ -59,12 +65,12 @@ public partial class ExpressionGenerator
         // 1) args 4+ -> pseudo-globals
         for (int i = 4; i < call.Arguments.Count; i++)
         {
-            GenerateExpression(call.Arguments[i]);
+            GenerateExpression(call.Arguments[i], Regs.Scratch0);
             var param = targetFunc.Parameters[i];
             string globalName = $"__param_{targetFunc.Name}_{param.Name}";
             OpCodeSize opSize = param.IsPointer ? OpCodeSize.S64
                               : CodeGenUtils.GetSizeForType(param.Type, _asm.ErrorReporter);
-            _asm.EmitStore(RegType.r0, opSize, GlobalMemoryManager.GetLabel(globalName));
+            _asm.EmitStore(Regs.Scratch0, opSize, GlobalMemoryManager.GetLabel(globalName));
         }
 
         // 2) args 0..3 - генерируем в r0..r3.
@@ -86,28 +92,28 @@ public partial class ExpressionGenerator
                 _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
                     DiagnosticData.Of("Struct parameters via registers not yet supported"));
 
-            GenerateExpression(call.Arguments[i], (RegType)i);
+            GenerateExpression(call.Arguments[i], RegisterMap.Arg(i));
 
             if (!param.IsPointer)
             {
                 OpCodeSize pSize = CodeGenUtils.GetSizeForType(param.Type, _asm.ErrorReporter);
                 if (!IsCanonicalValue(call.Arguments[i], pSize, CodeGenUtils.IsSignedType(param.Type), false))
-                    _asm.EmitCastToType((RegType)i, pSize, CodeGenUtils.IsSignedType(param.Type));
+                    _asm.EmitCastToType(RegisterMap.Arg(i), pSize, CodeGenUtils.IsSignedType(param.Type));
             }
 
-            if (needsSave) slots![i] = SaveRegToStack((RegType)i);
+            if (needsSave) slots![i] = SaveRegToStack(RegisterMap.Arg(i));
         }
 
         // 3) восстанавливаем
         if (needsSave)
             for (int i = 0; i < regCount; i++)
-                RestoreRegFromStack(slots![i], (RegType)i);
+                RestoreRegFromStack(slots![i], RegisterMap.Arg(i));
 
         var saved = EmitCallerSaves(_funcCtx.Abi?.GetClobbersForDirect(call.Name));
         _asm.EmitCall($"func_{call.Name}");
         EmitCallerRestores(saved);
-        if (targetReg != RegType.r0)
-            _asm.EmitMov(targetReg, RegType.r0);
+        if (targetReg != RegisterMap.ReturnReg)
+            _asm.EmitMov(targetReg, RegisterMap.ReturnReg);
     }
 
     /// <summary>
@@ -125,28 +131,28 @@ public partial class ExpressionGenerator
         // 1) Аргументы -> r0..r3, каждый сразу сохраняем на стек
         for (int i = 0; i < regCount; i++)
         {
-            GenerateExpression(ic.Arguments[i], (RegType)i);
-            argSlots[i] = SaveRegToStack((RegType)i);
+            GenerateExpression(ic.Arguments[i], RegisterMap.Arg(i));
+            argSlots[i] = SaveRegToStack(RegisterMap.Arg(i));
         }
 
         // 2) Callee -> r0 (r0..r3 сейчас свободны - args на стеке)
-        GenerateExpression(ic.Callee, RegType.r0);
-        int calleeSlot = SaveRegToStack(RegType.r0);
+        GenerateExpression(ic.Callee, Regs.Scratch0);
+        int calleeSlot = SaveRegToStack(Regs.Scratch0);
 
         // 3) LIFO: callee сохранялся последним -> восстанавливаем первым в r4
-        RestoreRegFromStack(calleeSlot, RegType.r4);
+        RestoreRegFromStack(calleeSlot, Regs.Scratch4);
 
         // 4) Аргументы обратно в r0..r3
         for (int i = 0; i < regCount; i++)
-            RestoreRegFromStack(argSlots[i], (RegType)i);
+            RestoreRegFromStack(argSlots[i], RegisterMap.Arg(i));
 
         // 5) CALL_IND r4 (цель неизвестна -> сохраняем пересечение с объединением
         //    затираемых регистров всех несохраняющих функций)
         var saved = EmitCallerSaves(_funcCtx.Abi?.IndirectClobbers);
-        _asm.EmitInstU(OpCode.CALL_IND, RegType.r4);
+        _asm.EmitInstU(OpCode.CALL_IND, Regs.Scratch4);
         EmitCallerRestores(saved);
 
-        if (targetReg != RegType.r0) _asm.EmitMov(targetReg, RegType.r0);
+        if (targetReg != RegisterMap.ReturnReg) _asm.EmitMov(targetReg, RegisterMap.ReturnReg);
     }
 
     /// <summary>
@@ -163,19 +169,19 @@ public partial class ExpressionGenerator
 
         for (int i = 0; i < regCount; i++)
         {
-            GenerateExpression(call.Arguments[i], (RegType)i);
-            slots[i] = SaveRegToStack((RegType)i);
+            GenerateExpression(call.Arguments[i], RegisterMap.Arg(i));
+            slots[i] = SaveRegToStack(RegisterMap.Arg(i));
         }
 
-        _varAccessor.LoadToRegister(call.Name, RegType.r4);
+        _varAccessor.LoadToRegister(call.Name, Regs.Scratch4);
 
         for (int i = 0; i < regCount; i++)
-            RestoreRegFromStack(slots[i], (RegType)i);
+            RestoreRegFromStack(slots[i], RegisterMap.Arg(i));
 
         var saved = EmitCallerSaves(_funcCtx.Abi?.IndirectClobbers);
-        _asm.EmitInstU(OpCode.CALL_IND, RegType.r4);
+        _asm.EmitInstU(OpCode.CALL_IND, Regs.Scratch4);
         EmitCallerRestores(saved);
-        if (targetReg != RegType.r0)
-            _asm.EmitMov(targetReg, RegType.r0);
+        if (targetReg != RegisterMap.ReturnReg)
+            _asm.EmitMov(targetReg, RegisterMap.ReturnReg);
     }
 }

@@ -1,8 +1,8 @@
-﻿# Nantuc.Samples.Scratch - README
+# Nantuc.Samples.Scratch - README
 
-> Песочница для экспериментов на платформе Nantuc: тест аллокатора (`Program.cs`), игра "Змейка" с монохромным монитором и клавиатурой (`SnakeGame/`), готовые библиотеки `monitor.nanasm` / `input.nanasm` / `halt.nanasm` / `snake.nc`.
+> Песочница для экспериментов на платформе Nantuc: тест аллокатора (`Program.cs`), игра "Змейка" с монохромным монитором и клавиатурой (`SnakeGame/`), встроенные исходники Nantuc `monitor.nanasm` / `input.nanasm` / `halt.nanasm` / `snake.nc` (`SnakeGame/LibCode.cs`).
 > Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - `VmApplication`, `Compiler`, `Kernel`).
-> [← Корень](../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
+> [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
 
 ## Содержание
 - [Об этом модуле](#об-этом-модуле)
@@ -18,7 +18,7 @@
 `Nantuc.Samples.Scratch` - это **набор экспериментов** (scratchpad), а не один пример. В проекте живут два независимых сценария, переключаемых аргументом командной строки:
 
 1. **Игра "Змейка"** - запускается флагом `-snake <period>` (например, `dotnet run -- -snake 150`). Класс `SnakeGameOnNantuc` создаёт `VmHost`, регистрирует `MonochromeMonitor` (32×16) на `sector 1`, VM на `sector 0`, компилирует `LibCode.snake_nc` (включает `monitor.nanasm`, `input.nanasm`, `halt.nanasm`), запускает VM. Игра крутится в бесконечном цикле `while (1) { Halt(); tick(); render(); }`; `Timer` каждые `period` мс будит процессор (`portBus.WakeProcessor(0)`), клавиатура читается в фоновом потоке и пишется в `portBus.WritePort(0, code)`.
-2. **Тест аллокатора** - запускается по умолчанию (без аргументов). Компилирует Nantuc C-программу, которая делает `alloc`/`free`/`alloc` через `Libraries.alloc_nc`, проверяет возврат кода (`return 1..7` для разных провалов, `return 10` для успеха), запускает VM, снимает регистры, дизассемблирует RAM через `StringDisassembler`.
+2. **Тест аллокатора** - запускается по умолчанию (без аргументов или если аргументы не `-snake <положительный period>`). Он вызывает `host.RunAndKeep(...)` с `source1`: компилирует Nantuc C-программу (`alloc`/`free` через `Libraries.alloc_nc`), регистрирует VM через `DeviceSpec.Create`, запускает её с UTF-8-выводом в `Console.Out`, печатает диагностику при неудаче, снимает регистры и дизассемблирует RAM через `StringDisassembler`. Программа возвращает `1..7` для разных провалов и `10` для успеха в `r0`; `Program.cs` печатает `r0`, но не проверяет, что он равен 10.
 
 **Как запустить:**
 
@@ -30,7 +30,7 @@ dotnet run -- -snake 150
 dotnet run
 ```
 
-Также есть профиль `Game` в `launchSettings.json` (`-snake 150`), так что из IDE достаточно выбрать его - `dotnet run --launch-profile Game`.
+Также есть профиль `Game` в `Properties/launchSettings.json` (`-snake 150`), так что из IDE достаточно выбрать его - `dotnet run --launch-profile Game`.
 
 Проект показывает, как из `VmApplication` + `Extensions` собирается **настоящая игра**: несколько устройств на port-шине, фоновый ввод, таймер-тикер, ANSI-рендер в консоль, HALT/WAKE для энергоэффективного game loop.
 
@@ -42,7 +42,8 @@ Namespace `Nantuc.Samples.Scratch` (корень) + `Nantuc.Samples.Scratch.Snak
 Nantuc.Samples.Scratch/
 ├── Nantuc.Samples.Scratch.csproj   # net10.0, Exe, ref -> VmApplication.Extensions
 ├── Program.cs                       # top-level: диспатч -snake + тест аллокатора
-├── launchSettings.json              # профили Default / Game (-snake 150) / WSL
+├── Properties/
+│   └── launchSettings.json          # профили Default / Game (-snake 150) / WSL
 └── SnakeGame/
     ├── KeyboardDevice.cs            # IPortController: 2 порта (REG_KEY, REG_HAS_NEW)
     ├── LibCode.cs                   # const string: monitor_nanasm, input_nanasm, halt_nanasm, snake_nc
@@ -76,21 +77,19 @@ if (args.Length >= 2 && args[0] == "-snake")
 
 | Шаг | Что делает |
 |---|---|
-| `source1` | Nantuc C: `#include "alloc.nc"`, `int main()` с 5 сценариями alloc/free, `return s` (10 при успехе) |
-| `using var host = VmHostFactory.CreateDefault();` | `RamFileService` + дефолтные порты |
-| `host.Project.SaveFileProject("main.nc", source1)` | Исходник в `ProjectPath` |
-| `SaveFileInclude("heap.nanasm", Libraries.heap_nanasm)` | asm-lib (bump + free-list) |
-| `SaveFileInclude("alloc.nc", Libraries.alloc_nc)` | C-lib (first-fit аллокатор) |
-| `DeviceSpec.Create(ramSize: RamSize.MB128, processorFaultPolicy: lfPolicy, name: "ConsoleVM")` | VM + политика fault'ов |
-| `QueuedIOStream(Console.Out, PortCharEncoding.Utf8)` | I/O на `sector 1` (не используется в `source1`) |
-| `CompileToIR(baseAddress: 0, optimize: true).Build()` | Компиляция всех файлов |
-| `RegisterDevice(spec, sector: 0)` / `RegisterDevice(ioDevice, "console", sector: 1)` | Регистрация VM и I/O |
-| `GetDeviceContext(deviceId)!` | `DeviceContext` для VM |
-| `TryLoadProgram(program, loadAddress: 0, out error)` -> `Run()` | Загрузка и запуск |
-| `GetRegistersSnapshot()` | Дамп `r0..r5`, `rSP`, `rHP` |
-| `GetRamAsNewArray(0, hpPrt)` + `StringDisassembler.Disassemble(ramSnap, resCompile.CodeSize)` | Дизасм RAM до текущего `rHP` |
+| `source1` | Nantuc C: `#include "alloc.nc"`, `int main()` со сценариями alloc/free, `return s` (10 при успехе) |
+| `using var host = VmHostFactory.CreateDefault();` | `RamFileService` + дефолтная port-шина (`PortSize.KB64`, `DevicePortSize.B16`) |
+| `host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm)` | asm-lib (хелперы bump + free-list) в `IncludePath` |
+| `host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc)` | C-lib (first-fit аллокатор) в `IncludePath` |
+| `host.RunAndKeep(source: source1, lang: SourceLanguage.NantucC, ram: RamSize.KB128, optimize: true, deviceName: "ConsoleVM", sector: 0, output: Console.Out, encoding: PortCharEncoding.Utf8)` | Компилирует `source1` через `CompileToIR(source, 0, optimize, lang).Build()`, регистрирует VM (`DeviceSpec.Create(ram, name: deviceName)`, 128 KiB RAM, дефолтная политика fault'ов) на `sector 0`, регистрирует `QueuedIOStream(output, encoding)` с именем `"ConsoleVM-console"` на `sector 1`, загружает по адресу 0 и запускает с `new LaunchOptions(StartAddress: 0)` |
+| `if (outcome.Device is null)` | провал компиляции/регистрации/получения контекста/загрузки: печатает `outcome.Diagnostics` и выходит |
+| `if (!outcome.Success)` | `RunOutcome.Success` - это `FaultInfo.Status == BiosStatus.EndProgram`; печатает `outcome.Diagnostics` и продолжает к дампу регистров/RAM |
+| `outcome.Device.GetRegistersSnapshot()` | Дамп `r0..r5`, `rSP`, `rHP` |
+| `GetRamAsNewArray(0, (nuint)hpPrt)` + `StringDisassembler.Disassemble(ramSnap, outcome.Compilation.CodeSize)` | Дизасм RAM от 0 до текущего `rHP`; `outcome.Compilation` - это `CompilationResult` |
 
-`source1` возвращает `int` (`return s;` - 10 при успехе), но `Run()` возвращает `ProcessorFault`, а код возврата лежит в `r0`. `Program.cs` печатает `r0` в дампе регистров, но **не проверяет**, что он равен 10. См. [Что исправить, п.3](#что-исправить).
+`RunAndKeep` - extension из `Nantuc.VmApplication.Extensions.Host`, возвращающий `RunOutcome(Device, DeviceId, Compilation, StepCount, Success, Diagnostics, FaultInfo)`. Он компилирует `source1` напрямую (вызова `SaveFileProject` нет), внутри использует `TryRegisterDevice`/`TryGetDeviceContext` и снимает UART с регистрации до возврата; VM остаётся зарегистрированной (`DeviceId`), поэтому `outcome.Device` можно исследовать дальше.
+
+`source1` возвращает `int` (`return s;` - 10 при успехе), но `Run()` возвращает `ProcessorResult`, а код возврата лежит в `r0`. `RunAndKeep` выставляет `Success` только по `result.Fault.Status == BiosStatus.EndProgram`, а не по `r0`. `Program.cs` печатает `r0` в дампе регистров, но **не проверяет**, что он равен 10. См. [Что исправить, п.3](#что-исправить).
 
 ### `SnakeGame/SnakeGameOnNantuc` - запуск змейки
 
@@ -114,12 +113,12 @@ public class SnakeGameOnNantuc(int period = 200)
 5. `RegisterDevice(monitor, name: "monitor", sector: 1)`.
 6. `GetDeviceContext(deviceId)!`.
 7. `CompileToIR(0, optimize: false).Build()`, `TryLoadProgram`.
-8. `inputThread` (background): `Console.ReadKey(intercept: true)` -> стрелки в `1..4`, `Q`/`Escape` -> `running = false; ctx.Stop()`. Пишет `portBus.WritePort(0, code)`.
-9. `Timer(..., null, 200, _period)` - `portBus.WakeProcessor(0)` каждые `_period` мс.
-10. `ctx.Run()` (блокируется до `Stop`).
+8. `inputThread` (background): опрашивает `Console.KeyAvailable`, затем `Console.ReadKey(intercept: true)` -> стрелки в `1..4`, `Q`/`Escape` -> `running = false; ctx.Stop()`. Пишет `portBus.WritePort(0, code)`.
+9. `Timer(..., null, 200, _period)` - `portBus.WakeProcessor(0)` каждые `_period` мс (первый тик через 200 мс), только пока `running`.
+10. `ctx.Run()` (блокируется до `Stop` и возвращает `ProcessorResult`, который игнорируется).
 11. `finally` - `running = false`, курсор видим, ANSI-reset, курсор на строку 18.
 
-**Отличие от аллокатор-теста:** змейка **не** передаёт `faultPolicy` в `DeviceSpec.Create`. Фолты просто ведут к остановке VM, но не логируются.
+**По сравнению с аллокатор-тестом:** оба сценария полагаются на дефолтную `IProcessorPolicy.Default` из `DeviceSpec.Create` (явная политика не передаётся): она продолжает работу только при `fault.Status == BiosStatus.Success`, поэтому любой другой статус, включая `EndProgram`, останавливает VM. Аллокаторный путь (`RunAndKeep`) смотрит на `FaultInfo.Status`, заполняет `Success`/`Diagnostics` и получает `ProcessorResult`; змейка отбрасывает `ProcessorResult`, возвращённый `ctx.Run()`, поэтому fault VM просто останавливает цикл без логирования.
 
 ### `SnakeGame/MonochromeMonitor` - монохромный дисплей 32×16
 
@@ -152,7 +151,9 @@ public sealed class MonochromeMonitor : PortControlBase
 
 - `width`/`height` - 1..255, иначе `ArgumentOutOfRangeException`.
 - Внутри - `byte[] _fb` (`width * height`), курсор `_cx`/`_cy`, `_pixel`, `_frame`.
+- `ReadPort`/`WritePort` маскируют offset через `0x0F` (7 регистров, 0..6, в 16-байтном секторе); `ReadPort(REG_CURSOR_X/Y)` возвращает курсор, `ReadPort(REG_WIDTH/HEIGHT)` - `Width`/`Height`.
 - `WritePort(REG_PIXEL, value)` пишет `value` в `_fb[_cy * Width + _cx]` и запоминает `_pixel`.
+- `CMD_CLEAR` очищает `_fb` и сбрасывает курсор; `CMD_FIRL` заполняет `_fb` значением `_pixel`; `CMD_HOME` сбрасывает курсор.
 - `WritePort(REG_COMMAND, CMD_FLUSH)` вызывает `_renderer(_fb, Width, Height)` - колбэк получает **ссылку на живой буфер** (не копию). Если рендерер долго работает, а VM пишет - data race.
 - `ReadPort(REG_FRAME)` - для синхронизации рендера с VM (номер кадра).
 
@@ -181,7 +182,7 @@ public sealed class KeyboardDevice : PortControlBase
 
 - `Press(key)` - записывает `_key = key; _hasNew = true`.
 - `ReadPort(REG_KEY)` -> `_key`. `ReadPort(REG_HAS_NEW)` -> `1` если новое нажатие, `0` иначе (consume-on-read).
-- `WritePort(REG_KEY, 0)` - сброс `_key = 0`.
+- `WritePort(REG_KEY, 0)` - сброс `_key = 0` (только когда offset равен `REG_KEY`, а значение `0`).
 - В текущем `SnakeGameOnNantuc` **не регистрируется**: ввод идёт напрямую через `portBus.WritePort(0, code)` в loopback-окно `Device`. См. [Особенная информация](#особенная-информация).
 
 ### `SnakeGame/LibCode` - исходники
@@ -249,7 +250,9 @@ new SnakeGameOnNantuc(period: 200).Run();
 **Добавить монитор в свой пример:**
 
 ```csharp
+using Nantuc.Common;
 using Nantuc.Samples.Scratch.SnakeGame;
+using Nantuc.VmApplication;
 
 var monitor = new MonochromeMonitor(64, 32, (fb, w, h) =>
 {
@@ -262,20 +265,28 @@ var monitor = new MonochromeMonitor(64, 32, (fb, w, h) =>
 });
 
 using var host = VmHostFactory.CreateDefault();
-int devId = host.Emulator.RegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), sector: 0);
-host.Emulator.RegisterDevice(monitor, name: "monitor", sector: 1);
+var vmState = host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), sector: 0, out _);
+var monitorState = host.Emulator.TryRegisterDevice(monitor, name: "monitor", sector: 1, out _);
+if (vmState != IdState.Valid || monitorState != IdState.Valid) return;
 // ... компиляция и загрузка программы, которая пишет в порты 0x10..0x16
 ```
 
 **Тест аллокатора с проверкой кода возврата:**
 
 ```csharp
-// в Program.cs после deviceCtx.Run():
+// в Program.cs после host.RunAndKeep(...):
+if (outcome.Device is null)
+{
+    foreach (var diag in outcome.Diagnostics) Console.Error.WriteLine(diag);
+    return;
+}
+
+var deviceCtx = outcome.Device;
 var regs = deviceCtx.GetRegistersSnapshot();
 ulong ret = regs[RegType.r0];
 if (ret != 10)
 {
-    Console.Error.WriteLine($"Allocator test FAIRED: r0={ret} (expected 10)");
+    Console.Error.WriteLine($"Allocator test FAILED: r0={ret} (expected 10)");
     return;
 }
 Console.WriteLine("Allocator test PASSED");
@@ -288,11 +299,11 @@ Console.WriteLine("Allocator test PASSED");
 **Что стоит делать:**
 - Перед запуском змейки - убедиться, что терминал поддерживает ANSI (`\x1b[H`). Windows Terminal - да, старый `cmd.exe` - нет.
 - Запускать `dotnet run -- -snake <period>` (или профиль `Game` из `launchSettings.json`).
-- Для отладки змейки - увеличить `period` (медленнее, проще ловить баги) или заменить `QueuedIOStream` на `SynchronousIOStream` в аллокатор-тесте.
+- Для отладки змейки - увеличить `period` (медленнее, проще ловить баги). Аллокатор-тест не использует свой UART: передача `output: Console.Out` в `RunAndKeep` лишь создаёт лишний `QueuedIOStream`.
 
 **Что не стоит делать:**
 - Регистрировать `KeyboardDevice` и одновременно писать в `portBus.WritePort(0, ...)` - двойной ввод.
-- Менять `portWrite = 0x10` в `snake_nc` без пересчёта `DevicePortSize` (см. [Особенная информация](#особенная-информация)).
+- Менять адреса портов монитора (`0x10..0x13`) в `LibCode.monitor_nanasm` без пересчёта `DevicePortSize` (см. [Особенная информация](#особенная-информация)).
 - Ожидать, что `ctx.Run()` вернётся сам - змейка работает в `while (1)`, выход только через `Q`/`Escape` (которые вызывают `ctx.Stop()`).
 - Запускать змейку в CI/headless - `Console.KeyAvailable`/`Console.ReadKey` бросят `InvalidOperationException` при перенаправленном вводе.
 
@@ -302,14 +313,14 @@ Console.WriteLine("Allocator test PASSED");
 
 `LibCode.snake_nc` держит **всё состояние в глобалах** (`sx`, `sy`, `slen`, `dir`, `foodX`, `foodY`, `rngState`). Это легаси от бага `FunctionGenerator.GenerateFunction` (`[Nantuc.Compiler](../../src/Nantuc.Compiler/README.ru.md)`): несимметричный push/pop регистров калечил callee-saved регистры при 3–4 локальных переменных.
 
-**Баг исправлен.** Поэтому `rng()`, `occupied()`, `spawnFood()`, `tick()`, `render()` **могли бы** использовать локалы. Текущий код ещё не мигрирован - это задача следующей итерации. При написании новых сэмплов с 3+ локалами в функции можно не бояться.
+**Баг исправлен.** Поэтому `rng()`, `occupied()`, `spawnFood()`, `tick()`, `render()` **могли бы** использовать локалы. Текущий код ещё не мигрирован - это задача следующей итерации. При написании новых сэмплов с 3+ локалами в функции можно не бояться. С тех пор ABI/аллокация регистров изменились: домашние регистры - `r0..r21`, scratch-роли - `r22..r27`, а с 0.44 leaf-функции больше не сохраняют/восстанавливают регистры в прологе/эпилоге (см. [CHANGELOG](../../CHANGELOG.ru.md), 0.44.0 и `[Unreleased]`).
 
 ### Ввод: loopback в собственное IO-окно `Device`
 
 `SnakeGameOnNantuc` **не** регистрирует `KeyboardDevice` на отдельном sector. Вместо этого:
 
-- `portBus.WritePort(0, code)` - пишет в `Device._ioMemory[0]` (VM сама зарегистрирована на `sector 0`, `Device` реализует `IPortController`, `ResolveAddress(0)` -> `_devices[0]` = `Device`, `Device.WritePort(0, code)`).
-- `input_nanasm` делает `IN r0, r1` с `r1 = 0x00` -> `portBus.ReadPort(0)` -> `Device.ReadPort(0)` -> возвращает `_ioMemory[0]`.
+- `portBus.WritePort(0, code)` - пишет в `DeviceCore.IoMemory[0]` (VM сама зарегистрирована на `sector 0`, `Device` реализует `IPortController`, `ResolveAddress(0)` -> `_devices[0]` = `Device`, `Device.WritePort(0, code)` -> `DeviceCore.WritePort`).
+- `input_nanasm` делает `IN r0, r1` с `r1 = 0x00` -> `portBus.ReadPort(0)` -> `Device.ReadPort(0)` -> возвращает `IoMemory[0]`.
 
 То есть **VM - сама себе клавиатура через собственное IO-окно**. Это работает, потому что `Device` зарегистрирован и в `ManagerDevices` (как VM), и в `PortBus._devices` (как `IPortController`). Но:
 
@@ -323,9 +334,9 @@ Console.WriteLine("Allocator test PASSED");
 
 Порты монитора в `monitor_nanasm`: `0x10` (CURSOR_X), `0x11` (CURSOR_Y), `0x12` (PIXEL), `0x13` (COMMAND). При дефолтном `DevicePortSize.B16` (`PortsOnDevice = 16 = 0x10`) `sector 1` начинается с `1 * 16 = 0x10`. Если поменять `portsPerDevice` в `CreateDefault` (например, на `B32`), база `sector 1` станет `0x20`, и все `OUT r0, 0x10` попадут в **sector 0** (VM саму себя), а не в монитор. Это хрупкое место, привязанное к дефолтному `DevicePortSize`. См. [Что исправить, п.8](#что-исправить).
 
-### `QueuedIOStream` в аллокатор-тесте - не используется
+### `QueuedIOStream` в аллокатор-тесте - создаётся, но не используется
 
-`Program.cs` (allocator path) создаёт `QueuedIOStream(Console.Out, PortCharEncoding.Utf8)` и регистрирует на `sector 1`, но `source1` (allocator test) **не пишет** в порты - только `alloc`/`free`/`Store64`/`Load64`. I/O-устройство просто висит. Это не ошибка (не мешает), но лишнее для теста аллокатора.
+`Program.cs` сам не конструирует `QueuedIOStream`: он передаёт `output: Console.Out, encoding: PortCharEncoding.Utf8` в `RunAndKeep`, который создаёт `new QueuedIOStream(output, encoding)` и регистрирует его на `sector + 1` (= `1`) под именем `"ConsoleVM-console"`. `source1` (allocator test) **не пишет** в порты - только `alloc`/`free`/`Store64`/`Load64` - поэтому вывода нет. `RunAndKeep` снимает поток с регистрации до возврата, так что утечки нет; для теста аллокатора он просто лишний.
 
 ### `hpPrt` - опечатка в `Program.cs`
 
@@ -342,7 +353,7 @@ var ramSnap = deviceCtx.GetRamAsNewArray(0, (nuint)hpPrt);
 
 ### `KeyboardDevice` - мёртвый код
 
-`KeyboardDevice.Press(byte key)` публичный, но нигде не вызывается. `SnakeGameOnNantuc` пишет напрямую в `portBus.WritePort(0, code)`. Класс оставлен как задел на будущее (или как альтернатива loopback-подходу). Если будете регистрировать его - не забудьте, что `ReadPort(REG_KEY)` возвращает `_key` без сброса, а `ReadPort(REG_HAS_NEW)` - consume-on-read. В `input_nanasm` сброс делается вручную (`OUT 0, 0`), что с `KeyboardDevice` было бы избыточно.
+`KeyboardDevice.Press(byte key)` публичный, но нигде не вызывается. `SnakeGameOnNantuc` пишет напрямую в `portBus.WritePort(0, code)`. Класс оставлен как задел на будущее (или как альтернатива loopback-подходу). Если будете регистрировать его - не забудьте, что `ReadPort(REG_KEY)` возвращает `_key` без сброса, а `ReadPort(REG_HAS_NEW)` - consume-on-read. В `input_nanasm` сброс делается вручную (`OUT r0, r1` с `r0 = 0`), что с `KeyboardDevice` было бы избыточно.
 
 ### Ограничения платформ
 
@@ -358,22 +369,22 @@ var ramSnap = deviceCtx.GetRamAsNewArray(0, (nuint)hpPrt);
 
 1. **`SnakeGameOnNantuc.Run` - `int deviceId = host.Emulator.RegisterDevice(...)` без проверки на отрицательный ID.**
    Файл: `SnakeGame/SnakeGameOnNantuc.cs`, строка `int deviceId = host.Emulator.RegisterDevice(handle, sector: 0);`.
-   Если сектор 0 занят (повторный запуск), `RegisterDevice` вернёт `-2`, `GetDeviceContext(-2)` вернёт `null`, `!` (строка `var ctx = host.Emulator.GetDeviceContext(deviceId)!;`) даст NRE.
-   Фикс: `if (deviceId < 0) { Console.Error.WriteLine($"RegisterDevice failed: {deviceId}"); return; }` до `GetDeviceContext`. Или - перейти на `TryRegisterDevice` + `IdState.Valid` (см. п.2).
+   Если сектор 0 занят (повторный запуск), `RegisterDevice` вернёт `-2`, `GetDeviceContext(-2)` вернёт `null`; `!` лишь подавляет предупреждение nullable, а первое разыменование `ctx` (`ctx.TryLoadProgram(...)`) бросит `NullReferenceException`.
+   Фикс: `if (deviceId < 0) { Console.Error.WriteLine($"RegisterDevice failed: {deviceId}"); return; }` до `GetDeviceContext`. Или - перейти на `TryRegisterDevice` + `IdState.Valid` и `TryGetDeviceContext` + `bool` (как в `RunAndKeep` и `Nantuc.Samples.Minimal`).
 
-2. **`Program.cs` (allocator path) - тоже `RegisterDevice` + `GetDeviceContext(deviceId)!`.**
-   Файл: `Program.cs`, строки `int deviceId = host.Emulator.RegisterDevice(spec: handle, sector: 0);` + `var deviceCtx = host.Emulator.GetDeviceContext(deviceId)!;`.
-   Та же проблема, что и п.1, плюс **расхождение с `Nantuc.Samples.Minimal`**, где уже используется `TryRegisterDevice`/`TryGetDeviceContext` с `IdState`. Это сбивает читателя: два сэмпла показывают разные API для одной задачи.
-   Фикс: привести оба сэмпла к новому API (`TryRegisterDevice` -> `IdState.Valid`, `TryGetDeviceContext` -> `bool`), как в Minimal README.ru.
+2. **`SnakeGameOnNantuc.Run` - результат регистрации монитора тоже не проверяется.**
+   Файл: `SnakeGame/SnakeGameOnNantuc.cs`, строка `host.Emulator.RegisterDevice(monitor, name: "monitor", sector: 1);`.
+   `RegisterDevice` возвращает `int` (`-2`, если сектор 1 занят); результат игнорируется, поэтому монитор молча не подключится, и все `OUT` по адресам `0x10..0x13` пропадут. В `Program.cs` этой проблемы больше нет: путь аллокатора идёт через `RunAndKeep`, который использует `TryRegisterDevice` для обоих устройств.
+   Фикс: использовать `TryRegisterDevice(monitor, "monitor", sector: 1, out _)` и проверять `IdState.Valid` (или хотя бы проверять возвращённый id).
 
 3. **`Program.cs` - код возврата `r0` не проверяется.**
-   Файл: `Program.cs`, строки после `deviceCtx.Run()`:
+   Файл: `Program.cs`, строки после `host.RunAndKeep(...)`:
    ```csharp
    var regs = deviceCtx.GetRegistersSnapshot();
    Console.WriteLine($"{RegType.r0.AsText}: {regs[RegType.r0]}");
    ```
-   `source1` возвращает `int` (`return s; // 10`), но `Run()` возвращает `ProcessorFault`, а не код возврата. Фактический результат - в `r0`, но `Program.cs` его только печатает, не сверяет. Тест "проходит" даже при `r0 != 10`.
-   Фикс: `if (regs[RegType.r0] != 10) { Console.Error.WriteLine($"FAIRED: r0={regs[RegType.r0]} (expected 10)"); return; }` - например, сразу после `Run()`, до дампа.
+   `source1` возвращает `int` (`return s; // 10`), но `Run()` возвращает `ProcessorResult`, а не код возврата; `RunAndKeep.Success` - это только `FaultInfo.Status == BiosStatus.EndProgram`. Фактический результат - в `r0`, но `Program.cs` его только печатает, не сверяет. Тест "проходит" даже при `r0 != 10`.
+   Фикс: `if (regs[RegType.r0] != 10) { Console.Error.WriteLine($"FAILED: r0={regs[RegType.r0]} (expected 10)"); return; }` - например, после проверок `outcome.Device`/`outcome.Success` и до дампа.
 
 4. **`SnakeGameOnNantuc` - `portBus.WritePort(0, code)` без проверки результата.**
    Файл: `SnakeGame/SnakeGameOnNantuc.cs`, строка `portBus.WritePort(0, code);` в `inputThread`.
@@ -387,7 +398,7 @@ var ramSnap = deviceCtx.GetRamAsNewArray(0, (nuint)hpPrt);
 
 6. **`SnakeGameOnNantuc` - `KeyboardDevice` не регистрируется, ввод идёт через loopback.**
    Файл: `SnakeGame/SnakeGameOnNantuc.cs` + `SnakeGame/KeyboardDevice.cs`.
-   `KeyboardDevice` реализован, но в `Run()` регистрируется только `monitor`. Ввод - через `portBus.WritePort(0, code)` (loopback в `Device._ioMemory[0]`). Работает, но `KeyboardDevice` - мёртвый код, а loopback неочевиден для читателя.
+   `KeyboardDevice` реализован, но в `Run()` регистрируется только `monitor`. Ввод - через `portBus.WritePort(0, code)` (loopback в `DeviceCore.IoMemory[0]`). Работает, но `KeyboardDevice` - мёртвый код, а loopback неочевиден для читателя.
    Фикс: либо зарегистрировать `KeyboardDevice` на `sector 2` и поменять `input_nanasm` на чтение из `0x20` (база `sector 2` при `B16`), либо задокументировать в комментарии, что `sector 0` - это loopback, `KeyboardDevice` - альтернатива для будущего.
 
 7. **`SnakeGameOnNantuc` - `catch (Exception ex) when (running)` не ловит исключения после `running = false`.**
@@ -405,10 +416,10 @@ var ramSnap = deviceCtx.GetRamAsNewArray(0, (nuint)hpPrt);
    Если рендерер асинхронный или долгий, а VM продолжает писать в `_fb` (через `REG_PIXEL`), будет data race. В `SnakeGameOnNantuc` рендерер синхронный (`Console.Write`), но контракт не защищает.
    Фикс: либо задокументировать `/// <summary>Renderer must not store the buffer reference; copy if needed</summary>`, либо передавать копию (`(byte[])_fb.Clone()`), либо ввести двойную буферизацию (фронт/бэк).
 
-10. **`MonochromeMonitor` - `ReadPort(REG_PIXEL)` может бросить `IndexOutOfRangeException`.**
+10. **`MonochromeMonitor` - у `ReadPort(REG_PIXEL)` нет явной проверки границ.**
     Файл: `SnakeGame/MonochromeMonitor.cs`, `REG_PIXEL => _fb[_cy * Width + _cx]`.
-    `_cx`/`_cy` клампятся при записи, но если `Width`/`Height` изменятся (не могут - `get;` без `set`), или если `_fb` инициализирован с другими размерами - OOB. Сейчас безопасно, но хрупко.
-    Фикс: `if ((uint)_cx >= (uint)Width || (uint)_cy >= (uint)Height) return 0;` перед доступом.
+    Сейчас безопасно: `Width`/`Height` валидируются в конструкторе и только для чтения, `_fb` выделен как `width * height`, а `_cx`/`_cy` клампятся в `WritePort` (начальный курсор - 0). Но инвариант неявный - если поля когда-нибудь разойдутся, чтение выйдет за границы.
+    Фикс (опционально): добавить `if ((uint)_cx >= (uint)Width || (uint)_cy >= (uint)Height) return 0;` перед доступом.
 
 11. **`MonochromeMonitor` - `_frame` не сбрасывается в `CMD_CLEAR`.**
     Файл: `SnakeGame/MonochromeMonitor.cs`, `CMD_CLEAR` вызывает `Array.Clear(_fb); _cx = _cy = 0;`, но не `_frame = 0`.
@@ -417,24 +428,24 @@ var ramSnap = deviceCtx.GetRamAsNewArray(0, (nuint)hpPrt);
 
 12. **`LibCode.input_nanasm` - гонка при двух нажатиях между чтениями VM.**
     Файл: `SnakeGame/LibCode.cs`, `input_nanasm`: `IN r0, r1; ... OUT r0, r1;` (чтение + сброс в одном вызове).
-    Если пользователь нажмёт две стрелки быстрее, чем VM прочитает (200 мс при `period: 200`), второе нажатие затрёт первое в `_ioMemory[0]`.
+    Если пользователь нажмёт две стрелки быстрее, чем VM прочитает (200 мс при `period: 200`), второе нажатие затрёт первое в `IoMemory[0]`.
     Фикс: буферизировать в `KeyboardDevice` (очередь), а `input_nanasm` читать из `REG_HAS_NEW`/`REG_KEY` (два порта). Или уменьшить `period` (быстрее тик - меньше окно гонки).
 
-13. **`Program.cs` (allocator path) - `QueuedIOStream` создаётся и регистрируется, но не используется.**
-    Файл: `Program.cs`, строки `var iostream = new QueuedIOStream(...)` + `host.Emulator.RegisterDevice(ioDevice: iostream, ...)`.
-    `source1` (allocator test) не пишет в порты. Устройство висит, `Dispose` вызовется через `host.Dispose()`, но лишнее.
-    Фикс: убрать `iostream` и `RegisterDevice(ioDevice: ...)` из `Program.cs` (или использовать - например, `print8` результат `r0`).
+13. **`Program.cs` (allocator path) - `QueuedIOStream` создаётся (через `RunAndKeep`), но не используется.**
+    Файл: `Program.cs`, вызов `host.RunAndKeep(... output: Console.Out, encoding: PortCharEncoding.Utf8)`.
+    `RunAndKeep` создаёт `new QueuedIOStream(output, encoding)` и регистрирует его на `sector 1`; `source1` не пишет в порты, поэтому поток не используется. `RunAndKeep` снимает его с регистрации до возврата, так что утечки нет, но он лишний.
+    Фикс: убрать `output:` (и `encoding:`) из вызова `RunAndKeep` - при `output == null` `RunAndKeep` пропускает регистрацию UART. Или заставить `source1` реально выводить что-нибудь (например, через `print.nc`/`Out`).
 
-15. **`SnakeGameOnNantuc` - `Console.CursorVisible`/`SetCursorPosition` без try/catch.**
+14. **`SnakeGameOnNantuc` - `Console.CursorVisible`/`SetCursorPosition` без try/catch.**
     Файл: `SnakeGame/SnakeGameOnNantuc.cs`, строки `Console.CursorVisible = false;`, `Console.CursorVisible = true;`, `Console.SetCursorPosition(0, 18);`.
     В перенаправленном выводе/headless могут бросить `IOException`. `finally` тогда не завершится.
     Фикс: `try { Console.CursorVisible = false; } catch (IOException) { }` (и аналогично для остальных).
 
-16. **`SnakeGameOnNantuc` - `RenderToConsole` использует instance `StringBuilder`.**
+15. **`SnakeGameOnNantuc` - `RenderToConsole` использует instance `StringBuilder`.**
     Файл: `SnakeGame/SnakeGameOnNantuc.cs`, `private readonly StringBuilder sb = new();`.
     Было `static` (гонка между инстансами), стало instance - это **шаг вперёд**. Остался теоретический риск: если два потока вызовут `Run()` на **одном** инстансе, будет гонка. Сейчас `Run()` вызывается один раз, но контракт класса не запрещает.
     Фикс (low priority): либо сделать `sb` локальным в `RenderToConsole` (`var sb = new StringBuilder(...)` - одна аллокация на кадр), либо задокументировать, что `Run()` не thread-safe.
 
-17. **`Program.cs` - опечатка `hpPrt` (лишняя `r`).**
+16. **`Program.cs` - опечатка `hpPrt` (лишняя `r`).**
     Файл: `Program.cs`, `var hpPrt = regs[RegType.rHP];`.
     Фикс: переименовать в `hpPtr`.

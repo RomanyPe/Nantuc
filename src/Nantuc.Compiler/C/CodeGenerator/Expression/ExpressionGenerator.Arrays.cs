@@ -39,12 +39,12 @@ public partial class ExpressionGenerator
         OpCodeSize typeSize = loc.TypeSize;
         GenerateExpression(indexExpr, targetReg);
         if (typeSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(targetReg, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter));
+            _asm.EmitMultiplyByConstant(targetReg, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter), Regs.AddrScratch);
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, targetReg);
-        _asm.EmitLoadInd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN, typeSize);
+        _asm.EmitLdi(Regs.AddrScratch, (ulong)loc.StackOffset);
+        _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+        _asm.EmitAdd(Regs.AddrScratch, targetReg);
+        _asm.EmitLoadInd(targetReg, Regs.AddrScratch, typeSize);
         _asm.EmitCastToType(targetReg, typeSize, loc.IsSigned);
     }
 
@@ -56,11 +56,11 @@ public partial class ExpressionGenerator
 
         GenerateExpression(indexExpr, targetReg);
         if (typeSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(targetReg, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter));
+            _asm.EmitMultiplyByConstant(targetReg, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter), Regs.AddrScratch);
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, GlobalMemoryManager.GetLabel(arrayName));
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, targetReg);
-        _asm.EmitLoadInd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN, typeSize);
+        _asm.EmitLdi(Regs.AddrScratch, GlobalMemoryManager.GetLabel(arrayName));
+        _asm.EmitAdd(Regs.AddrScratch, targetReg);
+        _asm.EmitLoadInd(targetReg, Regs.AddrScratch, typeSize);
         _asm.EmitCastToType(targetReg, typeSize, signed);
     }
 
@@ -85,11 +85,11 @@ public partial class ExpressionGenerator
             signed = false;
         }
 
-        RegType idxReg = (targetReg != RegType.r2) ? RegType.r2 : RegType.r3;
+        RegType idxReg = (targetReg != Regs.Scratch2) ? Regs.Scratch2 : Regs.Scratch3;
         GenerateExpression(indexExpr, idxReg);
         _varAccessor.LoadToRegister(pointerName, targetReg);
         if (pointedSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(idxReg, CodeGenUtils.GetSizeInBytes(pointedSize, _asm.ErrorReporter));
+            _asm.EmitMultiplyByConstant(idxReg, CodeGenUtils.GetSizeInBytes(pointedSize, _asm.ErrorReporter), Regs.AddrScratch);
         _asm.EmitAdd(targetReg, idxReg);
         _asm.EmitLoadInd(targetReg, targetReg, pointedSize);
         _asm.EmitCastToType(targetReg, pointedSize, signed);
@@ -98,7 +98,7 @@ public partial class ExpressionGenerator
     // ---------- Запись ----------
     public void StoreR0ToArrayElement(string arrayName, ASTNode indexExpr)
     {
-        int slot = SaveRegToStack(RegType.r0);
+        int slot = SaveRegToStack(Regs.Scratch0);
 
         if (_funcCtx.VarMap.TryGetValue(arrayName, out var loc))
         {
@@ -122,19 +122,19 @@ public partial class ExpressionGenerator
     {
         OpCodeSize typeSize = loc.TypeSize;
 
-        GenerateExpression(indexExpr, RegType.r0);
+        GenerateExpression(indexExpr, Regs.Scratch0);
         if (typeSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(RegType.r0, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter));
+            _asm.EmitMultiplyByConstant(Regs.Scratch0, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter), Regs.AddrScratch);
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.r0);
+        _asm.EmitLdi(Regs.AddrScratch, (ulong)loc.StackOffset);
+        _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+        _asm.EmitAdd(Regs.AddrScratch, Regs.Scratch0);
 
-        _asm.EmitLdi(RegType.r3, (ulong)slot);
-        _asm.EmitAdd(RegType.r3, RegType.rSP);
-        _asm.EmitLoadInd(RegType.r1, RegType.r3, OpCodeSize.S64);
+        _asm.EmitLdi(Regs.Scratch3, (ulong)slot);
+        _asm.EmitAdd(Regs.Scratch3, RegType.rSP);
+        _asm.EmitLoadInd(Regs.Scratch1, Regs.Scratch3, OpCodeSize.S64);
 
-        _asm.EmitStoreInd(RegType.r1, CodeGenUtils.ADDR_SCRATCH_REG_EN, typeSize);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.AddrScratch, typeSize);
     }
 
     private void StoreArrayElementToGlobal(GlobalInfo gInfo, string arrayName, ASTNode indexExpr, int slot)
@@ -142,18 +142,18 @@ public partial class ExpressionGenerator
         OpCodeSize typeSize = gInfo.IsPointer ? OpCodeSize.S64
                             : CodeGenUtils.GetSizeForType(gInfo.Type, _asm.ErrorReporter);
 
-        GenerateExpression(indexExpr, RegType.r0);
+        GenerateExpression(indexExpr, Regs.Scratch0);
         if (typeSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(RegType.r0, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter));
+            _asm.EmitMultiplyByConstant(Regs.Scratch0, CodeGenUtils.GetSizeInBytes(typeSize, _asm.ErrorReporter), Regs.AddrScratch);
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, GlobalMemoryManager.GetLabel(arrayName));
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.r0);
+        _asm.EmitLdi(Regs.AddrScratch, GlobalMemoryManager.GetLabel(arrayName));
+        _asm.EmitAdd(Regs.AddrScratch, Regs.Scratch0);
 
-        _asm.EmitLdi(RegType.r3, (ulong)slot);
-        _asm.EmitAdd(RegType.r3, RegType.rSP);
-        _asm.EmitLoadInd(RegType.r1, RegType.r3, OpCodeSize.S64);
+        _asm.EmitLdi(Regs.Scratch3, (ulong)slot);
+        _asm.EmitAdd(Regs.Scratch3, RegType.rSP);
+        _asm.EmitLoadInd(Regs.Scratch1, Regs.Scratch3, OpCodeSize.S64);
 
-        _asm.EmitStoreInd(RegType.r1, CodeGenUtils.ADDR_SCRATCH_REG_EN, typeSize);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.AddrScratch, typeSize);
     }
 
     private void StorePointerElement(string pointerName, VarLocation? loc, ASTNode indexExpr, int slot)
@@ -166,23 +166,23 @@ public partial class ExpressionGenerator
         else
             pointedSize = CodeGenUtils.GetSizeForType("int", _asm.ErrorReporter);
 
-        GenerateExpression(indexExpr, RegType.r2);
-        _varAccessor.LoadToRegister(pointerName, RegType.r0);
+        GenerateExpression(indexExpr, Regs.Scratch2);
+        _varAccessor.LoadToRegister(pointerName, Regs.Scratch0);
         if (pointedSize != OpCodeSize.S8)
-            _asm.EmitMultiplyByConstant(RegType.r2, CodeGenUtils.GetSizeInBytes(pointedSize, _asm.ErrorReporter));
-        _asm.EmitAdd(RegType.r0, RegType.r2);
+            _asm.EmitMultiplyByConstant(Regs.Scratch2, CodeGenUtils.GetSizeInBytes(pointedSize, _asm.ErrorReporter), Regs.AddrScratch);
+        _asm.EmitAdd(Regs.Scratch0, Regs.Scratch2);
 
-        _asm.EmitLdi(RegType.r3, (ulong)slot);
-        _asm.EmitAdd(RegType.r3, RegType.rSP);
-        _asm.EmitLoadInd(RegType.r1, RegType.r3, OpCodeSize.S64);
+        _asm.EmitLdi(Regs.Scratch3, (ulong)slot);
+        _asm.EmitAdd(Regs.Scratch3, RegType.rSP);
+        _asm.EmitLoadInd(Regs.Scratch1, Regs.Scratch3, OpCodeSize.S64);
 
-        _asm.EmitStoreInd(RegType.r1, RegType.r0, pointedSize);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch0, pointedSize);
     }
 
     // ---------- Адрес ----------
     /// <summary>
     /// Вычисляет адрес arr[index] (или p[index] для указателя) и кладёт в addrReg.
-    /// addrReg не должен быть r0 - r0 используется как scratch для индекса.
+    /// addrReg не должен быть Scratch0 - Scratch0 используется как scratch для индекса.
     /// </summary>
     internal void ComputeArrayElementAddress(string arrayName, ASTNode indexExpr, RegType addrReg)
     {
@@ -192,7 +192,7 @@ public partial class ExpressionGenerator
         {
             int elemBytes = GetArrayElemBytes(loc);
             GenerateExpression(indexExpr, indexReg);
-            if (elemBytes > 1) _asm.EmitMultiplyByConstant(indexReg, elemBytes);
+            if (elemBytes > 1) _asm.EmitMultiplyByConstant(indexReg, elemBytes, Regs.AddrScratch);
             int slot = SaveRegToStack(indexReg);
 
             if (loc.IsArray)
@@ -212,7 +212,7 @@ public partial class ExpressionGenerator
             var g = _globalMem.GetInfo(arrayName)!.Value;
             int elemBytes = GetArrayElemBytes(g);
             GenerateExpression(indexExpr, indexReg);
-            if (elemBytes > 1) _asm.EmitMultiplyByConstant(indexReg, elemBytes);
+            if (elemBytes > 1) _asm.EmitMultiplyByConstant(indexReg, elemBytes, Regs.AddrScratch);
             int slot = SaveRegToStack(indexReg);
 
             if (g.IsArray) _asm.EmitLdi(addrReg, GlobalMemoryManager.GetLabel(arrayName));
@@ -226,11 +226,11 @@ public partial class ExpressionGenerator
         _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UndefinedVariable, DiagnosticData.Of(arrayName));
     }
 
-    private static RegType PickIndexReg(RegType addrReg)
+    private RegType PickIndexReg(RegType addrReg)
     {
-        if (addrReg != RegType.r0) return RegType.r0;
-        if (addrReg != RegType.r1) return RegType.r1;
-        return RegType.r2;
+        if (addrReg != Regs.Scratch0) return Regs.Scratch0;
+        if (addrReg != Regs.Scratch1) return Regs.Scratch1;
+        return Regs.Scratch2;
     }
 
     // ---------- Вспомогательное для массивов ----------

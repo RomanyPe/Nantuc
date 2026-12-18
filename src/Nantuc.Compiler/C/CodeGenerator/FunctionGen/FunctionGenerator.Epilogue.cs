@@ -28,8 +28,8 @@ public partial class FunctionGenerator
 
         if (stackAlloc > 0)
         {
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)stackAlloc);
-            _asm.EmitAdd(RegType.rSP, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+            _asm.EmitLdi(funcCtx.Registers.AddrScratch, (ulong)stackAlloc);
+            _asm.EmitAdd(RegType.rSP, funcCtx.Registers.AddrScratch);
         }
 
         if (!isLeaf)

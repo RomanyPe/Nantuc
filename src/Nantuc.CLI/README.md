@@ -16,6 +16,7 @@
   - [disasm](#disasm)
   - [lib](#lib)
   - [help](#help)
+  - [version](#version)
 - [Usage examples](#usage-examples)
 - [Dependencies](#dependencies)
 - [Implementation notes](#implementation-notes)
@@ -24,12 +25,14 @@
 
 ## About this module
 
-`Nantuc.Cli` is the command-line entry point for the Nantuc platform. The module is a thin wrapper over the public API of `Nantuc.VmApplication` and provides four main commands:
+`Nantuc.Cli` is the command-line entry point for the Nantuc platform. The module is a thin wrapper over the public API of `Nantuc.VmApplication` and provides these commands:
 
-- **compile** - compile project source files (Nantuc C / Nanasm) into a binary image `program.bin`;
+- **compile** (`compile`, `nancl`, `build`) - compile project source files (Nantuc C / Nanasm) into a binary image `program.bin`;
 - **run** - load and execute a compiled program in the virtual machine emulator;
 - **disasm** - disassemble a binary image back into a textual representation;
-- **lib** - manage include libraries (add, remove, check existence, list).
+- **lib** (`lib`, `include`) - manage include libraries (add, remove, check existence, list);
+- **help** (`help`, `h`) - print usage help;
+- **version** (`--version`, `version`) - print the package version.
 
 The CLI contains no compilation or execution logic of its own - all operations are delegated to the corresponding services from `Nantuc.VmApplication` and `Nantuc.Compiler`. The module's job is to parse command-line arguments, configure the file service and project paths, invoke the required scenario, and print the result (or error) to the console.
 
@@ -69,12 +72,12 @@ dotnet tool uninstall --global Nantuc.Cli
 
 ## Key components
 
-- **`CliApplication`** - the central command dispatcher. It receives an `IRibraryFileService`, an `IProjectFilesConfig`, and two `TextWriter` instances (output and error). In `Run`, it parses the first argument as the command name and passes the remaining arguments to the corresponding handler.
-- **`ProjectsPathsConfig`** - an implementation of `IProjectFilesConfig`. It defines `BaseDirectory` (the current working directory), `ProjectPath` (same as `BaseDirectory`), `IncludePath` (set at construction; defaults to `AppContext.BaseDirectory/include`), and the extension lists for assembler and Nantuc C sources.
-- **`FileSystemLibraryFileService`** - an implementation of `IRibraryFileService` on top of `IFileSystem`. It provides reading/writing of project files and includes, as well as library management (add, remove, existence check, list).
+- **`CliApplication`** - the central command dispatcher. `Create(fileService, projectConfig, output, error)` builds an instance from an `IRibraryFileService`, an `IProjectFilesConfig`, and two `TextWriter` instances (output and error). `Run(ReadOnlySpan<string>)` parses the first argument as the command name, resolves aliases (`compile`/`nancl`/`build`, `lib`/`include`, `help`/`h`, `--version`/`version`), and passes the remaining arguments to the corresponding handler.
+- **`ProjectsPathsConfig`** - an implementation of `IProjectFilesConfig`; its constructor takes `includePath`. It defines `BaseDirectory` (the current working directory), `ProjectPath` (same as `BaseDirectory`), `IncludePath` (the constructor argument; `Program` passes `AppContext.BaseDirectory/include`), `ExtensionsAsm` (`".asm"`, `".nanasm"`) and `ExtensionsNantucC` (`".c"`, `".nc"`).
+- **`FileSystemLibraryFileService`** - an implementation of `IRibraryFileService` on top of `IFileSystem`. It provides reading/writing of project files and includes, library management (add, remove, existence check, list), `TryGetFullPath` and the `FileSystem` property. Its constructor creates the include directory if it does not exist.
 - **`CLIHelper`** - a set of static utilities for argument parsing: flag detection (`HaveFlag`), value extraction by flag (`TryGetArgByFlag`), and string-to-bytes conversion (`GetBytesFromText`).
-- **Commands** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - encapsulate the logic of a specific scenario. Each command has a static `TryCreate` method (except `ErrorCommand`) that validates required arguments and creates an instance, or returns `false` and writes an error message.
-- **`Program.cs`** - assembles the application: creates a `RealFileSystem`, a `ProjectsPathsConfig` with the `include` path next to the executable, a `FileSystemLibraryFileService`, and runs `CliApplication`.
+- **Commands** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - encapsulate the logic of a specific scenario. `CompileCommand`, `RunCommand` and `DisassembleCommand` have a static `TryCreate` method that validates required arguments and creates an instance, or returns `false` and writes an error message. `LibCommand` is created directly by `CliApplication`; `ErrorCommand` is not dispatched by `CliApplication`.
+- **`Program.cs`** - assembles the application: creates a `RealFileSystem`, a `ProjectsPathsConfig` with the `include` path next to the executable, a `FileSystemLibraryFileService`, and calls `CliApplication.Create(...).Run(args)`.
 
 ---
 
@@ -91,9 +94,10 @@ Compiles the project into a binary file `program.bin` and saves it to the specif
 - `-o`, `-opt` - enable optimizations (AST + IR).
 
 **Behavior:**
-- Without the optimization flag, `Compile` is called and the result is saved as-is.
-- With the optimization flag, `CompileToIR` is called, then `OptimizationIR` (5 passes) and `Build`.
-- On compilation errors, prints them to the error stream and returns code `-1`.
+- Without the optimization flag, `Compile(BaseAddressProgram, false)` is called and the result is saved as-is.
+- With the optimization flag, `CompileToIR(BaseAddressProgram, true)` is called, then `OptimizationIR(res, 5)` and `Build()`. `VmHostProjectBuilder` is built with `WithOptimizator(null)`, so `Build()` creates a default `VmCompilerOptimizator` (standard AST and IR rule sets).
+- On compilation errors, prints `code.Errors` to the command's output writer (`wr`; `CliApplication` passes stdout there) and returns code `-1`.
+- On success, saves `<dir>/program.bin` through `IFileService.SaveFile`; missing parent directories are created by `FileSystemLibraryFileService.SaveFile`.
 
 **Example:**
 ```bash
@@ -111,19 +115,19 @@ Loads a binary file into the virtual machine emulator and executes it.
 
 **Optional options:**
 - `-ram`, `-ram-size`, `-r <size>` - RAM size (default `1MB`). Valid values: `64B` ... `2GB`.
-- `-ps`, `-port-size`, `-port <size>` - port size (default `1KB`). Valid values: `64B` ... `512KB`.
-- `-dps`, `-device-per-port`, `-device-on-port <size>` - ports per device (default `16B`). Valid values: `8B` ... `256B`.
-- `-l`, `-limit <N>` - maximum number of execution steps (default: unlimited).
-- `-t`, `-timer`, `-lt` - print elapsed time and step count when the program finishes.
-- `-dm`, `-dumbm`, `-dumb-memory <path-file>` - create a memory dump file; creates a folder at `<path-file>`, and inside it creates a file `dumb-memory-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.bin` containing only the information bytes
-- `-dr`, `-dumbr`, `-dumb-registers <path-file>` - create a register dump file; creates a folder at `<path-file>`, and inside it creates a file `dumb-registers-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt` containing text in the form `r0: 0\n`
+- `-ps`, `-port-size`, `-port <size>` - port size (default `1KB`). Valid values: `64B` ... `512KB` (powers of two).
+- `-dps`, `-device-per-port`, `-device-on-port <size>` - ports per device (default `16B`). The parser accepts `8B`, `16B`, `32B`, `64B`, `128B`, `256B`, `512B`, `1KB`; the help text lists only `8B` ... `256B`.
+- `-l`, `-limit <N>` - maximum number of execution steps (default: unlimited). A non-positive or unparseable value is ignored and leaves the limit unlimited.
+- `-t`, `-timer`, `-lt` - enable the timer (`LaunchOptions.ShowTimer`). The CLI always prints `Total steps: <N>, Elapsed: <mm:ss.fff>` after the run; without `-t` the elapsed time is zero.
+- `-dm`, `-dumbm`, `-dumb-memory <file>` - after execution, write a full RAM dump (`ctx.GetAllRamAsNewArray()`) as raw bytes to exactly `<file>`. Parent directories are created if needed. The value must be a file path: an empty path, a path ending with a directory separator, or an existing directory is rejected with exit code `-2`.
+- `-dr`, `-dumbr`, `-dumb-registers <file>` - after execution, write a register dump to exactly `<file>`: 32 lines of the form `r0: <value>` (one line per register). Parent directories are created if needed. The same file-path validation as for `-dm` applies.
 
 **Behavior:**
-- Creates a `VmEmulatorBuilder` and configures port and RAM sizes.
-- Registers the VM device (`DeviceSpec.Create(ram)`) and the I/O device `SynchronousIOStream`.
-- Loads the program at address 0. On load failure, prints a message and returns `-1`.
-- Runs the program with `LaunchOptions`. If the termination status is not `EndProgram`, prints fault information.
-- Returns the value of register `r0` as an integer.
+- Reads the image through `IFileService.ReadFile`, converts it to bytes with Latin1, creates a `VmEmulatorBuilder` and configures the port size and ports per device.
+- Registers the VM device (`DeviceSpec.Create(ram)`) at sector `0` and the I/O device `SynchronousIOStream(Console.Out, PortCharEncoding.Utf16)` as `"iostream"` at sector `1`.
+- Loads the program at address `0` with `TryLoadProgram`. On load failure, prints the error and returns `-1`.
+- Runs the program with `ctx.Run(new LaunchOptions(0, limit, showTimer))`, which returns `ProcessorResult(Fault, Elapsed, Steps)`. It always prints `Total steps` and `Elapsed`; if `res.Fault.Status != BiosStatus.EndProgram`, it prints the fault status, fault data, instruction pointer and opcode.
+- Writes the requested memory/register dumps, then returns `(int)regs[RegType.r0]` as the process exit code.
 
 **Example:**
 ```bash
@@ -144,8 +148,9 @@ Disassembles a binary image into a textual representation.
 - `-s`, `-save <dir>` - save the result to `<dir>/result-decompile.txt` instead of printing to the console.
 
 **Behavior:**
-- Reads the file, converts text to bytes (Latin1), and calls `StringDisassembler.Disassemble`.
-- If `savePath` is not set, prints the text to the console; otherwise saves the file and reports the path.
+- Reads the file, converts text to bytes (Latin1), and calls `StringDisassembler.Disassemble(bytes, codeSize)`.
+- `-cs` must be a non-negative integer; an invalid value writes an error and returns `-2`.
+- If `savePath` is not set, prints the text to the console; otherwise saves `<savePath>/result-decompile.txt` and reports `result saved in: <target>`.
 
 **Example:**
 ```bash
@@ -162,9 +167,9 @@ Manages include libraries.
 
 | Action   | Arguments | Description |
 |----------|-----------|-------------|
-| `add`    | `<name> <content>` or `-p <file>` | Add an include from a string or from a file. |
+| `add`    | `<name> <content>` or `-p <file>` / `-path <file>` | Add an include from a string or from a file. With `-p`/`-path`, the include name is the file name of the given path. |
 | `remove` | `<name>` | Remove an include by name. |
-| `exist`  | `<name>` | Check whether an include exists. Returns exit code `0` (yes) or `1` (no). |
+| `exist`  | `<name>` | Check whether an include exists. Returns exit code `0` (yes) or `1` (no); prints `Да`/`Нет`. |
 | `list`   | - | List all includes. |
 
 **Examples:**
@@ -180,10 +185,20 @@ nantuc lib remove mylib
 
 ### help
 
-Prints help for all commands and options.
+Prints `CliMessages.UsageText` to stdout and returns `0`. Available as `help` or `h`.
 
 ```bash
 nantuc help
+```
+
+---
+
+### version
+
+Prints the package version in the form `nantuc <PackageVersion>` and returns `0`. Available as `--version` or `version`.
+
+```bash
+nantuc --version
 ```
 
 ---
@@ -221,14 +236,14 @@ nantuc help
 - **`Nantuc.Compiler`** (transitively via `VmApplication.Extensions`) - the Nantuc C compiler and assembler.
 - **`Nantuc.Kernel`** (transitively) - the virtual machine kernel.
 - **`Nantuc.Common`** - shared types (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType`, etc.).
-- **`Testably.Abstractions`** - file system abstraction for testability.
+- **`Testably.Abstractions`** `11.1.0` - file system abstraction for testability.
 
 ---
 
 ## Implementation notes
 
-- **Default include path** - `AppContext.BaseDirectory/include`. The directory is created at startup if it does not exist.
-- **Project and includes** - when reading a file, `FileSystemLibraryFileService` first looks in `IncludePath`, then in `ProjectPath` (the current working directory).
+- **Default include path** - `Program` passes `Path.Combine(AppContext.BaseDirectory, "include")` to `ProjectsPathsConfig`. `Program` and the `FileSystemLibraryFileService` constructor create the directory if it does not exist.
+- **Project and includes** - when reading a file, `FileSystemLibraryFileService` first looks in `IncludePath`, then in `ProjectPath` (the current working directory). `SaveFile` overwrites a file already present in `IncludePath`; otherwise it writes to `ProjectPath`.
 - **Encoding** - project and include files are read and written in UTF-8. Binary images are converted to/from strings using Latin1 encoding (byte-for-byte correspondence).
-- **Return codes** - commands return `0` on success and negative values on errors (e.g., `-1` on compilation or execution failure, `-2` on invalid arguments, `-3` on an unknown command). `lib exist` returns `1` if the include is not found (this is a check result, not an error).
-- **Optimization** - with `compile -o`, a `VmCompilerOptimizator` is used with the standard AST and IR rule sets, followed by 5 passes of `OptimizationIR`.
+- **Return codes** - commands return `0` on success and negative values on errors: `-1` on compilation/execution failure (and for `lib` errors or no command), `-2` on invalid arguments, `-3` on an unknown command, `-4` when `compile`, `run` or `disasm` is invoked with no arguments at all. `lib exist` returns `1` if the include is not found (a check result, not an error). `run` returns `(int)regs[RegType.r0]`, so a successful program can return any integer value.
+- **Optimization** - with `compile -o`, `VmHostProjectBuilder` is given a null optimizator, so `Build()` creates a default `VmCompilerOptimizator` with the standard AST and IR rule sets; `CompileToIR(..., true)` is followed by 5 passes of `OptimizationIR(res, 5)` and `Build()`.

@@ -1,7 +1,7 @@
 # Nantuc.Benchmarks.BenchmarkDotNet - README
 
-> Бенчмарк виртуальной машины Nantuc на базе **BenchmarkDotNet**: измеряет время, стабильность и аллокации на 28 кейсах - 14 программах на **Nantuc C** и 14 вручную написанных программах на **Nanasm** для тех же алгоритмов (вызовы, ALU, память, битовые операции, умножение, ветвления, деление, рекурсия, указатели, структуры, сортировка).  
-> Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - от `VmApplication`, `Compiler`, `Kernel`).  
+> Бенчмарк виртуальной машины Nantuc на базе **BenchmarkDotNet**: измеряет время выполнения и дополнительные статистики ВМ (шаги, MIPS, стабильность) на 28 кейсах - 14 программах на **Nantuc C** и 14 вручную написанных программах на **Nanasm** для тех же алгоритмов (вызовы, ALU, память, битовые операции, умножение, ветвления, деление, рекурсия, указатели, структуры, сортировка).  
+> Зависит от `[Nantuc.Benchmarks.Core](../Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj)`, который ссылается на `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)`; исходники кейсов и `Stats`/`StatsResult` общие с `Nantuc.Benchmarks`.  
 > [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
 
 ## Содержание
@@ -21,15 +21,16 @@
 Модуль:
 
 1. Создаёт `VmHost` через `VmHostFactory.CreateDefault` и регистрирует одну `Device` (RAM 64 MiB) на `sector 0`.
-2. Компилирует и загружает программу в `GlobalSetup` - **вне замера** - с учётом `Language` кейса (`NantucC` или `Nanasm`).
-3. Для каждого кейса из `Cases` (14 C + 14 Asm = 28) выполняет `[Benchmark]`-метод `RunVm`, который запускает ВМ один раз (`ctx.Run`) и возвращает число выполненных шагов.
-4. Выводит стандартный отчёт BenchmarkDotNet (время, аллокации, статистика) и сохраняет артефакты в `BenchmarkDotNet.Artifacts/`.
+2. Компилирует и загружает программу в `GlobalSetup` - **вне замера** - с учётом `Language` кейса (`NantucC` или `Nanasm`). Там же выполняет один прогревочный `ctx.Run` и запоминает число шагов.
+3. Для каждого кейса из `Cases` (14 C + 14 Asm = 28) выполняет `[Benchmark]`-метод `RunVm`, который запускает ВМ один раз (`ctx.Run`), записывает число выполненных шагов в `NantucStatsStore.StepsPerCase` и возвращает его.
+4. Выводит стандартный отчёт BenchmarkDotNet, добавляет собственные колонки ВМ, пишет `nantuc-vm-stats.txt` через `NantucStatsExporter` и сохраняет артефакты в `BenchmarkDotNet.Artifacts/`. Аллокации **не** измеряются по умолчанию: `[MemoryDiagnoser]` больше не применяется.
 
 Ключевые роли:
-- **`NantucBenchmarks.cs`** - класс бенчмарка с `[MediumRunJob]`, `[MemoryDiagnoser]`, `[ParamsSource]`, `GlobalSetup`/`GlobalCleanup` и `[Benchmark] RunVm`.
-- **`BenchCase.cs`** - `record BenchCase(string Name, string ProgramText, SourceLanguage Language = SourceLanguage.NantucC)`; `ToString()` формирует подпись параметра в отчёте (`"Call, Lang: NantucC"`).
-- **`SourceCasesNantucC.cs`** - тексты 14 Nantuc C-программ и статическое свойство `AllCases`.
-- **`SourceCasesNanasm.cs`** - те же 14 алгоритмов на Nanasm и собственное `AllCases`; `NantucBenchmarks.Cases` объединяет оба списка.
+- **`NantucBenchmarks.cs`** - класс бенчмарка с `[MediumRunJob]`, `[Config(typeof(NantucBenchmarkConfig))]`, `[ParamsSource]`, `GlobalSetup`/`GlobalCleanup` и `[Benchmark] RunVm`; здесь же объявлены `AllCasesNantucC` и `AllCasesNanasm`.
+- **`NantucBenchmarkConfig.cs`** - `ManualConfig`, добавляющий `NantucColumnProvider` (собственные колонки ВМ) и `NantucStatsExporter`.
+- **`NantucColumns.cs`** - собственные колонки: `Instructions`, `Peak MIPS`, `MIPS trim5%`, `MIPS trim10%`, `Median MIPS`, `ns / insn`, `MIPS CV %`, `JIT impact`.
+- **`NantucStats.cs` / `NantucStatsExporter.cs`** - локальное для процесса хранилище шагов (`NantucStatsStore`), вспомогательные методы для имени кейса и ns/MIPS по итерациям, экспортёр `nantuc-vm-stats.txt`.
+- **`BenchCase.cs`, `SourceCasesNantucC.cs`, `SourceCasesNanasm.cs`, `Stats.cs`, `StatsResult.cs`** - перенесены в общий проект `Nantuc.Benchmarks.Core` (используется и в `Nantuc.Benchmarks`, и здесь).
 - **`Program.cs`** - точка входа: `BenchmarkRunner.Run<NantucBenchmarks>()`.
 
 Модуль - образец того, **как использовать `VmApplication` совместно с BenchmarkDotNet**: он не трогает `Kernel` напрямую, только через `VmHost`/`DeviceContext`, и показывает, что публичного API хватает для бенчмарка без хаков.
@@ -40,19 +41,28 @@ Namespace - `Nantuc.Benchmarks.BenchmarkDotNet`:
 
 ```
 Nantuc.Benchmarks.BenchmarkDotNet/
-├── Nantuc.Benchmarks.BenchmarkDotNet.csproj  # net10.0, Exe, BenchmarkDotNet 0.15.2, VSDiagnostics
+├── Nantuc.Benchmarks.BenchmarkDotNet.csproj  # net10.0, Exe, BenchmarkDotNet 0.15.8, VSDiagnostics, ссылка -> Nantuc.Benchmarks.Core
 ├── Program.cs                                # BenchmarkRunner.Run<NantucBenchmarks>()
-├── NantucBenchmarks.cs                       # класс бенчмарка ([MediumRunJob], [MemoryDiagnoser], [ParamsSource])
-├── BenchCase.cs                              # record BenchCase(Name, ProgramText, Language)
-├── SourceCasesNantucC.cs                     # 14 Nantuc C-программ + AllCases
-└── SourceCasesNanasm.cs                      # те же 14 алгоритмов на Nanasm + AllCases
+├── NantucBenchmarks.cs                       # класс бенчмарка ([MediumRunJob], [Config(...)], [ParamsSource]), списки кейсов
+├── NantucBenchmarkConfig.cs                  # ManualConfig: column provider + exporter
+├── NantucColumns.cs                          # 8 собственных колонок ВМ
+├── NantucStats.cs                            # NantucStatsStore + вспомогательные методы
+└── NantucStatsExporter.cs                    # пишет results/nantuc-vm-stats.txt
+
+../Nantuc.Benchmarks.Core/
+├── Nantuc.Benchmarks.Core.csproj
+├── BenchCase.cs                              # record BenchCase(Name, ProgramText, Runs, WarmupRuns, Language, ExpectedInstructions?)
+├── SourceCasesNantucC.cs                     # 14 Nantuc C-программ
+├── SourceCasesNanasm.cs                      # те же 14 алгоритмов на Nanasm
+├── Stats.cs                                  # статистические функции
+└── StatsResult.cs                            # представление StatsResult над списком значений
 ```
 
 Замечания по организации:
-- `BenchCase` теперь вынесен в отдельный файл (раньше он был в `NantucBenchmarks.cs`), поэтому структура совпадает с ручным бенчмарком.
-- Полей `Runs`/`WarmupRuns` в `BenchCase` больше нет - итерациями управляет сам BenchmarkDotNet.
-- `SourceCasesNantucC.AllCases` и `SourceCasesNanasm.AllCases` - кэшированные статические свойства (`{ get; }`), поэтому `Cases` не создаёт новый список при каждом обращении.
-- C- и Asm-половины **арифметически не идентичны**: `int` в Nantuc C - 32-битный, а программы на Nanasm используют 64-битные регистры и обращения к памяти через `.64`. Единственный кейс, где это меняет результат, - `Mul` (`Mul` = 32-битное переполнение, `Mul_Asm` = 64-битное; см. [Особенная информация](#особенная-информация)).
+- `BenchCase`, исходники кейсов, `Stats` и `StatsResult` теперь живут в общем проекте `Nantuc.Benchmarks.Core` (с 0.36.0), поэтому этот модуль и ручной бенчмарк используют одни и те же кейсы и код статистики.
+- В `BenchCase` снова есть `Runs`/`WarmupRuns` (и необязательный `ExpectedInstructions`), потому что их использует ручной бенчмарк. Этот модуль передаёт `0, 0` и не использует `ExpectedInstructions`; итерациями управляет сам BenchmarkDotNet.
+- `NantucBenchmarks.AllCasesNantucC` и `NantucBenchmarks.AllCasesNanasm` - кэшированные статические свойства (`{ get; }`); `Cases` при каждом обращении собирает из них новый список.
+- C- и Asm-половины **арифметически не идентичны**: `int` в Nantuc C - 32-битный, а программы на Nanasm используют 64-битные регистры и обращения к памяти через `.64`. Три пары дают разные результаты (`Math`, `Mul`, `DivMod`); остальные совпадают. См. [Особенная информация](#особенная-информация).
 
 ## API
 
@@ -73,14 +83,17 @@ _ = BenchmarkRunner.Run<NantucBenchmarks>();
 
 ```csharp
 [MediumRunJob]                    // итераций меньше, чем у LongRunJob, но больше, чем у ShortRunJob
-[MemoryDiagnoser]
+[Config(typeof(NantucBenchmarkConfig))]   // собственные колонки ВМ + экспортёр nantuc-vm-stats.txt
 public class NantucBenchmarks
 {
+    public static IEnumerable<BenchCase> AllCasesNantucC { get; } = [ /* 14 C-кейсов */ ];
+    public static IEnumerable<BenchCase> AllCasesNanasm { get; } = [ /* 14 Asm-кейсов */ ];
+
     [ParamsSource(nameof(Cases))]
     public BenchCase Case { get; set; } = null!;
 
     public static IEnumerable<BenchCase> Cases =>
-        [.. SourceCasesNantucC.AllCases, .. SourceCasesNanasm.AllCases];
+        [.. AllCasesNantucC, .. AllCasesNanasm];
 
     [GlobalSetup]    public void GlobalSetup();
     [GlobalCleanup]  public void GlobalCleanup();
@@ -91,19 +104,20 @@ public class NantucBenchmarks
 ```
 
 - `[MediumRunJob]` - джоб по умолчанию: быстрее `LongRunJob`, стабильнее `ShortRunJob`. Для финальных цифр используйте `[LongRunJob]`; для дымового прогона достаточно `[ShortRunJob]`.
-- `[MemoryDiagnoser]` - показывает аллокации managed-памяти.
-- `[ParamsSource]` - BenchmarkDotNet переберёт все 28 кейсов (14 C + 14 Asm). Колонка параметра использует `BenchCase.ToString()`, поэтому строки выглядят как `Call, Lang: NantucC` и `Call_Asm, Lang: Nanasm`.
+- `[Config(typeof(NantucBenchmarkConfig))]` - добавляет собственные колонки ВМ из `NantucColumns.cs` и `NantucStatsExporter` (`nantuc-vm-stats.txt`).
+- `[MemoryDiagnoser]` **не** применяется (атрибут удалён в 0.35.0). Прогон по умолчанию показывает статистику времени и собственные колонки ВМ, но не аллокации managed-памяти. Если аллокации нужны, добавьте `[MemoryDiagnoser]` обратно.
+- `[ParamsSource]` - BenchmarkDotNet переберёт все 28 кейсов (14 C + 14 Asm). Параметр - это `BenchCase`; собственного `ToString()` у него больше нет, поэтому в отчёте используется сгенерированное record-представление всех полей (включая текст программы). Собственные колонки извлекают короткое имя кейса через `NantucStatsHelper.ExtractCaseName`.
 - `GlobalSetup`:
   - создаёт `VmHost` и регистрирует устройство;
   - компилирует `Case.ProgramText` через `Compile(..., optimize: true, Case.Language)`;
   - при ошибке компиляции бросает `InvalidOperationException` с перечнем ошибок;
-  - загружает программу через `ctx.TryLoadProgram(res.Program, 0, out error)`.
+  - загружает программу через `ctx.TryLoadProgram(res.Program, 0, out error)`;
+  - выполняет один не измеряемый прогревочный запуск (`ctx.Run(new LaunchOptions(ShowTimer: true)).Steps`) и сохраняет число шагов в `NantucStatsStore.StepsPerCase`.
 - `GlobalCleanup` - освобождает `VmHost`.
 - `RunVm`:
   - получает `DeviceContext`;
-  - создаёт `LaunchOptions(ShowTimer: true, OnEnd: res => steps = res.Steps)`;
-  - вызывает `ctx.Run(opt)`;
-  - возвращает `steps` (чтобы JIT не выбросил вызов).
+  - вызывает `ctx.Run(new LaunchOptions(ShowTimer: true))` и читает `.Steps` из возвращённого `ProcessorResult` (`Fault`, `Elapsed`, `Steps`);
+  - обновляет `NantucStatsStore.StepsPerCase[_case.Name]` и возвращает `steps` (это также не даёт JIT выбросить вызов).
 
 ### `BenchCase`
 
@@ -111,69 +125,71 @@ public class NantucBenchmarks
 public record BenchCase(
     string Name,
     string ProgramText,
-    SourceLanguage Language = SourceLanguage.NantucC)
-{
-    public override string ToString() => $"{Name}, Lang: {Language}";
-}
+    int Runs,
+    int WarmupRuns,
+    SourceLanguage Language = SourceLanguage.NantucC,
+    long? ExpectedInstructions = null);
 ```
 
-`Language` передаётся в `Project.Compile` и выбирает фронтенд (`NantucC` / `Nanasm`). `ToString()` возвращает `Name` **и** язык, потому что одно и то же имя кейса существует дважды; именно это BenchmarkDotNet показывает в отчёте как имя параметра. Старые поля `Runs`/`WarmupRuns` удалены - итерациями управляет сам BenchmarkDotNet.
+`BenchCase` живёт в `Nantuc.Benchmarks.Core` и не имеет собственного `ToString()`; сгенерированный record-метод включает все поля. `Language` передаётся в `Project.Compile` и выбирает фронтенд (`NantucC` / `Nanasm`). Этот модуль передаёт `Runs = 0`, `WarmupRuns = 0` и оставляет `ExpectedInstructions` равным `null` - итерациями управляет BenchmarkDotNet, а эти поля использует ручной бенчмарк.
 
 ### `SourceCasesNantucC` / `SourceCasesNanasm`
 
 ```csharp
-internal static class SourceCasesNantucC
+public static class SourceCasesNantucC
 {
     public const string callMc = """...""";
     // ... mathMc, aluTput1Mc, aluTput4Mc, aluTputMixedMc,
     //     memoryMc, bitOpsMc, mulMc, branchMc, divModMc,
     //     recursionMc, pointerMc, structMc, sortMc
-
-    public static IEnumerable<BenchCase> AllCases { get; } =
-    [
-        new BenchCase("Call",         callMc),
-        new BenchCase("Math",         mathMc),
-        // ...
-    ];
 }
 
-internal static class SourceCasesNanasm
+public static class SourceCasesNanasm
 {
-    // те же 14 алгоритмов на Nanasm
-    public static IEnumerable<BenchCase> AllCases { get; } =
-    [
-        new BenchCase("Call_Asm",         callMc,  SourceLanguage.Nanasm),
-        new BenchCase("Math_Asm",         mathMc,  SourceLanguage.Nanasm),
-        // ...
-    ];
+    // те же 14 алгоритмов на Nanasm (callMc ... sortMc)
 }
+
+// NantucBenchmarks.cs
+public static IEnumerable<BenchCase> AllCasesNantucC { get; } =
+[
+    new BenchCase("Call", SourceCasesNantucC.callMc, 0, 0, SourceLanguage.NantucC),
+    new BenchCase("Math", SourceCasesNantucC.mathMc, 0, 0, SourceLanguage.NantucC),
+    // ...
+];
+
+public static IEnumerable<BenchCase> AllCasesNanasm { get; } =
+[
+    new BenchCase("Call_Asm", SourceCasesNanasm.callMc, 0, 0, SourceLanguage.Nanasm),
+    new BenchCase("Math_Asm", SourceCasesNanasm.mathMc, 0, 0, SourceLanguage.Nanasm),
+    // ...
+];
 ```
 
 `NantucBenchmarks.Cases` объединяет два списка, поэтому в отчёте 28 строк.
 
 | Кейс | Что меряет |
 |---|---|
-| `Call` / `Call_Asm` | Вызов функции `sum(r0, r1)` в цикле (3M итераций) |
-| `Math` / `Math_Asm` | `ADD` + `DEC` + `TEST` + `JNZ` (3M итераций) |
-| `AluTput1` / `AluTput1_Asm` | 4× `ADD` в один регистр + цикл (800K итераций) |
-| `AluTput4` / `AluTput4_Asm` | 4× `ADD` в разные регистры (IRP) + цикл (800K итераций) |
-| `AluTputMixed` / `AluTputMixed_Asm` | `ADD`/`SUB`/`AND`/`OR` в разные регистры (800K итераций) |
-| `Memory` / `Memory_Asm` | Заполнение массива `int[25000]` и суммирование, 20 повторов |
-| `BitOps` / `BitOps_Asm` | `SHR`/`AND`/`OR`/`XOR` (3M итераций) |
-| `Mul` / `Mul_Asm` | `MULT_INT` (3M итераций); 32-битный `int` в C vs 64-битный регистр в Asm |
-| `Branch` / `Branch_Asm` | `if ((r6 & 1) != 0)` - чёт/нечёт (500K итераций) |
-| `DivMod` / `DivMod_Asm` | `DIV` + `MOD` (500K итераций) |
-| `Recursion` / `Recursion_Asm` | Рекурсивный `down(500)` × 500 вызовов |
-| `Pointer` / `Pointer_Asm` | Арифметика указателей `*(p + i)` (2000 повторов) |
-| `Struct` / `Struct_Asm` | Доступ к полям `struct Point` в массиве (200 повторов) |
-| `Sort` / `Sort_Asm` | Пузырьковая сортировка `int[200]` (50 повторов) |
+| `Call` / `Call_Asm` | Вызов функции `sum(r0, r1)` в цикле (50 000 итераций) |
+| `Math` / `Math_Asm` | `ADD` + `DEC` + ветвление цикла (80 000 итераций) |
+| `AluTput1` / `AluTput1_Asm` | 4× `ADD` в один регистр + цикл (50 000 итераций) |
+| `AluTput4` / `AluTput4_Asm` | 4× `ADD` в разные регистры (IRP) + цикл (50 000 итераций) |
+| `AluTputMixed` / `AluTputMixed_Asm` | `ADD`/`SUB`/`AND`/`OR` в разные регистры (50 000 итераций) |
+| `Memory` / `Memory_Asm` | Заполнение массива `arr[25000]` и суммирование, 1 внешний проход |
+| `BitOps` / `BitOps_Asm` | `SHR`/`AND`/`OR`/`XOR` (50 000 итераций) |
+| `Mul` / `Mul_Asm` | `MULT_INT` (80 000 итераций); 32-битный `int` в C vs 64-битный регистр в Asm |
+| `Branch` / `Branch_Asm` | `if ((r6 & 1) != 0)` - чёт/нечёт (50 000 итераций) |
+| `DivMod` / `DivMod_Asm` | `DIV` + `MOD` (30 000 итераций) |
+| `Recursion` / `Recursion_Asm` | Рекурсивный `down(500)` × 200 вызовов |
+| `Pointer` / `Pointer_Asm` | Арифметика указателей `*(p + i)` по `arr[1000]` + 40 суммирующих проходов |
+| `Struct` / `Struct_Asm` | Доступ к полям `struct Point` в `pts[1000]` (15 повторов) |
+| `Sort` / `Sort_Asm` | Пузырьковая сортировка `int[200]` (2 повтора) |
 
 ## Примеры для API
 
 **Добавить свой C-кейс:**
 
 ```csharp
-// в SourceCasesNantucC.cs
+// в benchmarks/Nantuc.Benchmarks.Core/SourceCasesNantucC.cs
 public const string myCaseMc =
 """
 int main() {
@@ -187,14 +203,14 @@ int main() {
 }
 """;
 
-// в AllCases:
-new BenchCase("XorSelf", myCaseMc),
+// в NantucBenchmarks.cs, внутри AllCasesNantucC:
+new BenchCase("XorSelf", SourceCasesNantucC.myCaseMc, 0, 0, SourceLanguage.NantucC),
 ```
 
 **Добавить тот же алгоритм на Nanasm:**
 
 ```csharp
-// в SourceCasesNanasm.cs
+// в benchmarks/Nantuc.Benchmarks.Core/SourceCasesNanasm.cs
 public const string myCaseMc =
 """
 main:
@@ -211,13 +227,14 @@ done:
     END
 """;
 
-// в AllCases:
-new BenchCase("XorSelf_Asm", myCaseMc, SourceLanguage.Nanasm),
+// в NantucBenchmarks.cs, внутри AllCasesNanasm:
+new BenchCase("XorSelf_Asm", SourceCasesNanasm.myCaseMc, 0, 0, SourceLanguage.Nanasm),
 ```
 
 **Запустить только выбранные кейсы (через аргументы командной строки):**
 
 ```bash
+cd benchmarks/Nantuc.Benchmarks.BenchmarkDotNet
 dotnet run -c Release -- --filter *Call* *Memory*
 ```
 
@@ -243,7 +260,7 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 **Получить число шагов в отчёте:**
 
-`RunVm` возвращает `long steps`. BenchmarkDotNet покажет это как `Result` (не как основную метрику, но это предотвращает dead-code elimination). Основная метрика - время выполнения.
+`RunVm` возвращает `long steps`, взятое из `ProcessorResult.Steps`. BenchmarkDotNet показывает его как `Result`, а собственная колонка `Instructions` и экспортёр `nantuc-vm-stats.txt` берут то же число шагов из `NantucStatsStore.StepsPerCase`. Основная метрика по-прежнему время выполнения.
 
 ## Приближенность модуля к пользователю
 
@@ -253,14 +270,14 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 - Запускать в **Release**-конфигурации: `dotnet run -c Release`.
 - Осознанно выбирать режим замера: [свежая среда vs реальная работа](#условия-для-просмотра-бенчмарков).
 - Для точных цифр использовать `[LongRunJob]`; `[MediumRunJob]` (по умолчанию) - разумный компромисс, `[ShortRunJob]` даёт шумные результаты.
-- Использовать `--filter` для выбора конкретных кейсов: полный прогон 28 кейсов с `MediumRunJob` занимает десятки минут.
-- Смотреть артефакты в `BenchmarkDotNet.Artifacts/` (HTML-отчёт, CSV, лог).
-- Помнить, что `GlobalSetup` выполняется **один раз** на кейс, а `RunVm` - много раз; состояние устройства сохраняется между итерациями (см. [Особенная информация](#особенная-информация)).
+- Использовать `--filter` для выбора конкретных кейсов: полный прогон 28 кейсов с `MediumRunJob` заметно дольше одного in-process прохода.
+- Смотреть артефакты в `BenchmarkDotNet.Artifacts/` (HTML/Markdown-отчёт, CSV, лог и `results/nantuc-vm-stats.txt`, если хранилище шагов заполнено).
+- Помнить, что `GlobalSetup` выполняется **один раз** на кейс (включая один не измеряемый прогрев), а `RunVm` - много раз; состояние устройства сохраняется между итерациями (см. [Особенная информация](#особенная-информация)).
 
 **Что не стоит делать:**
 - Сравнивать MIPS между машинами - BenchmarkDotNet предупреждает о нестабильности, но привязка к ядру, частота, JIT, GC и thermal throttling всё равно влияют.
-- Ожидать, что колонка параметра покажет только имя кейса - она показывает `Name, Lang: <Language>`.
-- Гонять все 28 кейсов с `LongRunJob` "на всякий случай" - это часы и никаких дополнительных выводов, если машина нестабильна.
+- Ожидать, что колонка параметра покажет только имя кейса - `BenchCase` использует сгенерированный record-`ToString()`, который включает текст программы и все поля.
+- Гонять все 28 кейсов с `LongRunJob` "на всякий случай" - это заметно дольше и не даёт дополнительных выводов, если машина нестабильна.
 - Запускать в CI без `--filter` и без ограничения времени.
 
 ## Условия для просмотра бенчмарков
@@ -305,15 +322,41 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 ### `GlobalSetup` и состояние устройства
 
-`GlobalSetup` компилирует и загружает программу **один раз** на кейс. Затем `RunVm` вызывает `ctx.Run(opt)` многократно на одном и том же `DeviceContext`. Это значит, что память устройства **не сбрасывается** между итерациями. Для кейсов, которые модифицируют память (`Memory`, `Pointer`, `Struct`, `Sort`), результаты могут зависеть от предыдущих прогонов (например, массив уже заполнен). Это соответствует поведению ручного бенчмарка `Nantuc.Benchmarks` (там тоже `RunOnce` вызывался многократно на одном контексте). Если нужна изоляция - добавляйте сброс состояния в начало программы или используйте отдельный `DeviceContext` на итерацию (но это уже за пределами `[Benchmark]`).
+`GlobalSetup` компилирует и загружает программу **один раз** на кейс, а затем выполняет один не измеряемый прогревочный `ctx.Run`. После этого `RunVm` вызывает `ctx.Run(...)` многократно на одном и том же `DeviceContext`. Это значит, что память устройства **не сбрасывается** между итерациями, а прогрев уже успел её изменить. Для кейсов, которые модифицируют память (`Memory`, `Pointer`, `Struct`, `Sort`), результаты могут зависеть от предыдущих прогонов (например, массив уже заполнен). Это соответствует поведению ручного бенчмарка `Nantuc.Benchmarks` (там тоже `RunOnce` вызывается многократно на одном контексте). Если нужна изоляция - добавляйте сброс состояния в начало программы или используйте отдельный `DeviceContext` на итерацию (но это уже за пределами `[Benchmark]`).
 
 ### `optimize: true` для Nantuc C и Nanasm
 
-`GlobalSetup` вызывает `Compile(..., optimize: true, Case.Language)`. `Compile` применяет **AST-оптимизации** (`ProjectBuilder.Build` -> `AstOptimizer`), которые реальны для Nantuc C и являются no-op для чистого Nanasm (C-AST нет, только текст ассемблера). **IR-оптимизатор не применяется**: бенчмарк использует `Compile` (прямой ассемблер), а не `CompileToIR` + `OptimizationIR`. То есть цифры - это кодогенерация после AST-оптимизаций, а не полностью оптимизированный конвейер.
+`GlobalSetup` вызывает `Compile(..., optimize: true, Case.Language)`. `ProjectBuilder.Build` передаёт C-AST в `AstOptimizer.Optimize` только при `optimize == true`, а `Compile` не применяет IR-оптимизации. Однако стандартный `VmCompilerOptimizator` создаёт пустой `AstOptimizer` без зарегистрированных правил, поэтому `optimize: true` сейчас фактически не даёт эффекта ни для Nantuc C, ни для Nanasm. **IR-оптимизатор не применяется вовсе**: бенчмарк использует `Compile` (прямой ассемблер), а не `CompileToIR` + `OptimizationIR`. То есть измеряется результат прямой кодогенерации, а не полностью оптимизированного конвейера.
 
 ### C vs Asm: ширина целых и `Mul`
 
-`int` в Nantuc C - 32-битный; программы на Nanasm используют 64-битные регистры и обращения к памяти через `.64`. Это видно только в случае переполнения: `Mul` переполняется на 32 битах (`-1395659007` для `3^3000000`), `Mul_Asm` - на 64 битах (`-3831642937220927743`). Все остальные пары дают совпадающие результаты. Не читайте `Mul` vs `Mul_Asm` как чистое различие кодогенерации.
+`int` в Nantuc C - 32-битный; программы на Nanasm используют 64-битные регистры и обращения к памяти через `.64`. Алгоритмы те же, но ширина арифметики разная, и это видно в кейсах, где аккумулятор выходит за 32 бита. Значения ниже - арифметические результаты, вычисленные по текущим исходникам (это не тайминги и не значения, которые печатает `RunVm`: он возвращает число выполненных шагов):
+
+| Кейс | Nantuc C, 32 бита | Nanasm, 64 бита |
+|---|---|---|
+| `Math` | -1094927296 | 3200040000 |
+| `Mul` | 3136001 | 7096352834281527809 |
+| `DivMod` | 55107704 | 4350075000 |
+
+Остальные одиннадцать пар совпадают. Не читайте `X` vs `X_Asm` как чистое различие кодогенерации для этих трёх кейсов; для остальных это честное сравнение кодогенерации.
+
+### Собственные колонки и `nantuc-vm-stats.txt`
+
+`NantucBenchmarkConfig` добавляет `NantucColumnProvider` (8 всегда показываемых колонок) и `NantucStatsExporter`.
+
+| Колонка | Формула в `NantucColumns.cs` |
+|---|---|
+| `Instructions` | `StepsOnce` - число шагов, сохранённое в `NantucStatsStore.StepsPerCase` для кейса |
+| `Peak MIPS` | `StepsOnce * 1000 / MinElapsedNs` |
+| `MIPS trim5%` / `MIPS trim10%` | `StepsOnce * 1000 / TrimmedMeanNs(5% или 10%)` |
+| `Median MIPS` | `StepsOnce * 1000 / MedianNs` |
+| `ns / insn` | `MeanElapsedNs / StepsOnce` |
+| `MIPS CV %` | коэффициент вариации MIPS по итерациям, умноженный на 100 |
+| `JIT impact` | `(FirstHalfMeanNs - SecondHalfMeanNs) / SecondHalfMeanNs * 100`; `0`, если меньше 2 замеров |
+
+`StepsOnce` здесь - не отдельный замер первого прогона, а последнее значение, записанное в `NantucStatsStore.StepsPerCase` (сначала прогревом в `GlobalSetup`, затем каждым вызовом `RunVm`). Колонки берут наносекунды из `report.GetResultRuns().Nanoseconds`; MIPS считается как steps * 1000 / ns, а `MIPS CV %` намеренно использует CV именно MIPS-значений, а не elapsed.
+
+`NantucStatsExporter` (`Name = "nantuc-vm-stats.txt"`) пишет один и тот же подробный текст в лог BenchmarkDotNet и в `Path.Combine(summary.ResultsDirectoryPath, "nantuc-vm-stats.txt")` (обычно `BenchmarkDotNet.Artifacts/results/nantuc-vm-stats.txt`). Для каждого кейса он печатает статистику Elapsed (ns) и MIPS - mean, trim 5%/10%, median, min/max, p1/p5/p25/p75/p95/p99, stddev, CV %, IQR, range, геометрическое среднее, skewness, N - плюс `Instructions / run`, `Peak MIPS`, `Trim10 MIPS`, `Median MIPS`, `ns / instruction` и `JIT/warmup impact`. Если `NantucStatsStore.StepsPerCase` в процессе экспорта пуст, экспортёр завершается, не создавая файл (см. [Что исправить](#что-исправить), п. 1).
 
 ### `GC.Collect` в `GlobalSetup`
 
@@ -321,23 +364,25 @@ var summary = BenchmarkRunner.Run<NantucBenchmarks>();
 
 ### `LaunchOptions(ShowTimer: true)`
 
-`ShowTimer: true` включает внутренний таймер VM и заполняет `res.Elapsed`/`res.Steps` в `OnEnd`. BenchmarkDotNet измеряет время `RunVm` снаружи; внутренний таймер VM нужен только для получения `Steps`. Если убрать `ShowTimer`, `OnEnd` может не получить корректные данные.
+`GlobalSetup` и `RunVm` вызывают `ctx.Run(new LaunchOptions(ShowTimer: true))` и читают `.Steps` из возвращённого `ProcessorResult(Fault, Elapsed, Steps)`. Старого колбэка `OnEnd` больше нет (удалён в 0.36.0). `ShowTimer: true` заставляет ВМ измерить `Elapsed`; `Steps` - это счётчик шагов процессора, сбрасываемый при каждом `Run`. BenchmarkDotNet измеряет реальное время снаружи по своим длительностям итераций, а собственные колонки используют `Nanoseconds` из BDN, а не `Elapsed` ВМ. Если убрать `ShowTimer`, `Elapsed` будет нулевым, а `Steps` по-прежнему вернётся.
 
 ### Артефакты
 
 BenchmarkDotNet сохраняет результаты в `BenchmarkDotNet.Artifacts/`:
 - `results/*.md` - Markdown-отчёт;
 - `results/*.csv` - CSV с метриками;
-- `log/*.log` - лог выполнения;
-- `*.html` - HTML-отчёт (если включён экспортёр).
+- `results/*.html` - HTML-отчёт;
+- `*.log` - лог выполнения (в корне артефактов);
+- `results/nantuc-vm-stats.txt` - подробная статистика ВМ (только если хранилище шагов в процессе экспорта заполнено).
 
 ### Пакет `Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers`
 
-Добавляет диагностику для Visual Studio. Для CI и обычного запуска не требуется; можно удалить, если не используете VS-диагностику.
+Пакет всё ещё указан в csproj, но код проекта больше не импортирует `Microsoft.VSDiagnostics` и не использует его атрибуты. Для CI и обычного запуска он не нужен; можно удалить, если не используете VS-диагностику.
 
 ### Что этот модуль не делает
 
 - Не является библиотекой - это `Exe`.
+- По умолчанию не измеряет аллокации managed-памяти - `[MemoryDiagnoser]` отсутствует.
 - Не публикует baseline-результаты во внешнее хранилище.
 - Не сравнивает версии Nantuc между собой - только измеряет текущую.
 - Не тестирует многопоточность - все кейсы однопоточные, один `Device` на всё.
@@ -346,40 +391,40 @@ BenchmarkDotNet сохраняет результаты в `BenchmarkDotNet.Arti
 
 По убыванию серьёзности.
 
-1. **Устаревший комментарий у атрибута класса: `[MediumRunJob]` гласит "быстрый прогон; для точных цифр замените на [MediumRunJob]".**  
-   Файл: `NantucBenchmarks.cs`, атрибуты класса.  
-   Джоб уже `MediumRunJob`, поэтому комментарий советует заменить его на самого себя и упоминает «быстрый прогон», которого больше нет.  
-   Фикс: `// MediumRunJob: средний профиль между ShortRunJob и LongRunJob. Для финальных цифр - [LongRunJob], для дымовых прогонов - [ShortRunJob].`
+1. **Собственные колонки и экспортёр зависят от статического хранилища, локального для процесса.**  
+   Файлы: `NantucStats.cs` (`NantucStatsStore`), `NantucColumns.cs`, `NantucStatsExporter.cs`.  
+   Шаги записываются в `GlobalSetup`/`RunVm` в процессе бенчмарка, а колонки и экспортёры вычисляются по `Summary` в процессе-хосте BenchmarkDotNet. При стандартном out-of-process toolchain хранилище `StepsPerCase` в хосте пусто, поэтому колонки на основе шагов вернут `N/A`, а экспортёр не создаст файл. Запуском это здесь не проверялось.  
+   Фикс: передавать число шагов через данные результата BenchmarkDotNet (собственная метрика/диагностер/consumer), а не через статическое состояние процесса, либо использовать toolchain, где бенчмарк и Summary находятся в одном процессе.
 
-2. **`_case = Case;` - избыточное присваивание.**  
+2. **`RunVm` пишет в общий словарь шагов при каждом измеряемом вызове.**  
+   Файл: `NantucBenchmarks.cs`, `[Benchmark] RunVm`: `NantucStatsStore.StepsPerCase[_case.Name] = steps;`.  
+   Поиск и запись в concurrent-словаре входят в измеряемый метод, а на кейс сохраняется только последнее значение.  
+   Фикс: записывать число шагов один раз (например, после прогрева в `GlobalSetup`) вне измеряемого пути или возвращать его без статических побочных эффектов.
+
+3. **`_case = Case;` - избыточное присваивание.**  
    Файл: `NantucBenchmarks.cs`, `GlobalSetup`: поле `_case` инициализируется значением свойства `Case`, которое и так доступно.  
    Фикс: использовать `Case` напрямую в `GlobalSetup` и `RunVm` (или оставить поле, но убрать присваивание - оно ничего не даёт).
 
-3. **`using Microsoft.VSDiagnostics;` не используется.**  
-   Файл: `NantucBenchmarks.cs`.  
-   Фикс: удалить `using`, если не используются атрибуты/классы из этого namespace (или удалить пакет, см. п.6).
+4. **Единственный target framework объявлен во множественном `<TargetFrameworks>`.**  
+   Файл: `Nantuc.Benchmarks.BenchmarkDotNet.csproj` (строка 4). `<Nullable>` и `<ImplicitUsings>` уже включены, но свойство по-прежнему `<TargetFrameworks>net10.0</TargetFrameworks>`.  
+   Фикс: заменить на `<TargetFramework>net10.0</TargetFramework>`.
 
-4. **`<Nullable>` и `<ImplicitUsings>` не включены в csproj.**  
+5. **`Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers` - неиспользуемая зависимость.**  
    Файл: `Nantuc.Benchmarks.BenchmarkDotNet.csproj`.  
-   В коде есть `null!` и nullable-аннотации, но без `<Nullable>enable</Nullable>` они не проверяются. `Program.cs` работает только потому, что в нём есть явные директивы `using`. Кроме того, единственный target framework объявлен во множественном `<TargetFrameworks>`.  
-   Фикс: добавить `<Nullable>enable</Nullable>` и `<ImplicitUsings>enable</ImplicitUsings>`; заменить `<TargetFrameworks>` на `<TargetFramework>`.
-
-5. **`RunVm` возвращает `long steps`, но BenchmarkDotNet не использует это как метрику.**  
-   Файл: `NantucBenchmarks.cs`, `[Benchmark] RunVm`.  
-   Возврат предотвращает dead-code elimination, но `steps` не попадает в отчёт как отдельная метрика (только `Result`). Если нужны шаги в отчёте - можно добавить `[Benchmark]`-метод, возвращающий `steps`, и настроить `[BenchmarkCategory]`, либо использовать `Consumer`.  
-   Фикс: задокументировать, что `steps` - только защита от оптимизатора; для анализа шагов используйте ручной бенчмарк или `[Benchmark]` с возвратом `steps` и отдельной категорией.
-
-6. **`Microsoft.VisualStudio.DiagnosticsHub.BenchmarkDotNetDiagnosers` - лишняя зависимость для CI.**  
-   Файл: `Nantuc.Benchmarks.BenchmarkDotNet.csproj`.  
-   Пакет нужен только для диагностики в Visual Studio.  
+   Пакет всё ещё подключён, но в коде нет ни `using Microsoft.VSDiagnostics`, ни диагностических атрибутов. Он полезен только для диагностики в Visual Studio.  
    Фикс: удалить `PackageReference`, если не используете VS-диагностику (или оставить с комментарием).
 
-7. **`optimize: true` захардкожен, поэтому `optimize: false` не измерить.**  
-   Файл: `NantucBenchmarks.cs`, `GlobalSetup` + `BenchCase.cs`.  
-   `BenchCase` позволяет выбрать язык, но не режим оптимизации; AST-оптимизатор всегда включён. Нет способа увидеть, какой вклад даёт AST-оптимизация.  
-   Фикс: добавить в `BenchCase` свойство `OptimizeAst` (по умолчанию `true`) и передавать его в `Compile`; при желании добавить отдельный джоб для сравнения.
+6. **`optimize: true` захардкожен, а у AST-оптимизатора нет правил, поэтому вклад оптимизации не измерить.**  
+   Файлы: `NantucBenchmarks.cs`, `GlobalSetup` + `BenchCase.cs` + `src/Nantuc.VmApplication/Project/VmCompilerOptimizator.cs`.  
+   `BenchCase` позволяет выбрать язык, но не режим оптимизации; `Compile` всегда вызывается с `optimize: true`. В стандартном хосте список правил `AstOptimizer` пуст, поэтому флаг сейчас ни на что не влияет, а свойства `OptimizeAst` для сравнения режимов нет.  
+   Фикс: зарегистрировать AST-правила (если они задуманы) и добавить в `BenchCase` свойство `OptimizeAst` (по умолчанию `true`), передаваемое в `Compile`; иначе задокументировать, что флаг зарезервирован.
 
-8. **C- и Asm-кейсы меряют разную ширину целых.**  
-   Файл: `SourceCasesNantucC.cs` (`mulMc` и другие кейсы, чувствительные к переполнению) + `SourceCasesNanasm.cs`.  
-   `int` в C - 32-битный, программы на Asm держат значения в 64-битных регистрах, поэтому `Mul` и `Mul_Asm` дают разные результаты. Пара сравнивает не одинаковые вычисления.  
+7. **C- и Asm-кейсы меряют разную ширину целых.**  
+   Файлы: `benchmarks/Nantuc.Benchmarks.Core/SourceCasesNantucC.cs` (аккумуляторы - `int`) + `SourceCasesNanasm.cs`.  
+   `int` в C - 32-битный, программы на Asm держат значения в 64-битных регистрах, поэтому три пары дают разные результаты (`Math`, `Mul`, `DivMod`). Пара сравнивает не одинаковые вычисления.  
    Фикс: либо усекать Asm-значения до 32 бит (`CASTS`/`CASTZ` к `int`), либо использовать `long` в C-версиях - тогда пара сравнивает кодогенерацию, а не ширину.
+
+8. **У `BenchCase` нет короткого `ToString()`, а `Cases` при каждом обращении выделяет новый список.**  
+   Файлы: `benchmarks/Nantuc.Benchmarks.Core/BenchCase.cs`, `NantucBenchmarks.cs`.  
+   Сгенерированный record-`ToString()` включает весь `ProgramText`, поэтому колонка параметра BenchmarkDotNet получается очень длинной; `Cases` использует collection expression и создаёт список при каждом чтении.  
+   Фикс: переопределить `ToString()` короткой строкой вида `$"{Name}, Lang: {Language}"` и кэшировать объединённый список `Cases` в статическом свойстве.

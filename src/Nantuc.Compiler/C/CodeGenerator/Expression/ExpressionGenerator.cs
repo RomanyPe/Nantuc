@@ -40,46 +40,17 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
     private readonly Func<string> _getLabel = getLabel;
     private readonly VariableAccessor _varAccessor = varAccessor;
     private readonly StringLiteralPool _stringLiterals = stringLiterals;
+    private RegisterMap Regs => _funcCtx.Registers;
 
-    public void GenerateExpression(ASTNode expr, RegType targetReg, bool mayClobberTarget)
-    {
-        // Переиспользование домашнего регистра мёртвой переменной выполняется
-        // отдельными fast-path'ами (см. StatementGenerator.TryGenerateDeadLeftBinaryFastPath),
-        // а не копированием в targetReg. Перегрузка сохранена для совместимости API.
-        _ = mayClobberTarget;
-        GenerateExpression(expr, targetReg);
-    }
+    /// <summary>
+    /// Совместимая обёртка: генерация в Scratch0 (по умолчанию <c>r0</c>).
+    /// Внутренний кодогенератор должен явно передавать <c>targetReg</c>.
+    /// </summary>
     public void GenerateExpression(ASTNode expr)
-    {
-        switch (expr)
-        {
-            case NumberNode num: _asm.EmitLdi(RegType.r0, (ulong)num.Value); break;
-            case StringLiteralNode str: _asm.EmitLdi(RegType.r0, _stringLiterals.GetLabel(str)); break;
-            case IdentifierNode id: EmitIdentifierToReg(id, RegType.r0); break;
-            case BinaryOpNode binop: GenerateBinaryOp(binop, RegType.r0); break;
-            case UnaryOpNode unop: GenerateUnaryOp(unop, RegType.r0); break;
-            case FunctionCallNode call: GenerateFunctionCall(call, RegType.r0); break;
-            case ArrayAccessNode arr: LoadArrayElementToR0(arr.ArrayName, arr.Index, RegType.r0); break;
-            case AddressOfNode addrOf: GenerateAddressOf(addrOf, RegType.r0); break;
-            case MemberAccessNode member: GenerateMemberAccess(member, RegType.r0); break;
-            case DereferenceNode deref: GenerateDereference(deref, RegType.r0); break;
-            case AssignmentNode assign: GenerateAssignmentExpr(assign, RegType.r0); break;
-            case IncrementNode inc: GenerateIncrement(inc, RegType.r0); break;
-            case SizeofTypeNode st: GenerateSizeofType(st, RegType.r0); break;
-            case SizeofExprNode se: GenerateSizeofExpr(se, RegType.r0); break;
-            case IndirectCallNode ic: GenerateIndirectCall(ic, RegType.r0); break;
-            case CastNode ca: GenerateCast(ca, RegType.r0); break;
-            default:
-                _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
-                    DiagnosticData.Of($"Unsupported expression: {expr.NameNode}"));
-                break;
-        }
-    }
+        => GenerateExpression(expr, RegisterMap.Default.Scratch0);
 
     public void GenerateExpression(ASTNode expr, RegType targetReg)
     {
-        if (targetReg == RegType.r0) { GenerateExpression(expr); return; }
-
         switch (expr)
         {
             case NumberNode num: _asm.EmitLdi(targetReg, (ulong)num.Value); break;
@@ -99,8 +70,8 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
             case IndirectCallNode ic: GenerateIndirectCall(ic, targetReg); break;
             case CastNode ca: GenerateCast(ca, targetReg); break;
             default:
-                GenerateExpression(expr);
-                if (targetReg != RegType.r0) _asm.EmitMov(targetReg, RegType.r0);
+                _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
+                    DiagnosticData.Of($"Unsupported expression: {expr.NameNode}"));
                 break;
         }
     }

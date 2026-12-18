@@ -36,9 +36,9 @@ public partial class ExpressionGenerator
         }
 
         // Общий случай: сравнение с нулём
-        GenerateExpression(condition);
-        _asm.EmitLdi(RegType.r1, 0);
-        _asm.EmitCmp(RegType.r0, RegType.r1);
+        GenerateExpression(condition, Regs.Scratch0);
+        _asm.EmitLdi(Regs.Scratch1, 0);
+        _asm.EmitCmp(Regs.Scratch0, Regs.Scratch1);
 
         if (trueLabel != null && falseLabel != null)
         {
@@ -59,25 +59,25 @@ public partial class ExpressionGenerator
     {
         if (IsSimpleOperand(left))
         {
-            GenerateExpression(right, RegType.r1);
+            GenerateExpression(right, Regs.Scratch1);
 
             if (left is IdentifierNode lid && _varAccessor.TryGetRegister(lid.Name, out var leftReg))
             {
                 // home-регистры переменных - r5..r26, вызовы их не затирают
-                _asm.EmitCmp(leftReg, RegType.r1);
+                _asm.EmitCmp(leftReg, Regs.Scratch1);
                 return;
             }
 
-            GenerateExpression(left, RegType.r0);
-            _asm.EmitCmp(RegType.r0, RegType.r1);
+            GenerateExpression(left, Regs.Scratch0);
+            _asm.EmitCmp(Regs.Scratch0, Regs.Scratch1);
             return;
         }
 
-        GenerateExpression(left, RegType.r0);
-        int slot = SaveRegToStack(RegType.r0);
-        GenerateExpression(right, RegType.r0);
-        RestoreRegFromStack(slot, RegType.r1);
-        _asm.EmitCmp(RegType.r1, RegType.r0);
+        GenerateExpression(left, Regs.Scratch0);
+        int slot = SaveRegToStack(Regs.Scratch0);
+        GenerateExpression(right, Regs.Scratch0);
+        RestoreRegFromStack(slot, Regs.Scratch1);
+        _asm.EmitCmp(Regs.Scratch1, Regs.Scratch0);
     }
 
     private void GenerateComparisonJump(string op, string? trueLabel, string? falseLabel, bool isUnsigned)

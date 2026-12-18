@@ -19,7 +19,7 @@ public partial class ExpressionGenerator
         }
         if (binop.Operator == ",")
         {
-            GenerateExpression(binop.Left);
+            GenerateExpression(binop.Left, Regs.Scratch0);
             GenerateExpression(binop.Right, targetReg);
             return;
         }
@@ -41,10 +41,19 @@ public partial class ExpressionGenerator
             && _varAccessor.TryGetRegister(leftId.Name, out var leftReg)
             && leftReg == targetReg)
         {
-            RegType temp = (targetReg != RegType.r1) ? RegType.r1 : RegType.r2;
-            GenerateExpression(binop.Right, temp);
-            ApplyPointerArithmeticScaling(binop.Operator, binop.Left, binop.Right, targetReg, temp);
-            EmitBinaryOperation(binop.Operator, targetReg, temp);
+            RegType temp = (targetReg != Regs.Scratch1) ? Regs.Scratch1 : Regs.Scratch2;
+            RegType rightOperandReg = temp;
+            if (binop.Right is IdentifierNode simpleRightId
+                && _varAccessor.TryGetRegister(simpleRightId.Name, out var simpleRightHome)
+                && simpleRightHome != targetReg
+                && !PointerScalingMutatesRight(binop))
+            {
+                rightOperandReg = simpleRightHome;
+            }
+
+            GenerateExpression(binop.Right, rightOperandReg);
+            ApplyPointerArithmeticScaling(binop.Operator, binop.Left, binop.Right, targetReg, rightOperandReg);
+            EmitBinaryOperation(binop.Operator, targetReg, rightOperandReg);
             return;
         }
 
@@ -55,7 +64,7 @@ public partial class ExpressionGenerator
             && (binop.Operator == "+" || binop.Operator == "*" || binop.Operator == "&"
                 || binop.Operator == "|" || binop.Operator == "^"))
         {
-            RegType temp = (targetReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (targetReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             GenerateExpression(binop.Left, temp);
             ApplyPointerArithmeticScaling(binop.Operator, binop.Left, binop.Right, temp, targetReg);
             EmitBinaryOperation(binop.Operator, targetReg, temp);
@@ -63,14 +72,10 @@ public partial class ExpressionGenerator
         }
 
         // Общий случай: выбираем регистр для левого операнда с проверкой алиасинга
-        RegType lReg = MayAliasWithExpr(targetReg, binop.Right) ? RegType.r0 : targetReg;
-        RegType rReg = (lReg != RegType.r1) ? RegType.r1 : RegType.r2;
+        RegType lReg = MayAliasWithExpr(targetReg, binop.Right) ? Regs.Scratch0 : targetReg;
+        RegType rReg = (lReg != Regs.Scratch1) ? Regs.Scratch1 : Regs.Scratch2;
 
-        // Если левый операнд - переменная, которая мертва после чтения, вычисляем прямо в её home-регистре
-        bool leftDeadAfterUse = binop.Left is IdentifierNode leftIdn
-            && _funcCtx.Allocation.DeadAfterUse.Contains(leftIdn);
-
-        GenerateExpression(binop.Left, lReg, mayClobberTarget: leftDeadAfterUse && lReg == targetReg);
+        GenerateExpression(binop.Left, lReg);
 
         // Простой правый операнд (имя/константа/sizeof) не затирает lReg -
         // стековый save/restore не нужен.
@@ -95,7 +100,7 @@ public partial class ExpressionGenerator
             return;
         }
 
-        RegType addrReg = RegType.r4;
+        RegType addrReg = Regs.Scratch4;
         int saveOffset = _funcCtx.TotalLocalSize + _funcCtx.ExpressionSaveDepth * 8;
         _asm.EmitLdi(addrReg, (ulong)saveOffset);
         _asm.EmitAdd(addrReg, RegType.rSP);
@@ -170,11 +175,11 @@ public partial class ExpressionGenerator
 
         if (leftIsPtr && !rightIsPtr)
         {
-            if (leftSize > 1) _asm.EmitMultiplyByConstant(rightReg, leftSize);
+            if (leftSize > 1) _asm.EmitMultiplyByConstant(rightReg, leftSize, Regs.AddrScratch);
         }
         else if (rightIsPtr && !leftIsPtr && op == "+")
         {
-            if (rightSize > 1) _asm.EmitMultiplyByConstant(leftReg, rightSize);
+            if (rightSize > 1) _asm.EmitMultiplyByConstant(leftReg, rightSize, Regs.AddrScratch);
         }
     }
 
@@ -243,8 +248,11 @@ public partial class ExpressionGenerator
         string trueLabel = _getLabel();
         string falseLabel = _getLabel();
 
-        GenerateExpression(binop.Left, targetReg);
-        _asm.EmitInstR(OpCode.TEST, targetReg, targetReg);
+        // Если targetReg - домашний регистр переменной из правого операнда,
+        // вычисление левого прямо в targetReg затрёт правый до его чтения.
+        RegType leftReg = MayAliasWithExpr(targetReg, binop.Right) ? Regs.Scratch0 : targetReg;
+        GenerateExpression(binop.Left, leftReg);
+        _asm.EmitInstR(OpCode.TEST, leftReg, leftReg);
         if (binop.Operator == "&&") _asm.EmitJz(falseLabel); else _asm.EmitJnz(trueLabel);
 
         GenerateExpression(binop.Right, targetReg);

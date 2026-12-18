@@ -249,6 +249,31 @@ internal sealed class CfgBuilder
                 _cur = NewBlock();
                 return;
 
+            case InlineAsmNode asmNode:
+                {
+                    var ins = Emit(asmNode);
+                    foreach (var operand in asmNode.Operands)
+                    {
+                        if (operand.IsInput)
+                        {
+                            if (operand.Value is IdentifierNode id)
+                            {
+                                ins.Uses.Add(id.Name);
+                                ins.UseSites.Add(id);
+                            }
+                            else
+                            {
+                                Expr(operand.Value, ins);
+                            }
+                        }
+                        else if (operand.IsOutput)
+                        {
+                            ins.Defs.Add(operand.OutputVariable!);
+                        }
+                    }
+                    return;
+                }
+
             default:
                 Expr(n, Emit(n));
                 return;

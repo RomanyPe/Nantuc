@@ -1,6 +1,9 @@
 using Nantuc.Compiler.C.AST;
 using System.Text;
 using Nantuc.Compiler.C.Lexer;
+using Nantuc.Compiler.Asm;
+using Nantuc.Common;
+using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.Parser;
 
@@ -185,6 +188,82 @@ public partial class Parser
     private InlineAsmNode ParseInlineAsm()
     {
         Expect(TokenType.Keyword, "asm");
+
+        var operands = new List<InlineAsmOperand>();
+        if (Current.Type == TokenType.Punctuation && Current.Value == "(")
+        {
+            Advance();
+            if (!(Current.Type == TokenType.Punctuation && Current.Value == ")"))
+            {
+                while (true)
+                {
+                    Token first = Expect(TokenType.Identifier);
+                    if (NanasmLanguageDefinition.RegisterMap.TryGetValue(first.Value, out var register))
+                    {
+                        ValidateRegister(first, register);
+
+                        if (Current.Type == TokenType.Operator && Current.Value == "=")
+                        {
+                            Advance();
+                            operands.Add(new InlineAsmOperand(register, ParseAssignment()));
+                        }
+                        else
+                        {
+                            operands.Add(new InlineAsmOperand(register));
+                        }
+                    }
+                    else
+                    {
+                        // output bridge: C variable = Nanasm register
+                        if (!(Current.Type == TokenType.Operator && Current.Value == "="))
+                            Fail(first);
+                        Advance();
+
+                        Token registerToken = Expect(TokenType.Identifier);
+                        if (!NanasmLanguageDefinition.RegisterMap.TryGetValue(registerToken.Value, out var outputRegister))
+                            Fail(registerToken);
+                        ValidateRegister(registerToken, outputRegister);
+                        operands.Add(InlineAsmOperand.Output(first.Value, outputRegister));
+                    }
+
+                    if (Current.Type == TokenType.Punctuation && Current.Value == ",")
+                    {
+                        Advance();
+                        continue;
+                    }
+                    break;
+                }
+            }
+
+            var inputs = new HashSet<RegType>();
+            var outputs = new HashSet<RegType>();
+            var locks = new HashSet<RegType>();
+            foreach (var operand in operands)
+            {
+                bool duplicate;
+                if (operand.IsLock)
+                {
+                    duplicate = !locks.Add(operand.Register)
+                                || inputs.Contains(operand.Register)
+                                || outputs.Contains(operand.Register);
+                }
+                else if (operand.IsInput)
+                {
+                    duplicate = !inputs.Add(operand.Register) || locks.Contains(operand.Register);
+                }
+                else
+                {
+                    duplicate = !outputs.Add(operand.Register) || locks.Contains(operand.Register);
+                }
+
+                if (duplicate)
+                    _erRep.Throw(ErrorCode.NotSupported,
+                        DiagnosticData.Of($"duplicate inline asm register '{operand.Register.AsText}'"));
+            }
+
+            Expect(TokenType.Punctuation, ")");
+        }
+
         Expect(TokenType.Punctuation, "{");
 
         var sb = new StringBuilder();
@@ -205,6 +284,24 @@ public partial class Parser
         }
 
         Expect(TokenType.Punctuation, "}");
-        return new InlineAsmNode(sb.ToString().Trim());
+        if (Current.Type == TokenType.Punctuation && Current.Value == ";")
+            Advance();
+
+        return new InlineAsmNode(sb.ToString().Trim()) { Operands = operands };
+
+        void Fail(Token token)
+            => _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
+                DiagnosticData.Of(_fileName),
+                DiagnosticData.Of(token.Type.AsText),
+                DiagnosticData.Of(token.Value),
+                DiagnosticData.Of(token.Line),
+                DiagnosticData.Of(token.Column));
+
+        void ValidateRegister(Token token, RegType reg)
+        {
+            if ((int)reg > (int)RegType.r27)
+                _erRep.Throw(ErrorCode.NotSupported,
+                    DiagnosticData.Of($"inline asm register '{token.Value}'"));
+        }
     }
 }

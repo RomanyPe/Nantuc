@@ -32,8 +32,8 @@ public partial class StatementGenerator
             return;
         }
 
-        _exprGen.GenerateExpression(var.Initializer!);
-        _varAccessor.StoreFromRegister(var.Name, RegType.r0);
+        _exprGen.GenerateExpression(var.Initializer!, Regs.Scratch0);
+        _varAccessor.StoreFromRegister(var.Name, Regs.Scratch0);
     }
 
     private void GenerateLocalArrayInit(VariableNode var)
@@ -48,14 +48,14 @@ public partial class StatementGenerator
         // 1) Явно заданные значения
         for (int i = 0; i < providedCount; i++)
         {
-            _exprGen.GenerateExpression(var.ArrayInitializer[i]);
+            _exprGen.GenerateExpression(var.ArrayInitializer[i], Regs.Scratch0);
             EmitStoreToLocalArrayElement(loc.StackOffset + i * elemBytes, elemSize);
         }
 
         // 2) Хвост - нули (C-семантика: int y[10] = {5} ⇒ y[1..9] == 0)
         if (var.ArraySize > providedCount)
         {
-            _asm.EmitLdi(RegType.r0, 0);
+            _asm.EmitLdi(Regs.Scratch0, 0);
             for (int i = providedCount; i < var.ArraySize; i++)
                 EmitStoreToLocalArrayElement(loc.StackOffset + i * elemBytes, elemSize);
         }
@@ -63,9 +63,9 @@ public partial class StatementGenerator
 
     private void EmitStoreToLocalArrayElement(int offset, OpCodeSize elemSize)
     {
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)offset);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-        _asm.EmitStoreInd(RegType.r0, CodeGenUtils.ADDR_SCRATCH_REG_EN, elemSize);
+        _asm.EmitLdi(Regs.AddrScratch, (ulong)offset);
+        _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+        _asm.EmitStoreInd(Regs.Scratch0, Regs.AddrScratch, elemSize);
     }
 
     // ---------- Инициализация в for-init ----------
@@ -83,7 +83,7 @@ public partial class StatementGenerator
                 foreach (var stmt in block.Statements) GenerateSingleInit(stmt);
                 break;
             default:
-                _exprGen.GenerateExpression(init);
+                _exprGen.GenerateExpression(init, Regs.Scratch0);
                 break;
         }
     }

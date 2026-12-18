@@ -39,32 +39,32 @@ public partial class StatementGenerator
 
     private void GenerateArrayAssignment(AssignmentNode assign)
     {
-        _exprGen.GenerateExpression(assign.Value);                      // value -> r0
+        _exprGen.GenerateExpression(assign.Value, Regs.Scratch0);          // value -> r0
         _exprGen.StoreR0ToArrayElement(assign.Name, assign.IndexExpr!);
     }
 
     private void GenerateDerefAssignment(AssignmentNode assign, DereferenceNode deref)
     {
-        _exprGen.GenerateExpression(assign.Value);
-        int slot = _exprGen.SaveRegToStack(RegType.r0);
+        _exprGen.GenerateExpression(assign.Value, Regs.Scratch0);
+        int slot = _exprGen.SaveRegToStack(Regs.Scratch0);
 
-        _exprGen.GenerateExpression(deref.Operand, RegType.r0);
+        _exprGen.GenerateExpression(deref.Operand, Regs.Scratch0);
         OpCodeSize size = _types.GetPointedSize(deref.Operand);
 
-        _exprGen.RestoreRegFromStack(slot, RegType.r1);
-        _asm.EmitStoreInd(RegType.r1, RegType.r0, size);
+        _exprGen.RestoreRegFromStack(slot, Regs.Scratch1);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch0, size);
     }
 
     private void GenerateMemberAssignment(AssignmentNode assign, MemberAccessNode member)
     {
-        _exprGen.GenerateExpression(assign.Value);
-        int slot = _exprGen.SaveRegToStack(RegType.r0);
+        _exprGen.GenerateExpression(assign.Value, Regs.Scratch0);
+        int slot = _exprGen.SaveRegToStack(Regs.Scratch0);
 
-        _exprGen.GenerateMemberAddress(member, RegType.r0);
+        _exprGen.GenerateMemberAddress(member, Regs.Scratch0);
         OpCodeSize size = _types.GetFieldSize(member);
 
-        _exprGen.RestoreRegFromStack(slot, RegType.r1);
-        _asm.EmitStoreInd(RegType.r1, RegType.r0, size);
+        _exprGen.RestoreRegFromStack(slot, Regs.Scratch1);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch0, size);
     }
 
     /// <summary>x = <простое значение> где x - в регистре. Пропускаем коалесцированные копии.</summary>
@@ -104,7 +104,7 @@ public partial class StatementGenerator
                 return true;
             }
 
-            RegType temp = (xReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (xReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             _exprGen.GenerateExpression(binop.Right, temp);
             _exprGen.EmitBinaryOperation(binop.Operator, xReg, temp);
             _asm.EmitCastToType(xReg, loc.TypeSize, loc.IsSigned);
@@ -138,9 +138,9 @@ public partial class StatementGenerator
     }
     private void GenerateSimpleAssignment(AssignmentNode assign)
     {
-        _exprGen.GenerateExpression(assign.Value);
+        _exprGen.GenerateExpression(assign.Value, Regs.Scratch0);
         bool canonical = _funcCtx.VarMap.TryGetValue(assign.Name, out var loc)
                          && _exprGen.IsCanonicalValue(assign.Value, loc);
-        _varAccessor.StoreFromRegister(assign.Name, RegType.r0, canonical);
+        _varAccessor.StoreFromRegister(assign.Name, Regs.Scratch0, canonical);
     }
 }

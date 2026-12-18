@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 git-commit-changelog.sh
 /.tools/
+
+# Manual CLI test scratch
+.scratch-cli/

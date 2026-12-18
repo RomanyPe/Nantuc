@@ -16,9 +16,9 @@ public partial class ExpressionGenerator
         int slot = _funcCtx.TotalLocalSize + _funcCtx.ExpressionSaveDepth * 8;
         _funcCtx.ExpressionSaveDepth++;
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)slot);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-        _asm.EmitStoreInd(reg, CodeGenUtils.ADDR_SCRATCH_REG_EN, OpCodeSize.S64);
+        _asm.EmitLdi(Regs.AddrScratch, (ulong)slot);
+        _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+        _asm.EmitStoreInd(reg, Regs.AddrScratch, OpCodeSize.S64);
         return slot;
     }
 
@@ -26,9 +26,9 @@ public partial class ExpressionGenerator
     {
         _funcCtx.ExpressionSaveDepth--;
 
-        _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)slot);
-        _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-        _asm.EmitLoadInd(reg, CodeGenUtils.ADDR_SCRATCH_REG_EN, OpCodeSize.S64);
+        _asm.EmitLdi(Regs.AddrScratch, (ulong)slot);
+        _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+        _asm.EmitLoadInd(reg, Regs.AddrScratch, OpCodeSize.S64);
     }
 
     internal void ReleaseSaveSlot() => _funcCtx.ExpressionSaveDepth--;

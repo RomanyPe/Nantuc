@@ -309,14 +309,6 @@ Nantuc.Compiler/
 - Spill-цикл: вытесненные переменные убираются из tracked-множества, конвейер повторяется для остальных.
 - Возвращает `RegisterAllocationResult`: `VarToRegister`, `UsedRegisters`, `ElideCopies` (склеенные копии), `DeadAfterUse`, `SpillCount`, `CoalescedCount`.
 
-**ABI leaf-функций** (`FunctionAbiTable`, `FunctionContext.Abi`, `FunctionGenerator.Prologue/Epilogue`, `ExpressionGenerator.Calls`):
-- `r0..r4` и `r27` по-прежнему зарезервированные scratch/ABI-регистры; под переменные доступны `r5..r26`.
-- **Leaf-функция** (в теле нет вызовов, косвенных вызовов и inline asm) не делает `PUSH`/`POP` своих `UsedRegisters` в прологе/эпилоге. Её `UsedRegisters` - это её clobber-множество; вызывающий сохраняет только пересечение со своими `UsedRegisters` вокруг `CALL`.
-- Косвенный вызов может попасть в любую leaf-функцию (или в `main`), поэтому вызывающий сохраняет свои `UsedRegisters`, пересечённые с объединением их clobber-множеств.
-- Не-leaf функция сохраняет callee-saved контракт: в своём прологе она сохраняет **транзитивное** clobber-множество (свои `UsedRegisters` + leaf-функции, которые вызывает прямо/косвенно + inline asm), поэтому её вызывающий ничего не сохраняет. Без транзитивной части leaf-вызов внутри не-leaf функции мог бы молча затереть регистр внешнего вызывающего.
-- `main` участвует в анализе как затирающая функция (его эпилог - `END`, а не `RET`), но сам пролог/эпилог сохранений не эмитит.
-- Эффект для `int sum(int a, int b) { return a + b; }`: было 10 инструкций (2 `PUSH`, 2 `MOV` параметров, тело, 2 `POP`, `RET`) -> стало 6 (`MOV r6,r0; MOV r5,r1; MOV r0,r6; ADD r0,r5; CASTS.S32 r0; RET`). Покрыто `tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs`.
-
 **`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: имена `x`, к которым применён `&x` (такие переменные не участвуют в раскраске). Позиции def/use теперь считает `CfgBuilder` по базовым блокам.
 
 **`ExpressionGenerator`** - `partial class` из 14 файлов (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, папка `Expression/`). Публичный API один - `GenerateExpression(expr)` (в `r0`) и `GenerateExpression(expr, targetReg)`; внутри распределено по partial'ам:

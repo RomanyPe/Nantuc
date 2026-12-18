@@ -1,4 +1,4 @@
-﻿# Nantuc.Contracts - README
+# Nantuc.Contracts - README
 
 > Контракты платформы Nantuc: интерфейсы шины портов, процессора, политик падения и оптимизаций.  
 > Единственный слой, от которого зависят и `Kernel`, и `VmApplication`, и `Extensions`.  
@@ -11,20 +11,19 @@
 - [Примеры для API](#примеры-для-api)
 - [Приближенность модуля к пользователю](#приближенность-модуля-к-пользователю)
 - [Особенная информация](#особенная-информация)
-- [Что исправить](#что-исправить)
 
 ## Об этом модуле
 
 `Nantuc.Contracts` - это слой абстракций платформы. Здесь нет ни логики процессора, ни шин, ни устройств, ни состояния: только `interface`-ы, `readonly record struct`-ы для результатов и один `readonly struct` с валидацией (`OptimizationId`). Всё, что должен уметь вызывать пользователь ядра, объявлено здесь; реализация живёт в `Kernel`/`VmApplication`/`Extensions`.
 
-Модуль зависит только от `Nantuc.Common` (для `BiosStatus`, `ProcessorFault`, `OpCode`, `RegType`). `Kernel` зависит от `Contracts`, `VmApplication` - от `Kernel`, `Extensions` - от `Contracts`/`Common`. `Contracts` - единственная точка, где эти три слоя сходятся без циклических ссылок.
+Модуль зависит только от `Nantuc.Common` (для `BiosStatus` и `ProcessorFault`). `Kernel` зависит от `Contracts`, `VmApplication` - от `Kernel`, `Extensions` - от `Contracts`/`Common`. `Contracts` - единственная точка, где эти три слоя сходятся без циклических ссылок.
 
 Ключевые роли модуля:
 - Шина портов: `IPortBus`, `IPortUse`, `IPortController`, `ReadPortResult`.
 - Процессор: `IProcessorPolicy` (с кэшированным `Default`).
 - Оптимизации: `OptimizationId`, `OptimizationLogEntry`, `IReadOnlyLogOptimization`.
-- Результаты замеров: `TimeSimulationResult`.
 - Устройства: `DeviceInfo`, `IReadOnlyNativeBuffer`.
+- Результаты замеров: в `Contracts` их нет - с 0.36 запуск возвращает `Nantuc.Common.ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; `TimeSimulationResult` удалён.
 
 Проект - листовой по зависимостям (только `Common`), не содержит `unsafe`, `NativeMemory`, `Regex` и рефлексии.
 
@@ -36,13 +35,12 @@
 Nantuc.Contracts/
 ├── Nantuc.Contracts.csproj    # net10.0, ProjectReference: Common
 ├── DeviceInfo.cs                     # readonly record struct DeviceInfo
-├── IReadOnlyNativeBuffer.cs          # interface IReadOnlyNativeBuffer
+├── IReadOnlyNativeBuffer.cs          # interface IReadOnlyNativeBuffer (Length, indexer, CopyTo overloads)
 ├── IPortBus.cs                       # interface IPortBus
 ├── IPortController.cs                # interface IPortController : IPortUse, IDisposable
 ├── IPortUse.cs                       # interface IPortUse
-├── IProcessorPolicy.cs          # interface IProcessorPolicy + nested DefaultProcessorFaultPolicy
+├── IProcessorPolicy.cs          # interface IProcessorPolicy + nested DefaultProcessorPolicy
 ├── IReadOnlyLogOptimization.cs       # interface IReadOnlyLogOptimization
-├── TimeSimulationResult.cs           # readonly record struct TimeSimulationResult
 ├── OptimizationId.cs                 # readonly struct OptimizationId
 ├── OptimizationLogEntry.cs           # readonly record struct OptimizationLogEntry
 └── ReadPortResult.cs                 # readonly record struct ReadPortResult
@@ -50,27 +48,26 @@ Nantuc.Contracts/
 
 Замечания по организации:
 - Файлы `OptimizationId.cs` и `OptimizationLogEntry.cs` - имя файла соответствует имени типа (ранее было `TypeOptimization.cs` с типом `OptimizationId` - теперь переименовано).
-- `IPortController.cs` - однострочный, но с `///` и `<see>`-ссылками на `IPortUse`/`IDisposable`.
-- `IProcessorPolicy` содержит `private class DefaultProcessorFaultPolicy` - реализация политики живёт внутри интерфейса. Это нестандартно для контрактов, но осознанно: "политика по умолчанию" - часть контракта.
+- `IPortController.cs` - однострочный, но с `///`, `<see>`-ссылками на `IPortUse`/`IDisposable` и `<remarks>` о том, что dispose вызывает владелец шины, а устройство нельзя использовать после dispose.
+- `IProcessorPolicy` содержит вложенный `private class DefaultProcessorPolicy : IProcessorPolicy`. Он реализует только `ShouldContinue` и наследует члены интерфейса по умолчанию (`SleepWaitTimeout`, `AllowUnsafeOpCodes`). Это нестандартно для контрактов, но осознанно: "политика по умолчанию" - часть контракта.
 ## API
 
 ### Общая картина
 
-В модуле - 7 `interface` и 5 `struct`/`record struct`. Публичная поверхность:
+В модуле - 7 `interface` и 4 `struct`/`record struct`. Публичная поверхность:
 
 | Тип | Вид | Назначение |
 |---|---|---|
-| `TimeSimulationResult` | `readonly record struct` | `Elapsed`, `Steps` |
 | `IPortBus` | `interface` | `ReadPort(ulong)`, `WritePort(ulong, byte)`, `WakeProcessor(ulong)` |
 | `IPortUse` | `interface` | `ReadPort(ulong)`, `WritePort(ulong, byte)`, `WakeProcessor()` |
 | `IPortController` | `interface : IPortUse, IDisposable` | Композиция "устройство на шине + освобождение" |
-| `ReadPortResult` | `readonly record struct` | `(byte Data, BiosStatus Status = Success)` |
+| `ReadPortResult` | `readonly record struct` | `(byte Data, BiosStatus Status)` |
 | `IProcessorPolicy` | `interface` + `Default` | `ShouldContinue(in ProcessorFault)`; `Default` - кэшированный singleton |
 | `IReadOnlyLogOptimization` | `interface` | `Id`, `GetLogs()` |
 | `OptimizationId` | `readonly struct` | Валидированный идентификатор `[a-z0-9.-]{1,128}` |
 | `OptimizationLogEntry` | `readonly record struct` | `(int Pass, string Message)` |
 | `DeviceInfo` | `readonly record struct` | `(int Id, uint Sector, string? Name)` |
-| `IReadOnlyNativeBuffer` | `interface` | `Length: nuint`, `this[nuint]: byte` |
+| `IReadOnlyNativeBuffer` | `interface` | `Length: nuint`, `this[nuint]: byte`, пять перегрузок `CopyTo` |
 
 ### Шина портов
 
@@ -78,9 +75,9 @@ Nantuc.Contracts/
 
 **`IPortUse`** - контракт устройства на шине. Отличие от `IPortBus`: `ReadPort` возвращает просто `byte` без статуса, `WakeProcessor()` - без адреса (пробуждает сам себя). Смещения - относительно начала сектора устройства.
 
-**`IPortController`** - композиция `IPortUse + IDisposable`, маркер "устройство с ресурсами". XML есть, но порядок `Dispose` относительно `WakeProcessor`/операций шины не зафиксирован.
+**`IPortController`** - композиция `IPortUse + IDisposable`, маркер "устройство с ресурсами". В XML `<remarks>` указано: dispose вызывает владелец шины; устройство нельзя использовать после dispose.
 
-**`ReadPortResult`** - `readonly record struct (byte Data, BiosStatus Status = Success)`. Дефолт `Status = Success` означает: `new ReadPortResult(data)` даст "успех", даже если данные пришли из ошибки. XML на `<param>` есть, но предупреждения о дефолте нет (см. [Что исправить](#что-исправить), п. 4).
+**`ReadPortResult`** - `readonly record struct (byte Data, BiosStatus Status)`. Конструктор требует оба значения; значения `Status` по умолчанию нет. XML на `<param>` есть, а XML `IPortBus.ReadPort` предписывает сначала проверить `Status` и только потом читать `Data`.
 
 ### Процессор
 
@@ -89,11 +86,9 @@ Nantuc.Contracts/
 ```csharp
 public interface IProcessorPolicy
 {
-    public static IProcessorPolicy Default { get; } = new DefaultProcessorFaultPolicy();
-    
-    private class DefaultProcessorFaultPolicy : IProcessorPolicy
+    public static IProcessorPolicy Default { get; } = new DefaultProcessorPolicy();
+    private class DefaultProcessorPolicy : IProcessorPolicy
     {
-        bool IProcessorPolicy.AllowUnsafeOpCodes => false;
         public bool ShouldContinue(in ProcessorFault fault) => fault.Status == BiosStatus.Success;
     }
 
@@ -107,19 +102,19 @@ public interface IProcessorPolicy
 
 ### Оптимизации
 
-**`OptimizationId`** - `readonly struct` с валидацией. Принимает только `[a-z0-9.-]`, длина 1..128. Конструктор бросает на невалидном входе, `TryParse` - не бросает (для парсинга пользовательского ввода). `default(OptimizationId)` - единственное невалидное значение (`IsValid == false`, `Value == null`). Сравнение - `StringComparison.Ordinal` (`Equals`, `CompareTo` через `String.CompareOrdinal`). Культура не влияет - WAsm-safe.
+**`OptimizationId`** - `readonly struct` с валидацией. Принимает только `[a-z0-9.-]`, длина 1..128. Конструктор бросает на невалидном входе, `TryParse` - не бросает (для парсинга пользовательского ввода). `default(OptimizationId)` - единственное невалидное значение (`IsValid == false`, `Value == null`). Сравнение - `StringComparison.Ordinal` (`Equals`, `CompareTo` через `String.CompareOrdinal`), определены операторы `==`, `!=`, `<`, `>`, `<=`, `>=`. Культура не влияет - WAsm-safe.
 
-**`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. XML на структуре и `<param>` на `Pass`/`Message` есть. Формулировка summary ("Оптимизационный лог с защитой от перезаписи новыми логами") описывает мотивацию, а не сам тип (см. [Что исправить](#что-исправить), п. 6).
+**`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. XML summary описывает неизменяемую запись журнала оптимизатора (номер прохода и сообщение); `<param>` на `Pass`/`Message` есть.
 
-**`IReadOnlyLogOptimization`** - `Id: OptimizationId`, `GetLogs(): IReadOnlyList<OptimizationLogEntry>`. Комментарий "снимок" остался inline (`// снимок`), не в `///` (см. [Что исправить](#что-исправить), п. 3).
+**`IReadOnlyLogOptimization`** - `Id: OptimizationId`, `GetLogs(): IReadOnlyList<OptimizationLogEntry>`. XML `<remarks>` у `GetLogs` утверждает, что возвращается снимок: новый список на каждый вызов, который не обновляется при добавлении новых записей. Inline-комментарий `// снимок` рядом с методом остался.
 
 ### Устройства и результаты
 
-**`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML на структуре и `<param>` есть. `Name` - `string?`; в `Common` есть `NameDeviceToken` (кэш строки, `IsUnknown`, Ordinal-сравнение) - выбор `string?` не задокументирован (см. [Что исправить](#что-исправить), п. 7).
+**`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML на структуре и `<param>` есть. `Name` - nullable `string?`.
 
-**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint]: byte`. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WAsm](#wasm--кроссплатформенность)).
+**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint index]: byte` и пять перегрузок `CopyTo`: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` и `(Span<byte> destination)`. XML-комментарии есть только у `Length` и индексатора. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WAsm](#wasm--кроссплатформенность)). Дополнительные помощники (`ToArray`, `CopyTo` с `Span`/`Memory`/`Stream`/типизированными элементами, `TryCopyTo`, `Read<T>`) предоставляет отдельный статический класс `ReadOnlyNativeBufferExtensions` в `Nantuc.VmApplication.Extensions.DeviceCtx` (`Nantuc.VmApplication.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); к `Contracts` они не относятся.
 
-**`TimeSimulationResult`** - `Elapsed: TimeSpan`, `Steps: long`. Read-only снимок замеров.
+**Результаты замеров** - `TimeSimulationResult` удалён из `Contracts` в 0.36. Теперь запуск возвращает `ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`, объявленный в `Nantuc.Common` (`ProcessorFault.cs`). `Elapsed` измеряется только при включённом таймере (`LaunchOptions.ShowTimer`).
 
 ## Примеры для API
 
@@ -185,9 +180,9 @@ if (!policy.ShouldContinue(in fault))
 **Работа с идентификатором оптимизации:**
 
 ```csharp
-// Валидный id
-var id = new OptimizationId("IR");
-Console.WriteLine(id.Value);      // "IR"
+// Валидный id: только нижний регистр ASCII
+var id = new OptimizationId("ir");
+Console.WriteLine(id.Value);      // "ir"
 Console.WriteLine(id.IsValid);    // true
 
 // Парсинг пользовательского ввода
@@ -229,11 +224,12 @@ foreach (OptimizationLogEntry e in entries)
 - `IProcessorPolicy.Default` - кэшированный singleton (static initializer); для production с особыми требованиями к политике - своя реализация.
 
 **Что не стоит делать:**
-- Возвращать `new ReadPortResult(data)` без явного `Status` - дефолт `Success` замаскирует ошибку.
+- Читать `Data`, не проверив `Status` - у `ReadPortResult` нет "успешного" значения по умолчанию; нужно передать оба значения, а `Status` - индикатор ошибки.
 - Реализовывать `IPortBus` в своём коде без реальной регистрации устройств - это не "устройство", а "шина".
-- Полагаться на `Default`-политику в production без понимания асимметрии `NullDeviceOutput` vs `NullDeviceInput`.
-- Кэшировать `IReadOnlyLogOptimization.GetLogs()` - это снимок по контракту (см. `<remarks>` в реализации, не в интерфейсе).
+- Полагаться на `Default`-политику в production без понимания, что она продолжает только для `BiosStatus.Success` (для `NullDeviceOutput`, `NullDeviceInput` и любого другого статуса, отличного от `Success`, возвращает `false`).
+- Кэшировать `IReadOnlyLogOptimization.GetLogs()` - это снимок по контракту (см. `<remarks>` у метода интерфейса); каждый вызов возвращает новый список, а добавленные позже записи в нём не отражаются.
 - Считать `Default` "новым экземпляром на каждый вызов" - это кэшированный singleton.
+- Использовать `IPortController` после `Dispose` - dispose вызывает владелец шины, а устройство после этого использовать нельзя.
 
 ## Особенная информация
 
@@ -254,12 +250,12 @@ foreach (OptimizationLogEntry e in entries)
 - Длина: 1..`MaxLength = 128`.
 - `default(OptimizationId)` - единственное невалидное значение; конструктор `new OptimizationId(...)` всегда даёт валидный экземпляр (или бросает).
 - Сравнение - `StringComparison.Ordinal` / `String.CompareOrdinal`; culture-independent.
-- Персистентность: XML-документация утверждает, что well-known id стабильны и их можно писать в логи/кэши/конфиги. В коде **статических полей с well-known id нет** - только сам механизм (см. [Что исправить](#что-исправить), п. 1).
+- Персистентность / well-known id: XML summary называет идентификатор стабильным и говорит, что well-known идентификаторы предоставляются статическими полями, но `<remarks>` и код говорят обратное - well-known идентификаторы **не предоставляются полями**; создавайте id через конструктор или `TryParse`. Статических полей с well-known id в коде нет.
 
 ### `IProcessorPolicy` как контракт
 
-- `Default` - статическое свойство с **кэшированным экземпляром** `DefaultProcessorFaultPolicy` (static initializer). Создаётся один раз при первом обращении к типу `IProcessorPolicy`; повторные чтения `Default` возвращают тот же экземпляр.
-- `DefaultProcessorFaultPolicy.ShouldContinue` возвращает `true` для `Success` и `NullDeviceOutput`. `NullDeviceInput` - `false`. Если `NullDeviceInput` семантически "нет устройства ввода, но это не падение", поведение `Default` расходится с ожиданиями (см. [Что исправить](#что-исправить), п. 2).
+- `Default` - статическое свойство с **кэшированным экземпляром** `DefaultProcessorPolicy` (static initializer). Создаётся один раз при первом обращении к типу `IProcessorPolicy`; повторные чтения `Default` возвращают тот же экземпляр.
+- `DefaultProcessorPolicy.ShouldContinue` возвращает `true` только для `BiosStatus.Success`; для `NullDeviceOutput`, `NullDeviceInput` и любого другого статуса, отличного от `Success`, возвращает `false`. Члены интерфейса по умолчанию задают `SleepWaitTimeout` = 15 мс и `AllowUnsafeOpCodes` = `false`.
 - Приватный вложенный класс - нестандартное для контрактов решение, но допустимое: "политика по умолчанию" - часть контракта, а не отдельная реализация в `Kernel`.
 
 ### `IPortBus` vs `IPortUse`
@@ -276,16 +272,17 @@ foreach (OptimizationLogEntry e in entries)
 
 ### Ограничения платформ
 
-- Целевой framework: `net10.0`. C# 14 не требуется (в этой партии нет `extension`-блоков), но для консистентности с `Common` - оставлено.
+- Целевой framework: `net10.0`. В самом `Contracts` нет `extension`-блоков (extension-члены для `IReadOnlyNativeBuffer` живут в `Nantuc.VmApplication.Extensions`).
 - `unsafe` в этом модуле нет.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 - `[DebuggerDisplay]` есть только на `OptimizationId`. На `ReadPortResult`/`OptimizationLogEntry`/`DeviceInfo` - нет; `record struct` генерирует нормальный `ToString()` из коробки.
 
 ### Что этот модуль не делает
 
-- Не содержит реализаций - только интерфейсы и DTO. Единственное исключение - `private class DefaultProcessorFaultPolicy` внутри `IProcessorPolicy` (это "политика по умолчанию", часть контракта).
-- Не содержит состояния, кэшей, счётчиков.
-- Не знает про `ManagerDevices`, `MemoryBus`, `Processor` - только про `BiosStatus`/`ProcessorFault`/`RegType`/`OpCode` из `Common`.
+- Не содержит реализаций - только интерфейсы и DTO. Единственное исключение - `private class DefaultProcessorPolicy` внутри `IProcessorPolicy` (это "политика по умолчанию", часть контракта).
+- Не содержит изменяемого состояния, кэшей и счётчиков; единственный кэшированный объект - статический экземпляр `IProcessorPolicy.Default`.
+- Не знает про `ManagerDevices`, `MemoryBus`, `Processor` - только про `BiosStatus` и `ProcessorFault` из `Common`.
+- Не объявляет `ProcessorResult`: эта record struct живёт в `Nantuc.Common`.
 - Не реализует `IReadOnlyNativeBuffer` над `NativeMemory` - только объявляет интерфейс; реализация - в слое, который знает про `NativeMemory`.
 
 Правило "куда положить тип": примитив без поведения -> `Common`; интерфейс/контракт -> `Contracts`; всё, что исполняет или хранит состояние -> `Kernel`.

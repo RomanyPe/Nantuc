@@ -74,7 +74,7 @@ public partial class ExpressionGenerator
         _varAccessor.LoadToRegister(name, targetReg);
         if (!isPrefix)
         {
-            RegType temp = (targetReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (targetReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             _asm.EmitMov(temp, targetReg);
             EmitIncrementStep(temp, delta, step, avoid1: targetReg);
             _varAccessor.StoreFromRegister(name, temp);
@@ -123,7 +123,7 @@ public partial class ExpressionGenerator
         Action<RegType> computeAddress, OpCodeSize size, bool isSigned, long step,
         int delta, bool isPrefix, RegType targetReg)
     {
-        RegType addrReg = (targetReg != RegType.r2) ? RegType.r2 : RegType.r3;
+        RegType addrReg = (targetReg != Regs.Scratch2) ? Regs.Scratch2 : Regs.Scratch3;
 
         computeAddress(addrReg);
         int addrSlot = SaveRegToStack(addrReg);
@@ -132,7 +132,7 @@ public partial class ExpressionGenerator
 
         if (!isPrefix)
         {
-            RegType temp = (targetReg != RegType.r0 && addrReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (targetReg != Regs.Scratch0 && addrReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             _asm.EmitMov(temp, targetReg);
             EmitIncrementStep(temp, delta, step, avoid1: targetReg);
             _asm.EmitCastToType(temp, size, isSigned);
@@ -158,8 +158,8 @@ public partial class ExpressionGenerator
         }
 
         RegType scratch =
-            reg != RegType.r0 && avoid1 != RegType.r0 ? RegType.r0 :
-            reg != RegType.r1 && avoid1 != RegType.r1 ? RegType.r1 : RegType.r2;
+            reg != Regs.Scratch0 && avoid1 != Regs.Scratch0 ? Regs.Scratch0 :
+            reg != Regs.Scratch1 && avoid1 != Regs.Scratch1 ? Regs.Scratch1 : Regs.Scratch2;
 
         _asm.EmitLdi(scratch, (ulong)step);
         if (delta > 0) _asm.EmitAdd(reg, scratch); else _asm.EmitSub(reg, scratch);

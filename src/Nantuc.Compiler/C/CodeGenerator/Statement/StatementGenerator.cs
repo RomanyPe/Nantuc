@@ -32,6 +32,9 @@ public partial class StatementGenerator(
     private readonly FunctionContext _funcCtx = funcCtx;
     private readonly Func<string> _getLabel = getLabel;
     private readonly VariableAccessor _varAccessor = varAccessor;
+    private readonly GlobalMemoryManager _globalMem = globalMem;
+    private readonly Dictionary<string, StructLayout> _structTable = structTable;
+    private RegisterMap Regs => _funcCtx.Registers;
 
     private readonly StatementTypeResolver _types =
         new(asm, funcCtx, globalMem, structTable, exprGen);
@@ -57,12 +60,12 @@ public partial class StatementGenerator(
                 case BreakNode: GenerateBreak(); break;
                 case ContinueNode: GenerateContinue(); break;
                 case InlineAsmNode ia: GenerateInlineAsm(ia); break;
-                case FunctionCallNode c: _exprGen.GenerateExpression(c); break;
-                case IncrementNode inc: _exprGen.GenerateExpression(inc); break;
-                case BinaryOpNode b: _exprGen.GenerateExpression(b); break;
-                case UnaryOpNode u: _exprGen.GenerateExpression(u); break;
+                case FunctionCallNode c: _exprGen.GenerateExpression(c, Regs.Scratch0); break;
+                case IncrementNode inc: _exprGen.GenerateExpression(inc, Regs.Scratch0); break;
+                case BinaryOpNode b: _exprGen.GenerateExpression(b, Regs.Scratch0); break;
+                case UnaryOpNode u: _exprGen.GenerateExpression(u, Regs.Scratch0); break;
                 // Прочие выражения как инструкция (результат отбрасывается)
-                default: _exprGen.GenerateExpression(stmt); break;
+                default: _exprGen.GenerateExpression(stmt, Regs.Scratch0); break;
             }
         }
     }

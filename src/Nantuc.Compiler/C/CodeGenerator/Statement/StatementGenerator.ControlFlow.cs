@@ -66,7 +66,7 @@ public partial class StatementGenerator
         if (forNode.Increment != null)
         {
             if (forNode.Increment is AssignmentNode assignIncr) GenerateAssignment(assignIncr);
-            else _exprGen.GenerateExpression(forNode.Increment);
+            else _exprGen.GenerateExpression(forNode.Increment, Regs.Scratch0);
         }
 
         _asm.EmitJmp(startLabel);
@@ -94,10 +94,10 @@ public partial class StatementGenerator
     {
         if (ret.Value != null)
         {
-            _exprGen.GenerateExpression(ret.Value);
+            _exprGen.GenerateExpression(ret.Value, RegisterMap.ReturnReg);
             if (!_funcCtx.ReturnIsVoid && _funcCtx.ReturnSize != OpCodeSize.S64
                 && !_exprGen.IsCanonicalValue(ret.Value, _funcCtx.ReturnSize, _funcCtx.ReturnIsSigned, false))
-                _asm.EmitCastToType(RegType.r0, _funcCtx.ReturnSize, _funcCtx.ReturnIsSigned);
+                _asm.EmitCastToType(RegisterMap.ReturnReg, _funcCtx.ReturnSize, _funcCtx.ReturnIsSigned);
         }
 
         // Хвостовой return не нуждается в JMP: эпилог/main-END идут сразу за ним.

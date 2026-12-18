@@ -28,9 +28,9 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
 
         if (_funcCtx.VarMap.TryGetValue(varName, out var loc))
         {
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-            _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-            _asm.EmitLoadInd(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN, loc.TypeSize);
+            _asm.EmitLdi(_funcCtx.Registers.AddrScratch, (ulong)loc.StackOffset);
+            _asm.EmitAdd(_funcCtx.Registers.AddrScratch, RegType.rSP);
+            _asm.EmitLoadInd(targetReg, _funcCtx.Registers.AddrScratch, loc.TypeSize);
             // NEW: LOAD.S8/S16/S32 zero-extends - для signed нужен CASTS
             _asm.EmitCastToType(targetReg, loc.TypeSize, loc.IsSigned);
             return;
@@ -84,9 +84,9 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
         }
         if (_funcCtx.VarMap.TryGetValue(varName, out var loc))
         {
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-            _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-            _asm.EmitStoreInd(sourceReg, CodeGenUtils.ADDR_SCRATCH_REG_EN, loc.TypeSize);
+            _asm.EmitLdi(_funcCtx.Registers.AddrScratch, (ulong)loc.StackOffset);
+            _asm.EmitAdd(_funcCtx.Registers.AddrScratch, RegType.rSP);
+            _asm.EmitStoreInd(sourceReg, _funcCtx.Registers.AddrScratch, loc.TypeSize);
             return;
         }
         if (_globalMem.Contains(varName))
@@ -113,10 +113,10 @@ public class VariableAccessor(AssemblerBase asm, FunctionContext funcCtx, Global
         {
             if (loc.IsRegister)
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_CannotGetRegisterAddress, DiagnosticData.Of(varName));
-            _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-            _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-            if (CodeGenUtils.ADDR_SCRATCH_REG_EN != targetReg)
-                _asm.EmitMov(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+            _asm.EmitLdi(_funcCtx.Registers.AddrScratch, (ulong)loc.StackOffset);
+            _asm.EmitAdd(_funcCtx.Registers.AddrScratch, RegType.rSP);
+            if (_funcCtx.Registers.AddrScratch != targetReg)
+                _asm.EmitMov(targetReg, _funcCtx.Registers.AddrScratch);
             return;
         }
 

@@ -1,9 +1,9 @@
-﻿# Nantuc.Samples.Minimal - README
+# Nantuc.Samples.Minimal - README
 
 > Минимальный рабочий пример платформы Nantuc: компилирует Nantuc C-программу "Hello world. Привет мир", запускает её на виртуальной машине и выводит UTF-16 строку в `Console.Out` через порт-устройство.
 > Показывает полный путь "исходник -> байткод -> VM -> I/O" на одном экране.
 > Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - `VmApplication`, `Compiler`, `Kernel`).
-> [← Корень](../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
+> [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
 
 ## Содержание
 - [Об этом модуле](#об-этом-модуле)
@@ -22,23 +22,26 @@
 
 1. **`VmHostFactory.CreateDefault()`** - создание `VmHost` (проект + эмулятор) одной строкой.
 2. **`SaveFileProject` / `SaveFileInclude`** - запись исходника и include-файлов в `RamFileService` (in-memory, без реальной ФС). Используются `Libraries.print_nc` и `Libraries.io_nanasm` из `VmApplication.Extensions`.
-3. **`DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM")`** - VM с 128 MiB RAM и именем `"ConsoleVM"`.
+3. **`DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM")`** - VM с 16 MiB RAM и именем `"ConsoleVM"`.
 4. **`QueuedIOStream(Console.Out, PortCharEncoding.Utf16)`** - асинхронное устройство вывода, UTF-16LE, регистрируется на `sector 1`.
 5. **`TryRegisterDevice`** - регистрация VM на `sector 0` и I/O на `sector 1`. Возвращает `IdState` вместо `int < 0`.
 6. **`TryGetDeviceContext`** - получение `DeviceContext` без `!`.
 7. **`CompileToIR(baseAddress: 0, optimize: true).Build()`** - компиляция всех файлов из `IFileService` в байткод.
 8. **`TryLoadProgram`** - загрузка байткода в RAM VM.
-9. **`Run()`** - блокирующий запуск до `END`/fault'а. Возвращает `ProcessorFault` - статус проверяется напрямую, без дополнительных вызовов.
+9. **`Run()`** - блокирующий запуск до `END`/fault'а. Возвращает `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) - статус проверяется через `fault.Fault.Status`.
 
 Исходник `main.nc` (Nantuc C):
 
 ```c
 #include "print.nc"
-char str[] = "Hello world. Привет мир";
-void main() { print(str); }
+
+void main() 
+{ 
+    print("Hello world. Привет мир"); 
+}
 ```
 
-Строка содержит и ASCII, и кириллицу - это проверяет, что `print` и UTF-16LE-путь в `QueuedIOStream` корректно работают с не-ASCII символами. `print.nc` (из `Libraries.print_nc`) подключает `io.nanasm` и определяет `print`/`write16`/`flush`, которые пишут в порты `0x10` (Data) и `0x12` (Flush). `QueuedIOStream` с `Utf16` собирает пары байт в `char` и пишет в `TextWriter`.
+Строка содержит и ASCII, и кириллицу - это проверяет, что `print` и UTF-16LE-путь в `QueuedIOStream` корректно работают с не-ASCII символами. `print.nc` (из `Libraries.print_nc`) подключает `io.nanasm` и определяет `print`/`write8`/`write16`/`flush`, которые пишут в порты `0x10` (Data) и `0x12` (Flush). `QueuedIOStream` с `Utf16` собирает пары байт в `char` и пишет в `TextWriter`.
 
 ## Дерево локального проекта
 
@@ -47,7 +50,7 @@ void main() { print(str); }
 ```
 Nantuc.Samples.Minimal/
 ├── Nantuc.Samples.Minimal.csproj   # net10.0, Exe, ref -> VmApplication.Extensions
-└── Program.cs                       # top-level statements, ~55 строк
+└── Program.cs                       # top-level statements, 60 строк
 ```
 
 Никаких классов, namespace'ов, helper-методов - весь пример в `Program.cs`.
@@ -64,15 +67,15 @@ Nantuc.Samples.Minimal/
 | 2 | `host.Project.SaveFileProject("main.nc", source);` | Кладёт исходник в `RamFileService` под `ProjectPath/main.nc` |
 | 3 | `host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);` | Кладёт asm-lib в `IncludePath/io.nanasm` |
 | 4 | `host.Project.SaveFileInclude("print.nc", Libraries.print_nc);` | Кладёт C-lib в `IncludePath/print.nc` |
-| 5 | `host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB128, name: "ConsoleVM"), sector: 0, out int vmId)` | Регистрирует VM на `sector 0`; `IdState.Valid` - успех, `vmId` - id |
+| 5 | `host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM"), sector: 0, out int vmId)` | Регистрирует VM на `sector 0`; `IdState.Valid` - успех, `vmId` - id |
 | 6 | `host.Emulator.TryRegisterDevice(new QueuedIOStream(Console.Out, PortCharEncoding.Utf16), name: "console", sector: 1, out _)` | Регистрирует I/O на `sector 1`; у порт-устройства имя передаётся параметром, у VM - внутри `DeviceSpec` |
 | 7 | `host.Emulator.TryGetDeviceContext(vmId, out var vm)` | `DeviceContext` для VM без `!` и без риска NRE |
 | 8 | `host.Project.CompileToIR(baseAddress: 0, optimize: true).Build()` | Компилирует всё из `IFileService` в `CompilationResult` |
 | 9 | `vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error)` | Загружает байткод в RAM VM; `false` + `out error` - неудача |
-| 10 | `ProcessorFault fault = vm.Run();` | Запускает до `END`/fault'а, возвращает `ProcessorFault` |
-| 11 | `if (fault.Status != BiosStatus.EndProgram) ...` | Проверка успешного завершения |
+| 10 | `ProcessorResult fault = vm.Run();` | Запускает до `END`/fault'а, возвращает `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
+| 11 | `if (fault.Fault.Status != BiosStatus.EndProgram) ...` | Проверяет `fault.Fault.Status` и выводит `fault.Fault.InstructionPointer` |
 
-`CompileToIR(ulong, bool)` - extension из `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (`ProjectExtension`). Внутри вызывает `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` и `ProjectBuilder.Build`.
+`CompileToIR(ulong, bool)` - extension из `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (`ProjectExtension`). Внутри вызывает `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` и передаёт файлы в `VmHostProject.CompileToIR(files, baseAddress, optimize)` (который использует `ProjectBuilder.Build`).
 
 `TryRegisterDevice`/`TryGetDeviceContext` - новый API эмулятора, возвращает `IdState`/`bool` вместо "магических" отрицательных id и `null`. См. раздел "`IdState` vs `int` / `null`" ниже.
 
@@ -86,22 +89,24 @@ Nantuc.Samples.Minimal/
 var iostream = new SynchronousIOStream(Console.Out, PortCharEncoding.Utf16);
 ```
 
-**Заменить UTF-16 на UTF-8 (тогда `print8` в `print.nc`):**
+**Сменить кодировку вывода:**
 
 ```csharp
 var iostream = new QueuedIOStream(Console.Out, PortCharEncoding.Utf8);
 ```
 
-и в `main.nc` вызвать `print8(str)` вместо `print(str)`. Но `char` в Nantuc C - 16-bit, `print8` ожидает `char*` и делает `write8(str[i])` - truncation 16->8. Для ASCII (`"Hello world."`) работает, для кириллицы (`"Привет мир"`) - нет: символы U+041F...U+0440 не влезают в байт. Для не-ASCII оставляйте `Utf16`.
+`print.nc` всегда пишет `char` двумя байтами, сначала младший (`write8(c); write8(c >> 8);`), а `QueuedIOStream`/`SynchronousIOStream` с `Utf8` декодируют поток байт как UTF-8 (1..4 байта на символ). Поэтому `Utf8` подходит только программе, которая сама пишет UTF-8 байты, - это не замена `print`/`write16` один-в-один. Для однобайтового вывода (`write8` из `print.nc`) используйте `PortCharEncoding.BytePerChar`, который отображает один байт в один Latin-1 `char`; для кириллической строки в этом примере оставляйте `Utf16`.
 
 **Добавить диагностику завершения:**
 
 ```csharp
-ProcessorFault fault = vm.Run(new LaunchOptions(
+ProcessorResult result = vm.Run(new LaunchOptions(
     StartAddress: 0,
-    ShowTimer: true,
-    OnEnd: r => Console.WriteLine($"steps={r?.Steps} elapsed={r?.Elapsed}")));
+    ShowTimer: true));
+Console.WriteLine($"status={result.Fault.Status} steps={result.Steps} elapsed={result.Elapsed}");
 ```
+
+`Run` и `DebugRun` возвращают `ProcessorResult` (`Fault`, `Elapsed`, `Steps`); прежних колбэков `OnLaunch`/`OnEnd` и типа `TimeSimulationResult` больше нет. `Elapsed` измеряется только при `ShowTimer: true`; иначе это `TimeSpan.Zero`. `DebugRun` принимает `LaunchOptionsDebug` (`StartAddress`, `DelayMs`, `StepLimit`, `OnStep`) и всегда возвращает `Elapsed = TimeSpan.Zero`.
 
 **Заменить `RamFileService` на реальную ФС:**
 
@@ -113,6 +118,8 @@ fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "print.nc"), Libra
 
 using var host = VmHostFactory.CreateDefault(fileService: fs);
 ```
+
+`DefaultFileService.SaveFile` вызывает `File.WriteAllText`, поэтому каталоги `project` и `include` должны уже существовать.
 
 ## Приближенность модуля к пользователю
 
@@ -130,7 +137,7 @@ using var host = VmHostFactory.CreateDefault(fileService: fs);
 
 **Что не стоит делать:**
 - Менять `portsPerDevice` в `VmHostFactory.CreateDefault(...)` без пересчёта `portWrite`/`portFlush` в `print.nc` (см. [Особенная информация](#особенная-информация)).
-- Использовать `RamFileService.Combine` в своих путях - он использует `\\` на всех ОС, что ломает `DefaultFileService` при смешивании.
+- Рассчитывать, что `optimize: true` изменит сгенерированный код, пока не зарегистрировано ни одного AST-правила (см. [Что исправить, п.2](#что-исправить)).
 - Полагаться на `Console.Out` для кириллицы на Windows без явной настройки `Console.OutputEncoding` (см. [Что исправить, п.3](#что-исправить)).
 
 ## Особенная информация
@@ -186,24 +193,34 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 
 ### `optimize: true` - no-op
 
-`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но `VmHostProject.Optimizator.VMAstOptimizer` создаётся пустым. В этом примере `optimize: true` - "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
+`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но дефолтный `VmHostProject.Optimizator.VmAstOptimizer` создаётся без правил (`Count == 0`), поэтому вызов ничего не делает. В этом примере `optimize: true` - "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
+
+### `Run()` / `DebugRun()` и `ProcessorResult`
+
+`DeviceContext.Run(LaunchOptions? opt = null)` возвращает `ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`. У `LaunchOptions` остались только `StartAddress`, `StepLimit` и `ShowTimer` (прежних колбэков `OnLaunch`/`OnEnd` и типа `TimeSimulationResult` нет). `Elapsed` измеряется только при `ShowTimer: true`, иначе это `TimeSpan.Zero`. `StepLimit` (по умолчанию `null` - без лимита) завершает запуск со статусом `BiosStatus.InfinityLoop` при достижении лимита.
+
+`DebugRun(LaunchOptionsDebug? opt = null)` тоже возвращает `ProcessorResult`, но его `Elapsed` всегда `TimeSpan.Zero`. `LaunchOptionsDebug` предоставляет `StartAddress`, `DelayMs`, `StepLimit` и `OnStep` (`Action<ProcessorSnapshot>?`); `Run` и `DebugRun` больше не принимают колбэки.
 
 ### `Run()` и `QueuedIOStream`
 
-`vm.Run()` блокирует поток до `END`/fault'а. `print` в конце вызывает `flush()` -> `QueuedIOStream.Flush()` синхронно ждёт пустой очереди. Так что к моменту возврата из `Run()` всё выведено в `Console.Out`. `host.Dispose()` (через `using`) затем вызывает `ManagerDevices.Dispose` -> `iostream.Dispose` -> `_drainTask.Wait(5s)` (на случай, если что-то осталось). Порядок безопасен.
+`vm.Run()` блокирует поток до `END`/fault'а и возвращает `ProcessorResult`; `Program.cs` проверяет `fault.Fault.Status`. `print` в конце вызывает `flush()` -> `QueuedIOStream.Flush()` синхронно ждёт пустой очереди. Так что к моменту возврата из `Run()` всё выведено в `Console.Out`. `host.Dispose()` (через `using`) затем вызывает `ManagerDevices.Dispose` -> `iostream.Dispose` -> `_drainTask.Wait(5s)` (на случай, если что-то осталось). Порядок безопасен.
 
 ### Ограничения платформ
 
 - **`net10.0`**, без `AllowUnsafeBlocks` - пример не трогает нативную память напрямую.
 - **`QueuedIOStream`** использует `Task.Run` + `Channel<byte>` - в WAsm работает, но фоновый drain может не завершиться до конца синхронного `Main`. Для WAsm-примера используйте `SynchronousIOStream`.
 - **Кириллица в `Console.Out`** - на Windows без `Console.OutputEncoding = Encoding.UTF8` строка `"Привет мир"` может отображаться как `????`. См. [Что исправить, п.3](#что-исправить).
-- **`RamFileService`** не зависит от ОС (in-memory), но `Combine` с `\\` - не "нативный" путь. Для реальной ФС - `DefaultFileService` + `Path.Combine`.
+- **`RamFileService`** не зависит от ОС (in-memory); он канонизирует оба разделителя и раскрывает `.`/`..`, а `Combine` делегирует `Path.Combine` с последующей нормализацией (разделитель по умолчанию `/`). Для реальной ФС - `DefaultFileService` + `Path.Combine`.
 
 ## Что исправить
 
 1. **`QueuedIOStream` в WAsm - фоновый drain.**  
-   Файл: `Nantuc.VmApplication.Extensions/Emulator/IO/QueuedIOStream.cs`. В WAsm `Task.Run` может не выполниться до конца синхронного `Main`, потому что нет event loop для фоновой задачи.  
+   Файл: `Nantuc.VmApplication.Extension/Emulator/IO/QueuedIOStream.cs`. В WAsm `Task.Run` может не выполниться до конца синхронного `Main`, потому что нет event loop для фоновой задачи.  
    Фикс: для WAsm-примеров использовать `SynchronousIOStream`, либо задокументировать в `README`/`STDLIBRARIES`, что `QueuedIOStream` требует явного `await`/`Dispose`.
+
+2. **`optimize: true` сейчас - no-op.**  
+   Файл: `Program.cs` + `Nantuc.VmApplication/Project/VmCompilerOptimizator.cs`. Дефолтный `AstOptimizer` создаётся без правил (`VmHostProject.Optimizator.VmAstOptimizer.Count == 0`), поэтому `optimize: true` лишь вызывает пустой конвейер `Optimize`.  
+   Фикс: либо зарегистрировать реальные AST-правила, либо задокументировать `optimize` как зарезервированный флаг и передавать `false` в примере.
 
 3. **Кириллица в `Console.Out`.**  
    Файл: `Program.cs`. На Windows без явной настройки `Console.OutputEncoding` строка `"Привет мир"` может отобразиться как `????`.  
@@ -211,8 +228,4 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 
 4. **`void main()` в примере.**  
    Файл: `Program.cs`. Работает, но для стиля C лучше `int main()`.  
-   Фикс: заменить на `int main() { print(str); return 0; }` - читателю привычнее.
-
-5. **`LibraresIncludes` -> `StdLibraries` - синхронизация имён.**  
-   Файл: `Nantuc.VmApplication.Extensions/LibraresIncludes/LibraresForCompiler.cs`. В примере уже используется `using Nantuc.VmApplication.Extensions.StdLibraries;` и `Libraries.io_nanasm`. Нужно убедиться, что в самом `VmApplication.Extensions` namespace/папка/класс переименованы в `StdLibraries`/`Libraries` (или, наоборот, в примере остался старый путь). Опечатки `Librares`/`Librare` - убрать одним BREAKING-коммитом.
-```
+   Фикс: заменить на `int main() { print("Hello world. Привет мир"); return 0; }` - читателю привычнее.

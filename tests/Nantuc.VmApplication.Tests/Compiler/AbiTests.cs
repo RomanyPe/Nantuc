@@ -86,6 +86,50 @@ public class AbiTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
             string.Join("\n", leafBody.Select(i => i.Text)));
     }
 
+    [Fact]
+    public void LeafFunction_ParametersStayInAbiRegisters()
+    {
+        var result = Compile("""
+            int sum(int a, int b) { return a + b; }
+            int main() { return sum(20, 22); }
+            """);
+
+        var instructions = ParseDisassembly(result.DisassembleToString());
+        var call = instructions.First(i => i.Mnemonic == "CALL");
+        var leafBody = FunctionAt(instructions, call.Target!.Value);
+
+        Assert.Equal(3, leafBody.Count);
+        Assert.Equal("ADD", leafBody[0].Mnemonic);
+        Assert.StartsWith("CASTS", leafBody[1].Mnemonic);
+        Assert.Equal("RET", leafBody[2].Mnemonic);
+    }
+
+    [Fact]
+    public void NonLeafFunction_UsesAbiRegistersWithoutSavingThem()
+    {
+        const string program = """
+            int leaf(int x) { return x + 1; }
+            int f(int x) {
+                int a = x + 1;
+                int b = leaf(a);
+                return b + a;
+            }
+            int main() { return f(5); }
+            """;
+
+        RunCompile(program, 13);
+
+        var disassembly = Compile(program).DisassembleToString();
+        Assert.DoesNotContain("PUSH r0", disassembly);
+        Assert.DoesNotContain("PUSH r1", disassembly);
+        Assert.DoesNotContain("PUSH r2", disassembly);
+        Assert.DoesNotContain("PUSH r3", disassembly);
+        Assert.DoesNotContain("POP r0", disassembly);
+        Assert.DoesNotContain("POP r1", disassembly);
+        Assert.DoesNotContain("POP r2", disassembly);
+        Assert.DoesNotContain("POP r3", disassembly);
+    }
+
     [Theory]
     [InlineData("int f(int x) { return x; }", "f(21)", 3)]
     [InlineData("int f(int a, int b) { return a + b; }", "f(21, 21)", 6)]

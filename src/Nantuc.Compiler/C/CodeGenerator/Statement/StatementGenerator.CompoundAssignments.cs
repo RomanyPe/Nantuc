@@ -51,7 +51,7 @@ public partial class StatementGenerator
         // Fast path: переменная уже в регистре
         if (_varAccessor.TryGetRegister(name, out RegType xReg))
         {
-            RegType temp = (xReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (xReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             _exprGen.GenerateExpression(rvalue, temp);
             _exprGen.EmitBinaryOperation(baseOp, xReg, temp);
             if (_funcCtx.VarMap.TryGetValue(name, out var loc))
@@ -60,12 +60,12 @@ public partial class StatementGenerator
         }
 
         // Slow path: через память
-        _varAccessor.LoadToRegister(name, RegType.r0);
-        int slot = _exprGen.SaveRegToStack(RegType.r0);
-        _exprGen.GenerateExpression(rvalue, RegType.r0);
-        _exprGen.RestoreRegFromStack(slot, RegType.r1);
-        _exprGen.EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);
-        _varAccessor.StoreFromRegister(name, RegType.r1);
+        _varAccessor.LoadToRegister(name, Regs.Scratch0);
+        int slot = _exprGen.SaveRegToStack(Regs.Scratch0);
+        _exprGen.GenerateExpression(rvalue, Regs.Scratch0);
+        _exprGen.RestoreRegFromStack(slot, Regs.Scratch1);
+        _exprGen.EmitBinaryOperation(baseOp, Regs.Scratch1, Regs.Scratch0);
+        _varAccessor.StoreFromRegister(name, Regs.Scratch1);
     }
 
     /// <summary>
@@ -77,23 +77,23 @@ public partial class StatementGenerator
         Action<RegType> computeAddress, OpCodeSize size, bool isSigned,
         string baseOp, ASTNode rvalue, long step)
     {
-        computeAddress(RegType.r1);
-        int addrSlot = _exprGen.SaveRegToStack(RegType.r1);
+        computeAddress(Regs.Scratch1);
+        int addrSlot = _exprGen.SaveRegToStack(Regs.Scratch1);
 
-        _asm.EmitLoadInd(RegType.r0, RegType.r1, size);
-        _asm.EmitCastToType(RegType.r0, size, isSigned);
-        int valSlot = _exprGen.SaveRegToStack(RegType.r0);
+        _asm.EmitLoadInd(Regs.Scratch0, Regs.Scratch1, size);
+        _asm.EmitCastToType(Regs.Scratch0, size, isSigned);
+        int valSlot = _exprGen.SaveRegToStack(Regs.Scratch0);
 
-        _exprGen.GenerateExpression(rvalue, RegType.r0);
+        _exprGen.GenerateExpression(rvalue, Regs.Scratch0);
 
         if (step > 1 && baseOp is "+" or "-")
-            _asm.EmitMultiplyByConstant(RegType.r0, (int)step);
+            _asm.EmitMultiplyByConstant(Regs.Scratch0, (int)step, Regs.AddrScratch);
 
-        _exprGen.RestoreRegFromStack(valSlot, RegType.r1);
-        _exprGen.EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);
-        _asm.EmitCastToType(RegType.r1, size, isSigned);
+        _exprGen.RestoreRegFromStack(valSlot, Regs.Scratch1);
+        _exprGen.EmitBinaryOperation(baseOp, Regs.Scratch1, Regs.Scratch0);
+        _asm.EmitCastToType(Regs.Scratch1, size, isSigned);
 
-        _exprGen.RestoreRegFromStack(addrSlot, RegType.r2);
-        _asm.EmitStoreInd(RegType.r1, RegType.r2, size);
+        _exprGen.RestoreRegFromStack(addrSlot, Regs.Scratch2);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch2, size);
     }
 }

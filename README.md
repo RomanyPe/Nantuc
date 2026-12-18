@@ -18,7 +18,7 @@
 
 Here is the combined description:
 
-**Nantuc** is a mini-framework and safe low-level scripting engine for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like Nantuc C language and the Nanasm assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
+**Nantuc** is a low-level scripting engine for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like Nantuc C language and the Nanasm assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
 
 The repository contains: Hello world in Nantuc C, a playable snake game (console and browser), an allocator test, a WAsm demo (Blazor WebAssembly), and two VM benchmarks.
 
@@ -43,6 +43,7 @@ Minimal example - compiling and running `Hello world` in Nantuc C with output vi
 ```csharp
 using Nantuc.Common;
 using Nantuc.VmApplication.Extensions.Host;
+using Nantuc.VmApplication.Extensions.StdLibraries;
 
 const string source =
     """
@@ -107,7 +108,8 @@ if (!vm.TryLoadProgram(compilation.Program!, loadAddress: 0, out var error))
     return;
 }
 
-ProcessorFault fault = vm.Run(new LaunchOptions(ShowTimer: true));
+ProcessorResult result = vm.Run(new LaunchOptions(ShowTimer: true));
+var fault = result.Fault;
 if (fault.Status != BiosStatus.EndProgram)
     Console.Error.WriteLine($"VM fault: {fault.Status} at IP=0x{fault.InstructionPointer:X}");
 ```
@@ -141,7 +143,7 @@ Help for all commands - `nantuc help`. Details - in [`src/Nantuc.CLI/README.md`]
 - **Two languages**: Nantuc C (C-like: structures, pointers, arrays, `const`, `sizeof`, inline `asm`, `extern`, `#include`) and Nanasm (assembler with labels and size suffixes). Specifications - in [`src/Nantuc.Compiler/README.md`](src/Nantuc.Compiler/README.md).
 - **Compiler from scratch**: lexer, recursive descent parser, AST, greedy register allocation, 32-bit bytecode code generation, `const`-correctness.
 - **VM with isolated `unsafe`**: native RAM via `NativeMemory`, registers in `InlineArray` (no allocations per step), port bus with `address -> (device, offset)` routing.
-- **Safe API**: `TryRegisterDevice`/`TryGetDeviceContext` instead of `id < 0` + `!`, `IdState` instead of magic `-1..-4`, `ProcessorFault` from `Run`/`DebugRun`, `TryLoadProgram` instead of exceptions, `Pause()`/`Resume()` for control from another thread.
+- **Safe API**: `TryRegisterDevice`/`TryGetDeviceContext` instead of `id < 0` + `!`, `IdState` instead of magic `-1..-4`, `ProcessorResult` from `Run`/`DebugRun`, `TryLoadProgram` instead of exceptions, `Pause()`/`Resume()` for control from another thread.
 - **Devices as first-class**: the VM itself is a device (`IPortController`) - VMs can be nested, UART, monitors, and keyboards can be connected.
 - **Public API without hacks**: `VmHost` / `DeviceContext` / `VmHostProject` - all unsafe and native buffers are hidden in `Nantuc.Kernel`.
 - **Disassembler and debugger**: code/data sections, text and structural output; `Debugger` on top of `DeviceContext` with `Step`/`StepOver`/`StepOut`/`Continue`/`RunToEnd`, breakpoints, `RequestStop` from another thread, best-effort call stack, RAM reading.
@@ -152,21 +154,22 @@ Help for all commands - `nantuc help`. Details - in [`src/Nantuc.CLI/README.md`]
 
 ## Safe API
 
-The public `Nantuc.VmApplication` API follows the "Try + IdState + ProcessorFault" pattern:
+The public `Nantuc.VmApplication` API follows the "Try + IdState + ProcessorResult" pattern:
 
 | Scenario | Old (raw) path | Safe path |
 |---|---|---|
 | Device registration | `int id = RegisterDevice(...)` + check `id < 0` | `TryRegisterDevice(..., out int id)` -> `IdState` |
 | Getting `DeviceContext` | `GetDeviceContext(id)!` | `TryGetDeviceContext(id, out ctx)` |
 | Loading a program | `LoadProgram(...)` (throws) | `TryLoadProgram(..., out error)` |
-| Starting the VM | `Run()` -> `void` | `Run(opt)` -> `ProcessorFault` |
+| Starting the VM | `Run()` -> `void` | `Run(opt)` -> `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
 | Stopping by limit | `RunWithLimit(...)` | `Run(new LaunchOptions(StepLimit: N))` |
 | Pause/resume | - (only `Stop` existed) | `Pause()` / `Resume()` - queue-based, safe from another thread |
 | Step-by-step execution | - | `Debugger` (in `VmApplication.Extensions`) on top of `RunStepMode`/`StepDebug` |
 
 - **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - an uninitialized value is treated as success, so initialize explicitly if "not assigned" must be distinguishable.
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. On success `Status == EndProgram`; on failure - `DivOnZero`/`SegmentationFault`/... with exact `IP` and `OpCode`.
-- **`IProcessorPolicy`** - used **inside** the VM; the return from `Run`/`DebugRun` is already `ProcessorFault`, so a separate policy is not needed.
+- **`ProcessorResult`** (`Nantuc.Common`) - `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; returned by `Run`/`DebugRun`. Check the outcome via `result.Fault.Status`, and read duration and step count from `Elapsed`/`Steps`.
+- **`IProcessorPolicy`** - used **inside** the VM; `Run`/`DebugRun` already return `ProcessorResult` with the final `Fault`, so a separate policy is not needed.
 - **`Debugger`** (`Nantuc.VmApplication.Extensions.Debugging`) - does not add contracts to `Kernel`/`VmApplication`, works through the public API. Details - in [`Nantuc.VmApplication.Extensions/README.md`](src/Nantuc.VmApplication.Extension/README.md#отладчик).
 
 ## Architecture
@@ -221,10 +224,10 @@ All modules are published as NuGet packages on [nuget.org](https://www.nuget.org
 
 | Package | Purpose | README |
 |---|---|---|
-| `Nantuc.Common` | Opcodes, registers, RAM/port sizes, `BiosStatus`, `ProcessorFault`, `IdState` (default = `Valid`), decoder | [README](src/Nantuc.Common/README.md) |
+| `Nantuc.Common` | Opcodes, registers, RAM/port sizes, `BiosStatus`, `ProcessorFault`, `ProcessorResult`, `IdState` (default = `Valid`), decoder | [README](src/Nantuc.Common/README.md) |
 | `Nantuc.Contracts` | `IPortBus`, `IPortUse`, `IPortController`, `ProcessorSnapshot`, `IProcessorPolicy`, `OptimizationId` | [README](src/Nantuc.Contracts/README.md) |
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.md) |
-| `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorFault`) | [README](src/Nantuc.Kernel/README.md) |
+| `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorResult`) | [README](src/Nantuc.Kernel/README.md) |
 | `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `DirectAssembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.md) |
 | `Nantuc.VmApplication` | `VmHost`, `DeviceContext`, `VmEmulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `VmHostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.VmApplication/README.md) |
 | `Nantuc.VmApplication.Extensions` | Disassembler, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.VmApplication.Extension/README.md) |
@@ -299,7 +302,7 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 
 | Example | What it shows | README |
 |---|---|---|
-| `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorFault`, ports `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.md) |
+| `Nantuc.Samples.Minimal` | Hello world, `TryRegisterDevice` + `TryGetDeviceContext` + `ProcessorResult`, ports `0x10`/`0x12`, `QueuedIOStream` | [README](samples/Nantuc.Samples.Minimal/README.md) |
 | `Nantuc.Samples.Scratch` | `SnakeGameOnNantuc`, `MonochromeMonitor` (32×16), HALT/WAKE loop, ANSI rendering; allocator test (`Libraries.alloc_nc`) | [README](samples/Nantuc.Samples.Scratch/README.md) |
 | `Nantuc.Samples.InWeb` | **[Live Demo](https://romanype.github.io/Nantuc/)** (Blazor WebAssembly AOT): `/` - compile and run Nantuc C in the browser (UART, syntax highlighting), `/snake` - snake on `<canvas>` (`RunStepMode + BatchStep`, `SnakeCommander`, `MonochromeMonitor`, JS Interop, double frame buffering) | [README](samples/Nantuc.Samples.InWeb/README.md) |
 | `Nantuc.Benchmarks` | Manual benchmark of 14 Nantuc C cases: MIPS, stability, percentiles, CV, JIT-impact | [README](benchmarks/Nantuc.Benchmarks/README.md) |
@@ -310,8 +313,8 @@ BenchmarkDotNet artifacts are in `BenchmarkDotNet.Artifacts/`. The IDE profile `
 Additional examples (full cycle with diagnostics, step-by-step debugging, custom optimization, Pause/Resume) - in the READMEs of the corresponding modules (`VmApplication`, `VmApplication.Extensions`, `CLI`).
 
 ## Metrics & Quality
-- **Test Coverage (xUnit):** **697 automated tests** across two projects (`Nantuc.Tests` - 660, `Nantuc.CLI.Tests` - 37), with a full run taking ~2.5 seconds:
-  - **Compiler:** `const`-correctness checks, operators, type casts, pointers, control flow, function pointers, structs, arrays, overflows, and comprehensive standard-library-like checks.
+- **Test Coverage (xUnit):** **717 automated tests** across two projects (`Nantuc.Tests` - 680, `Nantuc.CLI.Tests` - 37):
+  - **Compiler:** `const`-correctness checks, operators, type casts, pointers, control flow, function pointers, structs, arrays, overflows, ABI/register allocation, inline asm with operands, and comprehensive standard-library-like checks.
   - **Diagnostics:** error message providers (`ErrorCode` cases + direct checks), AOT-safe diagnostic data, exception handling, and compiler error checks.
   - **VM & Host:** memory isolation and security (`VmSecurityTests`), protection against unsafe opcodes (`UnsafeOpCodeTests`), the `HALT/WAKE` cycle, VM reuse, and language specification drift checks.
   - **Kernel:** processor execution, flags and branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port bus, device registry, `Dispose` contracts, and nanasm byte-parity.

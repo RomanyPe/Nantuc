@@ -54,7 +54,7 @@ public static class CodeGenUtils
                 asm.EmitInstI(OpCode.CASTZ, reg, size);
         }
 
-        public void EmitMultiplyByConstant(RegType reg, int multiplier)
+        public void EmitMultiplyByConstant(RegType reg, int multiplier, RegType scratch)
         {
             if (multiplier <= 0 || multiplier == 1) return;
             if (multiplier == 2) { asm.EmitAdd(reg, reg); return; }
@@ -68,8 +68,8 @@ public static class CodeGenUtils
             }
 
             // Общий случай: scratch * multiplier через MULT_INT
-            asm.EmitLdi(ADDR_SCRATCH_REG_EN, (ulong)multiplier);
-            asm.EmitMultInt(reg, ADDR_SCRATCH_REG_EN);
+            asm.EmitLdi(scratch, (ulong)multiplier);
+            asm.EmitMultInt(reg, scratch);
         }
     }
 

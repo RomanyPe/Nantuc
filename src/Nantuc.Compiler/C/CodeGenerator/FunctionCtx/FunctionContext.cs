@@ -17,6 +17,8 @@ public class FunctionContext
     public string FunctionName { get; private set; } = null!;
     public string EpilogueLabel { get; private set; } = null!;
     public List<RegType> UsedRegisters { get; private set; } = [];
+    public RegisterMap Registers { get; private set; } = RegisterMap.Default;
+    public IReadOnlySet<RegType> ReservedRegisters { get; private set; } = RegisterAllocator.BuildReservedRegisters();
     public int SaveAreaSize { get; private set; } = 0;
     public int ExpressionSaveDepth { get; set; } = 0;
     public OpCodeSize ReturnSize { get; private set; } = OpCodeSize.S64;
@@ -38,7 +40,8 @@ public class FunctionContext
         Dictionary<string, VariableNode> localVarNodes,
         Dictionary<string, StructLayout> structTable,
         ErrorReporter errorReporter,
-        IReadOnlyDictionary<string, FunctionNode>? functionTable)
+        IReadOnlyDictionary<string, FunctionNode>? functionTable,
+        IReadOnlySet<RegType>? extraReserved = null)
     {
         var ctx = new FunctionContext
         {
@@ -48,7 +51,21 @@ public class FunctionContext
 
         var allVars = CollectVariables(func, localVarNodes);
         var allVarNodes = BuildVarNodeMap(func, localVarNodes);
-        var allocation = RegisterAllocator.AllocateRegisters(func, allVarNodes, structTable);
+        var lockedRegisters = new HashSet<RegType>();
+        if (extraReserved is not null) lockedRegisters.UnionWith(extraReserved);
+        lockedRegisters.UnionWith(InlineAsmAnalysis.CollectReservedRegisters(func.Body));
+        if (FunctionAbiTable.HasInlineAsm(func))
+        {
+            // В функциях с inline asm r0..r3 резервируются целиком: asm-тело
+            // может обращаться к ABI-регистрам без моделирования clobber'ов.
+            lockedRegisters.Add(RegType.r0);
+            lockedRegisters.Add(RegType.r1);
+            lockedRegisters.Add(RegType.r2);
+            lockedRegisters.Add(RegType.r3);
+        }
+        ctx.Registers = RegisterMap.Create(lockedRegisters, out var reservedForAllocator);
+        ctx.ReservedRegisters = RegisterAllocator.BuildReservedRegisters(reservedForAllocator);
+        var allocation = RegisterAllocator.AllocateRegisters(func, allVarNodes, structTable, reservedForAllocator);
         ctx.Allocation = allocation;
         ctx.VarMap = BuildVarMap(allVars, allocation, structTable, errorReporter, out int totalLocalSize);
         ctx.TotalLocalSize = totalLocalSize;

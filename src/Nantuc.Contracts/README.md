@@ -1,4 +1,4 @@
-﻿# Nantuc.Contracts - README
+# Nantuc.Contracts - README
 
 > Nantuc platform contracts: interfaces for the port bus, processor, fault policies, and optimizations.  
 > The only layer that `Kernel`, `VmApplication`, and `Extensions` all depend on.  
@@ -11,20 +11,19 @@
 - [API examples](#api-examples)
 - [How close the module is to the user](#how-close-the-module-is-to-the-user)
 - [Special information](#special-information)
-- [What to fix](#what-to-fix)
 
 ## About this module
 
 `Nantuc.Contracts` is the platform's abstraction layer. There is no processor logic, no buses, no devices, no state here: only `interface`s, `readonly record struct`s for results, and one `readonly struct` with validation (`OptimizationId`). Everything the kernel user should be able to call is declared here; the implementation lives in `Kernel`/`VmApplication`/`Extensions`.
 
-The module depends only on `Nantuc.Common` (for `BiosStatus`, `ProcessorFault`, `OpCode`, `RegType`). `Kernel` depends on `Contracts`, `VmApplication` - on `Kernel`, `Extensions` - on `Contracts`/`Common`. `Contracts` is the single point where these three layers converge without circular references.
+The module depends only on `Nantuc.Common` (for `BiosStatus` and `ProcessorFault`). `Kernel` depends on `Contracts`, `VmApplication` - on `Kernel`, `Extensions` - on `Contracts`/`Common`. `Contracts` is the single point where these three layers converge without circular references.
 
 Key roles of the module:
 - Port bus: `IPortBus`, `IPortUse`, `IPortController`, `ReadPortResult`.
 - Processor: `IProcessorPolicy` (with a cached `Default`).
 - Optimizations: `OptimizationId`, `OptimizationLogEntry`, `IReadOnlyLogOptimization`.
-- Measurement results: `TimeSimulationResult`.
 - Devices: `DeviceInfo`, `IReadOnlyNativeBuffer`.
+- Measurement results: there are none in `Contracts` - since 0.36 a run returns `Nantuc.Common.ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; `TimeSimulationResult` was removed.
 
 The project is a leaf in terms of dependencies (only `Common`) and contains no `unsafe`, `NativeMemory`, `Regex`, or reflection.
 
@@ -36,12 +35,12 @@ All types live in the namespace `Nantuc.Contracts`, the structure is flat:
 Nantuc.Contracts/
 ├── Nantuc.Contracts.csproj           # net10.0, ProjectReference: Common
 ├── DeviceInfo.cs                     # readonly record struct DeviceInfo
-├── IReadOnlyNativeBuffer.cs          # interface IReadOnlyNativeBuffer
+├── IReadOnlyNativeBuffer.cs          # interface IReadOnlyNativeBuffer (Length, indexer, CopyTo overloads)
 ├── IPortBus.cs                       # interface IPortBus
 ├── IPortController.cs                # interface IPortController : IPortUse, IDisposable
 ├── IPortUse.cs                       # interface IPortUse
+├── IProcessorPolicy.cs               # interface IProcessorPolicy + nested DefaultProcessorPolicy
 ├── IReadOnlyLogOptimization.cs       # interface IReadOnlyLogOptimization
-├── TimeSimulationResult.cs           # readonly record struct TimeSimulationResult
 ├── OptimizationId.cs                 # readonly struct OptimizationId
 ├── OptimizationLogEntry.cs           # readonly record struct OptimizationLogEntry
 └── ReadPortResult.cs                 # readonly record struct ReadPortResult
@@ -49,28 +48,27 @@ Nantuc.Contracts/
 
 Organization notes:
 - Files `OptimizationId.cs` and `OptimizationLogEntry.cs` - the file name matches the type name (previously there was `TypeOptimization.cs` with the type `OptimizationId` - now renamed).
-- `IPortController.cs` - one-liner, but with `///` and `<see>` references to `IPortUse`/`IDisposable`.
-- `IProcessorPolicy` contains `private class DefaultProcessorFaultPolicy` - the policy implementation lives inside the interface. This is non-standard for contracts, but deliberate: the "default policy" is part of the contract.
+- `IPortController.cs` - one-liner, but with `///`, `<see>` references to `IPortUse`/`IDisposable`, and `<remarks>` stating that dispose is called by the bus owner and the device must not be used after dispose.
+- `IProcessorPolicy` contains a nested `private class DefaultProcessorPolicy : IProcessorPolicy`. It implements only `ShouldContinue` and inherits the default interface members (`SleepWaitTimeout`, `AllowUnsafeOpCodes`). This is non-standard for contracts, but deliberate: the "default policy" is part of the contract.
 
 ## API
 
 ### Overall picture
 
-The module has 7 `interface`s and 5 `struct`/`record struct`s. Public surface:
+The module has 7 `interface`s and 4 `struct`/`record struct`s. Public surface:
 
 | Type | Kind | Purpose |
 |---|---|---|
-| `TimeSimulationResult` | `readonly record struct` | `Elapsed`, `Steps` |
 | `IPortBus` | `interface` | `ReadPort(ulong)`, `WritePort(ulong, byte)`, `WakeProcessor(ulong)` |
 | `IPortUse` | `interface` | `ReadPort(ulong)`, `WritePort(ulong, byte)`, `WakeProcessor()` |
 | `IPortController` | `interface : IPortUse, IDisposable` | Composition "device on the bus + disposal" |
-| `ReadPortResult` | `readonly record struct` | `(byte Data, BiosStatus Status = Success)` |
+| `ReadPortResult` | `readonly record struct` | `(byte Data, BiosStatus Status)` |
 | `IProcessorPolicy` | `interface` + `Default` | `ShouldContinue(in ProcessorFault)`; `Default` - cached singleton |
 | `IReadOnlyLogOptimization` | `interface` | `Id`, `GetLogs()` |
 | `OptimizationId` | `readonly struct` | Validated identifier `[a-z0-9.-]{1,128}` |
 | `OptimizationLogEntry` | `readonly record struct` | `(int Pass, string Message)` |
 | `DeviceInfo` | `readonly record struct` | `(int Id, uint Sector, string? Name)` |
-| `IReadOnlyNativeBuffer` | `interface` | `Length: nuint`, `this[nuint]: byte` |
+| `IReadOnlyNativeBuffer` | `interface` | `Length: nuint`, `this[nuint]: byte`, five `CopyTo` overloads |
 
 ### Port bus
 
@@ -78,9 +76,9 @@ The module has 7 `interface`s and 5 `struct`/`record struct`s. Public surface:
 
 **`IPortUse`** - the contract of a device on the bus. Difference from `IPortBus`: `ReadPort` returns just `byte` without a status, `WakeProcessor()` - without an address (wakes itself). Offsets are relative to the start of the device's sector.
 
-**`IPortController`** - the composition `IPortUse + IDisposable`, a marker for "device with resources". XML exists, but the `Dispose` order relative to `WakeProcessor`/bus operations is not fixed.
+**`IPortController`** - the composition `IPortUse + IDisposable`, a marker for "device with resources". Its XML `<remarks>` states: dispose is called by the bus owner; the device must not be used after dispose.
 
-**`ReadPortResult`** - `readonly record struct (byte Data, BiosStatus Status = Success)`. The `Status = Success` default means: `new ReadPortResult(data)` will yield "success", even if the data came from an error. XML on `<param>` exists, but there is no warning about the default (see [What to fix](#what-to-fix), item 4. *(Note: the "What to fix" section was not present in the provided source.)*).
+**`ReadPortResult`** - `readonly record struct (byte Data, BiosStatus Status)`. Both values are required by the constructor; there is no default `Status`. XML on `<param>` exists, and the `IPortBus.ReadPort` XML instructs to check `Status` first and only then read `Data`.
 
 ### Processor
 
@@ -89,11 +87,9 @@ The module has 7 `interface`s and 5 `struct`/`record struct`s. Public surface:
 ```csharp
 public interface IProcessorPolicy
 {
-    public static IProcessorPolicy Default { get; } = new DefaultProcessorFaultPolicy();
-    
-    private class DefaultProcessorFaultPolicy : IProcessorPolicy
+    public static IProcessorPolicy Default { get; } = new DefaultProcessorPolicy();
+    private class DefaultProcessorPolicy : IProcessorPolicy
     {
-        bool IProcessorPolicy.AllowUnsafeOpCodes => false;
         public bool ShouldContinue(in ProcessorFault fault) => fault.Status == BiosStatus.Success;
     }
 
@@ -107,19 +103,19 @@ public interface IProcessorPolicy
 
 ### Optimizations
 
-**`OptimizationId`** - a `readonly struct` with validation. Accepts only `[a-z0-9.-]`, length 1..128. The constructor throws on invalid input, `TryParse` - does not throw (for parsing user input). `default(OptimizationId)` is the only invalid value (`IsValid == false`, `Value == null`). Comparison - `StringComparison.Ordinal` (`Equals`, `CompareTo` via `String.CompareOrdinal`). Culture does not affect - WAsm-safe.
+**`OptimizationId`** - a `readonly struct` with validation. Accepts only `[a-z0-9.-]`, length 1..128. The constructor throws on invalid input, `TryParse` - does not throw (for parsing user input). `default(OptimizationId)` is the only invalid value (`IsValid == false`, `Value == null`). Comparison - `StringComparison.Ordinal` (`Equals`, `CompareTo` via `String.CompareOrdinal`), with `==`, `!=`, `<`, `>`, `<=`, `>=` operators. Culture does not affect - WAsm-safe.
 
-**`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. XML on the struct and `<param>` on `Pass`/`Message` exists. The summary wording ("Optimization log with protection against being overwritten by new logs") describes the motivation, not the type itself (see [What to fix](#what-to-fix), item 6. *(Note: the "What to fix" section was not present in the provided source.)*).
+**`OptimizationLogEntry`** - `readonly record struct (int Pass, string Message)`. The XML summary describes an immutable optimizer journal entry (pass number and message); `<param>` docs exist for `Pass`/`Message`.
 
-**`IReadOnlyLogOptimization`** - `Id: OptimizationId`, `GetLogs(): IReadOnlyList<OptimizationLogEntry>`. The comment "snapshot" remained inline (`// snapshot`), not in `///` (see [What to fix](#what-to-fix), item 3. *(Note: the "What to fix" section was not present in the provided source.)*).
+**`IReadOnlyLogOptimization`** - `Id: OptimizationId`, `GetLogs(): IReadOnlyList<OptimizationLogEntry>`. The XML `<remarks>` on `GetLogs` states that it returns a snapshot: a new list on each call, not updated when new entries are appended. The inline comment `// снимок` next to the method remains.
 
 ### Devices and results
 
-**`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML on the struct and `<param>` exists. `Name` is `string?`; in `Common` there is `NameDeviceToken` (string cache, `IsUnknown`, Ordinal comparison) - the choice of `string?` is not documented (see [What to fix](#what-to-fix), item 7. *(Note: the "What to fix" section was not present in the provided source.)*).
+**`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML on the struct and `<param>` exists. `Name` is nullable `string?`.
 
-**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint]: byte`. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WAsm](#wasm--cross-platform)).
+**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint index]: byte`, and five `CopyTo` overloads: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` and `(Span<byte> destination)`. Only `Length` and the indexer have XML comments. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WAsm](#wasm--cross-platform)). Additional helpers (`ToArray`, `CopyTo` with `Span`/`Memory`/`Stream`/typed elements, `TryCopyTo`, `Read<T>`) are provided by the separate static class `ReadOnlyNativeBufferExtensions` in `Nantuc.VmApplication.Extensions.DeviceCtx` (`Nantuc.VmApplication.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); they are not part of `Contracts`.
 
-**`TimeSimulationResult`** - `Elapsed: TimeSpan`, `Steps: long`. A read-only snapshot of measurements.
+**Measurement results** - `TimeSimulationResult` was removed from `Contracts` in 0.36. A run now returns `ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`, declared in `Nantuc.Common` (`ProcessorFault.cs`). `Elapsed` is measured only when the timer is enabled (`LaunchOptions.ShowTimer`).
 
 ## API examples
 
@@ -185,9 +181,9 @@ if (!policy.ShouldContinue(in fault))
 **Working with an optimization identifier:**
 
 ```csharp
-// Valid id
-var id = new OptimizationId("IR");
-Console.WriteLine(id.Value);      // "IR"
+// Valid id: lowercase ASCII only
+var id = new OptimizationId("ir");
+Console.WriteLine(id.Value);      // "ir"
 Console.WriteLine(id.IsValid);    // true
 
 // Parsing user input
@@ -229,11 +225,12 @@ Medium. Contracts are what the extension author and the `VmApplication` user see
 - `IProcessorPolicy.Default` is a cached singleton (static initializer); for production with special policy requirements - your own implementation.
 
 **What you should not do:**
-- Return `new ReadPortResult(data)` without an explicit `Status` - the `Success` default will mask an error.
+- Read `Data` without checking `Status` - `ReadPortResult` has no "success" default; both values must be supplied and `Status` is the error indicator.
 - Implement `IPortBus` in your code without real device registration - that is not a "device", but a "bus".
-- Rely on the `Default` policy in production without understanding the `NullDeviceOutput` vs `NullDeviceInput` asymmetry.
-- Cache `IReadOnlyLogOptimization.GetLogs()` - it is a snapshot by contract (see `<remarks>` in the implementation, not in the interface).
+- Rely on the `Default` policy in production without understanding that it continues only for `BiosStatus.Success` (it returns `false` for `NullDeviceOutput`, `NullDeviceInput` and every other non-`Success` status).
+- Cache `IReadOnlyLogOptimization.GetLogs()` - it is a snapshot by contract (see `<remarks>` on the interface method); each call returns a new list and later appended entries are not reflected.
 - Assume `Default` is "a new instance on each call" - it is a cached singleton.
+- Use an `IPortController` after `Dispose` - the bus owner calls `Dispose`, and the device must not be used afterwards.
 
 ## Special information
 
@@ -254,12 +251,12 @@ Medium. Contracts are what the extension author and the `VmApplication` user see
 - Length: 1..`MaxLength = 128`.
 - `default(OptimizationId)` is the only invalid value; the constructor `new OptimizationId(...)` always yields a valid instance (or throws).
 - Comparison - `StringComparison.Ordinal` / `String.CompareOrdinal`; culture-independent.
-- Persistence: the XML documentation states that well-known ids are stable and can be written to logs/caches/configs. In the code there are **no static fields with well-known ids** - only the mechanism itself (see [What to fix](#what-to-fix), item 1. *(Note: the "What to fix" section was not present in the provided source.)*).
+- Persistence / well-known ids: the XML summary calls the identifier stable and says well-known identifiers are exposed as static fields, but the `<remarks>` and the code say the opposite - well-known identifiers are **not exposed as fields**; create ids via the constructor or `TryParse`. There are no static fields with well-known ids in the code.
 
 ### `IProcessorPolicy` as a contract
 
-- `Default` is a static property with a **cached instance** of `DefaultProcessorFaultPolicy` (static initializer). Created once on first access to the `IProcessorPolicy` type; repeated reads of `Default` return the same instance.
-- `DefaultProcessorFaultPolicy.ShouldContinue` returns `true` for `Success` and `NullDeviceOutput`. `NullDeviceInput` - `false`. If `NullDeviceInput` semantically means "no input device, but this is not a fault", the behavior of `Default` diverges from expectations (see [What to fix](#what-to-fix), item 2. *(Note: the "What to fix" section was not present in the provided source.)*).
+- `Default` is a static property with a **cached instance** of `DefaultProcessorPolicy` (static initializer). Created once on first access to the `IProcessorPolicy` type; repeated reads of `Default` return the same instance.
+- `DefaultProcessorPolicy.ShouldContinue` returns `true` only for `BiosStatus.Success`; for `NullDeviceOutput`, `NullDeviceInput` and every other non-`Success` status it returns `false`. The default interface members provide `SleepWaitTimeout` = 15 ms and `AllowUnsafeOpCodes` = `false`.
 - The private nested class is a non-standard solution for contracts, but acceptable: the "default policy" is part of the contract, not a separate implementation in `Kernel`.
 
 ### `IPortBus` vs `IPortUse`
@@ -276,16 +273,17 @@ Not defined in `Nantuc.Contracts`. `OptimizationId` is character-based, not rela
 
 ### Platform limitations
 
-- Target framework: `net10.0`. C# 14 is not required (there are no `extension` blocks in this batch), but for consistency with `Common` it is left as is.
+- Target framework: `net10.0`. `Contracts` itself has no `extension` blocks (the extension members on `IReadOnlyNativeBuffer` live in `Nantuc.VmApplication.Extensions`).
 - There is no `unsafe` in this module.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 - `[DebuggerDisplay]` is present only on `OptimizationId`. On `ReadPortResult`/`OptimizationLogEntry`/`DeviceInfo` - not; `record struct` generates a normal `ToString()` out of the box.
 
 ### What this module does not do
 
-- It does not contain implementations - only interfaces and DTOs. The only exception is `private class DefaultProcessorFaultPolicy` inside `IProcessorPolicy` (this is the "default policy", part of the contract).
-- It does not contain state, caches, counters.
-- It knows nothing about `ManagerDevices`, `MemoryBus`, `Processor` - only about `BiosStatus`/`ProcessorFault`/`RegType`/`OpCode` from `Common`.
+- It does not contain implementations - only interfaces and DTOs. The only exception is `private class DefaultProcessorPolicy` inside `IProcessorPolicy` (this is the "default policy", part of the contract).
+- It does not contain mutable state, caches or counters; the only cached object is the static `IProcessorPolicy.Default` instance.
+- It knows nothing about `ManagerDevices`, `MemoryBus`, `Processor` - only about `BiosStatus` and `ProcessorFault` from `Common`.
+- It does not declare `ProcessorResult`: that record struct lives in `Nantuc.Common`.
 - It does not implement `IReadOnlyNativeBuffer` over `NativeMemory` - it only declares the interface; the implementation is in the layer that knows about `NativeMemory`.
 
 Rule for "where to put a type": a primitive without behavior -> `Common`; an interface/contract -> `Contracts`; anything that executes or stores state -> `Kernel`.

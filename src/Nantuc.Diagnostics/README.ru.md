@@ -13,18 +13,17 @@
 - [Что исправлено в этой версии](#что-исправлено-в-этой-версии)
 - [Особенная информация](#особенная-информация)
   - [`DiagnosticData` и AOT](#diagnosticdata-и-aot) **[NEW]**
-- [Что исправить](#что-исправить)
 
 ## Об этом модуле
 
-`Nantuc.Diagnostics` - автономный модуль диагностики, который обслуживает компилятор Nantuc C, ассемблер Nanasm и потенциально любые другие backend'ы/расширения. Несмотря на `Kernel` в имени namespace, этот проект не зависит ни от одного другого проекта Nantuc - в `.csproj` нет ни одного `ProjectReference`. Это сделано намеренно: автору компилятора не нужно тянуть ядро (`Processor`, `MemoryBus`, нативные буферы, unsafe), чтобы просто бросать осмысленные ошибки с кодами.
+`Nantuc.Diagnostics` - автономный модуль диагностики, который обслуживает компилятор Nantuc C, ассемблер Nanasm и потенциально любые другие backend'ы/расширения. Namespace - `Nantuc.Diagnostics`, и этот проект не зависит ни от одного другого проекта Nantuc - в `.csproj` нет ни одного `ProjectReference`. Это сделано намеренно: автору компилятора не нужно тянуть ядро (`Processor`, `MemoryBus`, нативные буферы, unsafe), чтобы просто бросать осмысленные ошибки с кодами.
 
 Ключевые роли:
-- `ErrorCode` - единый enum кодов ошибок, сгруппированных по подсистемам (Lexer, Parser, CodeGen, Asm).
+- `ErrorCode` - единый enum кодов ошибок, сгруппированных по подсистемам (General, Lexer, Parser, CodeGen, Asm).
 - `IErrorMessageProvider` - точка расширения для локализации и кастомизации сообщений; содержит `static Default`.
 - `DefaultErrorMessageProvider` - встроенный провайдер с английскими шаблонами; `overrides` **мержатся** поверх стандартных шаблонов.
-- `DiagnosticData` - **типизированный аргумент диагностики** (заменяет `object`); AOT-safe, без рефлексии и боксинга. **[NEW]**
-- `ErrorReporter` - **instance-класс** (не статический) для бросания ошибок; хранит `ErrorMessageProvider` как поле экземпляра, без глобального mutable state. **[BREAKING]**
+- `DiagnosticData` - **типизированный аргумент диагностики** (заменяет `object`); создаётся явно через `DiagnosticData.Of(...)` или конструктор (неявных конверсий нет). **[NEW]**
+- `ErrorReporter` - **instance-класс** (не статический) для бросания ошибок; предоставляет `ErrorMessageProvider` как get-only свойство экземпляра, без глобального mutable state. **[BREAKING]**
 - `CodeException` - `Exception` с `ErrorCode` и `NumericCode`.
 
 Философия модуля: код ошибки - это стабильный контракт (число, не строка), сообщение - это сменный ресурс (шаблон, не хардкод), аргументы - типизированные `DiagnosticData` (не `object`). Это позволяет:
@@ -33,7 +32,7 @@
 - Давать конечному пользователю русский/английский/любой язык через свой `IErrorMessageProvider`.
 - Гарантировать AOT-совместимость на уровне аргументов диагностики (без рефлексии, без боксинга enum'ов).
 
-> **XML-документация расширена.** Полностью документированы `ErrorCode` (каждый член), `ErrorReporter` (класс и методы), `DiagnosticData` (частично), `DefaultErrorMessageProvider` (класс и публичные члены), `CodeException` (класс и члены). Без `///` - `IErrorMessageProvider.GetMessage` (только `<summary>`), `TryGetTemplate`. Подробности - в [Что исправить](#что-исправить).
+> **XML-документация:** документированы `ErrorCode` (каждый член), `ErrorReporter` (класс и методы), `IErrorMessageProvider` (интерфейс, `Default`, `GetMessage`), `DefaultErrorMessageProvider` (класс и публичные члены), `CodeException` (класс и члены). `DiagnosticData` документирован частично: XML есть у `Text`, а у конструктора и фабрик `Of` его нет.
 
 ## Дерево локального проекта
 
@@ -59,8 +58,8 @@ Nantuc.Diagnostics/
 | `ErrorCode` | `enum` | - | Стабильные числовые коды ошибок |
 | `IErrorMessageProvider` | `interface` | **да, через `static Default`** | Форматирование сообщения по коду и типизированным аргументам |
 | `DefaultErrorMessageProvider` | `class` | - | Встроенные английские шаблоны + `overrides` (мерж) + `TryGetTemplate` |
-| **`DiagnosticData`** | `readonly record struct` | - | **Типизированный аргумент диагностики (замена `object`)** **[NEW]** |
-| **`ErrorReporter`** | **`class`** (не `static`) **[BREAKING]** | - | Instance-фасад для бросания `CodeException` |
+| **`DiagnosticData`** | `readonly record struct` | - | **Типизированный аргумент диагностики (замена `object`); явные фабрики, неявных конверсий нет** **[NEW]** |
+| **`ErrorReporter`** | **`sealed class`** (не `static`) **[BREAKING]** | - | Instance-фасад для бросания `CodeException` |
 | `CodeException` | `class : Exception` | - | Исключение с `ErrorCode` и `NumericCode` |
 
 **Default-реализация интерфейса есть только у `IErrorMessageProvider`** - через `static IErrorMessageProvider Default { get; } = new DefaultErrorMessageProvider();`. Это согласуется с `IProcessorPolicy.Default` в `Contracts` и даёт единый паттерн "где живёт default" - на самом интерфейсе, а не на `ErrorReporter`.
@@ -73,9 +72,11 @@ Nantuc.Diagnostics/
 |---|---|---|
 | 1000–1001 | Общие | `NotSupported`, `NotImplemented` |
 | 1100–1102 | Лексер | `Lexer_UnexpectedCharacter`, `Lexer_InvalidNumber`, `Lexer_UnterminatedString` |
-| 1200–1208 | Парсер | `Parser_UnknownType`, `Parser_ExpectedToken`, `Parser_UnexpectedToken`, `Parser_InvalidAssignment`, `Parser_ArraySizeNotConstant`, `Parser_UnknownDirective`, `Parser_StructNotDefined`, `Parser_InvalidCharLiteral`, `Parser_IncludeAmbiguous` |
+| 1200–1210 | Парсер | `Parser_UnknownType` (1200), `Parser_ExpectedToken` (1201), `Parser_UnexpectedToken` (1202), `Parser_InvalidAssignment` (1203), `Parser_ArraySizeNotConstant` (1204), `Parser_UnknownDirective` (1205), `Parser_StructNotDefined` (1206), `Parser_InvalidCharLiteral` (1207), `Parser_IncludeAmbiguous` (1208), `Parser_IncludeNotFound` (1209), `Parser_NestingTooDeep` (1210) |
 | 1300–1317 | CodeGen | `CodeGen_UnknownTypeSize` (1300) ... `CodeGen_DirectStructLoadStore` (1313), `CodeGen_BreakOutsideLoop` (1314), `CodeGen_ContinueOutsideLoop` (1315), **`CodeGen_AssignmentToConst` (1316)**, **`CodeGen_IncrementOfConst` (1317)** **[NEW]** |
 | 1400–1404 | Asm | `Asm_UndefinedLabel`, `Asm_DuplicateLabel`, `Asm_InvalidInstruction`, `Asm_UnknownRegister`, `Asm_UnknownMnemonic` |
+
+**Конвенция префикса имени файла (0.43, breaking):** шаблоны `Lexer_*` (1100–1102) и `Parser_*` (1200–1207, 1210) начинаются с `{0}` = имя исходного файла, поэтому вызывающий код обязан передать `DiagnosticData.Of(fileName)` первым аргументом. `Parser_IncludeAmbiguous` (1208) и `Parser_IncludeNotFound` (1209) сохраняют собственные трёхаргументные шаблоны и не требуют отдельного префикса с именем файла.
 
 Правило "код ошибки - это контракт": **не меняйте числа существующих кодов** после релиза. Тесты компилятора и внешние тулы будут опираться на них. Новые коды - только с новым номером.
 
@@ -90,8 +91,8 @@ public interface IErrorMessageProvider
 ```
 
 - `static Default` - единая точка "что такое default-провайдер". `ErrorReporter` инициализируется через него, а не создаёт `new DefaultErrorMessageProvider()` у себя.
-- `params ReadOnlySpan<DiagnosticData>` - C# 13+ (`params` для `ReadOnlySpan`). Для `DiagnosticData` (value type) нулевой набор -> `ReadOnlySpan<DiagnosticData>.Empty`, без аллокаций; 1+ аргумент - аллокация `DiagnosticData[]` (не `object[]`, без боксинга). **[NEW]**
-- Контракт не требует бросать из `GetMessage` для неизвестного кода - это решает реализация. `DefaultErrorMessageProvider` бросает `InvalidOperationException`, но кастомный провайдер вправе вернуть `$"Error {(int)code}"`.
+- `params ReadOnlySpan<DiagnosticData>` - C# 13+ (`params` для `ReadOnlySpan`). Для `DiagnosticData` (value type) нулевой набор -> `ReadOnlySpan<DiagnosticData>.Empty`; аргументы остаются значениями `DiagnosticData` и не боксятся в `object[]`. **[NEW]**
+- Контракт не требует бросать из `GetMessage` для неизвестного кода - это решает реализация. `DefaultErrorMessageProvider` возвращает fallback-строку `$"No message template for error code {(int)code}"`; кастомный провайдер вправе вернуть `$"Error {(int)code}"`.
 
 ### `DiagnosticData` - типизированный аргумент диагностики **[NEW]**
 
@@ -99,24 +100,24 @@ public interface IErrorMessageProvider
 public readonly record struct DiagnosticData
 {
     public string Text { get; }
-    public DiagnosticData(string? text);
+    public DiagnosticData(string? text) => Text = text ?? string.Empty;
     public override string ToString() => Text;
 
     public static DiagnosticData Of(bool value) => new(value ? "true" : "false");
-    public static DiagnosticData Of(string? value) => new(value);
+    public static DiagnosticData Of(string? value) => new(value ?? "null");
     public static DiagnosticData Of<T>(T value) where T : IBinaryNumber<T>
         => new(value.ToString(null, CultureInfo.InvariantCulture));
     public static DiagnosticData Of<T>(T? value) where T : struct, IBinaryNumber<T>
-        => new(value?.ToString(null, CultureInfo.InvariantCulture));
+        => new(value?.ToString(null, CultureInfo.InvariantCulture) ?? "null");
 }
 ```
 
-- Хранит **готовую строку** (`Text`), построенную в момент создания. Никакого `string.Format(object[])`, никакого виртуального `ToString()` на формат-времени, никакого боксинга int/char/enum.
-- **Неявные конверсии** - для `string`, `char`, `int`, `uint`, `long`, `ulong`. Удобно: `ErrorReporter.Throw(code, "x", 42)` работает без явных `new DiagnosticData(...)`.
-- **Явные фабрики** - `Of(bool)` (иначе `bool` -> `int` через неявные конверсии был бы `"0"`/`"1"`), `Of<T>(T?)` (fallback через `ToString()`, **только для своих типов** - см. [Особенная информация](#diagnosticdata-и-aot)).
-- **`implicit operator DiagnosticData(Enum)` отсутствует намеренно** - это привело бы к `Enum.ToString()` (reflection-adjacent, AOT-риск). Для enum'ов используйте явные switch-хелперы (например, `TokenTypeExtension.AsText` в компиляторе). **[AOT]**
+- Хранит **готовую строку** (`Text`), построенную в момент создания. `Text` никогда не `null`: `new DiagnosticData(null)` даёт `""`, а `Of((string?)null)` - строку `"null"`. Никакого `string.Format(object[])`, никакого виртуального `ToString()` на формат-времени, никакого боксинга int/char/enum.
+- **Неявных конверсий нет** (удалены в 0.16.3): каждый аргумент создаётся явно через `DiagnosticData.Of(...)` или `new DiagnosticData(text)`. Пример: `thrower.Throw(code, DiagnosticData.Of("x"), DiagnosticData.Of(42))`.
+- **Явные фабрики** - `Of(bool)` даёт `"true"`/`"false"` в нижнем регистре; `Of(string?)` возвращает строку или `"null"` для `null`; `Of<T>(T)` ограничен `IBinaryNumber<T>` и форматирует с `InvariantCulture`; `Of<T>(T?)` (тоже `T : struct, IBinaryNumber<T>`) для `null` возвращает `"null"`.
+- **Неявного оператора для enum нет** - он привёл бы к `Enum.ToString()` (reflection-adjacent, AOT-риск). Для enum'ов используйте явные switch-хелперы (например, `TokenTypeExtension.AsText` в компиляторе) и оборачивайте полученную строку в `DiagnosticData.Of(...)`. **[AOT]**
 
-**Соглашение:** аргумент `DiagnosticData` для enum'а должен приходить уже как `string` или как `DiagnosticData`, построенный без `Enum.ToString()`. Для `char`/`int`/`uint`/`long`/`ulong` неявные операторы дают `InvariantCulture.ToString()` - без рефлексии.
+**Соглашение:** аргумент `DiagnosticData` для enum'а должен приходить уже как `string` или как `DiagnosticData`, построенный без `Enum.ToString()`. Для числовых аргументов `DiagnosticData.Of(...)` форматирует с `InvariantCulture`.
 
 ### `DefaultErrorMessageProvider` - встроенные шаблоны
 
@@ -138,28 +139,30 @@ public class DefaultErrorMessageProvider(
 - `TryGetTemplate` - `protected virtual` точка расширения. `GetMessage` действительно вызывает `TryGetTemplate`, поэтому override работает.
 - **`overrides` теперь мержится поверх стандартных** (раньше - заменял). Совпадающие ключи перезаписываются, остальные наследуются из дефолтного набора. `MergeTemplates` копирует `templates` в новый `Dictionary`, потом накрывает `overrides`. **[FIX]**
 - `string.Format(template, parts)` - где `parts` - `string[]`, построенный из `args[i].Text`. `string[]` ковариантен `object[]`, поэтому `string.Format` получает тот же массив без копии. Боксинг отсутствует: элементы уже строки.
+- Если аргументы не переданы (`args.IsEmpty`), `GetMessage` возвращает шаблон дословно, поэтому плейсхолдеры вроде `{0}` остаются в строке.
+- Для кода без шаблона `GetMessage` возвращает fallback `$"No message template for error code {(int)code}"` - не бросает исключение и не вызывает `ErrorCode.ToString()`.
 - Сообщения - на английском. Локализация - через замену `IErrorMessageProvider`, не через редактирование этого класса.
 
 Примеры шаблонов:
 
 | Код | Шаблон | Аргументы (`DiagnosticData`) |
 |---|---|---|
-| `Lexer_UnexpectedCharacter` | `"Unexpected character '{0}' at line {1}, column {2}"` | `char`, `int line`, `int col` |
-| `Parser_ExpectedToken` | `"Expected '{0}', got '{1}' at {2}:{3}"` | `string expected`, `string got`, `int line`, `int col` |
+| `Lexer_UnexpectedCharacter` | `"{0}: unexpected character '{1}' at {2}:{3}"` | `string file`, `char`, `int line`, `int col` |
+| `Parser_ExpectedToken` | `"{0}: expected '{1}', got '{2}' at {3}:{4}"` | `string file`, `string expected`, `string got`, `int line`, `int col` |
 | `CodeGen_UnknownField` | `"Field '{0}' not found in struct '{1}'"` | `string field`, `string struct` |
 | `Asm_DuplicateLabel` | `"Label '{0}' already defined at position {1}"` | `string label`, `int pos` |
 | `CodeGen_BreakOutsideLoop` | `"Operator \"break\" outside loop"` | - |
 | **`CodeGen_AssignmentToConst`** | **`"Cannot assign to const '{0}'"`** | **`string varName`** **[NEW]** |
 | **`CodeGen_IncrementOfConst`** | **`"Cannot increment/decrement const '{0}'"`** | **`string varName`** **[NEW]** |
 
-Порядок аргументов не задокументирован нигде, кроме кода (`DefaultErrorMessageProvider.templates`). См. [Что исправить, п. 3](#что-исправить).
+Полный порядок аргументов задаётся словарём шаблонов в `DefaultErrorMessageProvider`; таблица выше перечисляет основные случаи.
 
 ### `ErrorReporter` - instance-фасад **[BREAKING]**
 
 ```csharp
-public class ErrorReporter(IErrorMessageProvider? provider)
+public sealed class ErrorReporter(IErrorMessageProvider? provider)
 {
-    public IErrorMessageProvider ErrorMessageProvider = provider ?? IErrorMessageProvider.Default;   // instance field
+    public IErrorMessageProvider ErrorMessageProvider { get; } = provider ?? IErrorMessageProvider.Default;
 
     [DoesNotReturn] [MethodImpl(MethodImplOptions.NoInlining)]
     public void Throw(ErrorCode code, params ReadOnlySpan<DiagnosticData> args);
@@ -170,11 +173,11 @@ public class ErrorReporter(IErrorMessageProvider? provider)
 ```
 
 - **Не `static class`.** `ErrorReporter` теперь instance-класс. Каждый компилятор/ассемблер создаёт свой экземпляр: `new ErrorReporter(provider)` и передаёт его как зависимость.
-- `ErrorMessageProvider` - **instance поле** (не статическое свойство). Глобального mutable state нет. Это устраняет прежнюю проблему с thread-safety при подмене провайдера в рантайме.
+- `ErrorMessageProvider` - **get-only свойство экземпляра**, инициализируется один раз в конструкторе (в remarks экземпляр описан как неизменяемый после конструирования). Глобального mutable state нет; чтобы сменить политику, создайте новый `ErrorReporter`.
 - **`provider == null`** -> используется `IErrorMessageProvider.Default`.
-- `Throw(code, args)` - бросает `CodeException(code, provider.GetMessage(code, args))`. `[DoesNotReturn]` + `[MethodImpl(NoInlining)]` - JIT не инлайнит бросающий путь.
+- `Throw(code, args)` - бросает `CodeException(code, ErrorMessageProvider.GetMessage(code, args))`. `[DoesNotReturn]` + `[MethodImpl(NoInlining)]` - JIT не инлайнит бросающий путь.
 - `Throw<T>(code, args)` - то же, но возвращает `T`, чтобы использовать в выражениях: `return x ?? thrower.Throw<Foo>(code)`. `[DoesNotReturn]` гарантирует, что компилятор не будет ругаться на "возврат без значения".
-- **Extension-методы `ValidateAllCodesCovered`/`TryValidateAllCodesCovered` удалены.** Валидация покрытия теперь - задача тестов (см. [Что исправить, п. 9](#что-исправить)). **[BREAKING]**
+- **Extension-методы `ValidateAllCodesCovered`/`TryValidateAllCodesCovered` удалены.** Валидация покрытия теперь - задача тестов. **[BREAKING]**
 
 ### `CodeException` - исключение
 
@@ -188,7 +191,7 @@ public class CodeException(ErrorCode errorCode, string message) : Exception(mess
 
 - Наследует `Exception`, `Message` - отформатированное сообщение.
 - `ErrorCode` - типизированный код для `catch`/логики. `NumericCode` - для логов и внешних систем.
-- Primary constructor (C# 12+) - лаконично, но нет конструктора с `innerException`. См. [Что исправить, п. 2](#что-исправить).
+- Primary constructor (C# 12+) - лаконично, но нет конструктора с `innerException`.
 - Нет `[Serializable]`/`ISerializable` - в современном .NET это уже не требуется.
 
 ## Примеры для API
@@ -202,7 +205,8 @@ using Nantuc.Diagnostics;
 var thrower = new ErrorReporter(provider: null);   // -> IErrorMessageProvider.Default
 
 if (current is null)
-    thrower.Throw(ErrorCode.Lexer_UnexpectedCharacter, c, line, col);
+    thrower.Throw(ErrorCode.Lexer_UnexpectedCharacter,
+        DiagnosticData.Of("main.nc"), DiagnosticData.Of(c), DiagnosticData.Of(line), DiagnosticData.Of(col));
 // компилятор знает, что дальше код недостижим (DoesNotReturn)
 ```
 
@@ -210,7 +214,7 @@ if (current is null)
 
 ```csharp
 Foo foo = MaybeGet() ?? thrower.Throw<Foo>(
-    ErrorCode.CodeGen_UndefinedVariable, variableName);
+    ErrorCode.CodeGen_UndefinedVariable, DiagnosticData.Of(variableName));
 ```
 
 **Ловля по коду:**
@@ -238,8 +242,8 @@ public sealed class RussianMessageProvider : IErrorMessageProvider
     private static readonly FrozenDictionary<ErrorCode, string> _t =
         new Dictionary<ErrorCode, string>
         {
-            [ErrorCode.Lexer_UnexpectedCharacter] = "Неожиданный символ '{0}' в строке {1}, столбец {2}",
-            [ErrorCode.Parser_ExpectedToken]      = "Ожидался {0}, получен {1} в {2}:{3}",
+            [ErrorCode.Lexer_UnexpectedCharacter] = "{0}: неожиданный символ '{1}' в {2}:{3}",
+            [ErrorCode.Parser_ExpectedToken]      = "{0}: ожидался '{1}', получен '{2}' в {3}:{4}",
             [ErrorCode.CodeGen_AssignmentToConst] = "Нельзя присвоить значение const-переменной '{0}'",
             // ...
         }.ToFrozenDictionary();
@@ -261,7 +265,7 @@ public sealed class MyProvider : DefaultErrorMessageProvider
     // TryGetTemplate действительно вызывается из GetMessage - override работает
     protected override string? TryGetTemplate(ErrorCode code) => code switch
     {
-        ErrorCode.Parser_ExpectedToken => "Ожидался {0}, получен {1} ({2}:{3})",
+        ErrorCode.Parser_ExpectedToken => "{0}: ожидался '{1}', получен '{2}' ({3}:{4})",
         _ => base.TryGetTemplate(code),   // fallback на встроенные английские
     };
 }
@@ -280,7 +284,7 @@ var p = new DefaultErrorMessageProvider(new Dictionary<ErrorCode, string>
 }.ToFrozenDictionary());
 
 // Работает и для кодов, которых нет в overrides:
-p.GetMessage(ErrorCode.CodeGen_UndefinedVariable, "x");
+p.GetMessage(ErrorCode.CodeGen_UndefinedVariable, DiagnosticData.Of("x"));
 // -> "Undefined variable 'x'" (из стандартных шаблонов)
 ```
 
@@ -307,30 +311,35 @@ var throwerB = new ErrorReporter(provider: null);   // -> Default (англий�
 - **Создавать `ErrorReporter` один раз на компилятор/сессию и передавать как зависимость** (constructor injection). Компилятор уже это делает: `FunctionGenerator(asm, structTable, ErrorReporter)`.
 - В тестах ловить `CodeException` и проверять `ex.ErrorCode`, а не `ex.Message` - сообщения могут локализоваться.
 - Использовать `thrower.Throw<T>` в выражениях (`??`, тернарниках) - это его основное назначение.
-- Передавать в аргументы `DiagnosticData`-совместимые типы (`string`, `char`, `int`, `uint`, `long`, `ulong`) - неявные конверсии сработают.
+- Оборачивать аргументы явно через `DiagnosticData.Of(...)` (или `new DiagnosticData(text)`) - неявных конверсий нет.
 
 **Что не стоит делать:**
 - Использовать `ErrorReporter` в `Kernel`/`Contracts`/`Common` - там своя модель ошибок (`BiosStatus`).
 - Полагаться на глобальный mutable state для провайдера - его больше нет; создавайте новый `ErrorReporter` при необходимости.
 - Кидать `CodeException` вручную (`new CodeException(...)`) - используйте `thrower.Throw`, чтобы сообщение шло через провайдер.
-- Передавать в аргументы `object` (бокс enum'ов/структур) - используйте `DiagnosticData`, чтобы не потерять AOT-совместимость.
+- Передавать в аргументы сырые строки/числа напрямую - неявных конверсий нет; оборачивайте их в `DiagnosticData.Of(...)`, и не передавайте `object` (бокс enum'ов/структур).
 - Полагаться на `Enum.ToString()` для аргументов - используйте явные switch-хелперы (например, `TokenTypeExtension.AsText` в компиляторе).
 
 ## Что исправлено в этой версии
 
 По сравнению с прошлой фиксацией `Nantuc.Diagnostics`:
 
+- **Шаблоны Lexer/Parser начинаются с имени исходного файла (0.43, breaking).** Шаблоны `Lexer_*` (1100–1102) и `Parser_*` (1200–1207, 1210) начинаются с `{0}` = имя исходного файла; `Parser_IncludeAmbiguous` (1208) и `Parser_IncludeNotFound` (1209) сохраняют прежний порядок аргументов. Вызывающий код передаёт `DiagnosticData.Of(fileName)` первым аргументом. **[BREAKING]**
+- **`Parser_IncludeNotFound = 1209` и `Parser_NestingTooDeep = 1210`** перечислены в таблице `ErrorCode` и имеют шаблоны в `DefaultErrorMessageProvider`.
+- **У `DiagnosticData` нет неявных конверсий.** Все аргументы создаются через `DiagnosticData.Of(...)` или `new DiagnosticData(text)`; `new DiagnosticData(null)` -> `""`, `Of((string?)null)` -> `"null"`, `Of<T>(T?)` с `null` -> `"null"`.
+- **`DefaultErrorMessageProvider.GetMessage` возвращает fallback-строку для отсутствующего шаблона** (`"No message template for error code {number}"`) вместо исключения; fallback использует `(int)code` и больше не вызывает `ErrorCode.ToString()`. **[FIX]**
+- **`ErrorReporter` - `sealed`, а `ErrorMessageProvider` - get-only свойство экземпляра** (в remarks экземпляр описан как неизменяемый после конструирования), а не мутабельное поле. Для смены политики создайте новый `ErrorReporter`.
 - **`ErrorReporter` - instance, не `static`.** **[BREAKING]** Убран глобальный mutable `ErrorMessageProvider` static-поле. Теперь у каждого компилятора свой провайдер; thread-safety - по построению. `Throw`/`Throw<T>` - instance-методы.
 - **`DiagnosticData` - типизированные аргументы вместо `object`.** **[BREAKING]** `GetMessage(ErrorCode, params ReadOnlySpan<DiagnosticData>)`. Убран boxing `int`/`char`/enum, убрана рефлексия на формат-времени. Аргумент `DiagnosticData(string? text)` строит строку при создании.
-- **`implicit operator DiagnosticData(Enum)` отсутствует намеренно** - это привело бы к `Enum.ToString()` (AOT-риск). Enum'ы должны приходить как `string` или через явные switch-хелперы.
+- **Неявной конверсии из enum нет** - она привела бы к `Enum.ToString()` (AOT-риск). Enum'ы передаются как `string`, подготовленная явным switch-хелпером, и оборачиваются в `DiagnosticData.Of(...)`.
 - **`overrides` в `DefaultErrorMessageProvider` теперь мержится, а не заменяет.** **[FIX]** `MergeTemplates(templates, overrides)` копирует стандартные шаблоны и накрывает их `overrides`. Раньше передача одного кастомного сообщения отрезала все встроенные - исправлено.
 - **`overrides` принимает `FrozenDictionary<ErrorCode, string>`, а не `Dictionary`.** **[BREAKING]** Гарантия, что переданный словарь не мутируют после конструирования.
 - **`ErrorCode` получил XML-документацию на каждый член.** Полностью, включая `<remarks>` для `CodeGen_AssignmentToConst`/`CodeGen_IncrementOfConst` с перечислением триггеров. **[FIX]**
 - **Новые `ErrorCode.CodeGen_AssignmentToConst = 1316` и `CodeGen_IncrementOfConst = 1317`** - для `const`-нарушений. С шаблонами в `DefaultErrorMessageProvider`. **[NEW]**
-- **`ValidateAllCodesCovered`/`TryValidateAllCodesCovered` удалены.** **[BREAKING]** Валидация покрытия - задача тестов, а не runtime-API. См. [Что исправить, п. 9](#что-исправить).
+- **`ValidateAllCodesCovered`/`TryValidateAllCodesCovered` удалены.** **[BREAKING]** Валидация покрытия - задача тестов, а не runtime-API.
 - **`ErrorReporter` XML-документация добавлена.** `<summary>`, `<param>`, `<remarks>`, `<exception>` на классе и обоих `Throw`/`Throw<T>`. **[FIX]**
 - **`DefaultErrorMessageProvider` XML-документация добавлена.** `<summary>` с явным упоминанием мержа, `<param>` на `overrides`. **[FIX]**
-- **`CodeException` XML-документация добавлена** (с опечатками `ошиибки`/`ввиде` - см. [Что исправить, п. 14](#что-исправить)).
+- **`CodeException` XML-документация добавлена** (с опечатками `ошиибки`/`ввиде`).
 - **`params ReadOnlySpan<DiagnosticData>`** - для `DiagnosticData` (value type) нулевой набор -> `ReadOnlySpan.Empty`, без аллокаций. `string[]` для `string.Format` ковариантен `object[]`, без копии.
 
 ## Особенная информация
@@ -366,21 +375,21 @@ static IErrorMessageProvider Default { get; } = new DefaultErrorMessageProvider(
 
 | Механизм | AOT-риск | Что делать |
 |---|---|---|
-| `implicit operator DiagnosticData(string?)` | нет | - |
-| `implicit operator DiagnosticData(char)` | нет (`char.ToString()` - BCL, без рефлексии) | - |
-| `implicit operator DiagnosticData(int/uint/long/ulong)` | нет (`IFormattable`/`ToString(InvariantCulture)`, без рефлексии) | - |
-| `Of(bool)` | нет | - |
-| `implicit operator DiagnosticData(Enum)` | **не существует намеренно** - привёл бы к `Enum.ToString()` (reflection-adjacent) | Передавать enum как `string` через явный switch-хелпер |
+| `new DiagnosticData(string?)` | нет | `null` становится `""` |
+| `DiagnosticData.Of(string?)` | нет | `null` становится `"null"` |
+| `DiagnosticData.Of(bool)` | нет | `"true"` / `"false"` |
+| `DiagnosticData.Of<T>(T)` / `Of<T>(T?)`, `T : IBinaryNumber<T>` | без рефлексии; constrained `ToString(null, CultureInfo.InvariantCulture)` | Числовые типы (`int`, `uint`, `long`, `ulong`, `char`, ...); `null` становится `"null"` |
+| аргументы-enum'ы | неявной конверсии из enum нет | Преобразуйте явным switch-хелпером (например, `TokenTypeExtension.AsText`) и оберните строку в `DiagnosticData.Of(...)` |
 | `string.Format(template, string[])` | нет (элементы уже строки, нет `IFormattable`-пути) | - |
-| `$"No message template for error code {code}"` в `GetMessage` | **есть**: `ErrorCode.ToString()` -> reflection-adjacent | Только fallback-путь при забытом шаблоне; для AOT-чистоты - заменить на `((int)code).ToString(InvariantCulture)` |
+| fallback в `GetMessage` | нет: используется `(int)code` | - |
 
-**Итог:** `DiagnosticData` полностью AOT-safe для всех типовых вызовов (`string`, `char`, `int`, `uint`, `long`, `ulong`, `bool`). Для `Of<T>` и `Enum` - действует соглашение "передавать готовую строку".
+**Итог:** `DiagnosticData` AOT-safe для всех типовых вызовов (`string`, `bool`, числовые типы). Неявных конверсий нет: создавайте аргументы явно через `DiagnosticData.Of(...)` или `new DiagnosticData(...)`. Для enum'ов передавайте готовую строку из явного switch-хелпера.
 
 ### `params ReadOnlySpan<DiagnosticData>` - особенности
 
-- Требует C# 13+ (для `params` на `ReadOnlySpan<T>`) и `net9.0+` (для `string.Format(string, params ReadOnlySpan<object?>)` - но здесь используется `string.Format(template, string[])`, который есть и раньше). На `net10.0` - работает.
-- `DiagnosticData` - `readonly record struct`, value type: нулевой набор аргументов -> `ReadOnlySpan<DiagnosticData>.Empty`, без аллокаций. Один и более -> аллокация `DiagnosticData[]` (не `object[]`, **без боксинга** int/char).
-- `DiagnosticData` содержит `string Text` (reference), так что внутренние строки боксятся только при `new DiagnosticData(someInt.ToString())` - это неизбежно для строкового представления. Но боксинга самого `int`/`char` в `object` - нет.
+- Требует C# 13+ (для `params` на `ReadOnlySpan<T>`); проект таргетит `net10.0`, где это работает.
+- `DiagnosticData` - `readonly record struct`, value type: нулевой набор аргументов -> `ReadOnlySpan<DiagnosticData>.Empty`. Аргументы остаются значениями `DiagnosticData` - боксинга в `object[]` нет.
+- `DiagnosticData` уже содержит готовую строку `Text`; строка создаётся при построении аргумента (`DiagnosticData.Of(...)` или конструктор), а не на формат-времени.
 - Если у вызывающего уже есть `ReadOnlySpan<DiagnosticData>` - он может передать его напрямую, без обёртки.
 
 ### Ограничения платформ

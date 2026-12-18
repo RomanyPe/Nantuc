@@ -7,20 +7,36 @@ public static partial class RegisterAllocator
 {
     private const int TotalRegisters = 32;
 
-    private static readonly HashSet<RegType> ReservedRegs =
+    private static readonly HashSet<RegType> ReservedRegs = BuildDefaultReservedRegisters();
+    private static readonly HashSet<RegType> CallClobberedColors =
     [
-        RegType.r0, RegType.r1, RegType.r2, RegType.r3, RegType.r4,
-        RegType.r27,
-        RegType.rFL, RegType.rSP, RegType.rHP, RegType.rIP,
+        RegType.r0, RegType.r1, RegType.r2, RegType.r3,
     ];
 
-    private static List<RegType> GetAvailableRegisters()
+    private static HashSet<RegType> BuildDefaultReservedRegisters()
+    {
+        var reserved = new HashSet<RegType>(RegisterMap.ScratchRegisters);
+        reserved.Add(RegType.rFL);
+        reserved.Add(RegType.rSP);
+        reserved.Add(RegType.rHP);
+        reserved.Add(RegType.rIP);
+        return reserved;
+    }
+
+    internal static HashSet<RegType> BuildReservedRegisters(IReadOnlySet<RegType>? extraReserved = null)
+    {
+        var reserved = new HashSet<RegType>(ReservedRegs);
+        if (extraReserved is not null) reserved.UnionWith(extraReserved);
+        return reserved;
+    }
+
+    private static List<RegType> GetAvailableRegisters(IReadOnlySet<RegType> reserved)
     {
         var regs = new List<RegType>(TotalRegisters);
         for (int i = 0; i < TotalRegisters; i++)
         {
             var reg = (RegType)i;
-            if (!ReservedRegs.Contains(reg)) regs.Add(reg);
+            if (!reserved.Contains(reg)) regs.Add(reg);
         }
         return regs;
     }
@@ -31,7 +47,8 @@ public static partial class RegisterAllocator
     public static RegisterAllocationResult AllocateRegisters(
         FunctionNode func,
         Dictionary<string, VariableNode> localVars,
-        Dictionary<string, StructLayout> structTable)
+        Dictionary<string, StructLayout> structTable,
+        IReadOnlySet<RegType>? extraReserved = null)
     {
         var candidates = new Dictionary<string, VariableNode>(StringComparer.Ordinal);
         foreach (var (name, v) in localVars)
@@ -48,8 +65,11 @@ public static partial class RegisterAllocator
         if (candidates.Count == 0) return result;
 
         var typeKeys = candidates.ToDictionary(kv => kv.Key, kv => TypeKey(kv.Value), StringComparer.Ordinal);
-        var regs = GetAvailableRegisters();
+        var regs = GetAvailableRegisters(BuildReservedRegisters(extraReserved));
         var cfg = CfgBuilder.Build(func);
+        var preferredColors = new Dictionary<string, RegType>(StringComparer.Ordinal);
+        for (int i = 0; i < Math.Min(4, func.Parameters.Count); i++)
+            preferredColors[func.Parameters[i].Name] = (RegType)i;
 
         var live = new HashSet<string>(candidates.Keys, StringComparer.Ordinal);
         var spilled = new HashSet<string>(StringComparer.Ordinal);
@@ -58,7 +78,10 @@ public static partial class RegisterAllocator
         {
             Liveness.Run(cfg.Rpo, live);
             var graph = InterferenceGraph.Build(cfg.Rpo, live, typeKeys);
-            var colorer = new CoalescingColorer(graph, regs);
+            var forbiddenColors = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
+            foreach (var name in CollectCallClobberedVariables(cfg, live))
+                forbiddenColors[name] = CallClobberedColors;
+            var colorer = new CoalescingColorer(graph, regs, preferredColors, forbiddenColors);
             colorer.Run();
 
             if (colorer.Spills.Count == 0)
@@ -101,6 +124,28 @@ public static partial class RegisterAllocator
 #if DEBUG
         VerifyAllocation(cfg, result.VarToRegister);
 #endif
+        return result;
+    }
+
+    /// <summary>
+    /// Переменные, которые нельзя размещать в caller-saved r0..r3: они живы
+    /// на входе в инструкцию с вызовом (используются в аргументах/кале и/или
+    /// переживают вызов). Переменные, только определяемые результатом вызова,
+    /// сюда не попадают.
+    /// </summary>
+    private static HashSet<string> CollectCallClobberedVariables(CfgResult cfg, HashSet<string> live)
+    {
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var ins in cfg.Instructions)
+        {
+            if (!ins.HasCall) continue;
+
+            foreach (var u in ins.Uses)
+                if (live.Contains(u)) result.Add(u);
+
+            foreach (var v in ins.LiveOut)
+                if (live.Contains(v) && !ins.Defs.Contains(v)) result.Add(v);
+        }
         return result;
     }
 

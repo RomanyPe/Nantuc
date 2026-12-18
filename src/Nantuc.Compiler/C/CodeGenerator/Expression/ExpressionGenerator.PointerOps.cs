@@ -32,9 +32,9 @@ public partial class ExpressionGenerator
                 {
                     if (loc.IsRegister)
                         _asm.ErrorReporter.Throw(ErrorCode.CodeGen_CannotGetRegisterAddress, DiagnosticData.Of(varName));
-                    _asm.EmitLdi(CodeGenUtils.ADDR_SCRATCH_REG_EN, (ulong)loc.StackOffset);
-                    _asm.EmitAdd(CodeGenUtils.ADDR_SCRATCH_REG_EN, RegType.rSP);
-                    _asm.EmitMov(targetReg, CodeGenUtils.ADDR_SCRATCH_REG_EN);
+                    _asm.EmitLdi(Regs.AddrScratch, (ulong)loc.StackOffset);
+                    _asm.EmitAdd(Regs.AddrScratch, RegType.rSP);
+                    _asm.EmitMov(targetReg, Regs.AddrScratch);
                     return;
                 }
                 if (_globalMem.Contains(varName))

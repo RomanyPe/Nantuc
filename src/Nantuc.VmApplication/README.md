@@ -3,7 +3,7 @@
 > The platform's primary API: compiling a project to bytecode, running the VM, managing devices, and step-by-step execution.  
 > The only module intended for embedding Nantuc into an application (IDE, REPL, CI, game host).  
 > Depends on `[Kernel](../../src/Nantuc.Kernel/README.md)`, `[Contracts](../../src/Nantuc.Contracts/README.md)`, and `[Compiler](../../src/Nantuc.Compiler/README.md)`.  
-> [← Root](../README.md), [Common](../../src/Nantuc.Common/README.md), [Contracts](../../src/Nantuc.Contracts/README.md), [Diagnostics](../Nantuc.Diagnostics/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
+> [← Root](../../README.md), [Common](../../src/Nantuc.Common/README.md), [Contracts](../../src/Nantuc.Contracts/README.md), [Diagnostics](../Nantuc.Diagnostics/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
 ## Contents
 - [About this module](#about-this-module)
@@ -11,13 +11,11 @@
 - [API](#api)
 - [API examples](#api-examples)
 - [User proximity of the module](#user-proximity-of-the-module)
-- [What was fixed in this version](#what-was-fixed-in-this-version)
 - [Special information](#special-information)
-- [Desync with the previous README version](#desync-with-the-previous-readme-version)
 
 ## About this module
 
-`Nantuc.VmApplication` is a facade over two subsystems: the compiler (`Nantuc.Compiler`) and the runtime (`Nantuc.Kernel`). All core types that the user is "not supposed" to see (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `DirectAssembler`) are hidden behind a thin layer of wrappers. The user works with five main abstractions:
+`Nantuc.VmApplication` is a facade over two subsystems: the compiler (`Nantuc.Compiler`) and the runtime (`Nantuc.Kernel`). All core types that the user is "not supposed" to see (`Processor`, `MemoryBus`, `NativeMemoryBuffer`, `PortBus`, `ManagerDevices`, `DeviceCore`, `DirectAssembler`) are hidden behind a thin layer of wrappers. The user works with five main abstractions:
 
 - `VmHost` - "all in one": project (`VmHostProject`) + emulator (`VmEmulator`). Created via `VmHostFactory.CreateDefault()`.
 - `VmHostProject` - compilation: `GetSourceFiles()` -> `Compile()` / `CompileToIR()` -> `CompilationResult` / `CompilationToIRResult`. Configured via `CompilerContext` (built by `VmHostProjectBuilder`).
@@ -29,10 +27,10 @@ Key architectural feature: the VM is also a device on the port bus. `VmEmulator.
 
 The module targets `net10.0`
 
-The API follows the "Try + IdState + ProcessorFault" pattern:
+The API follows the "Try + IdState + ProcessorResult" pattern:
 - `TryRegisterDevice` / `TryGetDeviceContext` - without `!` and magic `-1..-4`.
 - `IdState` - classification of `TryRegisterDevice` return values.
-- `Run` / `DebugRun` -> `ProcessorFault` - completion status instead of a manual `IProcessorPolicy`.
+- `Run` / `DebugRun` -> `ProcessorResult` (`Fault` + `Elapsed` + `Steps`) - completion status instead of a manual `IProcessorPolicy`.
 - `TryLoadProgram` - safe loading without exceptions.
 - `GetLastFault` - access to the last `ProcessorFault` without `AsRawDevice`.
 - `ErrorReporter` (in `CompilerContext`) - a unified compiler exception policy via `IErrorMessageProvider`.
@@ -59,14 +57,15 @@ Nantuc.VmApplication/
 │   └── VmEmulatorBuilder.cs            # fluent: WithPortBusSize / WithPortsPerDevice
 ├── Project/                            (namespace Nantuc.VmApplication.Project)
 │   ├── CompilationResult.cs            # byte[] + section metrics + errors
-│   ├── CompilationToIRResult.cs        # IRAssembler + Build() -> CompilationResult
+│   ├── CompilationToILResult.cs        # CompilationToIRResult: IRAssembler + Build() -> CompilationResult
 │   ├── CompilerContext.cs              # record: Optimizator + Paths + FileService + ErrorReporter
+│   ├── DiagnosticResult.cs             # readonly record struct (Message, ErrorCode)
 │   ├── IFileService.cs                 # FS abstraction
 │   ├── IProjectFilesConfig.cs          # paths + extensions; static Default
 │   ├── OptimizationResultLog.cs        # Dictionary<OptimizationId, IReadOnlyLogOptimization>
 │   ├── ProjectBuilder.cs               # orchestration: parse -> AST-merge -> includes -> generate
 │   ├── SourceFile.cs                   # record struct (Name, Content, Language)
-│   ├── SourceLanguage.cs               # enum { Asm, C, None }
+│   ├── SourceLanguage.cs               # enum { Nanasm, NantucC, None }
 │   ├── VmAstOptimizer.cs               # wrapper over AstOptimizer
 │   ├── VmCompilerOptimizator.cs        # AstOptimizer + IROptimizer + wrappers
 │   ├── VmHostProject.cs                # GetSourceFiles / Compile / CompileToIR / OptimizationIR

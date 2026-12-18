@@ -76,7 +76,7 @@ public partial class ExpressionGenerator
         {
             GenerateExpression(assign.Value, targetReg);
             int slot = SaveRegToStack(targetReg);
-            if (targetReg != RegType.r0) _asm.EmitMov(RegType.r0, targetReg);
+            if (targetReg != Regs.Scratch0) _asm.EmitMov(Regs.Scratch0, targetReg);
             StoreR0ToArrayElement(assign.Name, assign.IndexExpr);
             RestoreRegFromStack(slot, targetReg);
 
@@ -90,15 +90,15 @@ public partial class ExpressionGenerator
         {
             GenerateExpression(assign.Value, targetReg);
             int slot = SaveRegToStack(targetReg);
-            GenerateExpression(deref.Operand, RegType.r0);
+            GenerateExpression(deref.Operand, Regs.Scratch0);
 
             OpCodeSize size = GetPointedSize(deref.Operand);
             bool signed = IsPointedSigned(deref.Operand);
 
-            RestoreRegFromStack(slot, RegType.r1);
-            _asm.EmitCastToType(RegType.r1, size, signed);
-            _asm.EmitStoreInd(RegType.r1, RegType.r0, size);
-            if (targetReg != RegType.r1) _asm.EmitMov(targetReg, RegType.r1);
+            RestoreRegFromStack(slot, Regs.Scratch1);
+            _asm.EmitCastToType(Regs.Scratch1, size, signed);
+            _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch0, size);
+            if (targetReg != Regs.Scratch1) _asm.EmitMov(targetReg, Regs.Scratch1);
             return;
         }
 
@@ -107,16 +107,16 @@ public partial class ExpressionGenerator
         {
             GenerateExpression(assign.Value, targetReg);
             int slot = SaveRegToStack(targetReg);
-            GenerateMemberAddress(member, RegType.r0);
+            GenerateMemberAddress(member, Regs.Scratch0);
 
             var (_, field, _) = ResolveMemberAccessType(member);
             OpCodeSize size = CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter);
             bool signed = CodeGenUtils.IsSignedType(field.Type);
 
-            RestoreRegFromStack(slot, RegType.r1);
-            _asm.EmitCastToType(RegType.r1, size, signed);
-            _asm.EmitStoreInd(RegType.r1, RegType.r0, size);
-            if (targetReg != RegType.r1) _asm.EmitMov(targetReg, RegType.r1);
+            RestoreRegFromStack(slot, Regs.Scratch1);
+            _asm.EmitCastToType(Regs.Scratch1, size, signed);
+            _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch0, size);
+            if (targetReg != Regs.Scratch1) _asm.EmitMov(targetReg, Regs.Scratch1);
             return;
         }
 
@@ -246,27 +246,27 @@ public partial class ExpressionGenerator
         Action<RegType> computeAddress, OpCodeSize size, bool isSigned,
         string baseOp, ASTNode rvalue, RegType targetReg, long step)
     {
-        RegType addrReg = (targetReg != RegType.r1) ? RegType.r1 : RegType.r2;
+        RegType addrReg = (targetReg != Regs.Scratch1) ? Regs.Scratch1 : Regs.Scratch2;
         computeAddress(addrReg);
         int addrSlot = SaveRegToStack(addrReg);
 
-        _asm.EmitLoadInd(RegType.r0, addrReg, size);
-        _asm.EmitCastToType(RegType.r0, size, isSigned);
-        int oldSlot = SaveRegToStack(RegType.r0);
+        _asm.EmitLoadInd(Regs.Scratch0, addrReg, size);
+        _asm.EmitCastToType(Regs.Scratch0, size, isSigned);
+        int oldSlot = SaveRegToStack(Regs.Scratch0);
 
-        GenerateExpression(rvalue, RegType.r0);
+        GenerateExpression(rvalue, Regs.Scratch0);
 
         if (step > 1 && baseOp is "+" or "-")
-            _asm.EmitMultiplyByConstant(RegType.r0, (int)step);
+            _asm.EmitMultiplyByConstant(Regs.Scratch0, (int)step, Regs.AddrScratch);
 
-        RestoreRegFromStack(oldSlot, RegType.r1);
-        EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);
-        _asm.EmitCastToType(RegType.r1, size, isSigned);
+        RestoreRegFromStack(oldSlot, Regs.Scratch1);
+        EmitBinaryOperation(baseOp, Regs.Scratch1, Regs.Scratch0);
+        _asm.EmitCastToType(Regs.Scratch1, size, isSigned);
 
-        RestoreRegFromStack(addrSlot, RegType.r2);
-        _asm.EmitStoreInd(RegType.r1, RegType.r2, size);
+        RestoreRegFromStack(addrSlot, Regs.Scratch2);
+        _asm.EmitStoreInd(Regs.Scratch1, Regs.Scratch2, size);
 
-        if (targetReg != RegType.r1) _asm.EmitMov(targetReg, RegType.r1);
+        if (targetReg != Regs.Scratch1) _asm.EmitMov(targetReg, Regs.Scratch1);
     }
 
     private void GenerateCompoundIdentExpr(string name, string baseOp, ASTNode rvalue, RegType targetReg)
@@ -287,7 +287,7 @@ public partial class ExpressionGenerator
 
         if (_varAccessor.TryGetRegister(name, out RegType xReg))
         {
-            RegType temp = (xReg != RegType.r0) ? RegType.r0 : RegType.r1;
+            RegType temp = (xReg != Regs.Scratch0) ? Regs.Scratch0 : Regs.Scratch1;
             GenerateExpression(rvalue, temp);
             EmitBinaryOperation(baseOp, xReg, temp);
             _asm.EmitCastToType(xReg, size, signed);
@@ -297,11 +297,11 @@ public partial class ExpressionGenerator
 
         _varAccessor.LoadToRegister(name, targetReg);
         int slot = SaveRegToStack(targetReg);
-        GenerateExpression(rvalue, RegType.r0);
-        RestoreRegFromStack(slot, RegType.r1);
-        EmitBinaryOperation(baseOp, RegType.r1, RegType.r0);
-        _asm.EmitCastToType(RegType.r1, size, signed);
-        _varAccessor.StoreFromRegister(name, RegType.r1);
-        if (targetReg != RegType.r1) _asm.EmitMov(targetReg, RegType.r1);
+        GenerateExpression(rvalue, Regs.Scratch0);
+        RestoreRegFromStack(slot, Regs.Scratch1);
+        EmitBinaryOperation(baseOp, Regs.Scratch1, Regs.Scratch0);
+        _asm.EmitCastToType(Regs.Scratch1, size, signed);
+        _varAccessor.StoreFromRegister(name, Regs.Scratch1);
+        if (targetReg != Regs.Scratch1) _asm.EmitMov(targetReg, Regs.Scratch1);
     }
 }
