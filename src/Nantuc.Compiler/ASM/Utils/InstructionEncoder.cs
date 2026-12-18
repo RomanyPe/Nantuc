@@ -226,16 +226,18 @@ public static class InstructionEncoder
             OpCode.STORE => $"{op}.{Size(instruction)} [data64], {R1(instruction)}",
             OpCode.LOAD_IND => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
             OpCode.STORE_IND => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
+#if ENABLE_UNSAFE_OPCODES
             OpCode.LOAD_UNSAFE => $"{op}.{Size(instruction)} {R1(instruction)}, [data64]",
             OpCode.STORE_UNSAFE => $"{op}.{Size(instruction)} [data64], {R1(instruction)}",
             OpCode.LOAD_IND_UNSAFE => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
             OpCode.STORE_IND_UNSAFE => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
+#endif
             OpCode.LDI => $"{op} {R1(instruction)}, [data64]",
 
             _ => $"UNKNOWN 0x{opcode.ToUint():X2}"
         };
     }
 
-    #endregion
+#endregion
 
 }

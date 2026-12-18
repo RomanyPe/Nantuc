@@ -6,14 +6,14 @@ Path: `src/Nantuc.Contracts/Nantuc.Contracts.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 18 |
+| Members analysed | 17 |
 | C# files | 10 |
-| Total lines | 262 |
+| Total lines | 265 |
 | C# classes | 1 |
 | C# records | 3 |
 | C# enums | 0 |
-| Analysed LOC | 39 |
-| Cognitive avg | 0.7 |
+| Analysed LOC | 38 |
+| Cognitive avg | 0.8 |
 | Cognitive median | 0 |
 | Cognitive p90 | 2 |
 | Cognitive max | 9 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.Contracts/Nantuc.Contracts.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 3 |
 | Cyclomatic max | 11 |
-| MI avg | 85.8 |
+| MI avg | 85.1 |
 | MI minimum | 62.0 |
 
 Highest risk member: `OptimizationId.IsValidId` (cognitive 9, cyclomatic 11) — `OptimizationId.cs:64`
@@ -31,14 +31,14 @@ Lowest maintainability: `OptimizationId.IsValidId` (MI 62.0) — `OptimizationId
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 17 |
+| Light | 0-5 | 16 |
 | Moderate | 6-10 | 1 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 18 of 18 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 17 of 17 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,7 +50,6 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 18 of 18 mem
 | src/Nantuc.Contracts/OptimizationId.cs | 91 | OptimizationId | ToString | 0 | 2 | 2 | 0 | 0 | 86.8 |
 | src/Nantuc.Contracts/IProcessorPolicy.cs | 13 | IProcessorPolicy.DefaultProcessorPolicy | ShouldContinue | 0 | 1 | 1 | 0 | 1 | 90.4 |
 | src/Nantuc.Contracts/IProcessorPolicy.cs | 15 | IProcessorPolicy | SleepWaitTimeout | 0 | 1 | 1 | 0 | 0 | 92.4 |
-| src/Nantuc.Contracts/IProcessorPolicy.cs | 16 | IProcessorPolicy | AllowUnsafeOpCodes | 0 | 1 | 1 | 0 | 0 | 97.8 |
 | src/Nantuc.Contracts/OptimizationId.cs | 34 | OptimizationId | IsValid | 0 | 1 | 1 | 0 | 0 | 92.4 |
 | src/Nantuc.Contracts/OptimizationId.cs | 79 | OptimizationId | Equals | 0 | 1 | 2 | 0 | 1 | 82.7 |
 | src/Nantuc.Contracts/OptimizationId.cs | 88 | OptimizationId | CompareTo | 0 | 1 | 2 | 0 | 1 | 84.1 |

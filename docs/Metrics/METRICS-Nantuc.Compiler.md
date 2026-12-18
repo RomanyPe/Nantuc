@@ -6,13 +6,13 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 554 |
+| Members analysed | 552 |
 | C# files | 117 |
-| Total lines | 10340 |
+| Total lines | 10337 |
 | C# classes | 116 |
 | C# records | 6 |
 | C# enums | 1 |
-| Analysed LOC | 4599 |
+| Analysed LOC | 4601 |
 | Cognitive avg | 3.9 |
 | Cognitive median | 1 |
 | Cognitive p90 | 11 |
@@ -20,7 +20,7 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 | Cyclomatic avg | 4.5 |
 | Cyclomatic median | 2 |
 | Cyclomatic p90 | 10 |
-| Cyclomatic max | 48 |
+| Cyclomatic max | 44 |
 | MI avg | 72.5 |
 | MI minimum | 23.2 |
 
@@ -31,14 +31,14 @@ Lowest maintainability: `CfgBuilder.Stmt` (MI 23.2) — `CfgBuilder.cs:76`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 448 |
+| Light | 0-5 | 446 |
 | Moderate | 6-10 | 47 |
 | High | 11-20 | 39 |
 | Severe | 21+ | 20 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 554 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 552 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

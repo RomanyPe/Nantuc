@@ -20,11 +20,41 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
 
 jobs:
+  # 1. Проверяем, что код с ENABLE_UNSAFE_OPCODES компилируется и проходит тесты
+  test-unsafe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Restore (Unsafe)
+        run: dotnet restore Nantuc.slnx -p:RunAOTCompilation=false -p:EnableUnsafeOpcodes=true
+
+      - name: Build (Unsafe)
+        run: >
+          dotnet build Nantuc.slnx --configuration Release --no-restore
+          -p:RunAOTCompilation=false
+          -p:EnableUnsafeOpcodes=true
+          -p:ContinuousIntegrationBuild=true
+
+      - name: Test (Unsafe)
+        run: >
+          dotnet test Nantuc.slnx --configuration Release --no-build --verbosity normal
+          -p:RunAOTCompilation=false
+          -p:EnableUnsafeOpcodes=true
+
+  # 2. Собираем, тестируем и публикуем безопасную (дефолтную) версию в NuGet
   pack-and-publish:
+    needs: test-unsafe
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write 
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4

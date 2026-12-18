@@ -1,4 +1,6 @@
-﻿using Nantuc.Common;
+﻿#if ENABLE_UNSAFE_OPCODES
+
+using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator;
@@ -334,3 +336,4 @@ public class VmSecurityTests(ITestOutputHelper outPut)
         }
     }
 }
+#endif

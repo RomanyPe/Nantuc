@@ -1,11 +1,16 @@
 <Project>
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <Authors>RomanyPe</Authors>
-    <PackageProjectUrl>https://github.com/RomanyPe/Nantuc</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/RomanyPe/Nantuc.git</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+	<IsPackable>false</IsPackable>
+	<Authors>RomanyPe</Authors>
+	<PackageProjectUrl>https://github.com/RomanyPe/Nantuc</PackageProjectUrl>
+	<RepositoryUrl>https://github.com/RomanyPe/Nantuc.git</RepositoryUrl>
+	<RepositoryType>git</RepositoryType>
+	<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+	<PublishRepositoryUrl>true</PublishRepositoryUrl>
+	<EnableUnsafeOpcodes>false</EnableUnsafeOpcodes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EnableUnsafeOpcodes)' == 'true'">
+	<DefineConstants>$(DefineConstants);ENABLE_UNSAFE_OPCODES</DefineConstants>
   </PropertyGroup>
 </Project>

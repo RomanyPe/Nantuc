@@ -75,7 +75,7 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
         wr.WriteLine($"Total steps: {res.Steps}, Elapsed: {res.Elapsed:mm\\:ss\\.fff}");
         if (res.Fault.Status != BiosStatus.EndProgram)
         {
-            wr.WriteLine($"Fault status:{RunCommandHelpers.ToDisplayString(res.Fault.Status)}, " +
+            wr.WriteLine($"Fault status:{res.Fault.Status.AsText}, " +
                          $"fault data: {res.Fault.FaultData}, ip: {res.Fault.InstructionPointer}, " +
                          $"opcode {res.Fault.OpCode.AsText}");
         }

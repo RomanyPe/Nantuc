@@ -64,19 +64,20 @@ public class NanasmEncoderCompatibilityTests
                 new ProgramBuilder().EmitImm(OpCode.STORE, 0x100, RegType.r0, size: OpCodeSize.S32).ToArray()),
             ("STORE.64 r0, 0x100",
                 new ProgramBuilder().EmitImm(OpCode.STORE, 0x100, RegType.r0, size: OpCodeSize.S64).ToArray()),
-
+#if ENABLE_UNSAFE_OPCODES
             ("LOAD_UNSAFE.64 r1, 0x100",
                 new ProgramBuilder().EmitImm(OpCode.LOAD_UNSAFE, 0x100, RegType.r1, size: OpCodeSize.S64).ToArray()),
             ("STORE_UNSAFE.64 r0, 0x100",
                 new ProgramBuilder().EmitImm(OpCode.STORE_UNSAFE, 0x100, RegType.r0, size: OpCodeSize.S64).ToArray()),
-            ("LOAD_IND.64 r1, r0",
-                new ProgramBuilder().Emit(OpCode.LOAD_IND, RegType.r1, RegType.r0, OpCodeSize.S64).ToArray()),
-            ("STORE_IND.64 r0, r1",
-                new ProgramBuilder().Emit(OpCode.STORE_IND, RegType.r0, RegType.r1, OpCodeSize.S64).ToArray()),
             ("LOAD_IND_UNSAFE.64 r1, r0",
                 new ProgramBuilder().Emit(OpCode.LOAD_IND_UNSAFE, RegType.r1, RegType.r0, OpCodeSize.S64).ToArray()),
             ("STORE_IND_UNSAFE.64 r0, r1",
                 new ProgramBuilder().Emit(OpCode.STORE_IND_UNSAFE, RegType.r0, RegType.r1, OpCodeSize.S64).ToArray()),
+#endif
+            ("LOAD_IND.64 r1, r0",
+                new ProgramBuilder().Emit(OpCode.LOAD_IND, RegType.r1, RegType.r0, OpCodeSize.S64).ToArray()),
+            ("STORE_IND.64 r0, r1",
+                new ProgramBuilder().Emit(OpCode.STORE_IND, RegType.r0, RegType.r1, OpCodeSize.S64).ToArray()),
 
             ("JMP 0x20", new ProgramBuilder().EmitImm(OpCode.JMP, 0x20).ToArray()),
             ("JZ 0x20", new ProgramBuilder().EmitImm(OpCode.JZ, 0x20).ToArray()),

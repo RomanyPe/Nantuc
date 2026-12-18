@@ -1,4 +1,6 @@
-﻿using Nantuc.Common;
+﻿#if ENABLE_UNSAFE_OPCODES
+
+using Nantuc.Common;
 using Nantuc.VmApplication.Project;
 using System.Buffers.Binary;
 
@@ -149,3 +151,5 @@ public static class BytecodeExtension
         OpCode.STORE_IND_UNSAFE or
         OpCode.LOAD_IND_UNSAFE;
 }
+
+#endif

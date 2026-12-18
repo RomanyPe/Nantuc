@@ -393,6 +393,7 @@ public class ProcessorTests
 		Assert.Equal(0U, snapshot.RawInstruction);
 	}
 
+#if ENABLE_UNSAFE_OPCODES
 	[Fact]
 	public void UnsafeOpCode_IsForbiddenByDefaultPolicy()
 	{
@@ -410,7 +411,7 @@ public class ProcessorTests
 		Assert.Equal(BiosStatus.UnsafeOpCodeForbidden, fault.Status);
 		Assert.Equal(OpCode.STORE_UNSAFE, fault.OpCode);
 	}
-
+#endif
 	[Fact]
 	public void CopyRegisters_RequiresFullRegisterBuffer()
 	{

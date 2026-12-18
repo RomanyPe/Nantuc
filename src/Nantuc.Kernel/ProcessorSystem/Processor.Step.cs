@@ -47,12 +47,12 @@ public sealed partial class Processor
                 OpCode.STORE    => InstructionSTORE(GetDataSizeCode(rawInst), GetReg1(rawInst)),
                 OpCode.STORE_IND=> InstructionSTORE_IND(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
                 OpCode.LOAD_IND => InstructionLOAD_IND(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
-
+#if ENABLE_UNSAFE_OPCODES
                 OpCode.LOAD_UNSAFE => InstructionLOAD_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst)),
                 OpCode.STORE_UNSAFE => InstructionSTORE_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst)),
                 OpCode.STORE_IND_UNSAFE => InstructionSTORE_IND_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
                 OpCode.LOAD_IND_UNSAFE => InstructionLOAD_IND_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
-
+#endif
                 OpCode.LDI      => InstructionLDI(GetReg1(rawInst)),
 
                 OpCode.ADD      => InstructionADD(GetReg1(rawInst), GetReg2(rawInst)),

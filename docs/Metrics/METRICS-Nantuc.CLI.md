@@ -6,39 +6,39 @@ Path: `src/Nantuc.CLI/Nantuc.CLI.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 58 |
+| Members analysed | 57 |
 | C# files | 14 |
-| Total lines | 1021 |
+| Total lines | 1002 |
 | C# classes | 11 |
 | C# records | 0 |
 | C# enums | 1 |
-| Analysed LOC | 421 |
+| Analysed LOC | 406 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 1 |
 | Cognitive p90 | 4 |
 | Cognitive max | 11 |
-| Cyclomatic avg | 3.8 |
+| Cyclomatic avg | 3.6 |
 | Cyclomatic median | 3 |
-| Cyclomatic p90 | 8 |
+| Cyclomatic p90 | 7 |
 | Cyclomatic max | 27 |
-| MI avg | 71.0 |
+| MI avg | 71.3 |
 | MI minimum | 41.5 |
 
 Highest risk member: `LibCommand.Add` (cognitive 11, cyclomatic 8) — `LibCommand.cs:21`
-Lowest maintainability: `RunCommandHelpers.TryParseRamSize` (MI 41.5) — `RunCommandHelpers.cs:71`
+Lowest maintainability: `RunCommandHelpers.TryParseRamSize` (MI 41.5) — `RunCommandHelpers.cs:52`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 54 |
+| Light | 0-5 | 53 |
 | Moderate | 6-10 | 3 |
 | High | 11-20 | 1 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 58 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 57 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

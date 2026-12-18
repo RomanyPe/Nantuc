@@ -30,9 +30,12 @@ public class IRLog(OptimizationId id) : IRogOptimization
 
             // Суффикс размера для инструкций работы с памятью
             if (inst.OpCode is OpCode.LOAD or OpCode.STORE 
-                or OpCode.LOAD_IND or OpCode.STORE_IND 
+                or OpCode.LOAD_IND or OpCode.STORE_IND
+                #if ENABLE_UNSAFE_OPCODES
                 or OpCode.STORE_UNSAFE or OpCode.STORE_IND_UNSAFE
-                or OpCode.LOAD_UNSAFE or OpCode.LOAD_IND_UNSAFE)
+                or OpCode.LOAD_UNSAFE or OpCode.LOAD_IND_UNSAFE 
+                #endif
+                )
                 sb.Append('.').Append(inst.Size.AsText);
 
             sb.Append(' ');
@@ -76,8 +79,10 @@ public class IRLog(OptimizationId id) : IRogOptimization
                     return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
 
                 // Два регистра (с размером)
+#if ENABLE_UNSAFE_OPCODES
                 case OpCode.STORE_IND_UNSAFE:
                 case OpCode.LOAD_IND_UNSAFE:
+#endif
                 case OpCode.LOAD_IND:
                 case OpCode.STORE_IND:
                     return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
@@ -89,8 +94,10 @@ public class IRLog(OptimizationId id) : IRogOptimization
                     return sb.ToString();
 
                 // LOAD/STORE: регистр, адрес (immediate/метка)
+#if ENABLE_UNSAFE_OPCODES
                 case OpCode.LOAD_UNSAFE:
                 case OpCode.STORE_UNSAFE:
+#endif
                 case OpCode.LOAD:
                 case OpCode.STORE:
                     sb.Append(inst.FirstReg.AsText).Append(", ");

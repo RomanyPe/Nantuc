@@ -3,7 +3,7 @@
 public static class BiosStatusExtension
 {
     public const int LastValueInt = (int)LastValue;
-    public const BiosStatus LastValue = BiosStatus.UnsafeOpCodeForbidden;
+    public const BiosStatus LastValue = BiosStatus.StackUnderflow;
 
     extension(BiosStatus status)
     {
@@ -21,8 +21,9 @@ public static class BiosStatusExtension
             BiosStatus.DivOnZero => nameof(BiosStatus.DivOnZero),
             BiosStatus.NotSupportedOpCode => nameof(BiosStatus.NotSupportedOpCode),
             BiosStatus.StackUnderflow => nameof(BiosStatus.StackUnderflow),
+#if ENABLE_UNSAFE_OPCODES
             BiosStatus.UnsafeOpCodeForbidden => nameof(BiosStatus.UnsafeOpCodeForbidden),
-
+#endif
             _ => ((uint)status).ToString(),
         };
     }

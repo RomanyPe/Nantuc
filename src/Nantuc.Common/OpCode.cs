@@ -258,7 +258,7 @@ public enum OpCode : byte
     /// </summary>
     /// <remarks>Если порт не найден, возвращается <c>BiosStatus.NullDeviceOutput</c>.</remarks>
     WAKE_INT,
-
+#if ENABLE_UNSAFE_OPCODES
     // === Непроверяемые (быстрые) обращения к памяти ===
 
     /// <summary>
@@ -287,7 +287,7 @@ public enum OpCode : byte
     /// </summary>
     /// <remarks>Быстрый путь без проверки границ и прав доступа.</remarks>
     LOAD_IND_UNSAFE,
-
+#endif
     // === Сравнения и служебное ===
 
     /// <summary>

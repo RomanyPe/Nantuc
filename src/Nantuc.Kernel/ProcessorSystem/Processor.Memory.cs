@@ -56,6 +56,7 @@ public sealed partial class Processor
         return InstructionBodySTORE(sizeT, reg1, _registers[reg2]);
     }
 
+#if ENABLE_UNSAFE_OPCODES
     private BiosStatus InstructionLOAD_UNSAFE(OpCodeSize sizeT, RegType reg)
     {
         if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
@@ -82,6 +83,7 @@ public sealed partial class Processor
         return InstructionBodySTORE_UNSAFE(sizeT, reg1, _registers[reg2]);
     }
 
+#endif
     private BiosStatus InstructionBodyLOAD(OpCodeSize sizeT, RegType reg, ulong adress)
     {
         switch (sizeT)

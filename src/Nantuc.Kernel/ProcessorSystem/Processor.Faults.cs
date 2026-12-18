@@ -24,6 +24,9 @@ public sealed partial class Processor
 
     private static bool IsTerminal(BiosStatus s) =>
         s is BiosStatus.EndProgram or BiosStatus.NotImplementedOpCode
-          or BiosStatus.NotSupportedOpCode or BiosStatus.UnsafeOpCodeForbidden
+          or BiosStatus.NotSupportedOpCode
+#if ENABLE_UNSAFE_OPCODES
+        or BiosStatus.UnsafeOpCodeForbidden
+#endif
           or BiosStatus.HostStopped or BiosStatus.InfinityLoop;
 }

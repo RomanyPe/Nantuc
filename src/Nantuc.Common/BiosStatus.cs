@@ -89,12 +89,16 @@ public enum BiosStatus : byte
     /// </summary>
     NotSupportedOpCode,
 
+#if ENABLE_UNSAFE_OPCODES
+    UnsafeOpCodeForbidden,
+#endif    
+    
     /// <summary>
     /// Переполнение стека вниз: <c>rSP</c> достиг области кучи (<c>rHP</c>) или вышел
     /// за пределы допустимого диапазона (например, в <see cref="OpCode.CALL"/> / <see cref="OpCode.PUSH"/>).
     /// Также может возвращаться при <see cref="OpCode.RET"/> на пустом стеке - см. <c>Processor.InstructionRET</c>.
     /// </summary>
     StackUnderflow,
-    UnsafeOpCodeForbidden,
+
 }
 

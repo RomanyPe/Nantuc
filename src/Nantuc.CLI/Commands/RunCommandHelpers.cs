@@ -4,25 +4,6 @@ namespace Nantuc.CLI.Commands;
 
 internal static class RunCommandHelpers
 {
-    public static string ToDisplayString(BiosStatus status) => status switch
-    {
-        BiosStatus.Success => "Success",
-        BiosStatus.SegmentationFault => "SegmentationFault",
-        BiosStatus.AlignmentFault => "AlignmentFault",
-        BiosStatus.EndProgram => "EndProgram",
-        BiosStatus.HostStopped => "HostStopped",
-        BiosStatus.NotImplementedOpCode => "NotImplementedOpCode",
-        BiosStatus.NullDeviceInput => "NullDeviceInput",
-        BiosStatus.NullDeviceOutput => "NullDeviceOutput",
-        BiosStatus.InfinityLoop => "InfinityLoop",
-        BiosStatus.DivOnZero => "DivOnZero",
-        BiosStatus.NotSupportedOpCode => "NotSupportedOpCode",
-        BiosStatus.StackUnderflow => "StackUnderflow",
-        BiosStatus.UnsafeOpCodeForbidden => "UnsafeOpCodeForbidden",
-
-        _ => ((uint)status).ToString(),
-    };
-
     public static bool TryParseDevicePortSize(string text, out DevicePortSize size)
     {
         switch (text.Trim().ToUpperInvariant().Replace(" ", ""))

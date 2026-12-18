@@ -6,13 +6,13 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 296 |
+| Members analysed | 265 |
 | C# files | 38 |
-| Total lines | 6977 |
-| C# classes | 53 |
+| Total lines | 6984 |
+| C# classes | 49 |
 | C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2328 |
+| Analysed LOC | 2127 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,24 +21,24 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 71.8 |
-| MI minimum | 30.7 |
+| MI avg | 72.0 |
+| MI minimum | 30.8 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
-Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleInstructions_MatchNanasmBytes` (MI 30.7) — `NanasmEncoderCompatibilityTests.cs:13`
+Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleInstructions_MatchNanasmBytes` (MI 30.8) — `NanasmEncoderCompatibilityTests.cs:13`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 294 |
+| Light | 0-5 | 263 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 296 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 265 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,8 +52,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 296 me
 | tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs | 55 | AbiTests | FunctionAt | 3 | 4 | 7 | 2 | 2 | 63.1 |
 | tests/Nantuc.VmApplication.Tests/HaltWakeTests.cs | 40 | HaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun | 3 | 4 | 38 | 2 | 0 | 43.0 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncHaltWakeTests.cs | 45 | AsyncHaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun_Async | 3 | 4 | 38 | 2 | 0 | 43.1 |
-| tests/Nantuc.VmApplication.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 85 | 2 | 0 | 30.7 |
-| tests/Nantuc.VmApplication.Tests/Vm/UnsafeOpCodeTests.cs | 65 | UnsafeOpCodeTests | StepDebug_WithAllowUnsafeOpCodesFalse_StopsAtUnsafeOpCode | 3 | 3 | 12 | 2 | 0 | 57.9 |
+| tests/Nantuc.VmApplication.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 87 | 2 | 0 | 30.8 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncVmReuseTests.cs | 81 | AsyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.6 |
 | tests/Nantuc.VmApplication.Tests/Vm/SyncVmReuseTests.cs | 79 | SyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.5 |
 | tests/Nantuc.VmApplication.Tests/VMHostTests.cs | 15 | VMHostTests | RunProgramWithIO | 1 | 3 | 14 | 1 | 4 | 54.5 |
@@ -62,4 +61,5 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 296 me
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 26 | DefaultErrorMessageProviderTests | DefaultTemplates_HasEntryForEveryDefinedCode | 1 | 2 | 3 | 1 | 0 | 75.4 |
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 152 | DefaultErrorMessageProviderTests.MarkerProvider | TryGetTemplate | 1 | 2 | 3 | 1 | 1 | 77.7 |
 | tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 111 | ProgramBuilder | PatchUInt64 | 1 | 2 | 3 | 1 | 2 | 75.1 |
+| tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 118 | ProgramBuilder | Align | 1 | 2 | 3 | 1 | 1 | 78.0 |
 

@@ -7,8 +7,10 @@ on:
     branches:
       - main
     paths:
+      - 'src/**'
       - 'samples/Nantuc.Samples.InWeb/**'
-      - '.github/workflows/**'
+      - 'Directory.Build.props'
+      - '.github/workflows/deploy-pages.yml' # Лучше указать имя самого файла, чтобы деплой не триггерился от правок в тестах
   workflow_dispatch:
 
 permissions:
@@ -16,10 +18,14 @@ permissions:
   pages: write
   id-token: write
 
-# Отменяет предыдущий незавершённый деплой, если запушили новое изменение
 concurrency:
   group: "pages"
   cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
 
 jobs:
   build:
@@ -31,13 +37,20 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: '11.0.x' # Или '10.0.x' для консистентности с остальным решением
+          cache: true
+          cache-dependency-path: '**/*.csproj'
 
       - name: Install wasm-tools workload
         run: sudo env "PATH=$PATH" DOTNET_ROOT=/usr/share/dotnet dotnet workload install wasm-tools
 
       - name: Publish Blazor WASM with AOT
-        run: dotnet publish samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj -c Release -p:RunAOTCompilation=true -p:WasmEnableThreads=false -o release
+        run: >
+          dotnet publish samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj
+          -c Release
+          -p:RunAOTCompilation=true
+          -p:WasmEnableThreads=false
+          -o release
 
       - name: Rewrite base-tag for GitHub Pages
         run: sed -i 's|<base href="/" />|<base href="/Nantuc/" />|g' release/wwwroot/index.html

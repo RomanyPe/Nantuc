@@ -6,13 +6,13 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 227 |
+| Members analysed | 223 |
 | C# files | 23 |
-| Total lines | 2734 |
+| Total lines | 2739 |
 | C# classes | 24 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 965 |
+| Analysed LOC | 960 |
 | Cognitive avg | 1.0 |
 | Cognitive median | 0 |
 | Cognitive p90 | 3 |
@@ -20,32 +20,32 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | Cyclomatic avg | 2.2 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 4 |
-| Cyclomatic max | 53 |
+| Cyclomatic max | 49 |
 | MI avg | 78.6 |
-| MI minimum | 27.8 |
+| MI minimum | 28.4 |
 
-Highest risk member: `Processor.InstructionBodyLOAD` (cognitive 9, cyclomatic 9) — `Processor.Memory.cs:85`
-Lowest maintainability: `Processor.Step` (MI 27.8) — `Processor.Step.cs:9`
+Highest risk member: `Processor.InstructionBodyLOAD` (cognitive 9, cyclomatic 9) — `Processor.Memory.cs:87`
+Lowest maintainability: `Processor.Step` (MI 28.4) — `Processor.Step.cs:9`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 221 |
+| Light | 0-5 | 217 |
 | Moderate | 6-10 | 6 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 227 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 223 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 85 | Processor | InstructionBodyLOAD | 9 | 9 | 24 | 2 | 3 | 48.6 |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 122 | Processor | InstructionBodySTORE | 9 | 9 | 20 | 2 | 3 | 50.8 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 87 | Processor | InstructionBodyLOAD | 9 | 9 | 24 | 2 | 3 | 48.6 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 124 | Processor | InstructionBodySTORE | 9 | 9 | 20 | 2 | 3 | 50.8 |
 | src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 118 | Device | RunSimulationLoopWithLimit | 9 | 6 | 14 | 3 | 1 | 57.2 |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Step.cs | 9 | Processor | Step | 8 | 53 | 70 | 2 | 0 | 27.8 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Step.cs | 9 | Processor | Step | 8 | 49 | 72 | 2 | 0 | 28.4 |
 | src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 93 | Device | RunSimulationLoop | 7 | 5 | 10 | 3 | 0 | 61.6 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 165 | ManagerDevices | TryAddDevice | 6 | 7 | 33 | 1 | 4 | 45.7 |
 | src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 150 | Device | RunSimulationLoopDebug | 5 | 5 | 8 | 2 | 4 | 64.6 |

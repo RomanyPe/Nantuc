@@ -8,24 +8,24 @@ Path: `src/Nantuc.Common/Nantuc.Common.csproj`
 | --- | ---: |
 | Members analysed | 126 |
 | C# files | 18 |
-| Total lines | 2124 |
+| Total lines | 2134 |
 | C# classes | 7 |
 | C# records | 3 |
 | C# enums | 5 |
-| Analysed LOC | 337 |
+| Analysed LOC | 343 |
 | Cognitive avg | 0.2 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
 | Cognitive max | 3 |
-| Cyclomatic avg | 2.1 |
+| Cyclomatic avg | 2.0 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
-| Cyclomatic max | 48 |
+| Cyclomatic max | 44 |
 | MI avg | 88.9 |
-| MI minimum | 33.2 |
+| MI minimum | 33.7 |
 
 Highest risk member: `ProcessorSnapshot.ToString` (cognitive 3, cyclomatic 4) — `ProcessorSnapshot.cs:86`
-Lowest maintainability: `OpCodeExtension..AsText` (MI 33.2) — `OpCodeExtension.cs:12`
+Lowest maintainability: `OpCodeExtension..AsText` (MI 33.7) — `OpCodeExtension.cs:12`
 
 ## Risk bands
 
@@ -47,10 +47,10 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 126 me
 | src/Nantuc.Common/DevicePortSize.cs | 83 | DevicePortSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/PortSize.cs | 115 | PortSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/RamSize.cs | 153 | RamSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
-| src/Nantuc.Common/OpCodeExtension.cs | 12 | OpCodeExtension. | AsText | 1 | 48 | 49 | 1 | 0 | 33.2 |
+| src/Nantuc.Common/OpCodeExtension.cs | 12 | OpCodeExtension. | AsText | 1 | 44 | 51 | 1 | 0 | 33.7 |
 | src/Nantuc.Common/RegTypeExtension.cs | 28 | RegTypeExtension. | AsText | 1 | 33 | 34 | 1 | 0 | 40.1 |
-| src/Nantuc.Common/BiosStatusExtension.cs | 10 | BiosStatusExtension. | AsText | 1 | 14 | 15 | 1 | 0 | 53.5 |
-| src/Nantuc.Common/InstructionDecoder.cs | 115 | InstructionDecoder | HasNeed64IntData | 1 | 14 | 16 | 1 | 1 | 54.5 |
+| src/Nantuc.Common/BiosStatusExtension.cs | 10 | BiosStatusExtension. | AsText | 1 | 13 | 17 | 1 | 0 | 52.8 |
+| src/Nantuc.Common/InstructionDecoder.cs | 115 | InstructionDecoder | HasNeed64IntData | 1 | 12 | 18 | 1 | 1 | 54.2 |
 | src/Nantuc.Common/IdStateExtension.cs | 89 | IdStateExtension. | AsText | 1 | 7 | 8 | 1 | 0 | 62.9 |
 | src/Nantuc.Common/IdStateExtension.cs | 76 | IdStateExtension. | ToIdState | 1 | 6 | 7 | 1 | 0 | 65.3 |
 | src/Nantuc.Common/OpCodeSizeExtension.cs | 11 | OpCodeSizeExtension. | AsText | 1 | 5 | 6 | 1 | 0 | 67.4 |

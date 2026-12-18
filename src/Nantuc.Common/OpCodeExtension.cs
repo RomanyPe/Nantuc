@@ -48,10 +48,12 @@ public static class OpCodeExtension
             OpCode.HALT => nameof(OpCode.HALT),
             OpCode.WAKE => nameof(OpCode.WAKE),
             OpCode.WAKE_INT => nameof(OpCode.WAKE_INT),
+#if ENABLE_UNSAFE_OPCODES
             OpCode.LOAD_UNSAFE => nameof(OpCode.LOAD_UNSAFE),
             OpCode.STORE_UNSAFE => nameof(OpCode.STORE_UNSAFE),
             OpCode.STORE_IND_UNSAFE => nameof(OpCode.STORE_IND_UNSAFE),
             OpCode.LOAD_IND_UNSAFE => nameof(OpCode.LOAD_IND_UNSAFE),
+#endif
             OpCode.CMP => nameof(OpCode.CMP),
             OpCode.TEST => nameof(OpCode.TEST),
             OpCode.CASTZ => nameof(OpCode.CASTZ),

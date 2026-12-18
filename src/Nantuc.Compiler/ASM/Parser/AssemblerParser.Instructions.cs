@@ -86,17 +86,22 @@ public partial class AssemblerParser
                 FormatLDI(tokens, baseMnemonic);
                 break;
 
-            case "LOAD":
+#if ENABLE_UNSAFE_OPCODES
             case "LOAD_UNSAFE":
-            case "STORE":
             case "STORE_UNSAFE":
+#endif
+            case "LOAD":
+            case "STORE":
                 FormatLOAD_STORE(tokens, size, baseMnemonic, opCode);
                 break;
 
             case "LOAD_IND":
             case "STORE_IND":
+#if ENABLE_UNSAFE_OPCODES
+
             case "LOAD_IND_UNSAFE":
             case "STORE_IND_UNSAFE":
+#endif
                 FormatLOAD_IND_STORE_IND(tokens, size, baseMnemonic, opCode);
                 break;
 

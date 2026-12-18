@@ -118,6 +118,11 @@ public static class InstructionDecoder
         if ((uint)opCode > (uint)OpCodeExtension.LastValue)
             ThrowOutOfRange(opCode);
 
+#if ENABLE_UNSAFE_OPCODES
+    if (opCode is OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE)
+        return true;
+#endif
+
         return opCode is
             OpCode.LDI or          // константа
             OpCode.LOAD or         // адрес памяти
@@ -129,9 +134,7 @@ public static class InstructionDecoder
             OpCode.JG or           // адрес перехода
             OpCode.JL or           // адрес перехода
             OpCode.JA or           // адрес перехода
-            OpCode.JB or           // адрес перехода
-            OpCode.LOAD_UNSAFE or
-            OpCode.STORE_UNSAFE;
+            OpCode.JB;             // адрес перехода
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

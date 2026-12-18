@@ -45,16 +45,6 @@ public partial class AssemblerParser
         return ulong.TryParse(span, NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }
 
-    private static bool IsNumber(string s) => TryParseNumber(s, out _);
-
-    private ulong ParseNumber(string s)
-    {
-        if (TryParseNumber(s, out ulong value))
-            return value;
-
-        return _asm.ErrorReporter.Throw<ulong>(ErrorCode.Asm_InvalidInstruction, DiagnosticData.Of(_currentLine));
-    }
-
     /// <summary>
     /// Пытается распарсить операнд как число. Если это не число, проверяет, что оно не начинается с цифры
     /// (чтобы отсечь кривые литералы и переполнения ulong до интерпретации их как меток).

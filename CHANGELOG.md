@@ -10,6 +10,14 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.46.0] - 2025-12-19
+
+### Added
+- **DefineConstants**: `ENABLE_UNSAFE_OPCODES` — for compiling and executing unsafe opcodes.
+
+### Changed
+- Everything related to `*_UNSAFE` opcodes, as well as the opcodes themselves, is now inside `#if ENABLE_UNSAFE_OPCODES` blocks.
+
 ## [0.45.0] - 2026-12-18
 
 ### Added

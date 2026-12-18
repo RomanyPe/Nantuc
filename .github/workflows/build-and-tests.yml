@@ -9,6 +9,16 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Safe (Default)
+            unsafe: false
+          - name: Unsafe
+            unsafe: true
+
+    name: Build & Test (${{ matrix.name }})
 
     steps:
       - name: Checkout
@@ -18,12 +28,20 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: '**/*.csproj'
 
       - name: Restore
-        run: dotnet restore Nantuc.slnx -p:RunAOTCompilation=false
+        run: dotnet restore Nantuc.slnx -p:RunAOTCompilation=false -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
 
       - name: Build
-        run: dotnet build Nantuc.slnx --configuration Release --no-restore -p:RunAOTCompilation=false
+        run: >
+          dotnet build Nantuc.slnx --configuration Release --no-restore
+          -p:RunAOTCompilation=false
+          -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
 
       - name: Test
-        run: dotnet test Nantuc.slnx --configuration Release --no-build --verbosity normal -p:RunAOTCompilation=false
+        run: >
+          dotnet test Nantuc.slnx --configuration Release --no-build --verbosity normal
+          -p:RunAOTCompilation=false
+          -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
