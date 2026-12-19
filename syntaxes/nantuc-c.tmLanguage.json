@@ -1,0 +1,78 @@
+{
+  "$schema": "https://github.com",
+  "name": "Nantuc C",
+  "scopeName": "source.nantuc-c",
+  "fileTypes": [
+    "nc"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#directives"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#functions"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.nantuc-c",
+          "match": "//[^\\n]*"
+        },
+        {
+          "name": "comment.block.nantuc-c",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.nantuc-c",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.nantuc-c",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "directives": {
+      "name": "keyword.control.directive.include.nantuc-c",
+      "match": "#include\\b"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.nantuc-c",
+          "match": "\\b(continue|return|while|break|else|for|if|do)\\b"
+        },
+        {
+          "name": "storage.type.nantuc-c",
+          "match": "\\b(struct|ushort|extern|sizeof|ulong|short|const|char|void|byte|long|uint|int|asm)\\b"
+        }
+      ]
+    },
+    "functions": {
+      "name": "entity.name.function.nantuc-c",
+      "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()"
+    },
+    "numbers": {
+      "name": "constant.numeric.nantuc-c",
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\\d+)\\b"
+    }
+  }
+}

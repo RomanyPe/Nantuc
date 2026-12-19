@@ -1,4 +1,5 @@
-// git-commit-changelog.cs
+#nullable enable
+// scripts/git-commit-changelog.csx
 //
 // Скрипт для dotnet-script.
 //
@@ -6,9 +7,9 @@
 // использует её как текст коммита, делает `git add .`, коммитит, пушит и ставит тег.
 // Текст коммита (и `-m MSG`, если задан) также используется как аннотация тега.
 //
-// Запуск:
-//   dotnet script git-commit-changelog.cs
-//   dotnet script git-commit-changelog.cs -- -m "extra" -t -S
+// Запуск (из корня или из папки scripts):
+//   dotnet script scripts/git-commit-changelog.csx
+//   dotnet script scripts/git-commit-changelog.csx -- -m "extra" -t -S
 //
 // Требования:
 //   - .NET SDK (для dotnet-script)
@@ -56,6 +57,14 @@ static class Program
     // ---------- основной сценарий ----------
     public static int Execute(string[] args)
     {
+        var (gitRc, topLevel, _) = Capture("git", "rev-parse", "--show-toplevel");
+        if (gitRc != 0 || string.IsNullOrWhiteSpace(topLevel))
+        {
+            Console.Error.WriteLine("error: не внутри git-репозитория");
+            return 1;
+        }
+        Directory.SetCurrentDirectory(topLevel.Trim());
+
         Changelog = Environment.GetEnvironmentVariable("CHANGELOG") ?? "CHANGELOG.md";
 
         var iu = Environment.GetEnvironmentVariable("INCLUDE_UNRELEASED");
@@ -76,16 +85,80 @@ static class Program
         }
     }
 
-    // ---------- основной сценарий ----------
-    private static int Run()
+    private static string? ResolveScript(string envVar, params string[] candidates)
     {
-        // ---------- проверки ----------
-        if (Capture("git", "rev-parse", "--git-dir").Code != 0)
+        string? fromEnv = Environment.GetEnvironmentVariable(envVar);
+        if (!string.IsNullOrWhiteSpace(fromEnv))
         {
-            Console.Error.WriteLine("error: не внутри git-репозитория");
+            if (File.Exists(fromEnv))
+                return fromEnv;
+
+            Console.Error.WriteLine($"warning: {envVar}='{fromEnv}' не найден, ищем по стандартным путям...");
+        }
+
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static int RunCreateCodeMetrics()
+    {
+        string? script = ResolveScript(
+            "CODEMETRICS_SCRIPT",
+            "scripts/create-code-metrics.csx",
+            "create-code-metrics.csx"
+        );
+
+        if (script is null)
+        {
+            Console.Error.WriteLine("error: не найден скрипт метрик (scripts/create-code-metrics.csx)");
             return 1;
         }
 
+        Console.WriteLine($"code-metrics: {script}");
+        return RunVisible("dotnet", "script", script);
+    }
+
+    private static int RunGenerateSyntax()
+    {
+        string? script = ResolveScript(
+            "GENERATE_SYNTAX_SCRIPT",
+            "scripts/generate-syntax.csx",
+            "generate-syntax.csx"
+        );
+
+        if (script is null)
+        {
+            Console.WriteLine("generate-syntax: скрипт не найден, пропускаем");
+            return 0;
+        }
+
+        string compilerProj = Environment.GetEnvironmentVariable("COMPILER_PROJECT")
+                              ?? "src/Nantuc.Compiler/Nantuc.Compiler.csproj";
+        bool skipBuild = Environment.GetEnvironmentVariable("SKIP_COMPILER_BUILD") == "1";
+
+        if (!skipBuild && File.Exists(compilerProj))
+        {
+            Console.WriteLine($"build: {compilerProj} (Release)");
+            int brc = RunVisible("dotnet", "build", compilerProj,
+                "-c", "Release", "--nologo", "-v", "minimal");
+            if (brc != 0)
+            {
+                Console.Error.WriteLine("error: не удалось собрать Nantuc.Compiler для генерации синтаксиса");
+                return brc;
+            }
+        }
+        else if (!File.Exists(compilerProj))
+        {
+            Console.Error.WriteLine($"warning: проект компилятора не найден: {compilerProj}");
+            Console.Error.WriteLine("         используется существующий DLL (может быть устаревшим)");
+        }
+
+        Console.WriteLine($"generate-syntax: {script}");
+        return RunVisible("dotnet", "script", script);
+    }
+
+    // ---------- основной сценарий ----------
+    private static int Run()
+    {
         if (Capture("codemetrics", "--version").Code != 2)
         {
             Console.Error.WriteLine("error: codemetrics не найден в PATH. Установите его или укажите полный путь.");
@@ -159,38 +232,14 @@ static class Program
         CleanupPaths.Add(tmpMsg);
         File.WriteAllText(tmpMsg, commitMsg + "\n");
 
-        // ---------- генерация метрик по проектам ----------
+        // ---------- генерация метрик и синтаксиса ----------
         Directory.CreateDirectory("docs/Metrics");
-
-        // Получаем полный путь к корню репозитория с завершающим слешем
-        string rootDir = Path.GetFullPath(Directory.GetCurrentDirectory())
-                             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                         + Path.DirectorySeparatorChar;
-
-        // Также готовим URI-вариант на случай ссылок вида file:///C:/...
-        string rootUri = new Uri(rootDir).AbsoluteUri;
-
-        void NormalizePaths(string markdownPath)
-        {
-            if (!File.Exists(markdownPath))
-                return;
-
-            string content = File.ReadAllText(markdownPath);
-
-            // 1. Заменяем URI-пути (если codemetrics формирует кликабельные ссылки)
-            content = content.Replace(rootUri, string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            // 2. Заменяем обычные абсолютные пути к корню решения
-            content = content.Replace(rootDir, string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            // 3. Приводим обратные слеши Windows к прямым (для единообразия в Git)
-            content = content.Replace('\\', '/');
-
-            File.WriteAllText(markdownPath, content);
-        }
 
         int metricsRc = RunCreateCodeMetrics();
         if (metricsRc != 0) return metricsRc;
+
+        int syntaxRc = RunGenerateSyntax();
+        if (syntaxRc != 0) return syntaxRc;
 
         // ---------- stage / commit ----------
         int addRc = RunVisible("git", "add", ".");
@@ -326,20 +375,6 @@ static class Program
         return rc == 0;
     }
 
-    private static int RunCreateCodeMetrics()
-    {
-        string script = Environment.GetEnvironmentVariable("CODEMETRICS_SCRIPT")
-                        ?? "create-code-metrics.cs";
-
-        if (!File.Exists(script))
-        {
-            Console.Error.WriteLine($"error: не найден скрипт метрик: {script}");
-            return 1;
-        }
-
-        return RunVisible("dotnet", "script", script);
-    }
-
     private static void VerifyTag(string tag)
     {
         if (!SignTag) return;
@@ -439,8 +474,8 @@ static class Program
 
     private static void PrintUsage()
     {
-        string name = "git-commit-changelog";
-        Console.WriteLine($@"Usage: {name} [options]
+        string name = "scripts/git-commit-changelog.csx";
+        Console.WriteLine($@"Usage: dotnet script {name} [-- options]
 
 Options:
   -m ""MSG""      Дописать текст в конец сообщения коммита (и аннотации тега)
@@ -453,9 +488,13 @@ Options:
   -h            Эта справка
 
 Environment:
-  CHANGELOG            Путь к changelog-файлу (по умолчанию: CHANGELOG.md)
-  INCLUDE_UNRELEASED   Если 1 - предпочесть секцию [Unreleased] (по умолчанию: 0)
-  REMOTE, BRANCH       То же, что -r и -b");
+  CHANGELOG               Путь к changelog-файлу (по умолчанию: CHANGELOG.md)
+  INCLUDE_UNRELEASED      Если 1 - предпочесть секцию [Unreleased] (по умолчанию: 0)
+  REMOTE, BRANCH          То же, что -r и -b
+  CODEMETRICS_SCRIPT      Путь к create-code-metrics.csx (по умолчанию: scripts/create-code-metrics.csx)
+  GENERATE_SYNTAX_SCRIPT  Путь к generate-syntax.csx (по умолчанию: scripts/generate-syntax.csx)
+  COMPILER_PROJECT        Путь к Nantuc.Compiler.csproj (по умолчанию: src/Nantuc.Compiler/Nantuc.Compiler.csproj)
+  SKIP_COMPILER_BUILD     1 - не пересобирать компилятор перед генерацией");
     }
 
     // ---------- запуск процессов ----------
@@ -493,4 +532,4 @@ Environment:
 }
 
 // ---------- точка входа dotnet-script ----------
-Environment.Exit(Program.Execute(Args?.ToArray() ?? []));
+Environment.Exit(Program.Execute(Args.ToArray()));

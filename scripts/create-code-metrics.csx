@@ -1,16 +1,16 @@
-﻿// create-code-metrics.cs
+﻿// scripts/create-code-metrics.csx
 //
 // Отдельный скрипт для dotnet-script.
 // Генерирует docs/METRICS.md и docs/Metrics/METRICS-*.md через codemetrics,
 // нормализует абсолютные пути к корню репозитория.
 //
-// Запуск:
-//   dotnet script create-code-metrics.cs
+// Запуск (из корня или из папки scripts):
+//   dotnet script scripts/create-code-metrics.csx
 //
 // Требования:
 //   - .NET SDK / dotnet-script
 //   - codemetrics в PATH
-//   - запуск из корня репозитория
+//   - запуск внутри git-репозитория
 
 using System;
 using System.ComponentModel;
@@ -42,6 +42,14 @@ static class Program
 
     public static int Execute(string[] args)
     {
+        var (gitRc, topLevel, _) = Capture("git", "rev-parse", "--show-toplevel");
+        if (gitRc != 0 || string.IsNullOrWhiteSpace(topLevel))
+        {
+            Console.Error.WriteLine("error: не внутри git-репозитория");
+            return 1;
+        }
+        Directory.SetCurrentDirectory(topLevel.Trim());
+
         if (Capture("codemetrics", "--version").Code != 2)
         {
             Console.Error.WriteLine("error: codemetrics не найден в PATH. Установите его или укажите полный путь.");

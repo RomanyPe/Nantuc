@@ -11,9 +11,8 @@ public sealed partial class Processor
     {
         CommandFetch();
         if (!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping))
-        {
-            return; // пока что no-op, нужно решить ODE или no-op
-        }
+            return;
+        
         if (Volatile.Read(ref _aborted))
         {
             Volatile.Write(ref _isRunning, false);
@@ -47,6 +46,7 @@ public sealed partial class Processor
                 OpCode.STORE    => InstructionSTORE(GetDataSizeCode(rawInst), GetReg1(rawInst)),
                 OpCode.STORE_IND=> InstructionSTORE_IND(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
                 OpCode.LOAD_IND => InstructionLOAD_IND(GetDataSizeCode(rawInst), GetReg1(rawInst), GetReg2(rawInst)),
+
 #if ENABLE_UNSAFE_OPCODES
                 OpCode.LOAD_UNSAFE => InstructionLOAD_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst)),
                 OpCode.STORE_UNSAFE => InstructionSTORE_UNSAFE(GetDataSizeCode(rawInst), GetReg1(rawInst)),

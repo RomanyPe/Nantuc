@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.46.1] - 2026-12-19
+
+### Added
+- `generate-syntax.csx`: generator script for `nanasm.tmLanguage.json` and `nantuc-c.tmLanguage.json`
+
+### Changed
+- Moved automation scripts to the `scripts` folder
+- Renamed automation script extensions from `*.cs` to `*.csx`
+
 ## [0.46.0] - 2025-12-19
 
 ### Added

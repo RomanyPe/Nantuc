@@ -1,0 +1,92 @@
+{
+  "$schema": "https://github.com",
+  "name": "NaNasm",
+  "scopeName": "source.nanasm",
+  "fileTypes": [
+    "nasm",
+    "nanasm"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#separators"
+    },
+    {
+      "include": "#directives"
+    },
+    {
+      "include": "#labels"
+    },
+    {
+      "include": "#instructions"
+    },
+    {
+      "include": "#sizes"
+    },
+    {
+      "include": "#registers"
+    },
+    {
+      "include": "#numbers"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.nanasm",
+          "match": "//[^\\n]*"
+        },
+        {
+          "name": "comment.block.nanasm",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "separators": {
+      "name": "punctuation.terminator.statement.nanasm",
+      "match": ";"
+    },
+    "strings": {
+      "name": "string.quoted.double.nanasm",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.nanasm",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "directives": {
+      "name": "keyword.control.directive.nanasm",
+      "match": "(?i)(?<![\\w.])(\\.section\\ \\.code|\\.section\\ \\.text|\\.section\\ \\.data|\\.section\\ \\.bss|\\.string|\\.dword|\\.asciz|\\.ascii|\\.space|\\.data|\\.quad|\\.text|\\.zero|\\.code|\\.byte|\\.word|\\.bss|db|dd|dq|dw)(?!\\w)"
+    },
+    "labels": {
+      "name": "entity.name.label.nanasm",
+      "match": "(?:^|;)\\s*[A-Za-z_.][\\w.]*\\s*:"
+    },
+    "instructions": {
+      "name": "keyword.mnemonic.nanasm",
+      "match": "(?i)\\b(STORE_IND|LOAD_IND|CALL_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|LOAD|WAKE|PUSH|HALT|CALL|TEST|SUB|RET|END|OUT|MOV|DIV|INC|ADD|JMP|XOR|MOD|NOT|AND|POP|NOP|DEC|CMP|LDI|SHL|JNZ|SHR|JG|JB|IN|JZ|JL|JA|OR)\\b"
+    },
+    "sizes": {
+      "name": "storage.modifier.size.nanasm",
+      "match": "(?i)\\b(S16|S32|S64|S8)\\b"
+    },
+    "registers": {
+      "name": "variable.language.register.nanasm",
+      "match": "(?i)\\b(r27|r19|r25|r16|r13|r21|r24|r14|r17|r11|rFL|r23|r18|r26|r15|r12|rSP|rIP|r22|rHP|r20|r10|r9|r7|r5|r1|r4|r8|r3|r6|r2|r0)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.nanasm",
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\\d+)\\b"
+    }
+  }
+}
