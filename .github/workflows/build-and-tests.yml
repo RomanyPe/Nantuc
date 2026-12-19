@@ -47,9 +47,11 @@ jobs:
           -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
 
       - name: Install dotnet-script
+        if: ${{ !matrix.unsafe }}
         run: dotnet tool install -g dotnet-script
- 
+
       - name: Verify syntax files are up to date
+        if: ${{ !matrix.unsafe }}
         shell: bash
         run: |
           set -euo pipefail

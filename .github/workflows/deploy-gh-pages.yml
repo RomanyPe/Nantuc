@@ -10,7 +10,7 @@ on:
       - 'src/**'
       - 'samples/Nantuc.Samples.InWeb/**'
       - 'Directory.Build.props'
-      - '.github/workflows/deploy-pages.yml' # Лучше указать имя самого файла, чтобы деплой не триггерился от правок в тестах
+      - '.github/workflows/deploy-gh-pages.yml'
   workflow_dispatch:
 
 permissions:
