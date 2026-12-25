@@ -13,10 +13,19 @@
       "include": "#strings"
     },
     {
+      "include": "#char_literals"
+    },
+    {
       "include": "#directives"
     },
     {
       "include": "#keywords"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
     },
     {
       "include": "#numbers"
@@ -50,21 +59,48 @@
         }
       ]
     },
+    "char_literals": {
+      "name": "string.quoted.single.nantuc-c",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.nantuc-c",
+          "match": "\\\\."
+        }
+      ]
+    },
     "directives": {
       "name": "keyword.control.directive.include.nantuc-c",
-      "match": "#include\\b"
+      "match": "#\\s*include\\b"
     },
     "keywords": {
       "patterns": [
         {
           "name": "keyword.control.nantuc-c",
-          "match": "\\b(continue|return|while|break|else|for|if|do)\\b"
+          "match": "\\b(continue|return|while|break|else|goto|for|if|do)\\b"
         },
         {
           "name": "storage.type.nantuc-c",
-          "match": "\\b(struct|ushort|extern|sizeof|ulong|short|const|char|void|byte|long|uint|int|asm)\\b"
+          "match": "\\b(ushort|ulong|short|char|void|byte|long|uint|int)\\b"
+        },
+        {
+          "name": "storage.modifier.nantuc-c",
+          "match": "\\b(extern|const)\\b"
+        },
+        {
+          "name": "keyword.other.nantuc-c",
+          "match": "\\b(struct|sizeof|asm)\\b"
         }
       ]
+    },
+    "operators": {
+      "name": "keyword.operator.nantuc-c",
+      "match": "==|!=|<=|>=|&&|\\|\\||<<|>>|->|\\+\\+|--|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|[!#%&*+\\-/<=>\\^|~]"
+    },
+    "punctuation": {
+      "name": "punctuation.nantuc-c",
+      "match": "[(),.:;\\[\\]{}]"
     },
     "functions": {
       "name": "entity.name.function.nantuc-c",

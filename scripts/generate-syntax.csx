@@ -21,7 +21,7 @@ var jsonOptions = new JsonSerializerOptions
 static string WordGroup(IEnumerable<string> words, bool ignoreCase = false)
 {
     var prefix = ignoreCase ? "(?i)" : "";
-    // Сортируем по убыванию длины, чтобы длинные токены (например, ".section .text") 
+    // Сортируем по убыванию длины, чтобы длинные токены (например, ".section .text")
     // матчились раньше коротких, и экранируем спецсимволы регулярных выражений
     var escaped = words
         .OrderByDescending(w => w.Length)
@@ -38,6 +38,36 @@ static string DirectiveGroup(IEnumerable<string> directives, bool ignoreCase = f
         .OrderByDescending(w => w.Length)
         .Select(Regex.Escape);
     return prefix + "(?<![\\w.])(" + string.Join("|", escaped) + ")(?!\\w)";
+}
+
+/// <summary>
+/// Строит регулярное выражение — символьный класс — из множества символов
+/// (операторов, пунктуации), корректно экранируя спецсимволы.
+/// </summary>
+static string CharClass(IEnumerable<char> chars)
+{
+    var parts = chars
+        .OrderBy(c => c)
+        .Select(c => (c is '\\' or '[' or ']' or '^' or '-') ? "\\" + c : c.ToString());
+    return "[" + string.Join(string.Empty, parts) + "]";
+}
+
+/// <summary>
+/// Многосимвольные операторы, составленные из пар символов из <paramref name="chars"/>.
+/// </summary>
+static string MultiCharOperators(IEnumerable<char> chars)
+{
+    var set = chars.ToHashSet();
+    var candidates = new[]
+    {
+        "==", "!=", "<=", ">=", "&&", "||", "<<", ">>",
+        "->", "++", "--",
+        "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^="
+    };
+    var ops = candidates
+        .Where(op => op.All(c => set.Contains(c)))
+        .Select(Regex.Escape);
+    return string.Join("|", ops);
 }
 
 static string ToTextMateJson(object obj, JsonSerializerOptions opts)
@@ -58,6 +88,12 @@ static string GetRepoRoot([CallerFilePath] string scriptPath = "")
 
 // ---------- 1. nantuc-c ----------
 
+var cOperators = NantucCLanguageDefinition.Operators;
+var cMultiOps = MultiCharOperators(cOperators);
+var cOperatorPattern = string.IsNullOrEmpty(cMultiOps)
+    ? CharClass(cOperators)
+    : cMultiOps + "|" + CharClass(cOperators);
+
 var nantucC = new
 {
     schema = Schema,
@@ -68,8 +104,11 @@ var nantucC = new
     {
         new { include = "#comments" },
         new { include = "#strings" },
+        new { include = "#char_literals" },
         new { include = "#directives" },
         new { include = "#keywords" },
+        new { include = "#operators" },
+        new { include = "#punctuation" },
         new { include = "#numbers" },
         new { include = "#functions" }
     },
@@ -93,18 +132,40 @@ var nantucC = new
                 new { name = "constant.character.escape.nantuc-c", match = "\\\\." }
             }
         },
+        char_literals = new
+        {
+            name = "string.quoted.single.nantuc-c",
+            begin = "'",
+            end = "'",
+            patterns = new object[]
+            {
+                new { name = "constant.character.escape.nantuc-c", match = "\\\\." }
+            }
+        },
         directives = new
         {
             name = "keyword.control.directive.include.nantuc-c",
-            match = "#include\\b"
+            match = "#\\s*include\\b"
         },
         keywords = new
         {
             patterns = new object[]
             {
                 new { name = "keyword.control.nantuc-c", match = WordGroup(NantucCLanguageDefinition.ControlFlowKeywords) },
-                new { name = "storage.type.nantuc-c", match = WordGroup(NantucCLanguageDefinition.TypeAndStorageKeywords) }
+                new { name = "storage.type.nantuc-c", match = WordGroup(NantucCLanguageDefinition.BuiltinTypes) },
+                new { name = "storage.modifier.nantuc-c", match = WordGroup(NantucCLanguageDefinition.TypeQualifiers) },
+                new { name = "keyword.other.nantuc-c", match = WordGroup(NantucCLanguageDefinition.MiscKeywords) }
             }
+        },
+        operators = new
+        {
+            name = "keyword.operator.nantuc-c",
+            match = cOperatorPattern
+        },
+        punctuation = new
+        {
+            name = "punctuation.nantuc-c",
+            match = CharClass(NantucCLanguageDefinition.Punctuation)
         },
         functions = new
         {
@@ -118,8 +179,6 @@ var nantucC = new
         }
     }
 };
-
-// ---------- 2. nanasm ----------
 
 // ---------- 2. nanasm ----------
 
