@@ -42,6 +42,7 @@ public partial class ExpressionGenerator
     {
         null => true,
         NumberNode or StringLiteralNode or SizeofTypeNode or SizeofExprNode => true,
+        LabelAddressNode => true,
         IdentifierNode => true,
         AddressOfNode { Operand: IdentifierNode } => true,
         CastNode cast => IsSimpleOperand(cast.Operand),

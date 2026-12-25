@@ -50,11 +50,11 @@
 | 1000–1099 | General | 2 | stable |
 | 1100–1199 | Lexer | 3 | stable |
 | 1200–1299 | Parser | 11 | stable |
-| 1300–1399 | Code generator (CodeGen) | 18 | stable |
+| 1300–1399 | Code generator (CodeGen) | 20 | stable |
 | 1400–1499 | DirectAssembler | 5 | stable |
 | 1500+ | - | 0 | free |
 
-**39** codes are defined in total.
+**41** codes are defined in total.
 
 ---
 
@@ -121,9 +121,16 @@
 | `CodeGen_ContinueOutsideLoop` | 1315 | `Operator "continue" outside loop` | `continue` outside a loop. |
 | `CodeGen_AssignmentToConst` | 1316 | `Cannot assign to const '{0}'` | Assignment to a `const` entity (`=`, `+=`, `*p =`, `arr[i] =`). See the "Constness" section in the compiler README. |
 | `CodeGen_IncrementOfConst` | 1317 | `Cannot increment/decrement const '{0}'` | `++`/`--` on a `const` (prefix and postfix, `*p`, `arr[i]`). |
+| `CodeGen_DuplicateLabel` | 1318 | `Label '{0}' is already defined in function '{1}'` | Two `name:` definitions with the same name in one function. |
+| `CodeGen_UndefinedLabel` | 1319 | `Undefined label '{0}' in function '{1}'` | `goto name`, `goto *expr`, or `&&name` references a label that is not defined in the current function. |
+| `CodeGen_NotEnoughRegisters` | 1320 | `Not enough registers to map scratch roles around locked registers` | Inline asm locks leave no free register for a remapped scratch role (for example, `r22` and all of `r4..r21` are locked). |
+| `CodeGen_ArgumentIndexOutOfRange` | 1321 | `ABI argument index {0} is out of range (supported: 0..3)` | Internal ABI guard: `RegisterMap.Arg` was called with an index outside `0..3`; not reachable from C source. |
 
-> The **`const`-correctness group** (1316–1317) was added in 0.7.2. If
-> you add a new `const` code, use only `1318+`; do not reuse 1316/1317.
+> The **`const`-correctness group** (1316–1317) was added in 0.7.2. The
+> **label diagnostics** 1318–1319 were added with function-scoped labels,
+> `goto`, and computed goto. **Register-mapping diagnostics** 1320–1321
+> were added together with switching `RegisterMap` from raw exceptions to
+> `ErrorReporter.Throw`. Do not reuse existing values.
 
 ---
 

@@ -55,6 +55,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
         {
             case NumberNode num: _asm.EmitLdi(targetReg, (ulong)num.Value); break;
             case StringLiteralNode str: _asm.EmitLdi(targetReg, _stringLiterals.GetLabel(str)); break;
+            case LabelAddressNode label: EmitLabelAddress(label, targetReg); break;
             case IdentifierNode id: EmitIdentifierToReg(id, targetReg); break;
             case FunctionCallNode call: GenerateFunctionCall(call, targetReg); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, targetReg); break;
@@ -74,6 +75,16 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
                     DiagnosticData.Of($"Unsupported expression: {expr.NameNode}"));
                 break;
         }
+    }
+
+    private void EmitLabelAddress(LabelAddressNode label, RegType targetReg)
+    {
+        if (!_funcCtx.UserLabels.TryGetValue(label.Label, out string? asmLabel))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UndefinedLabel,
+                DiagnosticData.Of(label.Label),
+                DiagnosticData.Of(_funcCtx.FunctionName ?? "<global>"));
+
+        _asm.EmitLdi(targetReg, asmLabel);
     }
 
     private void EmitIdentifierToReg(IdentifierNode id, RegType reg)

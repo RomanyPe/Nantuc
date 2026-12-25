@@ -222,6 +222,15 @@ public partial class Parser
                 return new IncrementNode(operand, op == "++" ? 1 : -1, isPrefix: true);
             }
 
+            // GNU C: &&label - адрес метки в выражении (labels as values).
+            // В остальных позициях "&&" остаётся бинарным логическим И.
+            if (Current.Type == TokenType.Operator && Current.Value == "&&")
+            {
+                Advance();
+                Token label = Expect(TokenType.Identifier);
+                return new LabelAddressNode(label.Value);
+            }
+
             if (Current.Type == TokenType.Operator &&
                 Current.Value is "+" or "-" or "!" or "~" or "*" or "&")
             {

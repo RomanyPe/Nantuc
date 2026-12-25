@@ -13,6 +13,7 @@
   - [Каталог AST-узлов](#каталог-ast-узлов)
   - [Переполнение узких целых типов](#переполнение-узких-целых-типов)
   - [Константность (`const`) - семантика и ограничения](#константность-const--семантика-и-ограничения)
+  - [Метки, `goto` и computed goto](#метки-goto-и-computed-goto)
   - [Строковые литералы (`"..."`)](#строковые-литералы-)
   - [Ассемблер Nanasm: секции данных](#ассемблер-nanasm-секции-данных)
   - [Формат инструкции и `InstructionEncoder`](#формат-инструкции-и-instructionencoder)
@@ -21,13 +22,13 @@
 
 ## Об этом модуле
 
-`Nantuc.Compiler` - это frontend и backend компилятора платформы Nantuc. Frontend принимает исходник на Nantuc C (подмножество C: целочисленные типы, `struct`, указатели любой глубины (`int**`, `***p`), массивы, `sizeof`, `asm`-блоки, **`const`-квалификаторы**, **overflow-семантика узких целых**), строит AST и генерирует байткод через двухступенчатую схему: кодогенератор -> ассемблер -> 32-битные слова ISA. Backend - двухуровневый: либо прямая запись в `MemoryStream` (`DirectAssembler`), либо построение списка IR-инструкций (`IRAssembler`) с возможностью IR-оптимизаций.
+`Nantuc.Compiler` - это frontend и backend компилятора платформы Nantuc. Frontend принимает исходник на Nantuc C (подмножество C: целочисленные типы, `struct`, указатели любой глубины (`int**`, `***p`), массивы, `sizeof`, **метки, `goto` и вычисляемый `goto *expr`**, `asm`-блоки, **`const`-квалификаторы**, **overflow-семантика узких целых**), строит AST и генерирует байткод через двухступенчатую схему: кодогенератор -> ассемблер -> 32-битные слова ISA. Backend - двухуровневый: либо прямая запись в `MemoryStream` (`DirectAssembler`), либо построение списка IR-инструкций (`IRAssembler`) с возможностью IR-оптимизаций.
 
 Модуль зависит от `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) и `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). Сам по себе `unsafe`-кода не содержит - `stackalloc` только в `DirectAssembler.Align8` (0–7 байт, WAsm-safe).
 
 Ключевые роли модуля:
-- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 30 узлов AST в отдельных файлах (`+` базовый `ASTNode`, 31 файл), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
-- Кодогенератор: `ExpressionGenerator` (partial, 14 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 файла + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
+- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 файлов, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 34 узла AST в отдельных файлах (`+` базовый `ASTNode` и `InlineAsmOperand.cs`, 36 файлов), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
+- Кодогенератор: `ExpressionGenerator` (partial, 14 файлов, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 файлов + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 файла + `ConstantEvaluator`/`LocalVarCollector`/`FunctionLabelCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow-касты через `CASTZ`/`CASTS`**.
 - Ассемблер: `AssemblerBase` (абстракция, `Nantuc.Compiler.Asm.Base`), `DirectAssembler`/`AsmLanguageDefinition` (`Nantuc.Compiler.Asm`), **`AssemblerParser` - partial из 5 файлов** (`Nantuc.Compiler.Asm.Parser`), **`IRAssembler` - partial из 3 файлов** (`Nantuc.Compiler.Asm.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.Asm.Utils`), IR-элементы - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.Asm.IR`).
   **`AssemblerParser` поддерживает секции `.data`/`.bss`/`.text`/`.code` и директивы данных** (`.byte`, `.word`, `.dword`, `.quad`, `.ascii`, `.asciz`, `.zero`).
 - Оптимизации: `AstOptimizer`, `IROptimizer` - каркас с интерфейсами `IAstOptimizationRule`/`IOptimizerIRRule` (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.Asm.IR`); **конкретных правил в этой партии нет**.
@@ -99,7 +100,7 @@ Nantuc.Compiler/
     │   ├── Parser.Declarations.cs    # ParseDeclSpec/ParseDeclarators/ParseVariableTail/ParseFunction
     │   ├── Parser.Expressions.cs     # ParseAssignment..ParsePrimary (13 уровней приоритета)
     │   ├── Parser.Literals.cs        # литералы + раскрытие escape в строке (ParseStringText)
-    │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Asm
+    │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Goto/метки/Asm
     │
     ├── AST/                          # Nantuc.Compiler.C.AST
     │   ├── ASTNode.cs
@@ -111,6 +112,8 @@ Nantuc.Compiler/
     │   ├── BlockNode.cs
     │   ├── IfNode.cs / WhileNode.cs / DoWhileNode.cs / ForNode.cs
     │   ├── ReturnNode.cs / BreakNode.cs / ContinueNode.cs / InlineAsmNode.cs
+    │   ├── LabelNode.cs / GotoNode.cs / ComputedGotoNode.cs
+    │   ├── LabelAddressNode.cs       # &&label -> адрес метки (void*)
     │   ├── NumberNode.cs / IdentifierNode.cs
     │   ├── StringLiteralNode.cs      # "..." -> адрес статического char[] (Text, Length)
     │   ├── AssignmentNode.cs         # Name, IndexExpr, LValue, CompoundOp
@@ -140,7 +143,8 @@ Nantuc.Compiler/
     │   │   ├── FunctionGenerator.Prologue.cs  # пролог + маршалинг параметров
     │   │   ├── FunctionGenerator.Epilogue.cs  # эпилог
     │   │   ├── ConstantEvaluator.cs           # свёртка констант в инициализаторах
-    │   │   └── LocalVarCollector.cs           # обход AST для сбора локальных переменных
+    │   │   ├── LocalVarCollector.cs           # обход AST для сбора локальных переменных
+    │   │   └── FunctionLabelCollector.cs      # проверка и уникальные asm-имена меток функции
     │   │
     │   ├── RegistersAlloc/           # Nantuc.Compiler.C.CodeGenerator.RegistersAlloc
     │   │   ├── RegisterAllocator.cs           # оркестратор (public API): CFG -> liveness -> раскраска, spill-цикл
@@ -205,7 +209,7 @@ Nantuc.Compiler/
 
 | Тип | Namespace | Вид | Назначение |
 |---|---|---|---|
-| `ASTNode` + 29 наследников | `C.AST` | `abstract class` / `class` | Иерархия AST. Полный каталог - в разделе [Каталог AST-узлов](#каталог-ast-узлов) |
+| `ASTNode` + 34 наследника | `C.AST` | `abstract class` / `class` | Иерархия AST. Полный каталог - в разделе [Каталог AST-узлов](#каталог-ast-узлов) |
 | `Lexer` | `C.Lexer` | `partial class` | Токенизация; `Token`, `TokenType`; **3-символьные операторы `<<=`/`>>=`**; `**`/`!!` - два токена (единого оператора нет) |
 | `TokenTypeExtension` | `C.Lexer` | `static class` | `extension(TokenType).AsText` - ручной switch, AOT-safe |
 | `Parser` | `C.Parser` | `partial class` (6 файлов) | Recursive descent -> `ProgramNode`; **`ParseDeclSpec` -> `(type, pointerLevel, prefixConst, ptrConst)`** (`int**`), **`ParseFunction(..., isReturnPointer)`** |
@@ -217,17 +221,17 @@ Nantuc.Compiler/
 | `GlobalMemoryManager` | `C.CodeGenerator` | `class` | `Allocate`/`Contains`/`GetInfo`/`GetLabel`; **`IsSigned` вычисляется в `Allocate`** |
 | `GlobalInfo` | `C.CodeGenerator` | `struct` | Метаданные глобала; **`IsSigned`**, `PointedType` (может оканчиваться на `*`) |
 | `VarLocation` | `C.CodeGenerator` | `class` | Метаданные переменной; `Type` (базовое имя) + `PointedType` (`int**p` -> `"int*"`) + **`IsSigned`** |
-| `FunctionContext` | `C.CodeGenerator.FunctionCtx` | `class` | `Create(...)` -> `VarMap`, `TotalLocalSize`, `SaveAreaSize`; **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`**, **`VarLocation.IsSigned`** |
+| `FunctionContext` | `C.CodeGenerator.FunctionCtx` | `class` | `Create(...)` -> `VarMap`, `TotalLocalSize`, `SaveAreaSize`; **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`**, **`VarLocation.IsSigned`**; `UserLabels` (метка -> уникальное asm-имя) |
 | `SaveDepthEstimator` | `C.CodeGenerator.FunctionCtx` | `static class` | `Estimate(ASTNode)` - максимальная глубина `ExpressionSaveDepth` |
 | `VariableLayoutBuilder` | `C.CodeGenerator.FunctionCtx` | `internal static class` | `VarInfo` -> `VarLocation` (регистр или стек); вычисляет `Type`/`TypeSize`/`IsSigned`/`StructTypeName` |
 | `ExpressionGenerator` | `C.CodeGenerator.Expression` | `partial class` (14 файлов) | Генерация выражений; **`GenerateAssignmentExpr` с 4 lvalue-ветками**, **`CheckConstTarget`** (internal), **overflow-касты**, **резолвер указателей (`T*`, `T**`)** |
 | `StatementGenerator` | `C.CodeGenerator.Statement` | `partial class` (6 файлов) | Генерация операторов; **вызывает `_exprGen.CheckConstTarget`**; **overflow-касты на всех lvalue** |
 | `StatementTypeResolver` | `C.CodeGenerator.Statement` | `static class` | `IsArrayElemSigned`/`IsPointedSigned`/`IsFieldSigned`; `GetPointedSize`/`GetPointed` делегируют в `ExpressionGenerator.ResolvePointedType`; `ResolveRootStructType` понимает `(*p).f`/`(*pp)->f` |
-| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (4 файла) | `Generate(ProgramNode)`, пролог/эпилог; **каст аргументов r0..r3 и pseudo-globals** |
+| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (4 файла) | `Generate(ProgramNode)`, пролог/эпилог; **каст аргументов r0..r3 и pseudo-globals**; `FunctionLabelCollector` собирает метки и выдаёт уникальные asm-имена |
 | `ConstantEvaluator` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Evaluate(ASTNode, structTable, er)` - свёртка констант для data-секции |
 | `LocalVarCollector` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Collect(BlockNode)` -> `Dictionary<string, VariableNode>` |
 | `RegisterAllocator` | `C.CodeGenerator.RegistersAlloc` | `static partial class` | `AllocateRegisters(...)` -> `RegisterAllocationResult`; конвейер: `CfgBuilder` -> `Liveness` -> `InterferenceGraph` -> `CoalescingColorer` + spill-цикл |
-| `CfgBuilder` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | AST -> базовые блоки (`IrInstruction`: defs/uses/IsCopy/LiveOut), порядок RPO |
+| `CfgBuilder` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | AST -> базовые блоки (`IrInstruction`: defs/uses/IsCopy/LiveOut), рёбра `goto` и computed goto, порядок RPO |
 | `Liveness` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `Run(rpo, tracked)` - fixpoint `LiveIn`/`LiveOut` по RPO |
 | `InterferenceGraph` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | Смежность + moves + цена спилла (`10^loopDepth`) |
 | `CoalescingColorer` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | simplify/freeze/spill + coalescing копий; результат `Color`/`Spills`/`CoalescedCount` |
@@ -246,7 +250,7 @@ Nantuc.Compiler/
 | `IOptimizerIRRule` | `Asm.IR` | `interface` | `TryOptimize(items, index, passCount, out newIndex)`, `GetLogs()`, `Clear()` |
 | `IROptimizer` | `Asm.IR` | `class` | `Optimize(items, maxPasses = 5)` - до неподвижной точки; `Clear()` на входе |
 | `InstructionEncoder` | `Asm.Utils` | `static class` | `Encode`/`EncodeR`/`EncodeI`/`EncodeU`/`EncodeJ` + `EncodeLDI`/...; **`Decode(uint)`** с case'ами для `CASTZ`/`CASTS`; extension-блоки |
-| `AsmExtensions` | `Asm.Utils` | `static class` | `EmitMov`/.../`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData` |
+| `AsmExtensions` | `Asm.Utils` | `static class` | `EmitMov`/.../`EmitJmpInd`/`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData` |
 
 ### Frontend
 
@@ -257,7 +261,7 @@ Nantuc.Compiler/
 - `Parser.TopLevel.cs` - `Parse()`: `struct`, `#include`, `extern`, функции, глобалы; `_structNames` пополняется по мере встречи.
 - `Parser.Declarations.cs` - `ParseDeclSpec` (возвращает `pointerLevel`, т.е. `int p`/`int *p`/`int **p`) / `ParseDeclarators` / `ParseVariableTail` / `ParseFunction(type, name, isReturnPointer)`.
 - `Parser.Expressions.cs` - `ParseAssignment` -> `ParseLogicalOr` -> `ParseLogicalAnd` -> `ParseBitwiseOr`/`Xor`/`And` -> `ParseEquality` -> `ParseRelational` -> `ParseShift` -> `ParseAdditive` -> `ParseMultiplicative` -> `ParseUnary` -> `ParsePrimary`.
-- `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseInlineAsm`.
+- `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseGoto`/`ParseLabel`/`ParseInlineAsm`; пустой оператор `;` пропускается, `goto *expr` и `label:` распознаются здесь.
 - `Parser.Literals.cs` - `ParseStringText` (раскрытие escape -> `string`), `ParseStringToNodes` (`char s[] = "..."`), `ParseStringAtom` (`"..."` как выражение), `ParseCharLiteral`/`ParseHexChar`.
 
 `Parse` обрабатывает:
@@ -266,13 +270,14 @@ Nantuc.Compiler/
 - `extern <type> <name>(<params>);` - `FunctionNode` с `IsExternal = true`, `Body = null!`.
 - Функции и глобальные переменные через `ParseDeclSpec`/`ParseDeclarators`.
 - `asm { ... }` - `InlineAsmNode` с текстом.
+- `label:` - `LabelNode`; `goto name;` - `GotoNode`; `goto *expr;` - `ComputedGotoNode`; `&&label` в `ParseUnary` - `LabelAddressNode` (GNU C labels as values). `&&` в обычной бинарной позиции остаётся логическим И.
 - Постфиксные `++`/`--`, `.`/`->`, `[i]`, `(args)` - в цикле `ParsePrimary` (в `Parser.Expressions.cs`).
 - `sizeof` - в `ParseUnary`, включая `sizeof(const T)`, `sizeof(const T*)` и любую глубину: `sizeof(int**)`.
 - `const`-квалификаторы - `ParseDeclSpec`.
 - **`ParseFunction(type, name, isReturnPointer)` - `isReturnPointer` пробрасывается в `FunctionNode.ReturnIsPointer`** (нужно для overflow-каста `return`).
 - **Касты к примитивам** - выражения вида `(byte)300` округлит его до `44`; `*(int*)e` поддерживается (разыменование приведения), привидения к пользовательским структурам не поддерживаются
 
-**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 30 классов узлов (`+` абстрактный `ASTNode`, 31 файл), разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
+**AST-иерархия (`Nantuc.Compiler.C.AST`)** - 34 класса узлов (`+` абстрактный `ASTNode` и `InlineAsmOperand.cs`, 36 файлов), разложены по файлам в `C/AST/`. Базовый `ASTNode` - единственное абстрактное свойство `NameNode` (`=> nameof(XxxNode)`). `AssignmentNode` содержит `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` содержит `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**. Узлы меток: `LabelNode(Name)`, `GotoNode(Target)`, `ComputedGotoNode(Target)`, `LabelAddressNode(Label)`.
 
 **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`) - `extension(TokenType).AsText` возвращает читаемое имя через ручной `switch`, без `Enum.ToString()`. Используется во всех сообщениях парсера - **AOT-safe, без рефлексии, без боксинга**.
 
@@ -287,7 +292,7 @@ Nantuc.Compiler/
 2. `_functionTable` заполняется из `FunctionNodes`.
 3. `MarkLabel("__global_init")` + `GenerateGlobalInit` - инициализация глобалов (только скаляры, структуры пропускаются).
 4. `EmitJmp("func_main")`.
-5. `GenerateFunction` для каждой не-external функции.
+5. `GenerateFunction` для каждой не-external функции: `FunctionLabelCollector.Collect` проверяет метки и заранее выдаёт каждой уникальное ассемблерное имя, затем prologue -> `GenerateBlock` -> epilogue.
 6. `EmitData` для глобалов (с `ArrayInitializer`).
 7. `EmitData` для pseudo-globals параметров 4+.
 
@@ -297,6 +302,7 @@ Nantuc.Compiler/
 - `SaveAreaSize = (SaveDepthEstimator.Estimate(body) + 1) * 8`.
 - `UsedRegisters` - регистры из `RegisterAllocator`.
 - **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`** - для каста `return` в `GenerateReturn`.
+- `UserLabels` - словарь «пользовательская метка -> asm-имя»; заполняется `FunctionLabelCollector` перед кодогенерацией. Это отдельное от `VarMap` пространство имён.
 
 **`SaveDepthEstimator`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - чистая функция `Estimate(ASTNode?) -> int`; по каждому узлу возвращает оценку максимальной глубины `ExpressionSaveDepth`. Каждый `SaveSlot` в switch соответствует одному одновременно занятому save-слоту (см. `ExpressionGenerator.SaveRegToStack`). Легко тестируется отдельно (`ExpressionSaveDepth` должен покрывать каждый новый узел AST).
 
@@ -305,14 +311,14 @@ Nantuc.Compiler/
 **`RegisterAllocator.AllocateRegisters`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - CFG + liveness + coalescing-раскраска:
 - Кандидаты - параметры/локальные, которые не массивы, не указатели и не структуры; **переменные, чей адрес берётся (`&x`), исключаются** (`VariableAccessAnalyzer.CollectAddressTakenVars`).
 - Резервирует `r0..r4`, `r27`, `rFL`, `rSP`, `rHP`, `rIP` - **22 доступных** (`r5..r26`).
-- Конвейер: `CfgBuilder.Build(func)` (базовые блоки + RPO) -> `Liveness.Run` (fixpoint LiveIn/LiveOut) -> `InterferenceGraph.Build` (смежность + moves + цена спилла по глубине цикла) -> `CoalescingColorer.Run()` (simplify/freeze/coalesce/spill).
+- Конвейер: `CfgBuilder.Build(func)` (базовые блоки + RPO + рёбра `goto`/computed goto) -> `Liveness.Run` (fixpoint LiveIn/LiveOut) -> `InterferenceGraph.Build` (смежность + moves + цена спилла по глубине цикла) -> `CoalescingColorer.Run()` (simplify/freeze/coalesce/spill). `goto L` добавляет ребро в блок метки `L`; `goto *expr` - рёбра во все метки функции, чей адрес берётся через `&&label`. Liveness работает с несводимыми графами, поэтому метки внутри циклов и переходы в обход структурированных конструкций учитываются.
 - Spill-цикл: вытесненные переменные убираются из tracked-множества, конвейер повторяется для остальных.
 - Возвращает `RegisterAllocationResult`: `VarToRegister`, `UsedRegisters`, `ElideCopies` (склеенные копии), `DeadAfterUse`, `SpillCount`, `CoalescedCount`.
 
-**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: имена `x`, к которым применён `&x` (такие переменные не участвуют в раскраске). Позиции def/use теперь считает `CfgBuilder` по базовым блокам.
+**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: имена `x`, к которым применён `&x` (такие переменные не участвуют в раскраске); обход заходит и в выражение цели `goto *expr`. Позиции def/use теперь считает `CfgBuilder` по базовым блокам.
 
 **`ExpressionGenerator`** - `partial class` из 14 файлов (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, папка `Expression/`). Публичный API один - `GenerateExpression(expr)` (в `r0`) и `GenerateExpression(expr, targetReg)`; внутри распределено по partial'ам:
-- `ExpressionGenerator.cs` - корень + `GenerateExpression(expr)` / `GenerateExpression(expr, targetReg)`.
+- `ExpressionGenerator.cs` - корень + `GenerateExpression(expr)` / `GenerateExpression(expr, targetReg)`; `LabelAddressNode` -> `LDI targetReg, asm_имя_метки`.
 - `ExpressionGenerator.Assignment.cs` - `GenerateAssignmentExpr(assign, targetReg)` - **assignment-as-expression** (результат = новое значение). Покрывает:
   - `arr[i] = value` (через `StoreR0ToArrayElement`)
   - `*ptr = value` (через `GenerateExpression(operand, r0)` + `STORE_IND`)
@@ -328,6 +334,7 @@ Nantuc.Compiler/
   - Оптимизация `targetReg == левый операнд`: правый в `r1`/`r2`, `ApplyPointerArithmeticScaling` для `+`/`-` с указателями.
   - Указательная арифметика: `ptr ± int` - масштабирование `int` на `sizeof(*ptr)`; `int + ptr` - то же. `ptr - ptr` не масштабируется.
 - `ExpressionGenerator.PointerOps.cs` - `GenerateAddressOf` + `GenerateDereference` + резолвер pointed-типа.
+  - `&&label` (`LabelAddressNode`) имеет тип `"void*"`: его можно присваивать указателям, хранить в массиве/таблице, передавать в вызовы и сравнивать как беззнаковый адрес.
   - **Указатели любой глубины:** `*p`, `**p`, `***p`. Тип - строка в C-нотации (`"int"`, `"int*"`, `"int**"`), уровень - число хвостовых `*`. `ResolvePointedType(expr)` = `TryResolveExprType(expr)` -> снять один `*` -> `GetSizeForType`.
   - `int **p` -> `PointedType = "int*"`: `*p` - загрузка 8 байт, `**p` - 4 байта. `sizeof(*pp) == 8`, `sizeof(**pp) == 4`; `sizeof(*sp)` для `struct S *sp` - `StructLayout.Size`.
   - `CodeGenUtils.GetSizeForType` отображает любой `T*...` в `S64`, поэтому разыменование/присваивание/compound/индексация/инкремент/арифметика/`sizeof` не требуют кода на каждый уровень.
@@ -337,7 +344,7 @@ Nantuc.Compiler/
 - `ExpressionGenerator.Calls.cs` - `FunctionCallNode`/`IndirectCallNode` + call-site касты аргументов к типу параметра.
 - `ExpressionGenerator.Cast.cs` - `GenerateCast`; приведение к указателю - no-op (`S64`), `(void)` вычисляет и выбрасывает.
 - `ExpressionGenerator.Conditions.cs` - `GenerateCondition` (раскрытие `&&`/`||`, сравнения, сравнение с нулём).
-- `ExpressionGenerator.Helpers.cs` - `SaveRegToStack`/`RestoreRegFromStack`; `ExpressionSaveDepth`, слот = `TotalLocalSize + ExpressionSaveDepth * 8`, адрес через `ADDR_SCRATCH_REG_EN = r27`.
+- `ExpressionGenerator.Helpers.cs` - `SaveRegToStack`/`RestoreRegFromStack`; `ExpressionSaveDepth`, слот = `TotalLocalSize + ExpressionSaveDepth * 8`, адрес через `ADDR_SCRATCH_REG_EN = r27`. `IsSimpleOperand` включает `LabelAddressNode` (один `LDI`).
 - `ExpressionGenerator.Increment.cs` - **`GenerateIncrement`** - `++`/`--` для `Identifier`/`ArrayAccess`/`Dereference`/`MemberAccess`. В начале - `const`-проверки. Шаг = 1 для скаляров и **`sizeof(pointee)`, когда значение lvalue само указатель** (`(*pp)++`, `pp[i]++`) - через `GetLValueStepBytes`/`GetIndexedElemStepBytes`. После шага и после load - `EmitCastToType`.
 - `ExpressionGenerator.MemberAccess.cs` - `GenerateMemberAddress` + `.`/`->`; `(*p).x`, `(*pp)->x` (`DereferenceNode` разрешается через `TryInferStructTypeFromPointerExpr`).
 - `ExpressionGenerator.Signedness.cs` - `IsExpressionSigned` (приведения к указателю беззнаковые).
@@ -345,7 +352,7 @@ Nantuc.Compiler/
 - `ExpressionGenerator.Unary.cs` - `GenerateUnaryOp` (для `-`, `!`, `~`).
 
 **`StatementGenerator`** - `partial class` из 6 файлов + `StatementTypeResolver` (namespace `Nantuc.Compiler.C.CodeGenerator.Statement`, папка `Statement/`). Публичный API - `GenerateBlock(BlockNode)`; внутри распределено по partial'ам:
-- `StatementGenerator.cs` - корень + switch по узлам, `_loopStack`.
+- `StatementGenerator.cs` - корень + switch по узлам, `_loopStack`; `LabelNode` -> `MarkLabel`, `GotoNode` -> `EmitJmp`, `ComputedGotoNode` -> вычисление цели в `Scratch0` + `JMP_IND`.
 - `StatementGenerator.Assignments.cs` - `GenerateAssignment` (4 lvalue-ветки); **в начале вызывает `_exprGen.CheckConstTarget`**.
 - `StatementGenerator.CompoundAssignments.cs` - `GenerateCompoundAssignment` -> `GenerateCompoundArrayElement` / `GenerateCompoundDeref` / `GenerateCompoundMember` / `GenerateCompoundIdent`; **overflow-касты на всех lvalue**; `+=`/`-=` масштабируют rvalue на `sizeof(pointee)`, когда значение lvalue - указатель (`*pp += 1`, `pp[i] += 1`).
 - `StatementGenerator.ControlFlow.cs` - `GenerateIf`/`GenerateWhile`/`GenerateFor`/`GenerateDoWhile`/`GenerateReturn` (с `EmitCastToType` к типу возврата)/`GenerateBreak`/`GenerateContinue`.
@@ -581,9 +588,75 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 
 ## Особенная информация
 
+### Метки, `goto` и computed goto
+
+В Nantuc C добавлены:
+
+- `name:` - именованная метка;
+- `goto name;` - прямой переход;
+- `&&name` - адрес метки как значение типа `void*` (GNU C *labels as values*);
+- `goto *expr;` - вычисляемый переход по адресу, который вернул `expr`.
+
+Пример диспетчера:
+
+```c
+int main() {
+    int acc = 1;
+    int state = 0;
+    void *table[3];
+    table[0] = &&load;
+    table[1] = &&twice;
+    table[2] = &&done;
+
+dispatch:
+    goto *table[state];
+
+load:
+    acc = acc + 2;
+    state = 1;
+    goto dispatch;
+
+twice:
+    acc = acc * 2;
+    state = 2;
+    goto dispatch;
+
+done:
+    return acc;   // 6
+}
+```
+
+**Правила и область видимости.**
+
+1. Метка принадлежит функции, а не блоку. Вложенные `{}` не создают новую область видимости меток: все метки функции образуют одно пространство имён. Повторное определение в той же функции - `CodeGen_DuplicateLabel`; одинаковые имена в разных функциях разрешены.
+2. Имена меток отделены от переменных и функций (как в C). Например, `int x; goto x; x: return x;` корректен: `goto` и `x:` работают с меткой, `return x` - с переменной.
+3. `goto name` и `&&name` должны ссылаться на метку **этой же** функции, иначе компилятор выдаёт `CodeGen_UndefinedLabel`. Переход в вложенный блок или из него разрешён, как в C. `break`/`continue` по-прежнему относятся только к лексически объемлющему циклу.
+4. `goto *expr` статически цель не проверяет. В корректной программе `expr` - адрес метки этой же функции, полученный через `&&label` (его можно копировать через указатели, массивы и передавать в вызовы). Переход по адресу метки другой функции, по адресу после возврата из функции, по произвольному числу или `0` - неопределённое поведение. VM проверяет только, что адрес меньше размера ОЗУ; проверки принадлежности метки активному вызову нет.
+5. Адрес метки - это адрес кода, а не безопасная ссылка на кадр функции. После `RET` адрес остаётся числом, но `rSP`, локальные смещения, сохранённые регистры и адрес возврата уже относятся к другому вызову. Поэтому **глобальных меток нет**: прыжок в тело уже вернувшейся функции не восстановит её кадр и почти наверняка повредит стек/регистры. Если нужно межфункциональное состояние, используйте явный `state` + `switch`/`while`, хвостовые вызовы или отдельный механизм продолжений (continuations), а не `goto`.
+
+**Как это устроено в компиляторе.**
+
+- `Parser.Statements.cs` разбирает `label:`, `goto name;`, `goto *expr;`; `Parser.Expressions.cs` в `ParseUnary` распознаёт `&&label` как `LabelAddressNode`. В обычной бинарной позиции `&&` остаётся логическим И.
+- AST: `LabelNode(Name)`, `GotoNode(Target)`, `ComputedGotoNode(Target)`, `LabelAddressNode(Label)`.
+- `FunctionLabelCollector` обходит функцию, проверяет дубликаты и неизвестные ссылки, а также назначает каждой метке уникальное ассемблерное имя (`L<n>`). Поэтому одинаковые метки разных функций не сливаются в одной секции кода.
+- Кодогенерация: `label:` -> `MarkLabel(L<n>)`; `goto name` -> `JMP L<n>`; `&&name` -> `LDI reg, L<n>`; `goto *expr` -> вычисление `expr` в scratch-регистр + `JMP_IND reg`.
+- `CfgBuilder` добавляет ребро из блока `goto` в блок метки, а для computed goto - рёбра во все метки этой функции, чей адрес берётся через `&&`. Это позволяет liveness и раскраске регистров корректно учитывать переходы в обход структурированных конструкций, в том числе несводимые графы.
+- Ограничение анализа: цель `goto *expr` моделируется как множество меток, адрес которых взят в этой функции. Получение адреса другой метки арифметикой над `&&label` или передача адреса между функциями выходят за пределы модели; для таких низкоуровневых трюков остаётся `asm`.
+
+**Варианты реализации меток - сравнение.**
+
+| Вариант | Плюсы | Минусы и когда выбирать |
+|---|---|---|
+| **C/GNU-стиль: метки функции + `goto`/`goto *expr`** (реализовано) | Привычная семантика C, работает выход из вложенных циклов, есть совместимый синтаксис GNU для таблиц переходов; минимальные изменения frontend | Метка видна всей функции, а не только блоку; нет статической защиты от `goto *` по чужому/устаревшему адресу. Хороший базовый вариант для C-подобного языка |
+| **Блочные метки** (метка видна только в своём блоке и вложенных блоках; переход внутрь/наружу запрещён или ограничен) | Проще статически проверять структуру, меньше «спагетти-кода»; легче оптимизировать | Не совпадает с C: нельзя выйти из вложенного цикла одним `goto`; сложнее правила видимости и диагностики; computed goto всё равно требует проверки активности кадра |
+| **Явные метки-значения / непрозрачные handle** (`label_t`, отдельный тип, возможно с id функции и поколением активации; `goto` проверяет handle в VM) | Безопаснее: нельзя подделать адрес, можно запретить переход после возврата; удобно для sandbox/VM | Нужны новый тип/операции VM, проверки во время выполнения, изменение ABI и, возможно, Calling Convention; тяжелее и медленнее, чем адрес метки. Имеет смысл как отдельный безопасный механизм, а не как обычный C-совместимый `goto` |
+| **Глобальные метки / продолжения** (глобальная таблица меток, переход между функциями) | Формально позволяет реализовать корутины/машины состояний вручную | Для обычного `goto` небезопасно: нужно сохранять/восстанавливать кадр (или реализовать полноценные continuations/активационные записи). Без этого переход в чужую/завершённую функцию ломает `rSP`, локальные переменные и возврат. Не рекомендуется как расширение обычного C |
+
+Рекомендация для Nantuc C: оставить **C/GNU-стиль с областью видимости функции** как основной вариант. Глобальные метки не добавлять; если понадобится безопасный межфункциональный переход, проектировать его отдельно как continuation/handle с проверкой активации, а не как расширение `goto`.
+
 ### Каталог AST-узлов
 
-Все узлы в **`Nantuc.Compiler.C.AST`**, файлы в `C/AST/`. Базовый `ASTNode` - только `NameNode`. `Parser.Parse()` возвращает `ProgramNode`.
+Все узлы в **`Nantuc.Compiler.C.AST`**, файлы в `C/AST/` (34 класса узлов; `InlineAsmOperand` и `StructField` - вспомогательные типы в той же папке/файле). Базовый `ASTNode` - только `NameNode`. `Parser.Parse()` возвращает `ProgramNode`.
 
 **Корневые / декларации**
 
@@ -606,6 +679,9 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `ForNode` | `Init`, `Condition`, `Increment`, `Body` | `Parser.Statements.cs` -> `ParseFor` |
 | `ReturnNode` | `Value?` | `Parser.Statements.cs` -> `ParseReturn` |
 | `BreakNode` / `ContinueNode` | - | `Parser.Statements.cs` -> `ParseBreak` / `ParseContinue` |
+| `LabelNode` | `Name` | `Parser.Statements.cs` -> `ParseLabel` |
+| `GotoNode` | `Target` | `Parser.Statements.cs` -> `ParseGoto` (`goto name;`) |
+| `ComputedGotoNode` | `Target` | `Parser.Statements.cs` -> `ParseGoto` (`goto *expr;`) |
 | `InlineAsmNode` | `AsmCode: string` | `Parser.Statements.cs` -> `ParseInlineAsm` |
 
 **Выражения**
@@ -624,10 +700,11 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 | `IndirectCallNode` | `Callee`, `Arguments` | `Parser.Expressions.cs` -> `ParsePostfixIndirectCall` |
 | `ArrayAccessNode` | `ArrayName`, `Index` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AddressOfNode` / `DereferenceNode` | `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
+| `LabelAddressNode` | `Label` (`&&name` -> адрес метки) | `Parser.Expressions.cs` -> `ParseUnary` |
 | `MemberAccessNode` | `Object`, `FieldName`, `IsArrow` | `Parser.Expressions.cs` -> `ParsePostfixMemberAndIncrement` |
 | `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`PointerLevel`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 
-Итого 30 наследников. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use по блокам, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`. При добавлении узла - обновите все эти места.
+Итого 34 наследника. **Кто ходит по AST в кодогенераторе:** `ExpressionGenerator` (все partial'ы), `StatementGenerator` (все partial'ы + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use, inline asm, рёбра goto/computed goto, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `FunctionLabelCollector.Collect`, `ConstantEvaluator`, `FunctionAbiTable.Visit`, `InlineAsmAnalysis.Visit`. При добавлении узла - обновите все эти места.
 
 ### Переполнение узких целых типов
 
@@ -782,7 +859,7 @@ source (Nantuc C)
 Lexer.Tokenize() -> List<Token>                  // <<=, >>= - 3-символьные
   │
   ▼
-Parser.Parse() -> ProgramNode                     // C.AST; 30 узлов
+Parser.Parse() -> ProgramNode                     // C.AST; 34 узла
   │  (ParseDeclSpec: [const] Type [* [* ...]]; ParseFunction: isReturnPointer)
   │  (partials: Parser.cs / .TopLevel.cs / .Declarations.cs /
   │             .Expressions.cs / .Statements.cs / .Literals.cs)

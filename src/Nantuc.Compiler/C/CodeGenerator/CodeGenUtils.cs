@@ -73,7 +73,7 @@ public static class CodeGenUtils
         }
     }
 
-    public static OpCodeSize GetSizeForType(string? type, ErrorReporter ErrorReporter)
+    public static OpCodeSize GetSizeForType(string? type, ErrorReporter reporter)
     {
         // Указатель любого уровня - всегда 8 байт (size хранится в OpCodeSize).
         if (IsPointerTypeName(type)) return OpCodeSize.S64;
@@ -84,17 +84,17 @@ public static class CodeGenUtils
             "ushort" or "char" or "short" => OpCodeSize.S16,
             "ulong" or "long" => OpCodeSize.S64,
             "int" or "uint" => OpCodeSize.S32,
-            _ => ErrorReporter.Throw<OpCodeSize>(ErrorCode.CodeGen_UnknownTypeSize, DiagnosticData.Of(type!))
+            _ => reporter.Throw<OpCodeSize>(ErrorCode.CodeGen_UnknownTypeSize, DiagnosticData.Of(type!))
         };
     }
 
-    public static int GetSizeInBytes(OpCodeSize size, ErrorReporter ErrorReporter) => size switch
+    public static int GetSizeInBytes(OpCodeSize size, ErrorReporter reporter) => size switch
     {
         OpCodeSize.S8 => 1,
         OpCodeSize.S16 => 2,
         OpCodeSize.S32 => 4,
         OpCodeSize.S64 => 8,
-        _ => ErrorReporter.Throw<int>(ErrorCode.CodeGen_UnknownOpCodeSize, DiagnosticData.Of((int)size))
+        _ => reporter.Throw<int>(ErrorCode.CodeGen_UnknownOpCodeSize, DiagnosticData.Of((int)size))
     };
 
     public static bool IsComparisonOperator(string op) => op is "==" or "!=" or "<" or ">" or "<=" or ">=";
@@ -109,11 +109,11 @@ public static class CodeGenUtils
         _ => false
     };
 
-    public static int GetTypeSize(string type, Dictionary<string, StructLayout> structTable, ErrorReporter ErrorReporter)
+    public static int GetTypeSize(string type, Dictionary<string, StructLayout> structTable, ErrorReporter reporter)
     {
         if (structTable.TryGetValue(type, out var layout))
             return layout.Size;
-        return GetSizeInBytes(GetSizeForType(type, ErrorReporter), ErrorReporter);
+        return GetSizeInBytes(GetSizeForType(type, reporter), reporter);
     }
 
     public static int GetAlignment(string type, Dictionary<string, StructLayout> structTable)

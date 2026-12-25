@@ -56,6 +56,10 @@ internal static class VariableAccessAnalyzer
                     Walk(r.Value);
                     return;
 
+                case ComputedGotoNode computed:
+                    Walk(computed.Target);
+                    return;
+
                 case FunctionCallNode c:
                     foreach (var arg in c.Arguments) Walk(arg);
                     return;

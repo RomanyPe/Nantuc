@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Extensions.Disassembler;
@@ -16,10 +17,12 @@ public class AbiTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
 {
     private sealed record Instruction(ulong Address, string Mnemonic, string Text, ulong? Target);
 
+    [SuppressMessage("Performance", "SYSLIB1045:Преобразовать в \"GeneratedRegexAttribute\".", Justification = "<Ожидание>")]
     private static readonly Regex InstructionLine = new(
         @"^(?<addr>[0-9A-F]{8}):\s+[0-9A-F]{8}\s+(?<text>.+?)\s*$",
         RegexOptions.Multiline);
 
+    [SuppressMessage("Performance", "SYSLIB1045:Преобразовать в \"GeneratedRegexAttribute\".", Justification = "<Ожидание>")]
     private static List<Instruction> ParseDisassembly(string disassembly)
     {
         var result = new List<Instruction>();
@@ -137,7 +140,7 @@ public class AbiTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
     [InlineData("int f(int x) { return x * 2; }", "f(21)", 6)]
     public void LeafFunction_PrologueShorterThanCalleeSaved(string function, string callExpr, int maxInstructions)
     {
-        var result = Compile(function + "\nint main() { return " + callExpr + "; }");
+        var result = Compile($"{function}\nint main() {{ return {callExpr}; }}");
 
         var instructions = ParseDisassembly(result.DisassembleToString());
         var call = instructions.First(i => i.Mnemonic == "CALL");

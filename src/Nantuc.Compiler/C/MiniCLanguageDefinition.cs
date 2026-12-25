@@ -15,19 +15,25 @@ public static class NantucCLanguageDefinition
     public static FrozenSet<string> ControlFlowKeywords { get; } =
     [
         "if", "else", "do", "while", "for",
-        "return", "break", "continue",
+        "return", "break", "continue", "goto",
     ];
 
     /// <summary>Типы данных, модификаторы хранения и прочие ключевые слова.</summary>
-    public static FrozenSet<string> TypeAndStorageKeywords { get; } =
+    public static FrozenSet<string> BuiltinTypes { get; } =
     [
-        "int", "char", "void", "struct", "byte", "ushort", "ulong",
-        "short", "long", "uint", "const", "extern", "sizeof", "asm",
+        "int", "char", "void", "byte", "ushort", "ulong", "short", "long", "uint",
     ];
 
-    /// <summary>Все ключевые слова языка (объединение категорий для лексера/компилятора).</summary>
-    public static FrozenSet<string> Keywords { get; } =
-        ControlFlowKeywords.Union(TypeAndStorageKeywords).ToFrozenSet();
+    public static FrozenSet<string> TypeQualifiers { get; } =
+    [
+        "const", "extern",
+    ];
+
+    /// <summary>Ключевые слова, не являющиеся ни типами, ни квалификаторами.</summary>
+    public static FrozenSet<string> MiscKeywords { get; } =
+    [
+        "struct", "sizeof", "asm",
+    ];
 
     public static FrozenSet<char> Punctuation { get; } =
         ['(', ')', '{', '}', '[', ']', ';', ',', '.', ':'];
@@ -35,6 +41,15 @@ public static class NantucCLanguageDefinition
     /// <summary>Символы, которые лексер считает операторами.</summary>
     public static FrozenSet<char> Operators { get; } =
         ['+', '-', '*', '/', '%', '=', '!', '<', '>', '&', '|', '^', '~', '#'];
+
+    // Агрегат для подсветки / лексера — оставляем, чтобы не ломать существующие места.
+    public static FrozenSet<string> TypeAndStorageKeywords { get; } =
+        BuiltinTypes.Union(TypeQualifiers).Union(MiscKeywords).ToFrozenSet();
+
+
+    /// <summary>Все ключевые слова языка (объединение категорий для лексера/компилятора).</summary>
+    public static FrozenSet<string> Keywords { get; } =
+        ControlFlowKeywords.Union(TypeAndStorageKeywords).ToFrozenSet();
 
     /// <summary>Регекс для распознавания всех ключевых слов (для лексера).</summary>
     public static Regex KeywordRegex { get; } = WordRegexBuilder.Build(Keywords);

@@ -53,7 +53,7 @@ public partial class FunctionGenerator
             if (!funcCtx.VarMap.TryGetValue(param.Name, out var loc))
                 _erRep.Throw(ErrorCode.CodeGen_ParameterNotInRegister, DiagnosticData.Of(param.Name));
 
-            RegType incomingReg = RegisterMap.Arg(i);
+            RegType incomingReg = RegisterMap.Arg(i, _erRep);
             if (loc.IsRegister)
             {
                 if ((int)loc.Register <= (int)RegType.r3)

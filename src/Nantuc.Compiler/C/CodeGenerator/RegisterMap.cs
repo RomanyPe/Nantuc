@@ -1,4 +1,5 @@
 using Nantuc.Common;
+using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.CodeGenerator;
 
@@ -40,21 +41,22 @@ public sealed class RegisterMap
     /// <summary>Регистр результата функции (ABI, фиксирован в r0).</summary>
     public static RegType ReturnReg => RegType.r0;
 
-    /// <summary>Регистр i-го аргумента вызова (ABI, фиксирован в r0..r3).</summary>
-    public static RegType Arg(int index) => index is >= 0 and <= 3
+    /// <summary>
+    /// Регистр i-го аргумента вызова с использованием заданного репортёра ошибок.
+    /// </summary>
+    public static RegType Arg(int index, ErrorReporter errorReporter) => index is >= 0 and <= 3
         ? (RegType)index
-        : throw new ArgumentOutOfRangeException(nameof(index), index, "ABI supports arguments 0..3 in registers.");
+        : errorReporter.Throw<RegType>(
+            ErrorCode.CodeGen_ArgumentIndexOutOfRange, DiagnosticData.Of(index));
 
     /// <summary>
-    /// Строит маппинг scratch-ролей с учётом залоченных регистров (например, из asm).
-    /// Если залочен регистр из стандартного scratch-пула, роль получает физический
-    /// регистр из домашнего диапазона <c>r4..r21</c> (или <c>r0..r3</c>, если
-    /// они свободны); такие регистры возвращаются в
-    /// <paramref name="extraReservedForAllocator"/>, чтобы RA не отдал их переменным.
+    /// Строит маппинг scratch-ролей с учётом залоченных регистров и заданного
+    /// репортёра ошибок.
     /// </summary>
     public static RegisterMap Create(
         IReadOnlySet<RegType>? lockedRegisters,
-        out IReadOnlySet<RegType> extraReservedForAllocator)
+        out IReadOnlySet<RegType> extraReservedForAllocator,
+        ErrorReporter reporter)
     {
         var locked = lockedRegisters ?? new HashSet<RegType>();
         var extraReserved = new HashSet<RegType>(locked);
@@ -88,8 +90,7 @@ public sealed class RegisterMap
                 return candidate;
             }
 
-            throw new InvalidOperationException(
-                "Not enough registers to map scratch roles around locked registers.");
+            return reporter.Throw<RegType>(ErrorCode.CodeGen_NotEnoughRegisters);
         }
 
         return new RegisterMap

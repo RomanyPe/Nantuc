@@ -1,29 +1,37 @@
 # ROADMAP
 
 ## Vision
-Where Nantuc is heading and who it is for.
+Where Nantuc is heading and what to expect.
 
 ## v1.0.0 - Must
-- API freeze: public API, deprecation policy, tests.
-- Document all ways to obtain Kernel components without reflection via VmApplication.
-- VM: audit unsafe places, fuzz/edge-case tests, basic benchmarks.
-- Automation: GitHub Actions workflows, changelog script.
-- Documentation: system design rules.
+- Names/Namespace: Improve class names/object model.
+- API freeze: The public API practically does not change, but there is no guarantee that changes will not be required.
+- VM Security: Resolve issues with `OpCode.*_UNSAFE`.
+- Documentation: System design rules, `live-objects.md`, documentation of dangerous and implicit places.
 
 ## v1.0.0 - Should
-- Improve class names/object model.
-- Useful preprocessor directives.
-- Extension points for the API.
-- Change code generator to a more optimized option.
+- Compiler: arrays in structs.
+- Compiler: preprocessor directives: `#if`, `#endif`, etc.
 
 ## v1.0.0 - Stretch
-- `typedef`.
-- Replaceable parser.
-- Modular/extensible builder.
-- Compiler refactoring.
+- Compiler: ternary operators.
 
 ## After v1.0
-- `VmApplication.Extension.Vm`:
-  - DynamicMethod implementation;
-  - fast unsafe interpreter;
-  - handwritten JIT in C++ via P/Invoke - if we do it at all.
+- `VmApplication`: Modular/extensible builder.
+- runtimes:
+	- DynamicMethod implementation;
+	- fast unsafe interpreter;
+	- custom JIT in C (separate project).
+- `Compiler`:
+	- gradually closing `NotSupported` branches for: structs, arrays
+	- attributes `[[ ... ]]`
+	- `namespace` definition
+	- improving code generation algorithms
+	- generics + compile-time-only interfaces
+	- constructs:
+		- constructors for structs
+		- array initialization using `[...]` and `{ ... }`
+		- methods inside structs
+		- `typedef`
+		- `switch`
+		- `enum`

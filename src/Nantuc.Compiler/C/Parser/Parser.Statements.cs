@@ -11,13 +11,26 @@ public partial class Parser
 {
     // ============================================================
     // Statement-парсеры: блоки, if/while/for/do, return/break/continue,
-    // inline asm.
+    // метки, goto/computed goto, inline asm.
     // ============================================================
     private BlockNode ParseBlock()
     {
         var block = new BlockNode();
         while (Current.Value != "}")
         {
+            if (IsLabelDefinition())
+            {
+                block.Statements.Add(ParseLabel());
+                continue;
+            }
+
+            // Пустой оператор: в частности, позволяет писать "label: ;".
+            if (Current.Type == TokenType.Punctuation && Current.Value == ";")
+            {
+                Advance();
+                continue;
+            }
+
             if (IsTypeSpecifier())
             {
                 var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
@@ -48,6 +61,24 @@ public partial class Parser
             }
 
             var block = new BlockNode();
+            // В C метка - это начало оператора. Для тела без фигурных скобок
+            // собираем ведущие метки и сам оператор в один BlockNode.
+            while (IsLabelDefinition())
+                block.Statements.Add(ParseLabel());
+
+            if (Current.Value == "{")
+            {
+                Expect(TokenType.Punctuation, "{");
+                block.Statements.AddRange(ParseBlock().Statements);
+                return block;
+            }
+
+            if (Current.Type == TokenType.Punctuation && Current.Value == ";")
+            {
+                Advance();
+                return block;
+            }
+
             block.Statements.Add(ParseBlockType(Current.Value));
             return block;
         }
@@ -62,9 +93,41 @@ public partial class Parser
         "return" => ParseReturn(),
         "break" => ParseBreak(),
         "continue" => ParseContinue(),
+        "goto" => ParseGoto(),
         "asm" => ParseInlineAsm(),
         _ => ParseStatement(),
     };
+
+    private bool IsLabelDefinition()
+        => Current.Type == TokenType.Identifier
+           && _position + 1 < _tokens.Count
+           && _tokens[_position + 1].Type == TokenType.Punctuation
+           && _tokens[_position + 1].Value == ":";
+
+    private LabelNode ParseLabel()
+    {
+        Token label = Expect(TokenType.Identifier);
+        Expect(TokenType.Punctuation, ":");
+        return new LabelNode(label.Value);
+    }
+
+    private ASTNode ParseGoto()
+    {
+        Expect(TokenType.Keyword, "goto");
+
+        // GNU C: goto *expr; - переход по адресу, вычисленному в выражении.
+        if (Current.Type == TokenType.Operator && Current.Value == "*")
+        {
+            Advance();
+            ASTNode target = ParseExpression();
+            Expect(TokenType.Punctuation, ";");
+            return new ComputedGotoNode(target);
+        }
+
+        string label = Expect(TokenType.Identifier).Value;
+        Expect(TokenType.Punctuation, ";");
+        return new GotoNode(label);
+    }
 
     private IfNode ParseIf()
     {

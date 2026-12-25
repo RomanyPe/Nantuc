@@ -1,3 +1,7 @@
+using Nantuc.Diagnostics;
+using Nantuc.VmApplication;
+using Nantuc.VmApplication.Extensions.Host;
+using Nantuc.VmApplication.Project;
 using Xunit.Abstractions;
 
 namespace Nantuc.Tests.Compiler;
@@ -129,4 +133,26 @@ public class InlineAsmTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
     [InlineData("int main() { int a = 1; asm (a = r1, a = r2) { LDI r1, 3; } return 0; }")]
     public void InlineAsm_InvalidOperands_ReportError(string program)
         => RunCompile_Error(program);
+
+    [Fact]
+    public void InlineAsm_AllReplacementRegistersLocked_ReportsNotEnoughRegisters()
+    {
+        const string program = """
+            int main() {
+                asm (r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19, r20, r21, r22) {
+                    NOP;
+                }
+                return 0;
+            }
+            """;
+
+        using var host = VmHostFactory.CreateDefault();
+        var result = host.Project.Compile(program, 0, false, SourceLanguage.NantucC);
+
+        Assert.False(result.Success);
+        Assert.NotNull(result.Errors);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(ErrorCode.CodeGen_NotEnoughRegisters, error.ErrorCode);
+        Assert.Contains("Not enough registers", error.Message);
+    }
 }

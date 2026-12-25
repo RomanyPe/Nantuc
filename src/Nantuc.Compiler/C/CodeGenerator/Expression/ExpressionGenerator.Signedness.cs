@@ -17,6 +17,7 @@ public partial class ExpressionGenerator
         DereferenceNode deref => IsPointedSigned(deref.Operand),
         MemberAccessNode ma => IsMemberSigned(ma),
         AddressOfNode => false,               // адрес -> указатель
+        LabelAddressNode => false,            // &&label -> void* -> беззнаковое
         StringLiteralNode => false,           // "..." -> char* -> указатель
         SizeofTypeNode
             or SizeofExprNode => false,               // sizeof -> size_t (unsigned)

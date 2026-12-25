@@ -86,6 +86,7 @@ public partial class FunctionGenerator(
 
 		// Контекст
 		var funcCtx = _contexts[func.Name];
+		funcCtx.UserLabels = FunctionLabelCollector.Collect(func, GetLabel, _erRep);
 
 		// Генераторы
 		var varAccessor = new VariableAccessor(_asm, funcCtx, _globalMem);

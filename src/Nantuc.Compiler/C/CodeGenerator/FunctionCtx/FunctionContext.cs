@@ -24,6 +24,8 @@ public class FunctionContext
     public OpCodeSize ReturnSize { get; private set; } = OpCodeSize.S64;
     public bool ReturnIsSigned { get; private set; }
     public bool ReturnIsVoid { get; private set; }
+    /// <summary>Пользовательская метка функции -> уникальное ассемблерное имя.</summary>
+    public Dictionary<string, string> UserLabels { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>ABI-таблица всей программы (заполняется FunctionGenerator после Create).</summary>
     internal FunctionAbiTable? Abi { get; set; }
@@ -63,7 +65,7 @@ public class FunctionContext
             lockedRegisters.Add(RegType.r2);
             lockedRegisters.Add(RegType.r3);
         }
-        ctx.Registers = RegisterMap.Create(lockedRegisters, out var reservedForAllocator);
+        ctx.Registers = RegisterMap.Create(lockedRegisters, out var reservedForAllocator, errorReporter);
         ctx.ReservedRegisters = RegisterAllocator.BuildReservedRegisters(reservedForAllocator);
         var allocation = RegisterAllocator.AllocateRegisters(func, allVarNodes, structTable, reservedForAllocator);
         ctx.Allocation = allocation;

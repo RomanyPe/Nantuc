@@ -29,9 +29,120 @@ public static class Libraries
         func_Store8:  STORE_IND.8 r1, r0;  RET;
         """;
 
+    public const string io_nanasm =
+        """
+        func_In:
+            IN r1, r0;
+            MOV r0, r1;
+            RET;
+
+        func_Out:
+            OUT r0, r1;
+            RET;
+        """;
+
+    public const string mem_nc =
+        """
+        #include "heap.nanasm"
+
+        extern ulong Load64(ulong addr);
+        extern void  Store64(ulong addr, ulong value);
+        extern ulong Load8(ulong addr);
+        extern void  Store8(ulong addr, ulong value);
+
+        void* memset(void* dst, int val, ulong len) {
+            ulong p = (ulong)dst;
+            byte b = (byte)val;
+
+            // Выравнивание до 8 байт
+            while (len > 0 && (p & 7) != 0) {
+                Store8(p++, b);
+                len--;
+            }
+
+            // Заполнение блоками по 8 байт
+            if (len >= 8) {
+                ulong w = b;
+                w |= w << 8;
+                w |= w << 16;
+                w |= w << 32;
+
+                while (len >= 8) {
+                    Store64(p, w);
+                    p += 8;
+                    len -= 8;
+                }
+            }
+
+            // Хвост
+            while (len > 0) {
+                Store8(p++, b);
+                len--;
+            }
+            return dst;
+        }
+
+        void* memcpy(void* dst, void* src, ulong len) {
+            ulong d = (ulong)dst;
+            ulong s = (ulong)src;
+            if (d == s || len == 0) return dst;
+
+            // Если оба указателя выровнены одинаково, копируем по 8 байт
+            if (((d ^ s) & 7) == 0) {
+                while (len > 0 && (d & 7) != 0) {
+                    Store8(d++, (byte)Load8(s++));
+                    len--;
+                }
+                while (len >= 8) {
+                    Store64(d, Load64(s));
+                    d += 8;
+                    s += 8;
+                    len -= 8;
+                }
+            }
+
+            while (len > 0) {
+                Store8(d++, (byte)Load8(s++));
+                len--;
+            }
+            return dst;
+        }
+
+        void* memmove(void* dst, void* src, ulong len) {
+            ulong d = (ulong)dst;
+            ulong s = (ulong)src;
+            if (d == s || len == 0) return dst;
+
+            if (d < s) {
+                return memcpy(dst, src, len);
+            }
+
+            // Копирование с конца при перекрытии (d > s)
+            d += len;
+            s += len;
+            while (len > 0) {
+                Store8(--d, (byte)Load8(--s));
+                len--;
+            }
+            return dst;
+        }
+
+        int memcmp(void* a, void* b, ulong len) {
+            ulong pa = (ulong)a;
+            ulong pb = (ulong)b;
+            for (ulong i = 0; i < len; i++) {
+                int va = (int)(byte)Load8(pa + i);
+                int vb = (int)(byte)Load8(pb + i);
+                if (va != vb) return va - vb;
+            }
+            return 0;
+        }
+        """;
+
     public const string alloc_nc =
         """
         #include "heap.nanasm"
+        #include "mem.nc"
 
         extern ulong HeapGet();
         extern void  HeapSet(ulong ptr);
@@ -40,43 +151,37 @@ public static class Libraries
         extern void  Store64(ulong addr, ulong value);
 
         // =====================================================================
-        // First-fit аллокатор с split'ом и coalescing'ом.
+        // First-fit аллокатор с split'ом, coalescing'ом и поддержкой realloc.
         //
-        // Раскладка блока (всё выровнено на 8, size кратен 8):
-        //   +0..7    : size | FREE_BIT(бит0)        - заголовок
-        //   +8..15   : next_free (только для free)  - либо начало payload
+        // Раскладка блока (выравнивание 8 байт):
+        //   +0..7    : size | FREE_BIT(бит 0)       - заголовок
+        //   +8..15   : next_free (только для free)  - или начало payload
         //   +16..sz-8: продолжение payload / unused
-        //   +sz-8..sz: size | FREE_BIT(бит0)        - футер (для слияния влево)
-        //
-        //   payload у пользователя начинается с +8.
-        //   Минимальный блок: 24 байта (8 hdr + 8 payload + 8 ftr).
+        //   +sz-8..sz: size | FREE_BIT(бит 0)       - футер (для слияния влево)
         // =====================================================================
 
-        ulong heapFreeList = 0;   // голова free-list
-        ulong heapCur;        // вершина bump'а (== rHP)
-        ulong heapStart;      // первый блок (для остановки coalesce влево)
+        ulong heapFreeList = 0;
+        ulong heapCur      = 0;
+        ulong heapStart    = 0;
 
         const ulong FREE_BIT  = 1;
         const ulong MIN_BLOCK = 24;
+        const ulong HDR_FTR   = 16;
 
         ulong blkSize(ulong b) { return Load64(b) & ~FREE_BIT; }
         ulong blkFree(ulong b) { return Load64(b) & FREE_BIT; }
 
-        void blkMark(ulong b, ulong size, int isFree)
-        {
+        void blkMark(ulong b, ulong size, byte isFree) {
             ulong v = size;
-            if (isFree) v = v | FREE_BIT;
-            Store64(b, v);              // header
-            Store64(b + size - 8, v);   // footer
+            if (isFree) v |= FREE_BIT;
+            Store64(b, v);
+            Store64(b + size - 8, v);
         }
 
-        // Удаляет блок из free-list (поиск с головы).
-        void blkRemove(ulong b)
-        {
+        void blkRemove(ulong b) {
             ulong prev = 0;
             ulong curr = heapFreeList;
-            while (curr != 0 && curr != b)
-            {
+            while (curr != 0 && curr != b) {
                 prev = curr;
                 curr = Load64(curr + 8);
             }
@@ -88,33 +193,27 @@ public static class Libraries
             Store64(b + 8, 0);
         }
 
-        void blkPush(ulong b)
-        {
+        void blkPush(ulong b) {
             Store64(b + 8, heapFreeList);
             heapFreeList = b;
         }
 
-        // Слить b с правым соседом, если тот свободен.
-        ulong mergeRight(ulong b)
-        {
+        ulong mergeRight(ulong b) {
             ulong sz = blkSize(b);
             ulong nb = b + sz;
-            if (nb >= heapCur)    return b;   // дальше bump не продвинулся
-            if (blkFree(nb) == 0) return b;   // правый занят
+            if (nb >= heapCur || blkFree(nb) == 0) return b;
 
             blkRemove(nb);
             blkMark(b, sz + blkSize(nb), 1);
             return b;
         }
 
-        // Слить b с левым соседом, если тот свободен.
-        ulong mergeLeft(ulong b)
-        {
+        ulong mergeLeft(ulong b) {
             if (b <= heapStart) return b;
 
-            ulong pf  = Load64(b - 8);          // футер левого соседа
+            ulong pf  = Load64(b - 8);
             ulong psz = pf & ~FREE_BIT;
-            if ((pf & FREE_BIT) == 0) return b; // левый занят
+            if ((pf & FREE_BIT) == 0) return b;
 
             ulong p = b - psz;
             blkRemove(p);
@@ -122,8 +221,7 @@ public static class Libraries
             return p;
         }
 
-        void heapInit()
-        {
+        void heapInit() {
             if (heapCur != 0) return;
             ulong hp = HeapGet();
             if (hp == 0) hp = 0x100000;
@@ -132,57 +230,44 @@ public static class Libraries
             heapStart = hp;
         }
 
-        // глобально, рядом с FREE_BIT и MIN_BLOCK
-        ulong HDR_FTR = 16;   // 8 hdr + 8 ftr
-
-        ulong alloc(ulong size)
-        {
+        ulong alloc(ulong size) {
             if (size == 0) size = 1;
 
-            // payload (кратно 8) + header + footer
             ulong need = ((size + 7) & ~7) + HDR_FTR;
             if (need < MIN_BLOCK) need = MIN_BLOCK;
 
             heapInit();
 
-            // ---- 1. free-list (first fit) + split ----
+            // 1. Поиск в free-list (first-fit) + split
             ulong prev = 0;
             ulong curr = heapFreeList;
-            while (curr != 0)
-            {
+            while (curr != 0) {
                 ulong csz  = blkSize(curr);
-                ulong next = Load64(curr + 8);   // один раз - до возможной мутации
+                ulong next = Load64(curr + 8);
 
-                if (csz >= need)
-                {
-                    // отцепляем curr от free-list
+                if (csz >= need) {
                     if (prev == 0) heapFreeList = next;
                     else           Store64(prev + 8, next);
                     Store64(curr + 8, 0);
 
-                    if (csz - need >= MIN_BLOCK)
-                    {
-                        // split: остаток снова в free-list
+                    if (csz - need >= MIN_BLOCK) {
                         ulong rest = curr + need;
                         blkMark(rest, csz - need, 1);
                         blkPush(rest);
                         blkMark(curr, need, 0);
-                    }
-                    else
-                    {
-                        // блок целиком отдаём пользователю
+                    } else {
                         blkMark(curr, csz, 0);
                     }
                     return curr + 8;
                 }
 
                 prev = curr;
-                curr = next;                      // ← больше не перечитываем Load64
+                curr = next;
             }
 
-            // ---- 2. bump ----
+            // 2. Выделение из вершины кучи (с защитой от переполнения)
             ulong sp = GetSP();
-            if (heapCur + need > sp) return 0;
+            if (need > sp || heapCur > sp - need) return 0;
 
             ulong b = heapCur;
             heapCur += need;
@@ -191,64 +276,240 @@ public static class Libraries
             return b + 8;
         }
 
-        void free(ulong ptr)
-        {
-            if (blkFree(b)) return;
+        void free(ulong ptr) {
             if (ptr == 0) return;
             ulong b = ptr - 8;
+            if (blkFree(b)) return; // защита от double-free
+
             blkMark(b, blkSize(b), 1);
             b = mergeRight(b);
             b = mergeLeft(b);
             blkPush(b);
         }
-        """;
-    public const string io_nanasm = """
 
-    func_In:
-        IN r1, r0;
-        MOV r0, r1;
-        RET;
-
-    func_Out:
-        OUT r0, r1;
-        RET;
-    """;
-
-    public const string print_nc =
-        """
-    #include "io.nanasm"
-
-    extern void Out(byte value, int port);
-
-    int portWrite = 0x10;
-    int portFlush = 0x12;
-
-    void print(char* str) {
-        int i = 0;
-        while (str[i] != '\0') {
-            write16(str[i]);
-            i = i + 1;
+        ulong calloc(ulong count, ulong elemSize) {
+            if (count != 0 && elemSize > (ulong)-1 / count) return 0; // проверка переполнения
+            ulong total = count * elemSize;
+            ulong ptr = alloc(total);
+            if (ptr != 0) {
+                memset((void*)ptr, 0, total);
+            }
+            return ptr;
         }
-        flush();
-    }
-    void write8(byte c) {
-        Out(c, portWrite);
-    }
-    void write16(char c) {
-        write8(c);
-        write8(c >> 8);
-    }
 
-    void flush() {
-        Out(1, portFlush);
+        ulong realloc(ulong ptr, ulong newSize) {
+            if (ptr == 0) return alloc(newSize);
+            if (newSize == 0) {
+                free(ptr);
+                return 0;
+            }
+
+            ulong b = ptr - 8;
+            ulong oldBlockSz = blkSize(b);
+            ulong oldPayload = oldBlockSz - HDR_FTR;
+            ulong need = ((newSize + 7) & ~7) + HDR_FTR;
+            if (need < MIN_BLOCK) need = MIN_BLOCK;
+
+            // Если текущий блок уже вмещает новый размер
+            if (oldBlockSz >= need) {
+                if (oldBlockSz - need >= MIN_BLOCK) {
+                    ulong rest = b + need;
+                    blkMark(rest, oldBlockSz - need, 1);
+                    rest = mergeRight(rest);
+                    blkPush(rest);
+                    blkMark(b, need, 0);
+                }
+                return ptr;
+            }
+
+            // Попытка расширить блок на месте за счет правого свободного соседа
+            ulong nb = b + oldBlockSz;
+            if (nb < heapCur && blkFree(nb) != 0) {
+                ulong combined = oldBlockSz + blkSize(nb);
+                if (combined >= need) {
+                    blkRemove(nb);
+                    if (combined - need >= MIN_BLOCK) {
+                        ulong rest = b + need;
+                        blkMark(rest, combined - need, 1);
+                        blkPush(rest);
+                        blkMark(b, need, 0);
+                        } else {
+                    blkMark(b, combined, 0);
+                }
+                return ptr;
+            }
+        }
+        // Иначе выделяем новый блок и копируем данные
+        ulong newPtr = alloc(newSize);
+        if (newPtr == 0) return 0;
+        ulong copyLen = oldPayload;
+        if (newSize < copyLen) copyLen = newSize;
+        memcpy((void*)newPtr, (void*)ptr, copyLen);
+        free(ptr);
+        return newPtr;
     }
-    """;
+""";
+
+    public const string string_nc =
+    """
+// эксперементальный модуль работы со строками, еще не проверен, используйте с осторожность
+#include "mem.nc"
+#include "alloc.nc"
+
+ulong strlen(char* s) {
+    ulong len = 0;
+    while (s[len] != '\0') {
+        len++;
+    }
+    return len;
+}
+int strcmp(char* a, char* b) {
+    ulong i = 0;
+    while (a[i] != '\0' && a[i] == b[i]) {
+        i++;
+    }
+    if (a[i] < b[i]) return -1;
+    if (a[i] > b[i]) return 1;
+    return 0;
+}
+
+int strncmp(char* a, char* b, ulong n) {
+    for (ulong i = 0; i < n; i++) {
+        if (a[i] != b[i] || a[i] == '\0') {
+            if (a[i] < b[i]) return -1;
+            if (a[i] > b[i]) return 1;
+            return 0;
+        }
+    }
+    return 0;
+}
+
+char* strcpy(char* dst, char* src) {
+    ulong i = 0;
+    while (src[i] != '\0') {
+        dst[i] = src[i];
+        i++;
+    }
+    dst[i] = '\0';
+    return dst;
+}
+
+char* strncpy(char* dst, char* src, ulong n) {
+    ulong i = 0;
+    while (i < n && src[i] != '\0') {
+        dst[i] = src[i];
+        i++;
+    }
+    while (i < n) {
+        dst[i++] = '\0';
+    }
+    return dst;
+}
+
+char* strcat(char* dst, char* src) {
+    ulong dlen = strlen(dst);
+    strcpy(dst + dlen, src);
+    return dst;
+}
+
+char* strchr(char* s, char c) {
+    ulong i = 0;
+    while (s[i] != '\0') {
+        if (s[i] == c) return s + i;
+        i++;
+    }
+    if (c == '\0') return s + i;
+    return (char*)0;
+}
+
+char* strdup(char* s) {
+    ulong bytes = (strlen(s) + 1) * sizeof(char);
+    char* copy = (char*)alloc(bytes);
+    if (copy != (char*)0) {
+        memcpy((void*)copy, (void*)s, bytes);
+    }
+    return copy;
+}
+""";
+    public const string print_nc =
+    """
+#include "io.nanasm"
+
+extern void Out(byte value, int port);
+
+int portWrite = 0x10;
+int portFlush = 0x12;
+
+void flush() {
+    Out(1, portFlush);
+}
+
+void write8(byte c) {
+    Out(c, portWrite);
+}
+
+void write16(char c) {
+    write8((byte)c);
+    write8((byte)(c >> 8));
+}
+
+void writeChar(char c, byte isWide) {
+    if (isWide) {
+        write16(c);
+    } else {
+        write8((byte)c);
+    }
+}
+
+void printInternal(char* str, byte isWide) {
+    for (int i = 0; str[i] != '\0'; i++) {
+        writeChar(str[i], isWide);
+    }
+    flush();
+}
+
+void printNumInternal(ulong n, byte isWide) {
+    if (n == 0) {
+        writeChar('0', isWide);
+        flush();
+        return;
+    }
+    char buf[20]; // максимум для ulong (2^64 - 1) — 20 цифр
+    int len = 0;
+    while (n > 0) {
+        buf[len++] = (char)('0' + (n % 10));
+        n /= 10;
+    }
+    while (len > 0) {
+        writeChar(buf[--len], isWide);
+    }
+    flush();
+}
+
+void printIntInternal(long n, byte isWide) {
+    ulong u = (ulong)n;
+    if (n < 0) {
+        writeChar('-', isWide);
+        u = 0 - u;
+    }
+    printNumInternal(u, isWide);
+}
+
+// Публичный API
+void print(char* str)     { printInternal(str, 1); }
+void print8(char* str)    { printInternal(str, 0); }
+void printNum(ulong n)    { printNumInternal(n, 1); }
+void printNum8(ulong n)   { printNumInternal(n, 0); }
+void printInt(long n)     { printIntInternal(n, 1); }
+void printInt8(long n)    { printIntInternal(n, 0); }
+""";
 
     public const string imath_nc =
-    """
-            // ---- min/max/clamp ----
-    int imin(int a, int b) { if (a < b) return a; return b; }
-    int imax(int a, int b) { if (a > b) return a; return b; }
+        """
+    // ---- min / max / clamp ----
+    int imin(int a, int b)       { if (a < b) return a; return b; }
+    int imax(int a, int b)       { if (a > b) return a; return b; }
+
     ulong umin(ulong a, ulong b) { if (a < b) return a; return b; }
     ulong umax(ulong a, ulong b) { if (a > b) return a; return b; }
 
@@ -266,6 +527,11 @@ public static class Libraries
 
     // ---- abs ----
     int iabs(int x) {
+        if (x < 0) return -x;
+        return x;
+    }
+
+    long labs(long x) {
         if (x < 0) return -x;
         return x;
     }
@@ -295,14 +561,14 @@ public static class Libraries
     int ipow(int base, int exp) {
         int r = 1;
         while (exp > 0) {
-            if (exp & 1) r = r * base;
-            base = base * base;
-            exp = exp >> 1;
+            if (exp & 1) r *= base;
+            base *= base;
+            exp >>= 1;
         }
         return r;
     }
 
-    // ---- целочисленный квадратный корень (Newton) ----
+    // ---- целочисленный квадратный корень (метод Ньютона) ----
     ulong uisqrt(ulong n) {
         if (n == 0) return 0;
         ulong x = n;
@@ -315,160 +581,149 @@ public static class Libraries
     }
 
     // ---- округлённое деление ----
-    // C99: '/' усекает к нулю, '%' - знак делимого.
-    // floor: если знаки разные и r != 0 -> q - 1
     int idiv_floor(int a, int b) {
         int q = a / b;
         int r = a % b;
-        if (r != 0) {
-            if ((r < 0) != (b < 0)) q = q - 1;
-        }
+        if (r != 0 && (r < 0) != (b < 0)) q--;
         return q;
     }
 
-    // ceil: если знаки одинаковые и r != 0 -> q + 1
     int idiv_ceil(int a, int b) {
         int q = a / b;
         int r = a % b;
-        if (r != 0) {
-            if ((r < 0) == (b < 0)) q = q + 1;
-        }
+        if (r != 0 && (r < 0) == (b < 0)) q++;
         return q;
     }
 
-    // беззнаковое деление с округлением вверх (часто нужно для аллокаторов)
     ulong udiv_round_up(ulong a, ulong b) {
         ulong q = a / b;
-        if (a % b != 0) q = q + 1;
+        if (a % b != 0) q++;
         return q;
     }
     """;
 
     public const string bitops_nc =
-        """
-                // ---- popcount (Kernighan) ----
-        int upopcount(ulong x) {
-            int c = 0;
-            while (x != 0) {
-                x = x & (x - 1);
-                c = c + 1;
-            }
-            return c;
-        }
+    """
+// ---- popcount (алгоритм Кернигана) ----
+int upopcount(ulong x) {
+    int c = 0;
+    while (x != 0) {
+        x &= x - 1;
+        c++;
+    }
+    return c;
+}
 
-        // ---- count leading zeros (0..64) ----
-        int uclz(ulong x) {
-            if (x == 0) return 64;
-            int n = 0;
-            if ((x >> 32) == 0) { n = n + 32; x = x << 32; }
-            if ((x >> 48) == 0) { n = n + 16; x = x << 16; }
-            if ((x >> 56) == 0) { n = n + 8;  x = x << 8;  }
-            if ((x >> 60) == 0) { n = n + 4;  x = x << 4;  }
-            if ((x >> 62) == 0) { n = n + 2;  x = x << 2;  }
-            if ((x >> 63) == 0) { n = n + 1; }
-            return n;
-        }
+// ---- count leading zeros (0..64) ----
+int uclz(ulong x) {
+    if (x == 0) return 64;
+    int n = 0;
+    if ((x >> 32) == 0) { n += 32; x <<= 32; }
+    if ((x >> 48) == 0) { n += 16; x <<= 16; }
+    if ((x >> 56) == 0) { n += 8;  x <<= 8;  }
+    if ((x >> 60) == 0) { n += 4;  x <<= 4;  }
+    if ((x >> 62) == 0) { n += 2;  x <<= 2;  }
+    if ((x >> 63) == 0) { n += 1; }
+    return n;
+}
 
-        // ---- count trailing zeros (0..64) ----
-        int uctz(ulong x) {
-            if (x == 0) return 64;
-            int n = 0;
-            if ((x & 0xFFFFFFFF) == 0) { n = n + 32; x = x >> 32; }
-            if ((x & 0xFFFF) == 0)     { n = n + 16; x = x >> 16; }
-            if ((x & 0xFF) == 0)       { n = n + 8;  x = x >> 8;  }
-            if ((x & 0xF) == 0)        { n = n + 4;  x = x >> 4;  }
-            if ((x & 0x3) == 0)        { n = n + 2;  x = x >> 2;  }
-            if ((x & 0x1) == 0)        { n = n + 1; }
-            return n;
-        }
+// ---- count trailing zeros (0..64) ----
+int uctz(ulong x) {
+    if (x == 0) return 64;
+    int n = 0;
+    if ((x & 0xFFFFFFFF) == 0) { n += 32; x >>= 32; }
+    if ((x & 0xFFFF) == 0)     { n += 16; x >>= 16; }
+    if ((x & 0xFF) == 0)       { n += 8;  x >>= 8;  }
+    if ((x & 0xF) == 0)        { n += 4;  x >>= 4;  }
+    if ((x & 0x3) == 0)        { n += 2;  x >>= 2;  }
+    if ((x & 0x1) == 0)        { n += 1; }
+    return n;
+}
 
-        // ---- циклические сдвиги (n приводится к 0..63) ----
-        ulong rotl64(ulong x, int n) {
-            n = n & 63;
-            if (n == 0) return x;
-            return (x << n) | (x >> (64 - n));
-        }
+// ---- циклические сдвиги ----
+ulong rotl64(ulong x, int n) {
+    n &= 63;
+    if (n == 0) return x;
+    return (x << n) | (x >> (64 - n));
+}
 
-        ulong rotr64(ulong x, int n) {
-            n = n & 63;
-            if (n == 0) return x;
-            return (x >> n) | (x << (64 - n));
-        }
+ulong rotr64(ulong x, int n) {
+    n &= 63;
+    if (n == 0) return x;
+    return (x >> n) | (x << (64 - n));
+}
 
-        // ---- зеркальное отражение бит ----
-        ulong urev64(ulong x) {
-            x = ((x & 0x5555555555555555) << 1) | ((x >> 1) & 0x5555555555555555);
-            x = ((x & 0x3333333333333333) << 2) | ((x >> 2) & 0x3333333333333333);
-            x = ((x & 0x0F0F0F0F0F0F0F0F) << 4) | ((x >> 4) & 0x0F0F0F0F0F0F0F0F);
-            x = ((x & 0x00FF00FF00FF00FF) << 8) | ((x >> 8) & 0x00FF00FF00FF00FF);
-            x = ((x & 0x0000FFFF0000FFFF) << 16) | ((x >> 16) & 0x0000FFFF0000FFFF);
-            x = (x << 32) | (x >> 32);
-            return x;
-        }
+// ---- зеркальное отражение бит ----
+ulong urev64(ulong x) {
+    x = ((x & 0x5555555555555555) << 1)  | ((x >> 1)  & 0x5555555555555555);
+    x = ((x & 0x3333333333333333) << 2)  | ((x >> 2)  & 0x3333333333333333);
+    x = ((x & 0x0F0F0F0F0F0F0F0F) << 4)  | ((x >> 4)  & 0x0F0F0F0F0F0F0F0F);
+    x = ((x & 0x00FF00FF00FF00FF) << 8)  | ((x >> 8)  & 0x00FF00FF00FF00FF);
+    x = ((x & 0x0000FFFF0000FFFF) << 16) | ((x >> 16) & 0x0000FFFF0000FFFF);
+    return (x << 32) | (x >> 32);
+}
 
-        // ---- следующая степень двойки ----
-        // если x уже степень двойки - возвращаем x; 0 означает переполнение
-        ulong unext_pow2(ulong x) {
-            if (x <= 1) return 1;
-            if ((x & (x - 1)) == 0) return x;
-            int s = 64 - uclz(x);
-            if (s >= 64) return 0;
-            return (ulong)1 << s;
-        }
-        """;
+// ---- следующая степень двойки ----
+ulong unext_pow2(ulong x) {
+    if (x <= 1) return 1;
+    if ((x & (x - 1)) == 0) return x;
+    int s = 64 - uclz(x);
+    if (s >= 64) return 0;
+    return (ulong)1 << s;
+}
+""";
+
     public const string ovf_nc =
-        """
-        // ============ Signed 32-bit ============
-        // INT_MAX = 2147483647, INT_MIN = -2147483647 - 1
+    """
+// ============ Signed 32-bit ============
+// INT_MAX = 2147483647, INT_MIN = -2147483647 - 1
+int add_ovf_i32(int a, int b, int* out) {
+    int s = a + b;
+    if ((a >= 0) == (b >= 0) && (a >= 0) != (s >= 0)) return 1;
+    *out = s;
+    return 0;
+}
 
-        int add_ovf_i32(int a, int b, int* out) {
-            // знаки a и b совпадают, а у результата - нет
-            int s = a + b;
-            if ((a >= 0) == (b >= 0) && (a >= 0) != (s >= 0)) return 1;
-            *out = s;
-            return 0;
-        }
-
-        int sub_ovf_i32(int a, int b, int* out) {
-            int s = a - b;
-            if ((a >= 0) != (b >= 0) && (a >= 0) != (s >= 0)) return 1;
-            *out = s;
-            return 0;
-        }
-
-        int mul_ovf_i32(int a, int b, int* out) {
-            if (a == 0 || b == 0) { *out = 0; return 0; }
-            // ловим INT_MIN * -1 до умножения (иначе UB)
-            if (a == -1 && b == -2147483647 - 1) return 1;
-            if (b == -1 && a == -2147483647 - 1) return 1;
-            int s = a * b;
-            if (s / b != a) return 1;
-            *out = s;
-            return 0;
-        }
-
-        // ============ Unsigned 64-bit ============
-
-        int add_ovf_u64(ulong a, ulong b, ulong* out) {
-            ulong s = a + b;
-            *out = s;
-            if (s < a) return 1;          // перенос
-            return 0;
-        }
-
-        int sub_ovf_u64(ulong a, ulong b, ulong* out) {
-            ulong s = a - b;
-            *out = s;
-            if (a < b) return 1;          // заём
-            return 0;
-        }
-
-        int mul_ovf_u64(ulong a, ulong b, ulong* out) {
-            if (a == 0 || b == 0) { *out = 0; return 0; }
-            ulong s = a * b;
-            if (s / a != b) return 1;
-            *out = s;
-            return 0;
-        }
-        """;
+int sub_ovf_i32(int a, int b, int* out) {
+    int s = a - b;
+    if ((a >= 0) != (b >= 0) && (a >= 0) != (s >= 0)) return 1;
+    *out = s;
+    return 0;
+}
+int mul_ovf_i32(int a, int b, int* out) {
+    if (a == 0 || b == 0) {
+    *out = 0;
+    return 0;
+    }
+    if (a == -1 && b == -2147483647 - 1) return 1;
+    if (b == -1 && a == -2147483647 - 1) return 1;
+    int s = a * b;
+    if (s / b != a) return 1;
+    *out = s;
+    return 0;
+}
+// ============ Unsigned 64-bit ============
+int add_ovf_u64(ulong a, ulong b, ulong* out) {
+    ulong s = a + b;
+    *out = s;
+    if (s < a) return 1;
+    return 0;
+}
+int sub_ovf_u64(ulong a, ulong b, ulong* out) {
+    ulong s = a - b;
+    *out = s;
+    if (a < b) return 1;
+    return 0;
+}
+int mul_ovf_u64(ulong a, ulong b, ulong* out) {
+    if (a == 0 || b == 0) {
+    *out = 0;
+    return 0;
+}
+ulong s = a * b;
+    if (s / a != b) return 1;
+    *out = s;
+    return 0;
+}
+""";
 }

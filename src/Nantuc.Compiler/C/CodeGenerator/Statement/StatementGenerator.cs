@@ -1,4 +1,5 @@
 ﻿using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.Expression;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
@@ -59,6 +60,12 @@ public partial class StatementGenerator(
                 case ReturnNode r: GenerateReturn(r, tail); break;
                 case BreakNode: GenerateBreak(); break;
                 case ContinueNode: GenerateContinue(); break;
+                case LabelNode label: _asm.MarkLabel(_funcCtx.UserLabels[label.Name]); break;
+                case GotoNode goTo: _asm.EmitJmp(_funcCtx.UserLabels[goTo.Target]); break;
+                case ComputedGotoNode computed:
+                    _exprGen.GenerateExpression(computed.Target, Regs.Scratch0);
+                    _asm.EmitJmpInd(Regs.Scratch0);
+                    break;
                 case InlineAsmNode ia: GenerateInlineAsm(ia); break;
                 case FunctionCallNode c: _exprGen.GenerateExpression(c, Regs.Scratch0); break;
                 case IncrementNode inc: _exprGen.GenerateExpression(inc, Regs.Scratch0); break;

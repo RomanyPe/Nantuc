@@ -222,7 +222,31 @@ public enum ErrorCode
     /// (<c>++x</c>, <c>x++</c>, <c>--x</c>, <c>x--</c>, <c>(*p)++</c>,
     /// <c>arr[i]++</c>).
     /// </remarks>
-    CodeGen_IncrementOfConst = 1317,    // Ассемблер
+    CodeGen_IncrementOfConst = 1317,
+
+    /// <summary>
+    /// Метка с таким именем уже определена в этой функции.
+    /// </summary>
+    CodeGen_DuplicateLabel = 1318,
+
+    /// <summary>
+    /// <c>goto</c> или <c>&amp;&amp;label</c> ссылается на метку,
+    /// не определённую в этой функции.
+    /// </summary>
+    CodeGen_UndefinedLabel = 1319,
+
+    /// <summary>
+    /// В пуле регистров не осталось свободных регистров, чтобы назначить
+    /// scratch-роли <c>RegisterMap</c> вокруг залоченных inline asm регистров.
+    /// </summary>
+    CodeGen_NotEnoughRegisters = 1320,
+
+    /// <summary>
+    /// Индекс аргумента ABI выходит за пределы регистрового диапазона <c>r0..r3</c>.
+    /// </summary>
+    CodeGen_ArgumentIndexOutOfRange = 1321,
+
+    // Ассемблер
 
     /// <summary>
     /// Ссылка на неопределённую метку.

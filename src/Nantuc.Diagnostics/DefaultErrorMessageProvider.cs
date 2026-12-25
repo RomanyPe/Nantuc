@@ -50,6 +50,10 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         [ErrorCode.CodeGen_DirectStructLoadStore] = "Direct load/store of struct variable '{0}' is not supported",
         [ErrorCode.CodeGen_BreakOutsideLoop] = "Operator \"break\" outside loop",
         [ErrorCode.CodeGen_ContinueOutsideLoop] = "Operator \"continue\" outside loop",
+        [ErrorCode.CodeGen_DuplicateLabel] = "Label '{0}' is already defined in function '{1}'",
+        [ErrorCode.CodeGen_UndefinedLabel] = "Undefined label '{0}' in function '{1}'",
+        [ErrorCode.CodeGen_NotEnoughRegisters] = "Not enough registers to map scratch roles around locked registers",
+        [ErrorCode.CodeGen_ArgumentIndexOutOfRange] = "ABI argument index {0} is out of range (supported: 0..3)",
 
         // ── const-correctness ─────────────────────────────────────
         [ErrorCode.CodeGen_AssignmentToConst] = "Cannot assign to const '{0}'",

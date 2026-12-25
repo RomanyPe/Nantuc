@@ -43,6 +43,10 @@ public static class DiagnosticsCompilerExtension
             ErrorCode.CodeGen_ContinueOutsideLoop,
             ErrorCode.CodeGen_AssignmentToConst,
             ErrorCode.CodeGen_IncrementOfConst,
+            ErrorCode.CodeGen_DuplicateLabel,
+            ErrorCode.CodeGen_UndefinedLabel,
+            ErrorCode.CodeGen_NotEnoughRegisters,
+            ErrorCode.CodeGen_ArgumentIndexOutOfRange,
 
             ErrorCode.Asm_UndefinedLabel,
             ErrorCode.Asm_DuplicateLabel,

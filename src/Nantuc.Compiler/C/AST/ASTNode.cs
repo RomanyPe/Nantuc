@@ -17,6 +17,10 @@
 //   - ForNode.cs                - цикл со счётчиком for
 //   - BreakNode.cs              - прерывание цикла break
 //   - ContinueNode.cs           - переход к следующей итерации continue
+//   - LabelNode.cs              - именованная метка внутри функции
+//   - GotoNode.cs               - прямой переход goto name
+//   - ComputedGotoNode.cs       - вычисляемый переход goto *expr
+//   - LabelAddressNode.cs       - адрес метки &&name в выражении
 //   - ReturnNode.cs             - возврат из функции return
 //   - InlineAsmNode.cs          - inline-ассемблерная вставка
 //   - AssignmentNode.cs         - присваивание (=, +=, -= и др.)

@@ -47,6 +47,7 @@ public static class SaveDepthEstimator
             ForNode f => Max(Depth(f.Init), Depth(f.Condition), Depth(f.Increment), Depth(f.Body)),
             DoWhileNode d => Max(Depth(d.Body), Depth(d.Condition)),
             ReturnNode r => Depth(r.Value),
+            ComputedGotoNode g => Depth(g.Target),
             VariableNode v => Max(Depth(v.Initializer), MaxDepth(v.ArrayInitializer)),
             BlockNode blk => MaxDepth(blk.Statements),
             CastNode c => Depth(c.Operand),

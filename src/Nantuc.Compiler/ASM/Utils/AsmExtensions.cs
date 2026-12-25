@@ -10,9 +10,6 @@ public static class AsmExtensions
         // Формат R (два регистра)
         public void EmitMov(RegType dst, RegType src)
             => Asm.EmitInstruction(InstructionEncoder.EncodeR(OpCode.MOV.ToUint(), dst.ToUint(), src.ToUint()));
-
-        public void EmitMult(RegType dst, RegType src) =>
-            Asm.EmitInstruction(InstructionEncoder.EncodeR(OpCode.MULT_INT.ToUint(), dst.ToUint(), src.ToUint()));
         public void EmitAdd(RegType dst, RegType src)
             => Asm.EmitInstruction(InstructionEncoder.EncodeR(OpCode.ADD.ToUint(), dst.ToUint(), src.ToUint()));
         public void EmitSub(RegType dst, RegType src)
@@ -64,6 +61,8 @@ public static class AsmExtensions
 
         public void EmitJmp(string label)
             => Asm.EmitJump(InstructionEncoder.EncodeJ(OpCode.JMP.ToUint()), label);
+        public void EmitJmpInd(RegType targetReg)
+            => Asm.EmitInstruction(InstructionEncoder.EncodeU(OpCode.JMP_IND.ToUint(), targetReg.ToUint()));
         public void EmitJz(string label)
             => Asm.EmitJump(InstructionEncoder.EncodeJ(OpCode.JZ.ToUint()), label);
         public void EmitJnz(string label)

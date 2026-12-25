@@ -13,9 +13,6 @@ public interface IProcessorPolicy
         public bool ShouldContinue(in ProcessorFault fault) => fault.Status == BiosStatus.Success;
     }
     TimeSpan SleepWaitTimeout => TimeSpan.FromMilliseconds(15);
-#if ENABLE_UNSAFE_OPCODES
-
     bool AllowUnsafeOpCodes => false;
-#endif
     bool ShouldContinue(in ProcessorFault fault);
 }

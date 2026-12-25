@@ -196,6 +196,9 @@ internal sealed class FunctionAbiTable
             case SizeofTypeNode:
             case BreakNode:
             case ContinueNode:
+            case LabelNode:
+            case GotoNode:
+            case LabelAddressNode:
                 return;
 
             case FunctionCallNode call:
@@ -247,6 +250,10 @@ internal sealed class FunctionAbiTable
 
             case ReturnNode returnNode:
                 Visit(returnNode.Value, functionNames, meta);
+                return;
+
+            case ComputedGotoNode computed:
+                Visit(computed.Target, functionNames, meta);
                 return;
 
             case VariableNode variable:

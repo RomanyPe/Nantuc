@@ -27,6 +27,9 @@ internal static class InlineAsmAnalysis
             case SizeofTypeNode:
             case BreakNode:
             case ContinueNode:
+            case LabelNode:
+            case GotoNode:
+            case LabelAddressNode:
                 return;
 
             case InlineAsmNode asmNode:
@@ -66,6 +69,10 @@ internal static class InlineAsmAnalysis
 
             case ReturnNode returnNode:
                 Visit(returnNode.Value, result);
+                return;
+
+            case ComputedGotoNode computed:
+                Visit(computed.Target, result);
                 return;
 
             case VariableNode variable:

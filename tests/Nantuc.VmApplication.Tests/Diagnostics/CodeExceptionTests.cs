@@ -39,6 +39,10 @@ public class CodeExceptionTests
     [InlineData(ErrorCode.CodeGen_ContinueOutsideLoop, 1315)]
     [InlineData(ErrorCode.CodeGen_AssignmentToConst, 1316)]
     [InlineData(ErrorCode.CodeGen_IncrementOfConst, 1317)]
+    [InlineData(ErrorCode.CodeGen_DuplicateLabel, 1318)]
+    [InlineData(ErrorCode.CodeGen_UndefinedLabel, 1319)]
+    [InlineData(ErrorCode.CodeGen_NotEnoughRegisters, 1320)]
+    [InlineData(ErrorCode.CodeGen_ArgumentIndexOutOfRange, 1321)]
     [InlineData(ErrorCode.Asm_UnknownMnemonic, 1404)]
     public void NumericContract_IsStable(ErrorCode code, int expected)
     {
@@ -46,5 +50,3 @@ public class CodeExceptionTests
         Assert.Equal(expected, ex.NumericCode);
     }
 }
-
-

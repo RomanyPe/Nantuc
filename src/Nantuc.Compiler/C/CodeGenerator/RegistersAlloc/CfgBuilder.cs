@@ -35,6 +35,9 @@ internal sealed class CfgBuilder
     private readonly List<BasicBlock> _blocks = [];
     private readonly List<IrInstruction> _all = [];
     private readonly Stack<(BasicBlock Break, BasicBlock Continue)> _loops = new();
+    private readonly Dictionary<string, BasicBlock> _labelBlocks = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _addressTakenLabels = new(StringComparer.Ordinal);
+    private readonly List<BasicBlock> _indirectJumpBlocks = [];
     private BasicBlock _cur = null!, _entry = null!, _exit = null!;
     private int _depth;
 
@@ -50,6 +53,7 @@ internal sealed class CfgBuilder
 
         b.Stmt(func.Body);
         Link(b._cur, b._exit);
+        b.LinkIndirectJumps();
         return new CfgResult(b.Rpo(), b._entry, b._all);
     }
 
@@ -63,6 +67,29 @@ internal sealed class CfgBuilder
     private static void Link(BasicBlock a, BasicBlock b)
     {
         if (!a.Succs.Contains(b)) a.Succs.Add(b);
+    }
+
+    private BasicBlock GetLabelBlock(string name)
+    {
+        if (!_labelBlocks.TryGetValue(name, out var block))
+        {
+            block = NewBlock();
+            _labelBlocks[name] = block;
+        }
+        return block;
+    }
+
+    /// <summary>
+    /// Computed goto может попасть в любую метку функции, чей адрес был взят.
+    /// Для консервативной liveness добавляем рёбра во все такие метки.
+    /// </summary>
+    private void LinkIndirectJumps()
+    {
+        if (_addressTakenLabels.Count == 0) return;
+
+        foreach (var block in _indirectJumpBlocks)
+            foreach (string label in _addressTakenLabels)
+                Link(block, GetLabelBlock(label));
     }
 
     private IrInstruction Emit(ASTNode? src)
@@ -249,6 +276,31 @@ internal sealed class CfgBuilder
                 _cur = NewBlock();
                 return;
 
+            case LabelNode label:
+                {
+                    var labelBlock = GetLabelBlock(label.Name);
+                    Link(_cur, labelBlock);
+                    _cur = labelBlock;
+                    return;
+                }
+
+            case GotoNode goTo:
+                {
+                    Emit(goTo);
+                    Link(_cur, GetLabelBlock(goTo.Target));
+                    _cur = NewBlock();
+                    return;
+                }
+
+            case ComputedGotoNode computed:
+                {
+                    var computedIns = Emit(computed);
+                    Expr(computed.Target, computedIns);
+                    _indirectJumpBlocks.Add(_cur);
+                    _cur = NewBlock();
+                    return;
+                }
+
             case InlineAsmNode asmNode:
                 {
                     var ins = Emit(asmNode);
@@ -280,7 +332,7 @@ internal sealed class CfgBuilder
         }
     }
 
-    private static void Expr(ASTNode? n, IrInstruction ins)
+    private void Expr(ASTNode? n, IrInstruction ins)
     {
         switch (n)
         {
@@ -350,6 +402,9 @@ internal sealed class CfgBuilder
                 return;
             case SizeofTypeNode:
             case SizeofExprNode:
+                return;
+            case LabelAddressNode label:
+                _addressTakenLabels.Add(label.Label);
                 return;
             default:
                 return;

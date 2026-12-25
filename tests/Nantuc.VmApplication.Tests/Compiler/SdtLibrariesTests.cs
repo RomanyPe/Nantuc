@@ -5,6 +5,139 @@ namespace Nantuc.Tests.Compiler;
 
 public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPut)
 {
+    /*
+     #include "string.nc"
+#include "print.nc"
+
+int passed = 0;
+int failed = 0;
+
+void assert(byte cond, char* testName) {
+    if (cond) {
+        passed++;
+    } else {
+        failed++;
+        print("[FAIL] ");
+        print(testName);
+        print("\n");
+    }
+}
+
+void test_strlen() {
+    assert(strlen("") == 0, "strlen: empty");
+    assert(strlen("a") == 1, "strlen: single char");
+    assert(strlen("Hello, Nantuc!") == 14, "strlen: normal string");
+}
+
+void test_strcmp() {
+    assert(strcmp("", "") == 0, "strcmp: empty equal");
+    assert(strcmp("abc", "abc") == 0, "strcmp: equal");
+    assert(strcmp("abc", "abd") < 0, "strcmp: less");
+    assert(strcmp("abd", "abc") > 0, "strcmp: greater");
+    assert(strcmp("ab", "abc") < 0, "strcmp: prefix shorter");
+    assert(strcmp("abc", "ab") > 0, "strcmp: prefix longer");
+}
+
+void test_strncmp() {
+    assert(strncmp("abcdef", "abcxyz", 3) == 0, "strncmp: equal prefix");
+    assert(strncmp("abcdef", "abcxyz", 4) < 0, "strncmp: diff at 4th");
+    assert(strncmp("abc", "xyz", 0) == 0, "strncmp: zero n");
+    assert(strncmp("ab", "ab", 10) == 0, "strncmp: n larger than len");
+}
+
+void test_strcpy_strcat() {
+    char buf[32];
+
+    char* res = strcpy(buf, "Hello");
+    assert(res == buf, "strcpy: return ptr");
+    assert(strcmp(buf, "Hello") == 0, "strcpy: content");
+
+    res = strcat(buf, ", ");
+    assert(res == buf, "strcat: return ptr");
+    strcat(buf, "World!");
+    assert(strcmp(buf, "Hello, World!") == 0, "strcat: content");
+
+    strcpy(buf, "");
+    strcat(buf, "Only");
+    assert(strcmp(buf, "Only") == 0, "strcat: to empty");
+}
+
+void test_strncpy() {
+    char buf[8];
+    fillBuf(buf, 'X', 8);
+
+    strncpy(buf, "Hi", 5);
+    assert(buf[0] == 'H' && buf[1] == 'i', "strncpy: chars copied");
+    assert(buf[2] == '\0' && buf[3] == '\0' && buf[4] == '\0', "strncpy: zero padded");
+    assert(buf[5] == 'X', "strncpy: did not overflow n");
+
+    // Без нуль-терминатора при усечении
+    fillBuf(buf, 'X', 8);
+    strncpy(buf, "HelloWorld", 4);
+    assert(strncmp(buf, "Hell", 4) == 0, "strncpy: truncated");
+    assert(buf[4] == 'X', "strncpy: no null when truncated");
+}
+
+void test_strchr() {
+    char* s = "abacaba";
+
+    char* p1 = strchr(s, 'c');
+    assert(p1 == s + 3, "strchr: found middle");
+
+    char* p2 = strchr(s, 'a');
+    assert(p2 == s, "strchr: found first occurrence");
+
+    char* p3 = strchr(s, 'z');
+    assert(p3 == (char*)0, "strchr: not found");
+
+    char* p4 = strchr(s, '\0');
+    assert(p4 == s + 7, "strchr: null terminator");
+}
+
+void test_strdup() {
+    char* orig = "Dynamic string";
+    char* dup = strdup(orig);
+
+    assert(dup != (char*)0, "strdup: allocated");
+    assert(dup != orig, "strdup: different address");
+    assert(strcmp(dup, orig) == 0, "strdup: equal content");
+
+    // Проверяем независимость копии
+    dup[0] = 'X';
+    assert(orig[0] == 'D', "strdup: independent memory");
+
+    free((ulong)dup);
+}
+
+void fillBuf(char* buf, char ch, int len) {
+    for (int i = 0; i < len; i++) {
+        buf[i] = ch;
+    }
+}
+
+void main() {
+    test_strlen();
+    test_strcmp();
+    test_strncmp();
+    test_strcpy_strcat();
+    test_strncpy();
+    test_strchr();
+    test_strdup();
+
+    print("=== string.nc tests ===\n");
+    print("Passed: ");
+    printInt(passed);
+    print("\nFailed: ");
+    printInt(failed);
+    print("\n");
+}
+    вывод:
+    [FAIL] strncmp: diff at 4th
+    === string.nc tests ===
+    Passed: 30
+    Failed: 1
+     */
+
     [Theory]
     [InlineData(
         """
@@ -46,7 +179,8 @@ public class SdtLibrariesTests(ITestOutputHelper outPut) : CompileTestBase(outPu
     public void AllocatorTest(string content, ulong value) 
         => RunCompile_WithLibs(content, value, 
             [("alloc.nc", Libraries.alloc_nc),
-            ("heap.nanasm", Libraries.heap_nanasm)]);
+            ("heap.nanasm", Libraries.heap_nanasm),
+            ("mem.nc", Libraries.mem_nc)]);
 
     [Theory]
     [InlineData(

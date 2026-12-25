@@ -13,6 +13,7 @@
   - [AST node catalog](#ast-node-catalog)
   - [Narrow integer type overflow](#narrow-integer-type-overflow)
   - [Constness (`const`) - semantics and limitations](#constness-const---semantics-and-limitations)
+  - [Labels, `goto`, and computed goto](#labels-goto-and-computed-goto)
   - [String literals (`"..."`)](#string-literals-)
   - [Inline asm operands](#inline-asm-operands)
   - [nanasm assembler: data sections](#nanasm-assembler-data-sections)
@@ -22,13 +23,13 @@
 
 ## About this module
 
-`Nantuc.Compiler` is the frontend and backend of the Nantuc platform compiler. The frontend accepts Nantuc C source (a C subset: integer types, `struct`, pointers of any depth (`int**`, `***p`), arrays, `sizeof`, `asm` blocks with optional operand lists, **`const` qualifiers**, **overflow semantics for narrow integers**), builds an AST, and generates bytecode through a two-stage scheme: code generator -> assembler -> 32-bit ISA words. The backend is two-tiered: either direct writing to a `MemoryStream` (`DirectAssembler`), or building a list of IR instructions (`IRAssembler`) with the possibility of IR optimizations.
+`Nantuc.Compiler` is the frontend and backend of the Nantuc platform compiler. The frontend accepts Nantuc C source (a C subset: integer types, `struct`, pointers of any depth (`int**`, `***p`), arrays, `sizeof`, **labels, `goto`, and computed `goto *expr`**, `asm` blocks with optional operand lists, **`const` qualifiers**, **overflow semantics for narrow integers**), builds an AST, and generates bytecode through a two-stage scheme: code generator -> assembler -> 32-bit ISA words. The backend is two-tiered: either direct writing to a `MemoryStream` (`DirectAssembler`), or building a list of IR instructions (`IRAssembler`) with the possibility of IR optimizations.
 
 The module depends on `Common` (`OpCode`/`RegType`/`OpCodeSize`/`InstructionDecoder`), `Contracts` (`OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`) and `Diagnostics` (`ErrorReporter`/`ErrorCode`, **`DiagnosticData`**). It contains no `unsafe` code itself - `stackalloc` is used only in `DirectAssembler.Align8` (`byte[pad]`, 0–7 bytes) and `IRAssembler.Emit.PadTo` (`byte[PaddingChunkSize]`, 64 bytes; WAsm-safe).
 
 Key roles of the module:
-- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 files, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 30 AST nodes in separate files (`+` base `ASTNode` and `InlineAsmOperand.cs`, 32 files; `StructField` is declared in `StructDeclNode.cs`), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`, file `MiniCLanguageDefinition.cs`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
-- Code generator: `ExpressionGenerator` (partial, 14 files, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 files + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 files + `ConstantEvaluator`/`LocalVarCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionAbiTable` + `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `RegisterMap`, `InlineAsmAnalysis`, `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow casts via `CASTZ`/`CASTS`**.
+- Frontend: `Lexer` (`Nantuc.Compiler.C.Lexer`), `Parser` (partial, 6 files, `Nantuc.Compiler.C.Parser`), **`Nantuc.Compiler.C.AST`** - 34 AST nodes in separate files (`+` base `ASTNode` and `InlineAsmOperand.cs`, 36 files; `StructField` is declared in `StructDeclNode.cs`), `NantucCLanguageDefinition` (`Nantuc.Compiler.C`, file `MiniCLanguageDefinition.cs`), **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`).
+- Code generator: `ExpressionGenerator` (partial, 14 files, `Nantuc.Compiler.C.CodeGenerator.Expression`), `StatementGenerator` (partial, 6 files + `StatementTypeResolver`, `Nantuc.Compiler.C.CodeGenerator.Statement`), `FunctionGenerator` (partial, 4 files + `ConstantEvaluator`/`LocalVarCollector`/`FunctionLabelCollector`, `Nantuc.Compiler.C.CodeGenerator.FunctionGen`), `RegisterAllocator` + `CfgBuilder`/`Liveness`/`InterferenceGraph`/`CoalescingColorer` + `VariableAccessAnalyzer` + `RegisterAllocationResult` (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`), `FunctionAbiTable` + `FunctionContext` + `SaveDepthEstimator` + `VariableLayoutBuilder` (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`), `RegisterMap`, `InlineAsmAnalysis`, `VariableAccessor`, `GlobalMemoryManager`, `StringLiteralPool`, `CodeGenUtils`, `VarLocation`, `GlobalInfo` (`Nantuc.Compiler.C.CodeGenerator`), **overflow casts via `CASTZ`/`CASTS`**.
 - DirectAssembler: `AssemblerBase` (abstraction, `Nantuc.Compiler.Asm.Base`), `DirectAssembler`/`NanasmLanguageDefinition` (`Nantuc.Compiler.Asm`), **`AssemblerParser` - partial of 5 files** (`Nantuc.Compiler.Asm.Parser`), **`IRAssembler` - partial of 3 files** (`Nantuc.Compiler.Asm.IR.Emitеer`), `AsmExtensions`/`InstructionEncoder` (`Nantuc.Compiler.Asm.Utils`), IR elements - `AsmItem`/`AsmLabel`/`AsmData`/`AsmInstruction`/`IOptimizerIRRule`/`IROptimizer` (`Nantuc.Compiler.Asm.IR`).
   **`AssemblerParser` supports `.data`/`.bss`/`.text`/`.code` sections and data directives** (`.byte`, `.word`, `.dword`, `.quad`, `.ascii`, `.asciz`, `.zero`).
 - Optimizations: `AstOptimizer`, `IROptimizer` - framework with `IAstOptimizationRule`/`IOptimizerIRRule` interfaces (`Nantuc.Compiler.C.Optimizations` / `Nantuc.Compiler.Asm.IR`); **there are no concrete rules in this batch**.
@@ -101,7 +102,7 @@ Nantuc.Compiler/
     │   ├── Parser.Declarations.cs    # ParseDeclSpec/ParseDeclarators/ParseVariableTail/ParseFunction
     │   ├── Parser.Expressions.cs     # ParseAssignment..ParsePrimary (13 precedence levels)
     │   ├── Parser.Literals.cs        # literals + escape expansion for strings (ParseStringText)
-    │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Asm
+    │   └── Parser.Statements.cs      # ParseBlock/If/While/DoWhile/For/Return/Break/Continue/Goto/labels/Asm
     │
     ├── AST/                          # Nantuc.Compiler.C.AST
     │   ├── ASTNode.cs
@@ -113,6 +114,8 @@ Nantuc.Compiler/
     │   ├── BlockNode.cs
     │   ├── IfNode.cs / WhileNode.cs / DoWhileNode.cs / ForNode.cs
     │   ├── ReturnNode.cs / BreakNode.cs / ContinueNode.cs
+    │   ├── LabelNode.cs / GotoNode.cs / ComputedGotoNode.cs
+    │   ├── LabelAddressNode.cs       # &&label -> label address (void*)
     │   ├── InlineAsmNode.cs          # AsmCode + Operands
     │   ├── InlineAsmOperand.cs       # input/output bridge or bare register lock
     │   ├── NumberNode.cs / IdentifierNode.cs
@@ -147,7 +150,8 @@ Nantuc.Compiler/
     │   │   ├── FunctionGenerator.Prologue.cs  # prologue + parameter marshaling
     │   │   ├── FunctionGenerator.Epilogue.cs  # epilogue
     │   │   ├── ConstantEvaluator.cs           # constant folding in initializers
-    │   │   └── LocalVarCollector.cs           # AST walk to collect local variables
+    │   │   ├── LocalVarCollector.cs           # AST walk to collect local variables
+    │   │   └── FunctionLabelCollector.cs      # validates function labels and assigns unique asm names
     │   │
     │   ├── RegistersAlloc/           # Nantuc.Compiler.C.CodeGenerator.RegistersAlloc
     │   │   ├── RegisterAllocator.cs           # orchestrator (public API): build CFG -> liveness -> color, spill loop
@@ -212,7 +216,7 @@ Organization notes:
 
 | Type | Namespace | Kind | Purpose |
 |---|---|---|---|
-| `ASTNode` + 30 successors | `C.AST` | `abstract class` / `class` | AST hierarchy. Full catalog - in the [AST node catalog](#ast-node-catalog) section |
+| `ASTNode` + 34 successors | `C.AST` | `abstract class` / `class` | AST hierarchy. Full catalog - in the [AST node catalog](#ast-node-catalog) section |
 | `InlineAsmOperand` / `StructField` | `C.AST` | `sealed class` / `sealed record` | Inline asm operand (`Register`, `Value`, `OutputVariable`, `IsInput`/`IsOutput`/`IsLock`); struct field metadata (`Type`, `Name`, `PointerLevel`, const flags, `IsPointer`, `ValueType`) |
 | `Lexer` | `C.Lexer` | `partial class` | Tokenization; `Token`, `TokenType`; **3-character operators `<<=`/`>>=`**; `**`/`!!` are two tokens (no merged operator) |
 | `TokenTypeExtension` | `C.Lexer` | `static class` | `extension(TokenType).AsText` - manual switch, AOT-safe |
@@ -225,20 +229,21 @@ Organization notes:
 | `GlobalMemoryManager` | `C.CodeGenerator` | `class` | `Allocate`/`Contains`/`GetInfo`/`GetLabel`; **`IsSigned` is computed in `Allocate`** |
 | `GlobalInfo` | `C.CodeGenerator` | `struct` | Global metadata; **`IsSigned`**, `PointedType` (may end with `*`) |
 | `VarLocation` | `C.CodeGenerator` | `class` | Variable metadata; `Type` (base name) + `PointedType` (`int**p` -> `"int*"`) + **`IsSigned`** |
-| `FunctionContext` | `C.CodeGenerator.FunctionCtx` | `class` | `Create(...)` -> `VarMap`, `TotalLocalSize`, `SaveAreaSize`, `UsedRegisters`, `Registers`, `ReservedRegisters`; **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`**, **`VarLocation.IsSigned`**, `Abi` |
+| `FunctionContext` | `C.CodeGenerator.FunctionCtx` | `class` | `Create(...)` -> `VarMap`, `TotalLocalSize`, `SaveAreaSize`, `UsedRegisters`, `Registers`, `ReservedRegisters`; **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`**, **`VarLocation.IsSigned`**, `Abi`, `UserLabels` (label -> unique asm name) |
 | `FunctionAbiTable` | `C.CodeGenerator.FunctionCtx` | `internal sealed class` | `Build(functions, contexts)`: leaf classification, direct/indirect clobbers, saved registers; `IsLeaf`, `GetClobbersForDirect`, `GetSavedRegisters`, `IndirectClobbers` |
 | `RegisterMap` | `C.CodeGenerator` | `sealed class` | Symbolic scratch roles (`Scratch0..Scratch4` -> `r22..r26`, `AddrScratch` -> `r27` by default), fixed `ReturnReg = r0` / `Arg(i) = r0..r3`; `Create(locked, out extraReserved)` remaps scratched roles and reserves replacements |
 | `InlineAsmAnalysis` | `C.CodeGenerator` | `internal static class` | `CollectReservedRegisters(body)` - all registers mentioned by inline asm operands (bridges and bare locks) |
 | `SaveDepthEstimator` | `C.CodeGenerator.FunctionCtx` | `static class` | `Estimate(ASTNode)` (public) and internal `Estimate(ASTNode, functions)` - maximum `ExpressionSaveDepth`; mirrors `IsSimpleOperand` and direct/indirect call save decisions |
 | `VariableLayoutBuilder` | `C.CodeGenerator.FunctionCtx` | `internal static class` | `VarInfo` -> `VarLocation` (register or stack); computes `Type`/`TypeSize`/`IsSigned`/`StructTypeName` |
 | `ExpressionGenerator` | `C.CodeGenerator.Expression` | `partial class` (14 files) | Expression generation into an explicit `targetReg` (`GenerateExpression(expr)` is a wrapper over `RegisterMap.Default.Scratch0`); registers are addressed via `Regs` (`FunctionContext.Registers`), **`GenerateAssignmentExpr` with 4 lvalue branches**, **`CheckConstTarget`** (internal), **overflow casts**, **pointer resolver (`T*`, `T**`)** |
-| `StatementGenerator` | `C.CodeGenerator.Statement` | `partial class` (6 files) | Statement generation; **calls `_exprGen.CheckConstTarget`**; **overflow casts on all lvalues**; register fast paths; inline asm bridges/locks |
+| `StatementGenerator` | `C.CodeGenerator.Statement` | `partial class` (6 files) | Statement generation; **calls `_exprGen.CheckConstTarget`**; **overflow casts on all lvalues**; register fast paths; inline asm bridges/locks; labels -> `MarkLabel`, `goto` -> `EmitJmp`, `goto *expr` -> `JMP_IND` |
 | `StatementTypeResolver` | `C.CodeGenerator.Statement` | `static class` | `IsArrayElemSigned`/`IsPointedSigned`/`IsFieldSigned`; `GetPointedSize`/`GetPointed` delegate to `ExpressionGenerator.ResolvePointedType`; `ResolveRootStructType` understands `(*p).f`/`(*pp)->f` |
-| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (4 files) | `Generate(ProgramNode)`: contexts + ABI table pre-pass, then code; prologue/epilogue; **parameter marshalling via `r0..r3` and pseudo-globals**, only if `main` exists emits `EmitJmp("func_main")` |
+| `FunctionGenerator` | `C.CodeGenerator.FunctionGen` | `partial class` (4 files) | `Generate(ProgramNode)`: contexts + ABI table pre-pass, then code; prologue/epilogue; **parameter marshalling via `r0..r3` and pseudo-globals**, only if `main` exists emits `EmitJmp("func_main")`; `FunctionLabelCollector` validates labels and assigns unique asm names |
 | `ConstantEvaluator` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Evaluate(ASTNode, structTable, er)` - constant folding for the data section |
 | `LocalVarCollector` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Collect(BlockNode)` -> `Dictionary<string, VariableNode>` |
+| `FunctionLabelCollector` | `C.CodeGenerator.FunctionGen` | `internal static class` | `Collect(func, getAsmLabel, er)` -> label-to-asm-name map; function scope, duplicate/undefined diagnostics |
 | `RegisterAllocator` | `C.CodeGenerator.RegistersAlloc` | `static partial class` | `AllocateRegisters(func, localVars, structTable, extraReserved?)` -> `RegisterAllocationResult`; default home pool `r0..r21` (scratch `r22..r27` + specials reserved); preferred colors for params 0..3, call-clobbered variables forbidden `r0..r3`; pipeline `CfgBuilder` -> `Liveness` -> `InterferenceGraph` -> `CoalescingColorer` + spill loop |
-| `CfgBuilder` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | AST -> basic blocks (`IrInstruction`: defs/uses/IsCopy/HasCall/LiveOut), RPO order; inline asm operands contribute uses/defs |
+| `CfgBuilder` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | AST -> basic blocks (`IrInstruction`: defs/uses/IsCopy/HasCall/LiveOut), `goto`/computed-goto edges, RPO order; inline asm operands contribute uses/defs |
 | `Liveness` | `C.CodeGenerator.RegistersAlloc` | `internal static class` | `Run(rpo, tracked)` - `LiveIn`/`LiveOut` fixpoint over RPO |
 | `InterferenceGraph` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | Adjacency + moves + spill cost (baseline 0.01, +4 per use / +3 per def, scaled by `10^loopDepth`); copy coalescing only for identical type keys |
 | `CoalescingColorer` | `C.CodeGenerator.RegistersAlloc` | `internal sealed class` | simplify/freeze/coalesce/spill coloring with optional `preferredColors`/`forbiddenColors`; result `Color`/`Spills`/`CoalescedCount` |
@@ -257,7 +262,7 @@ Organization notes:
 | `IOptimizerIRRule` | `Asm.IR` | `interface` | `TryOptimize(items, index, passCount, out newIndex)`, `GetLogs()`, `Clear()` |
 | `IROptimizer` | `Asm.IR` | `class` | `Optimize(items, maxPasses = 5)` - up to a fixed point; `Clear()` on entry |
 | `InstructionEncoder` | `Asm.Utils` | `static class` | `Encode`/`EncodeR`/`EncodeI`/`EncodeU`/`EncodeJ` + `EncodeLDI`/...; **`Decode(uint)`** with cases for `CASTZ`/`CASTS`; extension blocks |
-| `AsmExtensions` | `Asm.Utils` | `static class` | `EmitMov`/.../`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData`/`EmitInstWithLabel`, `EmitJb`/`EmitJa` |
+| `AsmExtensions` | `Asm.Utils` | `static class` | `EmitMov`/.../`EmitJmpInd`/`EmitInstI`/`EmitInstR`/`EmitInstU`/`EmitInstJ`/`EmitInstWithData`/`EmitInstWithLabel`, `EmitJb`/`EmitJa` |
 
 ### Frontend
 
@@ -268,7 +273,7 @@ Organization notes:
 - `Parser.TopLevel.cs` - `Parse()`: `struct`, `#include`, `extern`, functions, globals; `_structNames` is populated as they are encountered.
 - `Parser.Declarations.cs` - `ParseDeclSpec` (returns `pointerLevel`, so `int p`/`int *p`/`int **p`) / `ParseDeclarators` / `ParseVariableTail` / `ParseFunction(type, name, isReturnPointer)`.
 - `Parser.Expressions.cs` - `ParseAssignment` -> `ParseLogicalOr` -> `ParseLogicalAnd` -> `ParseBitwiseOr`/`Xor`/`And` -> `ParseEquality` -> `ParseRelational` -> `ParseShift` -> `ParseAdditive` -> `ParseMultiplicative` -> `ParseUnary` -> `ParsePrimary`.
-- `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseInlineAsm` (optional operand list + duplicate-register validation).
+- `Parser.Statements.cs` - `ParseBlock`/`ParseBody`/`ParseIf`/`ParseWhile`/`ParseDoWhile`/`ParseFor`/`ParseReturn`/`ParseBreak`/`ParseContinue`/`ParseGoto`/`ParseLabel`/`ParseInlineAsm` (optional operand list + duplicate-register validation). Empty statements (`;`) are skipped; `label:` and `goto *expr;` are recognized here.
 - `Parser.Literals.cs` - `ParseStringText` (escape expansion -> `string`), `ParseStringToNodes` (`char s[] = "..."`), `ParseStringAtom` (`"..."` as an expression), `ParseCharLiteral`/`ParseHexChar`.
 
 `Parse` handles:
@@ -277,13 +282,14 @@ Organization notes:
 - `extern <type> <name>(<params>);` - `FunctionNode` with `IsExternal = true`, `Body = null!`.
 - Functions and global variables via `ParseDeclSpec`/`ParseDeclarators`.
 - `asm { ... }` - `InlineAsmNode` with the text; `asm (operands) { ... }` - the same node plus `Operands` (`InlineAsmOperand` list; see [Inline asm operands](#inline-asm-operands)); optional trailing `;` is consumed.
+- `label:` - `LabelNode`; `goto name;` - `GotoNode`; `goto *expr;` - `ComputedGotoNode`; `&&label` in `ParseUnary` - `LabelAddressNode` (GNU C labels as values). Binary `&&` remains logical AND.
 - Postfix `++`/`--`, `.`/`->`, `[i]`, `(args)` - in the `ParsePrimary` loop (in `Parser.Expressions.cs`).
 - `sizeof` - in `ParseUnary`, including `sizeof(const T)`, `sizeof(const T*)` and any depth: `sizeof(int**)`.
 - `const` qualifiers - `ParseDeclSpec`.
 - **`ParseFunction(type, name, isReturnPointer)` - `isReturnPointer` is passed into `FunctionNode.ReturnIsPointer`** (needed for the overflow cast of `return`).
 - **Casts to primitives** - expressions like `(byte)300` will round it to `44`; `*(int*)e` is supported (dereference of a cast), casts to user-defined structs are not supported
 
-**AST hierarchy (`Nantuc.Compiler.C.AST`)** - 30 node classes (+ the abstract `ASTNode`, plus `InlineAsmOperand.cs`, 32 files in `C/AST/`; `StructField` is declared in `StructDeclNode.cs`), split across files. The base `ASTNode` - the only abstract property is `NameNode` (`=> nameof(XxxNode)`). `StructDeclNode.Fields` is `List<StructField>` (positional record: `Type`, `Name`, `PointerLevel`, `IsConst`, `IsPointedConst`, `PointedType`, computed `IsPointer`/`ValueType`). `AssignmentNode` contains `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` contains `StructTypeName`, `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst` (no `StructTypeName`). `InlineAsmNode` has `AsmCode` + `List<InlineAsmOperand> Operands`; `InlineAsmOperand` has `Register`, `Value`, `OutputVariable`, computed `IsInput`/`IsOutput`/`IsLock`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**.
+**AST hierarchy (`Nantuc.Compiler.C.AST`)** - 34 node classes (+ the abstract `ASTNode`, plus `InlineAsmOperand.cs`, 36 files in `C/AST/`; `StructField` is declared in `StructDeclNode.cs`), split across files. The base `ASTNode` - the only abstract property is `NameNode` (`=> nameof(XxxNode)`). `StructDeclNode.Fields` is `List<StructField>` (positional record: `Type`, `Name`, `PointerLevel`, `IsConst`, `IsPointedConst`, `PointedType`, computed `IsPointer`/`ValueType`). `AssignmentNode` contains `LValue`, `CompoundOp`, `IndexExpr`. `VariableNode` contains `StructTypeName`, `IsPointer`/`PointedType`/`IsArray`/`ArraySize`/`ArrayInitializer` + `IsConst`/`IsPointedConst`. `ParameterNode` + `IsConst`/`IsPointedConst` (no `StructTypeName`). `InlineAsmNode` has `AsmCode` + `List<InlineAsmOperand> Operands`; `InlineAsmOperand` has `Register`, `Value`, `OutputVariable`, computed `IsInput`/`IsOutput`/`IsLock`. **`FunctionNode` - `LocalSize`, `IsExternal`, `ReturnIsPointer`**. Label nodes: `LabelNode(Name)`, `GotoNode(Target)`, `ComputedGotoNode(Target)`, `LabelAddressNode(Label)`.
 
 **`TokenTypeExtension`** (`Nantuc.Compiler.C.Lexer`) - `extension(TokenType).AsText` returns a human-readable name via a manual `switch`, without `Enum.ToString()`. Used in all parser messages - **AOT-safe, without reflection, without boxing**.
 
@@ -300,7 +306,7 @@ Organization notes:
 4. `FunctionAbiTable.Build(program.FunctionNodes, _contexts)` -> `_abi`; every context gets `Abi`.
 5. `MarkLabel("__global_init")` + `GenerateGlobalInit`: runtime initialization of scalar/pointer globals and pointer array initializers (`Scratch0`/`AddrScratch`); a struct initializer throws `NotSupported`; non-pointer array initializers are written directly into data by `EmitDataSection`.
 6. If a function named `main` exists - `EmitJmp("func_main")`.
-7. `GenerateFunction` for each non-external function (prologue -> `GenerateBlock(body, isFunctionBody: true)` -> epilogue).
+7. `GenerateFunction` for each non-external function: `FunctionLabelCollector.Collect` validates labels and assigns each a unique assembly name, then prologue -> `GenerateBlock(body, isFunctionBody: true)` -> epilogue.
 8. `EmitDataSection`: `EmitGlobalVariablesData` (zeroed/aligned globals, constant non-pointer array initializers), `EmitStringLiteralData`, `EmitExtraParameterSlots` (pseudo-globals `__param_<func>_<name>` for parameters 4+).
 
 **`FunctionContext.Create`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - computes:
@@ -310,6 +316,7 @@ Organization notes:
 - `SaveAreaSize = estimate == 0 ? 0 : (estimate + 1) * 8`, where `estimate = SaveDepthEstimator.Estimate(body, functionTable)`; no slot is reserved when no save area is needed.
 - `UsedRegisters` - distinct register homes from `VarMap` (`IsRegister` values), not every register named by the allocator (spilled variables and unused colors do not appear).
 - **`ReturnSize`/`ReturnIsSigned`/`ReturnIsVoid`** - for the cast of `return` in `GenerateReturn`.
+- `UserLabels` - label-to-assembly-name map filled by `FunctionLabelCollector` before code generation; a separate namespace from `VarMap`.
 
 **`SaveDepthEstimator`** (`Nantuc.Compiler.C.CodeGenerator.FunctionCtx`) - a pure function: public `Estimate(ASTNode?) -> int` and internal `Estimate(ASTNode?, IReadOnlyDictionary<string, FunctionNode>?)`; for each node returns an estimate of the maximum `ExpressionSaveDepth` depth. Each `SaveSlot` in the switch corresponds to one simultaneously occupied save slot (see `ExpressionGenerator.SaveRegToStack`). The estimate mirrors codegen decisions: simple operands (`ExpressionGenerator.IsSimpleOperand`: number/string/`sizeof`/identifier/`&identifier`/cast of simple) do not consume a save slot; comparisons hold a slot only for a non-simple left operand, binary ops only for a non-simple right; direct calls named in the function table avoid argument save slots when all register arguments are simple, unknown/indirect calls are conservative. Easy to test separately (`ExpressionSaveDepth` must cover every new AST node).
 
@@ -319,12 +326,12 @@ Organization notes:
 - Candidates = params/locals that are not arrays, not pointers, not structs; **variables whose address is taken (`&x`) are excluded** (`VariableAccessAnalyzer.CollectAddressTakenVars`).
 - Default reserved set = default scratch pool `r22..r27` (`RegisterMap.ScratchRegisters`) + `rFL`, `rSP`, `rHP`, `rIP`; the default home pool is **`r0..r21` (22 registers)**. `extraReserved` (inline asm locks + remapped scratch replacements) is added on top, so a function with locks can have fewer colors.
 - Preferred colors: parameter `i` (for `i = 0..3`) prefers its incoming ABI register `r0..r3`. Forbidden colors: `CollectCallClobberedVariables` returns variables used by an instruction with `HasCall` or live across it (in `LiveOut` and not defined there); they may not be colored `r0..r3`.
-- Pipeline: `CfgBuilder.Build(func)` (basic blocks + RPO; `IrInstruction` tracks `HasCall` and inline asm operand uses/defs) -> `Liveness.Run` (LiveIn/LiveOut fixpoint) -> `InterferenceGraph.Build` (adjacency + moves + spill cost) -> `CoalescingColorer.Run(preferredColors, forbiddenColors)` (simplify/freeze/coalesce/spill).
+- Pipeline: `CfgBuilder.Build(func)` (basic blocks + RPO + `goto`/computed-goto edges; `IrInstruction` tracks `HasCall` and inline asm operand uses/defs) -> `Liveness.Run` (LiveIn/LiveOut fixpoint) -> `InterferenceGraph.Build` (adjacency + moves + spill cost) -> `CoalescingColorer.Run(preferredColors, forbiddenColors)` (simplify/freeze/coalesce/spill). `goto L` adds an edge to the block of label `L`; `goto *expr` adds edges to every label in the function whose address is taken via `&&label`. Liveness runs to a fixed point on irreducible graphs, so labels inside loops and non-structured jumps are covered.
 - Spill loop: spilled variables are removed from the tracked set and the pipeline is repeated for the rest.
 - Returns `RegisterAllocationResult`: `VarToRegister`, `UsedRegisters`, `ElideCopies` (coalesced copies), `DeadAfterUse`, `SpillCount`, `CoalescedCount`.
 
 **ABI and register allocation** (`FunctionAbiTable`, `FunctionContext`, `FunctionGenerator.Prologue/Epilogue`, `ExpressionGenerator.Calls`, `RegisterMap`):
-- Scratch roles (`RegisterMap`): `Scratch0..Scratch4` -> `r22..r26`, `AddrScratch` -> `r27` by default; `ReturnReg` is fixed `r0` and `Arg(i)` is fixed `r0..r3`. Home registers are `r0..r21`; parameters 0..3 prefer their incoming `r0..r3`. Inline asm operands lock/mention registers; if a default scratch register is locked, `RegisterMap.Create` remaps the affected scratch role to a free home register (trying `r21..r4`, then `r3..r0`) and adds the replacement to the RA-reserved set; it throws if there are not enough free registers.
+- Scratch roles (`RegisterMap`): `Scratch0..Scratch4` -> `r22..r26`, `AddrScratch` -> `r27` by default; `ReturnReg` is fixed `r0` and `Arg(i)` is fixed `r0..r3`. Home registers are `r0..r21`; parameters 0..3 prefer their incoming `r0..r3`. Inline asm operands lock/mention registers; if a default scratch register is locked, `RegisterMap.Create` remaps the affected scratch role to a free home register (trying `r21..r4`, then `r3..r0`) and adds the replacement to the RA-reserved set; if there are not enough free registers it reports `CodeGen_NotEnoughRegisters` through `ErrorReporter.Throw`.
 - **Leaf function** = no direct calls, no indirect calls and no inline asm. It saves/restores nothing in the prologue/epilogue; its `UsedRegisters` is its clobber set. Around a call to a leaf function the caller pushes/pops only the intersection of its own `UsedRegisters` with the callee's clobber set, and only for `r4..r21` (`EmitCallerSaves` skips `r0..r3`; restoring `r0` would destroy the return value).
 - **Non-leaf function** is callee-saved for its caller: it saves in its prologue and restores in its epilogue its transitive clobber set (`UsedRegisters` + directly called leaf functions' used registers + the indirect-call union + all home registers `r4..r21` if it contains inline asm), except `r0..r3` which are caller-saved ABI registers and are never pushed/popped. Therefore a direct caller saves nothing around a call to a non-leaf function.
 - **Call-aware coloring (Stage 3)**: non-leaf functions may still place variables in `r0..r3` when their live range does not overlap a call instruction - `CollectCallClobberedVariables` forbids `r0..r3` only for call-clobbered variables. Functions with inline asm reserve `r0..r3` for RA entirely (`FunctionContext.Create`). Calls never save/restore `r0..r3` around `CALL`.
@@ -332,10 +339,10 @@ Organization notes:
 - **Parameter marshalling**: parameters 0..3 arrive in `r0..r3`; a parameter whose home is `r0..r3` uses a parallel-move scheduler (cycles are broken through `Scratch0`), a home above `r3` gets a direct `MOV`, a stack home gets `ADDR_SCRATCH = offset; ADDR_SCRATCH += rSP; STORE_IND incoming`. Parameters 4+ come through pseudo-globals `__param_<func>_<name>` and are loaded after the ABI moves (because their home may also be `r0..r3`); `EmitStackParam` requires a register home and emits `LOAD` + cast for non-pointers.
 - **Effect**: `int sum(int a, int b) { return a + b; }` now compiles to 3 instructions - `ADD r0, r1; CASTS.S32 r0; RET` (covered by `tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs`).
 
-**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: names `x` to which `&x` is applied (address-taken variables are excluded from coloring). Def/use positions are now computed by `CfgBuilder` per basic block.
+**`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: names `x` to which `&x` is applied (address-taken variables are excluded from coloring); the walk also visits the target expression of `goto *expr`. Def/use positions are now computed by `CfgBuilder` per basic block.
 
 **`ExpressionGenerator`** - `partial class` of 14 files (namespace `Nantuc.Compiler.C.CodeGenerator.Expression`, folder `Expression/`). Public API is `GenerateExpression(expr, targetReg)`; `GenerateExpression(expr)` is a compatibility wrapper over `RegisterMap.Default.Scratch0` (default `r0`), and internal call sites pass `Regs.Scratch0` or another mapped role explicitly. Internally distributed across partials:
-- `ExpressionGenerator.cs` - root + `GenerateExpression(expr)` / `GenerateExpression(expr, targetReg)`.
+- `ExpressionGenerator.cs` - root + `GenerateExpression(expr)` / `GenerateExpression(expr, targetReg)`; `LabelAddressNode` -> `LDI targetReg, label_asm_name`.
 - `ExpressionGenerator.Assignment.cs` - `GenerateAssignmentExpr(assign, targetReg)` - **assignment-as-expression** (result = new value). Covers:
   - `arr[i] = value` (via `StoreR0ToArrayElement`)
   - `*ptr = value` (via `GenerateExpression(operand, r0)` + `STORE_IND`)
@@ -351,6 +358,7 @@ Organization notes:
   - Optimization `targetReg == left operand`: right into `Regs.Scratch1`/`Regs.Scratch2` (default `r23`/`r24`; a simple identifier may reuse its home register when pointer scaling does not mutate it), `ApplyPointerArithmeticScaling` for `+`/`-` with pointers.
   - Pointer arithmetic: `ptr ± int` - scaling `int` by `sizeof(*ptr)`; `int + ptr` - the same. `ptr - ptr` is not scaled.
 - `ExpressionGenerator.PointerOps.cs` - `GenerateAddressOf` + `GenerateDereference` + the pointed-type resolver.
+  - `&&label` (`LabelAddressNode`) has type `"void*"`: it can be assigned to pointers, stored in arrays/dispatch tables, passed to calls, and compared as an unsigned address.
   - **Pointers of any depth:** `*p`, `**p`, `***p`. A type is a C-notation string (`"int"`, `"int*"`, `"int**"`), the level is the number of trailing `*`. `ResolvePointedType(expr)` = `TryResolveExprType(expr)` -> peel one `*` -> `GetSizeForType`.
   - `int **p` -> `PointedType = "int*"`: `*p` is an 8-byte load, `**p` is a 4-byte load. `sizeof(*pp) == 8`, `sizeof(**pp) == 4`; `sizeof(*sp)` for `struct S *sp` is `StructLayout.Size`.
   - `CodeGenUtils.GetSizeForType` maps any `T*...` to `S64`, so deref/assignment/compound/indexing/increment/pointer arithmetic/`sizeof` need no per-level code.
@@ -360,7 +368,7 @@ Organization notes:
 - `ExpressionGenerator.Calls.cs` - `FunctionCallNode`/`IndirectCallNode` + call-site casts of arguments to the parameter type (skipped when `IsCanonicalValue` says the value is already canonical). Arguments 0..3 go to `RegisterMap.Arg(i)` (`r0..r3`), arguments 4+ of a direct call go through pseudo-globals via `Regs.Scratch0`; indirect callee uses `Regs.Scratch4`; caller-save pushes/pops only `r4..r21` from `UsedRegisters` intersected with `FunctionAbiTable` clobbers (`EmitCallerSaves`/`EmitCallerRestores`), never `r0..r3`; result is moved from `ReturnReg` only when `targetReg != r0`.
 - `ExpressionGenerator.Cast.cs` - `GenerateCast`; pointer casts are no-ops (`S64`), `(void)` evaluates and discards.
 - `ExpressionGenerator.Conditions.cs` - `GenerateCondition` (expansion of `&&`/`||`, comparisons, comparison with zero).
-- `ExpressionGenerator.Helpers.cs` - `SaveRegToStack`/`RestoreRegFromStack`; `ExpressionSaveDepth`, slot = `TotalLocalSize + ExpressionSaveDepth * 8`, address via `Regs.AddrScratch` (default `r27`; may be remapped by `RegisterMap`). Also `IsSimpleOperand` (no save slot) and `IsCanonicalValue` (skip redundant overflow casts).
+- `ExpressionGenerator.Helpers.cs` - `SaveRegToStack`/`RestoreRegFromStack`; `ExpressionSaveDepth`, slot = `TotalLocalSize + ExpressionSaveDepth * 8`, address via `Regs.AddrScratch` (default `r27`; may be remapped by `RegisterMap`). Also `IsSimpleOperand` (no save slot; includes `LabelAddressNode` as one `LDI`) and `IsCanonicalValue` (skip redundant overflow casts).
 - `ExpressionGenerator.Increment.cs` - **`GenerateIncrement`** - `++`/`--` for `Identifier`/`ArrayAccess`/`Dereference`/`MemberAccess`. At the beginning - `const` checks. Step = 1 for scalars, **`sizeof(pointee)` when the lvalue value is itself a pointer** (`(*pp)++`, `pp[i]++`) - via `GetLValueStepBytes`/`GetIndexedElemStepBytes`. After the step and after load - `EmitCastToType`.
 - `ExpressionGenerator.MemberAccess.cs` - `GenerateMemberAddress` + `.`/`->`; `(*p).x`, `(*pp)->x` (`DereferenceNode` is resolved through `TryInferStructTypeFromPointerExpr`).
 - `ExpressionGenerator.Signedness.cs` - `IsExpressionSigned` (pointer casts are unsigned).
@@ -368,7 +376,7 @@ Organization notes:
 - `ExpressionGenerator.Unary.cs` - `GenerateUnaryOp` (for `-`, `!`, `~`).
 
 **`StatementGenerator`** - `partial class` of 6 files + `StatementTypeResolver` (namespace `Nantuc.Compiler.C.CodeGenerator.Statement`, folder `Statement/`). Public API - `GenerateBlock(BlockNode block, bool isFunctionBody = false)`; internally distributed across partials:
-- `StatementGenerator.cs` - root + switch over nodes, `_loopStack`.
+- `StatementGenerator.cs` - root + switch over nodes, `_loopStack`; `LabelNode` -> `MarkLabel`, `GotoNode` -> `EmitJmp`, `ComputedGotoNode` -> evaluate target into `Scratch0` + `JMP_IND`.
 - `StatementGenerator.Assignments.cs` - `GenerateAssignment` (4 lvalue branches) + register fast paths (`TryGenerateRegisterFastPath`, `TryGenerateRegisterBinaryFastPath`, `TryGenerateDeadLeftBinaryFastPath` using `Allocation.DeadAfterUse`); **at the beginning calls `_exprGen.CheckConstTarget`**.
 - `StatementGenerator.CompoundAssignments.cs` - `GenerateCompoundAssignment` -> `GenerateCompoundArrayElement` / `GenerateCompoundDeref` / `GenerateCompoundMember` / `GenerateCompoundIdent`; **overflow casts on all lvalues**; `+=`/`-=` scale the rvalue by `sizeof(pointee)` when the lvalue value is a pointer (`*pp += 1`, `pp[i] += 1`).
 - `StatementGenerator.ControlFlow.cs` - `GenerateIf`/`GenerateWhile`/`GenerateFor`/`GenerateDoWhile`/`GenerateReturn` (with `EmitCastToType` to the return type)/`GenerateBreak`/`GenerateContinue`.
@@ -606,9 +614,75 @@ Medium. The Nantuc C user works through `VmApplication.Compile(source)`; the lan
 
 ## Special information
 
+### Labels, `goto`, and computed goto
+
+Nantuc C supports:
+
+- `name:` - a named label;
+- `goto name;` - a direct jump;
+- `&&name` - a label address as a `void*` value (GNU C *labels as values*);
+- `goto *expr;` - a computed jump to the address produced by `expr`.
+
+Dispatch-table example:
+
+```c
+int main() {
+    int acc = 1;
+    int state = 0;
+    void *table[3];
+    table[0] = &&load;
+    table[1] = &&twice;
+    table[2] = &&done;
+
+dispatch:
+    goto *table[state];
+
+load:
+    acc = acc + 2;
+    state = 1;
+    goto dispatch;
+
+twice:
+    acc = acc * 2;
+    state = 2;
+    goto dispatch;
+
+done:
+    return acc;   // 6
+}
+```
+
+**Rules and scope.**
+
+1. A label belongs to a function, not to a block. Nested `{}` do not create a new label scope: all labels of a function share one namespace. A duplicate in the same function is `CodeGen_DuplicateLabel`; the same name in different functions is allowed.
+2. Label names are separate from variables and functions (as in C). For example, `int x; goto x; x: return x;` is valid: `goto` and `x:` use the label, `return x` uses the variable.
+3. `goto name` and `&&name` must reference a label in the **same** function; otherwise the compiler reports `CodeGen_UndefinedLabel`. Jumping into or out of a nested block is allowed, as in C. `break`/`continue` still target only the lexically enclosing loop.
+4. `goto *expr` has no static target check. In a valid program `expr` is the address of a label in the same function obtained via `&&label` (it may be copied through pointers, arrays, and passed to calls). Jumping to a label of another function, to an address after that function returned, to an arbitrary integer, or to `0` is undefined behavior. The VM checks only that the address is below RAM size; there is no active-call or label-membership check.
+5. A label address is a code address, not a safe reference to a function frame. After `RET` the numeric address remains, but `rSP`, local offsets, saved registers, and the return address belong to another call. Therefore **there are no global labels**: jumping into the body of a function that has already returned cannot restore its frame and will almost certainly corrupt the stack/registers. For cross-function state, use an explicit `state` + `switch`/`while`, tail calls, or a separate continuation mechanism rather than `goto`.
+
+**How the compiler implements it.**
+
+- `Parser.Statements.cs` parses `label:`, `goto name;`, and `goto *expr;`; `Parser.Expressions.cs` recognizes `&&label` as `LabelAddressNode` in `ParseUnary`. Binary `&&` remains logical AND.
+- AST: `LabelNode(Name)`, `GotoNode(Target)`, `ComputedGotoNode(Target)`, `LabelAddressNode(Label)`.
+- `FunctionLabelCollector` walks the function, checks duplicates and unresolved references, and assigns every label a unique assembly name (`L<n>`). Equal user label names in different functions therefore never merge into one code-section symbol.
+- Code generation: `label:` -> `MarkLabel(L<n>)`; `goto name` -> `JMP L<n>`; `&&name` -> `LDI reg, L<n>`; `goto *expr` -> evaluate `expr` into a scratch register + `JMP_IND reg`.
+- `CfgBuilder` adds an edge from the `goto` block to the label block, and for a computed goto an edge to every label in the function whose address is taken via `&&`. Liveness and register coloring therefore account for jumps around structured constructs, including irreducible graphs.
+- Analysis limitation: a `goto *expr` target is modeled as the set of labels whose address is taken in that function. Deriving another label address by arithmetic on `&&label`, or passing addresses between functions, is outside this model; use `asm` for such low-level tricks.
+
+**Implementation options compared.**
+
+| Option | Pros | Cons / when to use |
+|---|---|---|
+| **C/GNU style: function-scoped labels + `goto`/`goto *expr`** (implemented) | Familiar C semantics, supports leaving deeply nested loops, GNU-compatible syntax for jump tables; minimal frontend changes | A label is visible to the whole function rather than only its block; no static protection against `goto *` through a foreign/stale address. Good default for a C-like language |
+| **Block-scoped labels** (a label is visible only in its block and nested blocks; entering/leaving is restricted) | Easier static structure checks, less spaghetti, easier optimization | Not C-compatible: cannot leave a nested loop with one `goto`; more complex name lookup and diagnostics; computed goto still needs active-frame checks |
+| **Explicit label values / opaque handles** (`label_t`, separate type, possibly function id + activation generation; VM validates handles) | Safer: addresses cannot be forged, jumps after return can be rejected; useful for sandbox/VM | Requires new VM types/operations, runtime checks, ABI and possibly calling-convention changes; heavier and slower than code addresses. Makes sense as a separate safe mechanism, not as ordinary C-compatible `goto` |
+| **Global labels / continuations** (global label table, cross-function jumps) | Could support hand-written coroutines/state machines | Unsafe as plain `goto`: requires saving/restoring frames, or real continuations/activation records. Otherwise jumping into a foreign/finished function breaks `rSP`, locals, and return. Not recommended as a C `goto` extension |
+
+Recommendation for Nantuc C: keep **C/GNU style with function scope** as the primary option. Do not add global labels; if safe cross-function transfer is needed later, design it separately as a continuation/handle with activation validation rather than extending `goto`.
+
 ### AST node catalog
 
-All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/` (30 node classes; `InlineAsmOperand` and `StructField` are helper types in the same folder/file). The base `ASTNode` - only `NameNode`. `Parser.Parse()` returns `ProgramNode`.
+All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/` (34 node classes; `InlineAsmOperand` and `StructField` are helper types in the same folder/file). The base `ASTNode` - only `NameNode`. `Parser.Parse()` returns `ProgramNode`.
 
 **Roots / declarations**
 
@@ -631,6 +705,9 @@ All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/` (30 node classes
 | `ForNode` | `Init`, `Condition`, `Increment`, `Body` | `Parser.Statements.cs` -> `ParseFor` |
 | `ReturnNode` | `Value?` | `Parser.Statements.cs` -> `ParseReturn` |
 | `BreakNode` / `ContinueNode` | - | `Parser.Statements.cs` -> `ParseBreak` / `ParseContinue` |
+| `LabelNode` | `Name` | `Parser.Statements.cs` -> `ParseLabel` |
+| `GotoNode` | `Target` | `Parser.Statements.cs` -> `ParseGoto` (`goto name;`) |
+| `ComputedGotoNode` | `Target` | `Parser.Statements.cs` -> `ParseGoto` (`goto *expr;`) |
 | `InlineAsmNode` | `AsmCode: string`, `Operands: List<InlineAsmOperand>` | `Parser.Statements.cs` -> `ParseInlineAsm` |
 | `InlineAsmOperand` (not an `ASTNode`) | `Register`, `Value`, `OutputVariable`; `IsInput`/`IsOutput`/`IsLock` | `Parser.Statements.cs` -> `ParseInlineAsm` |
 
@@ -650,10 +727,11 @@ All nodes are in **`Nantuc.Compiler.C.AST`**, files in `C/AST/` (30 node classes
 | `IndirectCallNode` | `Callee`, `Arguments` | `Parser.Expressions.cs` -> `ParsePostfixIndirectCall` |
 | `ArrayAccessNode` | `ArrayName`, `Index` | `Parser.Expressions.cs` -> `ParseIdentifierAtom` |
 | `AddressOfNode` / `DereferenceNode` | `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
+| `LabelAddressNode` | `Label` (`&&name` -> label address) | `Parser.Expressions.cs` -> `ParseUnary` |
 | `MemberAccessNode` | `Object`, `FieldName`, `IsArrow` | `Parser.Expressions.cs` -> `ParsePostfixMemberAndIncrement` |
 | `SizeofTypeNode` / `SizeofExprNode` | `TypeName`/`PointerLevel`, `Operand` | `Parser.Expressions.cs` -> `ParseUnary` |
 
-Total 30 successors. **Who walks the AST in the code generator:** `ExpressionGenerator` (all partials), `StatementGenerator` (all partials + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use per block incl. inline asm operands, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `ConstantEvaluator`, `FunctionAbiTable.Visit`, `InlineAsmAnalysis.Visit`. When adding a node - update all these places.
+Total 34 successors. **Who walks the AST in the code generator:** `ExpressionGenerator` (all partials), `StatementGenerator` (all partials + `StatementTypeResolver`), `SaveDepthEstimator`, `RegisterAllocator` (`CfgBuilder` - def/use per block incl. inline asm operands and goto/computed-goto edges, `VariableAccessAnalyzer.CollectAddressTakenVars`), `LocalVarCollector.Collect`, `FunctionLabelCollector.Collect`, `ConstantEvaluator`, `FunctionAbiTable.Visit`, `InlineAsmAnalysis.Visit`. When adding a node - update all these places.
 
 ### Narrow integer type overflow
 
@@ -835,7 +913,7 @@ source (Nantuc C)
 Lexer.Tokenize() -> List<Token>                  // <<=, >>= - 3-character
   │
   ▼
-Parser.Parse() -> ProgramNode                     // C.AST; 30 node classes
+Parser.Parse() -> ProgramNode                     // C.AST; 34 node classes
   │  (ParseDeclSpec: [const] Type [* [* ...]]; ParseFunction: isReturnPointer)
   │  (partials: Parser.cs / .TopLevel.cs / .Declarations.cs /
   │             .Expressions.cs / .Statements.cs / .Literals.cs)

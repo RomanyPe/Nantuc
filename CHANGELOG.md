@@ -10,6 +10,18 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.47.0] - 2026-12-25
+
+### Added
+- **Diagnostics**: new `ErrorCode` values `CodeGen_NotEnoughRegisters` (1320) and `CodeGen_ArgumentIndexOutOfRange` (1321) with default message templates; documented in `docs/error-codes.md` and `docs/error-codes.ru.md`.
+- **`Nantuc C` labels and computed goto**: added function-scoped labels (`name:`), direct `goto name;`, GNU-style computed goto (`goto *expr;`), and label addresses (`&&name`, type `void*`). Labels are resolved within one function and live in a namespace separate from variables/functions; duplicates and unresolved references produce `CodeGen_DuplicateLabel` (1318) and `CodeGen_UndefinedLabel` (1319). Code generation emits `JMP` for direct jumps and `LDI` + `JMP_IND` for computed jumps; CFG/liveness, register allocation, and ABI analysis account for the new control-flow edges.
+
+### Changed
+- **`Nantuc C` codegen**: `RegisterMap` now reports register-mapping errors through `ErrorReporter.Throw` instead of raw exceptions: `CodeGen_NotEnoughRegisters` when inline-asm locks leave no free register for a remapped scratch role, and `CodeGen_ArgumentIndexOutOfRange` for an out-of-range ABI argument index. `RegisterMap.Arg(int index, ErrorReporter errorReporter)` and `RegisterMap.Create(IReadOnlySet<RegType>? lockedRegisters, out IReadOnlySet<RegType> extraReservedForAllocator, ErrorReporter reporter)` now require the reporter as a mandatory parameter (the overloads without it were removed), and the code generator passes its reporter through.
+- **Tests**: added a regression test that exhausts the replacement register pool with inline-asm locks and checks `CodeGen_NotEnoughRegisters`; the new numeric codes are pinned in `CodeExceptionTests`.
+- **Compiler docs**: added a "Labels, goto, and computed goto" section to both compiler READMEs covering syntax, semantics, implementation, function-scope/global-label trade-offs, and alternative label designs; updated diagnostics/error-code docs, the error-code validation table, and Nantuc C syntax highlighting for `goto`.
+- **Tests**: added `GotoTests` covering direct/backward jumps, entering nested blocks, duplicate/undefined label diagnostics, computed-goto dispatch tables, label-address typing, and ABI/liveness cases where the computed-goto target calls a function.
+
 ## [0.46.1] - 2026-12-19
 
 ### Added

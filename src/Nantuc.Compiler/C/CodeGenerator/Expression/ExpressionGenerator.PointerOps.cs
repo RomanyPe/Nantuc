@@ -153,6 +153,11 @@ public partial class ExpressionGenerator
                 typeName = CodeGenUtils.MakePointer(addrTargetType, 1);
                 return true;
 
+            case LabelAddressNode:
+                // Адрес метки ведёт себя как void* (GNU C: labels as values).
+                typeName = "void*";
+                return true;
+
             case CastNode cast:
                 typeName = CodeGenUtils.MakePointer(cast.TypeName, cast.PointerLevel);
                 return true;

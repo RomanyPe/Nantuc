@@ -2,6 +2,7 @@ using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator;
 using Nantuc.Compiler.C.Lexer;
 using Nantuc.Diagnostics;
+using System.Collections.Frozen;
 
 namespace Nantuc.Compiler.C.Parser;
 
@@ -10,15 +11,11 @@ public partial class Parser
     // ============================================================
     // Типы, деклараторы, объявления переменных.
     // ============================================================
-    private static readonly HashSet<string> BuiltinTypes =
-    [
-        "int", "char", "void", "byte", "ushort", "ulong", "short", "long", "uint"
-    ];
 
     private bool IsTypeSpecifier()
     {
         if (Current.Type == TokenType.Keyword && Current.Value == "const") return true;
-        if (Current.Type == TokenType.Keyword && BuiltinTypes.Contains(Current.Value)) return true;
+        if (Current.Type == TokenType.Keyword && NantucCLanguageDefinition.BuiltinTypes.Contains(Current.Value)) return true;
         if (Current.Type == TokenType.Identifier && _structNames.Contains(Current.Value)) return true;
         if (Current.Type == TokenType.Keyword && Current.Value == "struct") return true;
         return false;

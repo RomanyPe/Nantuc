@@ -1,4 +1,4 @@
-﻿# Nantuc.Diagnostics - README
+# Nantuc.Diagnostics - README
 
 > Общий модуль диагностики: коды ошибок, шаблоны сообщений, `ErrorReporter`, `CodeException` и типизированные аргументы диагностики `DiagnosticData`.
 > Выделен из ядра, чтобы авторы компиляторов и расширений могли использовать единый механизм ошибок и подменять провайдер сообщений, не трогая `Nantuc.Kernel`.
@@ -73,7 +73,7 @@ Nantuc.Diagnostics/
 | 1000–1001 | Общие | `NotSupported`, `NotImplemented` |
 | 1100–1102 | Лексер | `Lexer_UnexpectedCharacter`, `Lexer_InvalidNumber`, `Lexer_UnterminatedString` |
 | 1200–1210 | Парсер | `Parser_UnknownType` (1200), `Parser_ExpectedToken` (1201), `Parser_UnexpectedToken` (1202), `Parser_InvalidAssignment` (1203), `Parser_ArraySizeNotConstant` (1204), `Parser_UnknownDirective` (1205), `Parser_StructNotDefined` (1206), `Parser_InvalidCharLiteral` (1207), `Parser_IncludeAmbiguous` (1208), `Parser_IncludeNotFound` (1209), `Parser_NestingTooDeep` (1210) |
-| 1300–1317 | CodeGen | `CodeGen_UnknownTypeSize` (1300) ... `CodeGen_DirectStructLoadStore` (1313), `CodeGen_BreakOutsideLoop` (1314), `CodeGen_ContinueOutsideLoop` (1315), **`CodeGen_AssignmentToConst` (1316)**, **`CodeGen_IncrementOfConst` (1317)** **[NEW]** |
+| 1300–1321 | CodeGen | `CodeGen_UnknownTypeSize` (1300) ... `CodeGen_DirectStructLoadStore` (1313), `CodeGen_BreakOutsideLoop` (1314), `CodeGen_ContinueOutsideLoop` (1315), **`CodeGen_AssignmentToConst` (1316)**, **`CodeGen_IncrementOfConst` (1317)**, `CodeGen_DuplicateLabel` (1318), `CodeGen_UndefinedLabel` (1319), `CodeGen_NotEnoughRegisters` (1320), `CodeGen_ArgumentIndexOutOfRange` (1321) |
 | 1400–1404 | Asm | `Asm_UndefinedLabel`, `Asm_DuplicateLabel`, `Asm_InvalidInstruction`, `Asm_UnknownRegister`, `Asm_UnknownMnemonic` |
 
 **Конвенция префикса имени файла (0.43, breaking):** шаблоны `Lexer_*` (1100–1102) и `Parser_*` (1200–1207, 1210) начинаются с `{0}` = имя исходного файла, поэтому вызывающий код обязан передать `DiagnosticData.Of(fileName)` первым аргументом. `Parser_IncludeAmbiguous` (1208) и `Parser_IncludeNotFound` (1209) сохраняют собственные трёхаргументные шаблоны и не требуют отдельного префикса с именем файла.
@@ -154,6 +154,10 @@ public class DefaultErrorMessageProvider(
 | `CodeGen_BreakOutsideLoop` | `"Operator \"break\" outside loop"` | - |
 | **`CodeGen_AssignmentToConst`** | **`"Cannot assign to const '{0}'"`** | **`string varName`** **[NEW]** |
 | **`CodeGen_IncrementOfConst`** | **`"Cannot increment/decrement const '{0}'"`** | **`string varName`** **[NEW]** |
+| `CodeGen_DuplicateLabel` | `"Label '{0}' is already defined in function '{1}'"` | `string label`, `string function` |
+| `CodeGen_UndefinedLabel` | `"Undefined label '{0}' in function '{1}'"` | `string label`, `string function` |
+| `CodeGen_NotEnoughRegisters` | `"Not enough registers to map scratch roles around locked registers"` | - |
+| `CodeGen_ArgumentIndexOutOfRange` | `"ABI argument index {0} is out of range (supported: 0..3)"` | `int index` |
 
 Полный порядок аргументов задаётся словарём шаблонов в `DefaultErrorMessageProvider`; таблица выше перечисляет основные случаи.
 

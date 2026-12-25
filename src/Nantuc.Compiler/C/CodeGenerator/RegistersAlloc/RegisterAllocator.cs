@@ -15,11 +15,13 @@ public static partial class RegisterAllocator
 
     private static HashSet<RegType> BuildDefaultReservedRegisters()
     {
-        var reserved = new HashSet<RegType>(RegisterMap.ScratchRegisters);
-        reserved.Add(RegType.rFL);
-        reserved.Add(RegType.rSP);
-        reserved.Add(RegType.rHP);
-        reserved.Add(RegType.rIP);
+        var reserved = new HashSet<RegType>(RegisterMap.ScratchRegisters)
+        {
+            RegType.rFL,
+            RegType.rSP,
+            RegType.rHP,
+            RegType.rIP
+        };
         return reserved;
     }
 
@@ -30,7 +32,7 @@ public static partial class RegisterAllocator
         return reserved;
     }
 
-    private static List<RegType> GetAvailableRegisters(IReadOnlySet<RegType> reserved)
+    private static List<RegType> GetAvailableRegisters(HashSet<RegType> reserved)
     {
         var regs = new List<RegType>(TotalRegisters);
         for (int i = 0; i < TotalRegisters; i++)
