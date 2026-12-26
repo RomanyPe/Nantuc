@@ -10,7 +10,7 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
-## [Unreleased]
+## [0.48.0] - 2026-12-26
 
 ### Added
 - **`Nantuc.VmApplication.Extensions`**: new `NanasmDecompiler` that converts a `DisassemblyResult` back into compilable Nanasm source - `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` and `NanasmDecompiler.Decompile(...)`. It restores all instruction forms, replaces control-flow targets and absolute memory/data addresses with generated labels (`label_1`, `label_2`, ...), and emits the `.data` section as raw `.byte` directives without splitting it by type. Added `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` to build a `DisassemblyResult` from raw image bytes (used by the CLI).

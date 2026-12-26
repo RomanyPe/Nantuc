@@ -10,7 +10,7 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
-## [Unreleased]
+## [0.48.0] - 2026-12-26
 
 ### Добавлено
 - **`Nantuc.VmApplication.Extensions`**: новый `NanasmDecompiler`, преобразующий `DisassemblyResult` обратно в компилируемый исходник Nanasm — `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` и `NanasmDecompiler.Decompile(...)`. Восстанавливает все формы инструкций, заменяет цели переходов/вызовов и абсолютные адреса памяти/данных сгенерированными метками (`label_1`, `label_2`, ...), а секцию `.data` выводит сырыми директивами `.byte` без разделения по типам. Добавлена перегрузка `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` для построения `DisassemblyResult` из сырых байтов образа (используется CLI).
