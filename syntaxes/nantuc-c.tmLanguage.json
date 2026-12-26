@@ -78,11 +78,11 @@
       "patterns": [
         {
           "name": "keyword.control.nantuc-c",
-          "match": "\\b(continue|return|while|break|else|goto|for|if|do)\\b"
+          "match": "\\b(continue|return|break|while|else|goto|for|do|if)\\b"
         },
         {
           "name": "storage.type.nantuc-c",
-          "match": "\\b(ushort|ulong|short|char|void|byte|long|uint|int)\\b"
+          "match": "\\b(ushort|short|ulong|byte|char|long|uint|void|int)\\b"
         },
         {
           "name": "storage.modifier.nantuc-c",
@@ -90,7 +90,7 @@
         },
         {
           "name": "keyword.other.nantuc-c",
-          "match": "\\b(struct|sizeof|asm)\\b"
+          "match": "\\b(sizeof|struct|asm)\\b"
         }
       ]
     },

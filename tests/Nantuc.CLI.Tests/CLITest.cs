@@ -60,7 +60,7 @@ public class CLITest(ITestOutputHelper log)
     }
 
     [Fact]
-    public void Run_With_DumbArgs()
+    public void Run_With_dumpArgs()
     {
         var ctx = new CliTestContext();
         ctx.WriteProjectFile("prog.nc", "int main() { return 0; }");
@@ -70,13 +70,13 @@ public class CLITest(ITestOutputHelper log)
         Assert.Equal(0, compile.ExitCode);
 
         var programPath = ctx.ProjectPath(ctx.FileSystem.Path.Combine("bin", "program.bin"));
-        var pathDumb = ctx.FileSystem.Path.Combine("bin", "dumb.bin");
+        var pathdump = ctx.FileSystem.Path.Combine("bin", "dump.bin");
 
-        var r = ctx.Run("run", "-p", programPath, "-dm", pathDumb);
+        var r = ctx.Run("run", "-p", programPath, "-dm", pathdump);
         DumpOnFailure(r.ExitCode == 0, log, r);
         Assert.Equal(0, r.ExitCode);
         Assert.True(
-            ctx.FileSystem.File.Exists(ctx.FileSystem.Path.Combine(ctx.Config.BaseDirectory, pathDumb)),
+            ctx.FileSystem.File.Exists(ctx.FileSystem.Path.Combine(ctx.Config.BaseDirectory, pathdump)),
             "не создан дамп памяти по -dm пути");
     }
     [Fact]

@@ -1,4 +1,5 @@
-﻿using Nantuc.Diagnostics;
+﻿using Nantuc.Common;
+using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.Asm.Base;
 
@@ -9,6 +10,11 @@ public abstract class AssemblerBase(ulong baseAddress, ErrorReporter ErrorReport
     public int CodeSectionSize { get; protected set; } = -1;
     public int DataSectionStart { get; protected set; } = -1;
     public int DataSectionSize { get; protected set; } = -1;
+    /// <summary>
+    /// В код уже была добавлена инструкция <see cref="OpCode.END"/>.
+    /// Используется, чтобы не дописывать завершающий END повторно.
+    /// </summary>
+    public bool HasEndInstruction { get; protected set; }
 
     public abstract byte[] Build();
     public abstract void EmitInstruction(uint instruction);

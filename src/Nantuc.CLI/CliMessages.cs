@@ -8,7 +8,7 @@ public class CliMessages
         Commands:
           compile   Compile source files into a program image
           run       Execute a compiled program in the VM emulator
-          disasm    Disassemble a compiled program
+          disasm    Disassemble or decompile a compiled program
           lib       Manage include libraries
           help, h   Show this help
 
@@ -29,13 +29,20 @@ public class CliMessages
                                      8B 16B 32B 64B 128B 256B
           -l, -limit <N>             Max steps to execute (default: unlimited)
           -t, -timer, -lt            Print elapsed time when the program ends
-          -dm, -dumbm, -dumb-memory <file>     Save a memory dump to <file> when execution ends
-          -dr, -dumbr, -dumb-registers <file>  Save a register dump to <file> when execution ends
+          -dm, -dumpm, -dump-memory <file>     Save a memory dump to <file> when execution ends
+          -dr, -dumpr, -dump-registers <file>  Save a register dump to <file> when execution ends
                 
         disasm options:
           -f, -file <file>           Program image to disassemble (required)
-          -cs, -codes <N>            Number of bytes to disassemble (default: file size)
+          -cs, -codes <N>            Number of code bytes (default: file size)
+          -tn, -toasm, -tonanasm     Decompile to compilable Nanasm instead of listing
           -s, -save <dir>            Save output to <dir>/result-decompile.txt
+                                     (result-decompile.nanasm with -tn)
+
+        disasm decompiler notes:
+          Labels are emitted as label_1, label_2, ...; the .data section is
+          emitted as raw .byte directives. With -tn and a .data section, pass
+          the code section size (including alignment padding) via -cs.
 
         lib actions:
           add <name> <content>       Add a library from inline content
@@ -50,6 +57,7 @@ public class CliMessages
           nantuc compile -s bin -o
           nantuc run -p bin/program.bin -ram 4MB -l 100000
           nantuc disasm -f bin/program.bin -cs 64 -s out
+          nantuc disasm -f bin/program.bin -cs 64 -tn -s out
           nantuc lib add -p ./extra.inc
           nantuc lib list
         """;

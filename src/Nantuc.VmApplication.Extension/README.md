@@ -22,8 +22,9 @@ Depends on `[Nantuc.VmApplication]` (transitively on `Diagnostics`, `Kernel`, `C
 
 `Nantuc.VmApplication.Extensions` provides "ready-made solutions" ("batteries") for the core API. There are no new core abstractions here, only extensions on top of existing ones: `DeviceContext`, `AsyncDeviceContext`, `VmHost`, `VmHostProject`, `VmEmulator`, `IPortController`. You do not have to include this module - the core API works without it. But with it you get:
 
-- **Disassembler** (`Disassembler` / `StringDisassembler` / `InstructionFormatter`): splits `CompilationResult.Program` into `DecodedInstruction[]` + `DecodedDataChunk[]` and a textual representation (like `objdump`).
+- **Disassembler** (`Disassembler` / `StringDisassembler` / `InstructionFormatter` / `NanasmDecompiler`): splits `CompilationResult.Program` (or raw image bytes) into `DecodedInstruction[]` + `DecodedDataChunk[]`, formats a textual representation (like `objdump`), and decompiles the `DisassemblyResult` back into compilable Nanasm source.
 - **Debugger** (`Debugger`): step-by-step execution on top of `DeviceContext` - `Step` / `StepOver` / `StepOut` / `Continue` / `ContinueTo` / `RunToEnd`, breakpoints, best-effort call stack recovery, RAM reading (`ReadUInt16/32/64`, `ReadCString`), disassembling the current instruction via `StringDisassembler`. It does not use `AsRawDevice` or `unsafe` - only the public API of `DeviceContext` / `ProcessorSnapshot`.
+> the debugger is in need of an overhaul
 - **I/O devices** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): output bytes/UTF-8/UTF-16 from the VM to a `TextWriter`. Plus `PortCharEncoding` and `OutputPortLayout` (8-byte window layout).
 - **Async device** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): a VM device with its own RAM, processor, and I/O port block; asynchronous `Run` / `DebugRun` / `Step` / `StepDebug`, HALT/wake support, Step/Continuous modes, helper registration methods, and memory utilities. Namespace - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
 - **Compilation utilities** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` and `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - one line instead of a pipeline - plus their async counterparts `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, built on `AsyncDeviceContext`. All variants can register UART via `QueuedIOStream` if the `output` parameter is passed.
@@ -60,9 +61,10 @@ Nantuc.VmApplication.Extensions/
  ├── Disassembler/
  │   ├── DecodedDataChunk.cs                   # record struct (Address, Value, Bytes, DecodedString, ByteLength)
  │   ├── DecodedInstruction.cs                 # record struct (Address, RawInstruction, OpCode, Reg1, Reg2, DataSize, Data64?, ByteLength)
- │   ├── Disassembler.cs                       # public static: extension(res).Disassemble(int?) -> DisassemblyResult
- │   ├── DisassemblyResult.cs                  # sealed: Instructions, DataChunks, BaseAddress, CodeSize, TotalSize, BytesConsumed, HasDataSection
+ │   ├── Disassembler.cs                       # public static: extension(res).Disassemble(int?) and Disassemble(ReadOnlySpan<byte>, int?, ulong) -> DisassemblyResult
+ │   ├── DisassemblyResult.cs                  # sealed: Instructions, DataChunks, BaseAddress, CodeSize, TotalSize, BytesConsumed, HasDataSection; ToNanasm()
  │   ├── InstructionFormatter.cs               # static: Format(DisassemblyResult | DecodedInstruction); Format(StringBuilder, ...)
+ │   ├── NanasmDecompiler.cs                   # static: Decompile(DisassemblyResult) -> compilable Nanasm; extension(res).DecompileToNanasm(int?)
  │   └── StringDisassembler.cs                 # static: Disassemble(ReadOnlySpan<byte>, int, ulong) -> string; extension(res).DisassembleToString()
  ├── Emulator/IO/
  │   ├── NumericIOStream.cs                    # synchronous: writes numeric character codes
@@ -95,9 +97,10 @@ Nantuc.VmApplication.Extensions/
 ## API
 
 ### Disassembler
-*(The signatures of `DecodedInstruction`, `DecodedDataChunk`, `DisassemblyResult`, `Disassembler`, `StringDisassembler`, `InstructionFormatter` are unchanged; only explanations are translated)*
 - `compilation.Disassemble()` - the whole stream as code; `compilation.Disassemble(codeSize: compilation.CodeSize)` - with a data section.
+- `Disassembler.Disassemble(ReadOnlySpan<byte> program, int? codeSize = null, ulong baseAddress = 0)` - the same for raw image bytes.
 - Format: `XXXXXXXX: XXXXXXXX MNEMONIC [data = 0x...]` - like in `objdump`. For the data section: `XXXXXXXX: XX XX ... .data 0xXXXXXXXXXXXXXXXX "string"`.
+- `NanasmDecompiler.Decompile(DisassemblyResult)`, `disassembly.ToNanasm()` and `compilation.DecompileToNanasm(codeSize)` return compilable Nanasm source. Control-flow targets and absolute data/memory addresses become labels `label_1`, `label_2`, ... in ascending address order; the `.data` section is emitted as raw `.byte` directives (8 bytes each, the last one may be shorter) without splitting by type. Byte-identical reassembly requires the `.data` section to start on an 8-byte boundary (pass the code size including alignment padding, e.g. `compilation.CodeSize`); otherwise `NotSupportedException` is thrown.
 
 ### Debugger
 - `DebugStopReason` - `enum`: `None` (debugger has not stopped yet), `StepComplete` (one instruction executed), `Breakpoint` (breakpoint hit), `Completed` (program executed END), `Faulted` (BiosStatus != EndProgram && != Success), `Sleeping` (HALT), `StepLimit` (step limit reached in Continue), `UserStop` (RequestStop()), `Error` (internal debugger error).
@@ -253,6 +256,7 @@ foreach (var inst in disasm.Instructions)
 foreach (var chunk in disasm.DataChunks)
     Console.WriteLine($"{chunk.Address:X8}: {chunk.Value:X16}  \"{chunk.DecodedString}\"");
 Console.WriteLine(comp.DisassembleToString());
+Console.WriteLine(comp.DecompileToNanasm(comp.CodeSize)); // compilable Nanasm
 ```
 
 **Step-by-step debugging with breakpoints:**

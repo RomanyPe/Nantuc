@@ -6,10 +6,10 @@ using System.Text;
 namespace Nantuc.CLI;
 
 /// <summary>
-/// Реализация <see cref="IRibraryFileService"/> поверх абстракции <see cref="IFileSystem"/>.
+/// Реализация <see cref="ILibraryFileService"/> поверх абстракции <see cref="IFileSystem"/>.
 /// Один и тот же класс работает с <c>RealFileSystem</c> (диск) и <c>MockFileSystem</c> (память).
 /// </summary>
-public sealed class FileSystemLibraryFileService : IRibraryFileService
+public sealed class FileSystemLibraryFileService : ILibraryFileService
 {
     private readonly IFileSystem _fs;
     private readonly IProjectFilesConfig _config;
@@ -24,7 +24,7 @@ public sealed class FileSystemLibraryFileService : IRibraryFileService
         _fs.Directory.CreateDirectory(_includePath); // гарантируем существование
     }
 
-    // ---------- IRibraryFileService ----------
+    // ---------- ILibraryFileService ----------
     public bool TryGetFullPath(string path, [NotNullWhen(true)] out string? fullPath)
     {
         try

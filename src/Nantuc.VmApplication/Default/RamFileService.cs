@@ -58,7 +58,7 @@ public class RamFileService : IFileService
 
     private static bool HasAllowedExtension(string file, IProjectFilesConfig config)
         => HasAnyExtension(file, config.ExtensionsNantucC)
-           || HasAnyExtension(file, config.ExtensionsAsm);
+           || HasAnyExtension(file, config.ExtensionsNanasm);
 
     private static bool HasAnyExtension(string file, IReadOnlyList<string> extensions)
     {

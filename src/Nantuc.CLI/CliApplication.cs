@@ -5,15 +5,15 @@ namespace Nantuc.CLI;
 
 public sealed class CliApplication
 {
-    private readonly IRibraryFileService _fileService;
+    private readonly ILibraryFileService _fileService;
     private readonly IProjectFilesConfig _projectConfig;
     private readonly TextWriter _out;
     private readonly TextWriter _error;
 
-    private CliApplication(IRibraryFileService fs, IProjectFilesConfig cfg, TextWriter @out, TextWriter err)
+    private CliApplication(ILibraryFileService fs, IProjectFilesConfig cfg, TextWriter @out, TextWriter err)
         => (_fileService, _projectConfig, _out, _error) = (fs, cfg, @out, err);
 
-    public static CliApplication Create(IRibraryFileService fileService, IProjectFilesConfig projectConfig,
+    public static CliApplication Create(ILibraryFileService fileService, IProjectFilesConfig projectConfig,
                                         TextWriter output, TextWriter error)
         => new(fileService, projectConfig, output, error);
 

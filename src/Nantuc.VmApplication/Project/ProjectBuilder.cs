@@ -72,20 +72,21 @@ public static class ProjectBuilder
         foreach (string inc in asmIncludes.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string asmCode = ReadInclude(fileService, inc, paths, ErrorReporter);
-            asmParser.Assemble(asmCode, assembler);
+            asmParser.Assemble(asmCode, assembler, allowDataSection: true);
         }
 
         foreach (SourceFile file in files.Where(file => file.Language == SourceLanguage.Nanasm))
         {
-            asmParser.Assemble(file.Content, assembler);
+            asmParser.Assemble(file.Content, assembler, allowDataSection: true);
         }
 
         var funcGen = new FunctionGenerator(assembler, structLayouts, ErrorReporter);
         funcGen.Generate(combinedAst);
 
         // Для сгенерированного main END уже есть в эпилоге; хвостовой END нужен
-        // только программам без main (библиотеки/чистый Nanasm).
-        if (mainFunc is not { IsExternal: false })
+        // только программам без main (библиотеки/чистый Nanasm), в которых END
+        // ещё не был задан явно (иначе повторный END после .data испортил бы образ).
+        if (mainFunc is not { IsExternal: false } && !assembler.HasEndInstruction)
             assembler.EmitEnd();
 
         return resLog;
@@ -185,7 +186,7 @@ public static class ProjectBuilder
 
     private static bool IsAsm(IProjectFilesConfig config, string name)
     {
-        var extensions = config.ExtensionsAsm;
+        var extensions = config.ExtensionsNanasm;
         return HasExtension(extensions, Path.GetExtension(name));
     }
 
@@ -211,4 +212,3 @@ public static class ProjectBuilder
         else return SourceLanguage.None;
     }
 }
-

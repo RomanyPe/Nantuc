@@ -169,6 +169,118 @@ public class DisassembleCommandTests(ITestOutputHelper log)
         Assert.False(string.IsNullOrWhiteSpace(disasm.Stdout));
     }
 
+    // --- декомпилятор в компилируемый Nanasm ---
+
+    [Theory]
+    [InlineData("-tn")]
+    [InlineData("-toasm")]
+    [InlineData("-tonanasm")]
+    public void Execute_NanasmMode_ProducesCompilableText(string flag)
+    {
+        var ctx = new CliTestContext();
+        var path = WriteProgram(ctx, 0x01, 0x00, 0x00, 0x00);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var cmd = CreateRequired(["-f", path, flag], ctx, stdout, stderr);
+        int exit = cmd.Execute();
+
+        Assert.Equal(0, exit);
+        Assert.Contains(".text", stdout.ToString());
+        Assert.Contains("END", stdout.ToString());
+        Assert.Equal("", stderr.ToString());
+    }
+
+    [Fact]
+    public void Execute_NanasmMode_WithSave_WritesNanasmFile()
+    {
+        var ctx = new CliTestContext();
+        var path = WriteProgram(ctx, 0x01, 0x00, 0x00, 0x00);
+
+        var res = ctx.Run("disasm", "-f", path, "-tn", "-s", "out");
+
+        DumpOnFailure(res.ExitCode == 0, log, res);
+        Assert.Equal(0, res.ExitCode);
+        Assert.Contains("result saved", res.Stdout);
+        Assert.True(
+            ctx.FileSystem.File.Exists(ctx.ProjectPath(ctx.FileSystem.Path.Combine("out", "result-decompile.nanasm"))),
+            "ожидался out/result-decompile.nanasm");
+        Assert.False(
+            ctx.FileSystem.File.Exists(ctx.ProjectPath(ctx.FileSystem.Path.Combine("out", "result-decompile.txt"))),
+            "в режиме -tn не должен создаваться текстовый листинг");
+    }
+
+    [Fact]
+    public void Execute_NanasmMode_UnalignedData_ReturnsError()
+    {
+        var ctx = new CliTestContext();
+        var path = WriteProgram(ctx, 0x01, 0x00, 0x00, 0x00, 0xAA, 0x00, 0x00, 0x00);
+
+        var res = ctx.Run("disasm", "-f", path, "-cs", "4", "-tn");
+
+        Assert.Equal(-1, res.ExitCode);
+        Assert.Contains("8-byte aligned", res.Stderr);
+    }
+
+    [Fact]
+    public void Compile_Then_DecompileNanasm_Then_Compile_And_Run_RoundTrips()
+    {
+        var ctx = new CliTestContext();
+        ctx.WriteProjectFile("prog.nanasm",
+            """
+            .text
+                LDI r0, 0x2A
+                JMP done
+            .data
+            value:
+                .byte 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08
+            .text
+            done:
+                END
+            """);
+
+        var compile = ctx.Run("compile", "-s", "bin");
+        DumpOnFailure(compile.ExitCode == 0, log, compile);
+        Assert.Equal(0, compile.ExitCode);
+
+        var programPath = ctx.ProjectPath(ctx.FileSystem.Path.Combine("bin", "program.bin"));
+        var disasm = ctx.Run("disasm", "-f", programPath, "-cs", "40", "-tn");
+        DumpOnFailure(disasm.ExitCode == 0, log, disasm);
+        Assert.Equal(0, disasm.ExitCode);
+        Assert.Contains(".data", disasm.Stdout);
+        Assert.Contains(".byte ", disasm.Stdout);
+        Assert.Contains("label_1:", disasm.Stdout);
+
+        ctx.FileSystem.File.Delete(ctx.ProjectPath("prog.nanasm"));
+        ctx.WriteProjectFile("decompiled.nanasm", disasm.Stdout);
+
+        var recompile = ctx.Run("compile", "-s", "bin2");
+        DumpOnFailure(recompile.ExitCode == 0, log, recompile);
+        Assert.Equal(0, recompile.ExitCode);
+
+        var recompiledPath = ctx.ProjectPath(ctx.FileSystem.Path.Combine("bin2", "program.bin"));
+        Assert.Equal(ctx.Service.ReadFile(programPath), ctx.Service.ReadFile(recompiledPath));
+
+        var run = ctx.Run("run", "-p", recompiledPath);
+        DumpOnFailure(run.ExitCode == 42, log, run);
+        Assert.Equal(42, run.ExitCode);
+    }
+
+    [Fact]
+    public void Help_Mentions_NanasmDecompiler()
+    {
+        var ctx = new CliTestContext();
+
+        var help = ctx.Run("help");
+
+        Assert.Equal(0, help.ExitCode);
+        Assert.Contains("-tn", help.Stdout);
+        Assert.Contains("-toasm", help.Stdout);
+        Assert.Contains("-tonanasm", help.Stdout);
+        Assert.Contains("label_1", help.Stdout);
+        Assert.Contains(".data", help.Stdout);
+    }
+
     // --- helpers ---
 
     private static DisassembleCommand CreateRequired(

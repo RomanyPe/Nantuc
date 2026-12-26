@@ -29,7 +29,7 @@
 
 - **compile** (`compile`, `nancl`, `build`) - компиляция исходных файлов проекта (Nantuc C / Nanasm) в бинарный образ `program.bin`;
 - **run** - загрузка и исполнение скомпилированной программы в эмуляторе виртуальной машины;
-- **disasm** - дизассемблирование бинарного образа обратно в текстовое представление;
+- **disasm** - дизассемблирование бинарного образа в текстовый листинг или декомпиляция обратно в компилируемый исходник Nanasm с флагом `-tn`;
 - **lib** (`lib`, `include`) - управление библиотеками инклюдов (добавление, удаление, проверка существования, список);
 - **help** (`help`, `h`) - вывод справки;
 - **version** (`--version`, `version`) - вывод версии пакета.
@@ -72,11 +72,11 @@ dotnet tool uninstall --global Nantuc.Cli
 
 ## Ключевые компоненты
 
-- **`CliApplication`** - центральный диспетчер команд. `Create(fileService, projectConfig, output, error)` создаёт экземпляр из `IRibraryFileService`, `IProjectFilesConfig` и двух `TextWriter` (output и error). `Run(ReadOnlySpan<string>)` разбирает первый аргумент как имя команды, разрешает алиасы (`compile`/`nancl`/`build`, `lib`/`include`, `help`/`h`, `--version`/`version`) и передаёт остальные аргументы соответствующему обработчику.
-- **`ProjectsPathsConfig`** - реализация `IProjectFilesConfig`; конструктор принимает `includePath`. Определяет `BaseDirectory` (текущая рабочая директория), `ProjectPath` (совпадает с `BaseDirectory`), `IncludePath` (аргумент конструктора; `Program` передаёт `AppContext.BaseDirectory/include`), `ExtensionsAsm` (`".asm"`, `".nanasm"`) и `ExtensionsNantucC` (`".c"`, `".nc"`).
-- **`FileSystemLibraryFileService`** - реализация `IRibraryFileService` поверх `IFileSystem`. Обеспечивает чтение/запись файлов проекта и инклюдов, управление библиотеками (добавление, удаление, проверка существования, список), `TryGetFullPath` и свойство `FileSystem`. Конструктор создаёт директорию инклюдов, если её нет.
+- **`CliApplication`** - центральный диспетчер команд. `Create(fileService, projectConfig, output, error)` создаёт экземпляр из `ILibraryFileService`, `IProjectFilesConfig` и двух `TextWriter` (output и error). `Run(ReadOnlySpan<string>)` разбирает первый аргумент как имя команды, разрешает алиасы (`compile`/`nancl`/`build`, `lib`/`include`, `help`/`h`, `--version`/`version`) и передаёт остальные аргументы соответствующему обработчику.
+- **`ProjectsPathsConfig`** - реализация `IProjectFilesConfig`; конструктор принимает `includePath`. Определяет `BaseDirectory` (текущая рабочая директория), `ProjectPath` (совпадает с `BaseDirectory`), `IncludePath` (аргумент конструктора; `Program` передаёт `AppContext.BaseDirectory/include`), `ExtensionsNanasm` (`".asm"`, `".nanasm"`) и `ExtensionsNantucC` (`".c"`, `".nc"`).
+- **`FileSystemLibraryFileService`** - реализация `ILibraryFileService` поверх `IFileSystem`. Обеспечивает чтение/запись файлов проекта и инклюдов, управление библиотеками (добавление, удаление, проверка существования, список), `TryGetFullPath` и свойство `FileSystem`. Конструктор создаёт директорию инклюдов, если её нет.
 - **`CLIHelper`** - набор статических утилит для разбора аргументов: поиск флага (`HaveFlag`), извлечение значения по флагу (`TryGetArgByFlag`), преобразование строки в байты (`GetBytesFromText`).
-- **Команды** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - инкапсулируют логику конкретного сценария. У `CompileCommand`, `RunCommand` и `DisassembleCommand` есть статический метод `TryCreate`, который проверяет обязательные аргументы и создаёт экземпляр, либо возвращает `false` и пишет сообщение об ошибке. `LibCommand` создаётся в `CliApplication` напрямую; `ErrorCommand` в `CliApplication` не используется.
+- **Команды** (`CompileCommand`, `RunCommand`, `DisassembleCommand`, `LibCommand`, `ErrorCommand`) - инкапсулируют логику конкретного сценария. У `CompileCommand`, `RunCommand` и `DisassembleCommand` есть статический метод `TryCreate`, который проверяет обязательные аргументы и создаёт экземпляр, либо возвращает `false` и пишет сообщение об ошибке. `DisassembleCommand` в зависимости от флага `-tn`/`-toasm`/`-tonanasm` выдаёт либо текстовый листинг (`StringDisassembler`), либо компилируемый Nanasm (`Disassembler` + `NanasmDecompiler`). `LibCommand` создаётся в `CliApplication` напрямую; `ErrorCommand` в `CliApplication` не используется.
 - **`Program.cs`** - собирает приложение: создаёт `RealFileSystem`, `ProjectsPathsConfig` с путём к `include` рядом с исполняемым файлом, `FileSystemLibraryFileService` и вызывает `CliApplication.Create(...).Run(args)`.
 
 ---
@@ -119,8 +119,8 @@ nantuc compile -s bin -o
 - `-dps`, `-device-per-port`, `-device-on-port <size>` - количество портов на устройство (по умолчанию `16B`). Парсер принимает `8B`, `16B`, `32B`, `64B`, `128B`, `256B`, `512B`, `1KB`; справка перечисляет только `8B` ... `256B`.
 - `-l`, `-limit <N>` - максимальное количество шагов выполнения (по умолчанию без ограничения). Неположительное или непарсящееся значение игнорируется, лимит остаётся без ограничения.
 - `-t`, `-timer`, `-lt` - включить таймер (`LaunchOptions.ShowTimer`). CLI всегда печатает `Total steps: <N>, Elapsed: <mm:ss.fff>` после запуска; без `-t` затраченное время равно нулю.
-- `-dm`, `-dumbm`, `-dumb-memory <file>` - по окончании выполнения записать полный дамп RAM (`ctx.GetAllRamAsNewArray()`) как сырые байты ровно в `<file>`. Родительские директории создаются при необходимости. Значение должно быть путём к файлу: пустой путь, путь с разделителем директории на конце или существующая директория отклоняются с кодом `-2`.
-- `-dr`, `-dumbr`, `-dumb-registers <file>` - по окончании выполнения записать дамп регистров ровно в `<file>`: 32 строки вида `r0: <value>` (по одной на регистр). Родительские директории создаются при необходимости. К `-dm` применяется та же проверка пути к файлу.
+- `-dm`, `-dumpm`, `-dump-memory <file>` - по окончании выполнения записать полный дамп RAM (`ctx.GetAllRamAsNewArray()`) как сырые байты ровно в `<file>`. Родительские директории создаются при необходимости. Значение должно быть путём к файлу: пустой путь, путь с разделителем директории на конце или существующая директория отклоняются с кодом `-2`.
+- `-dr`, `-dumpr`, `-dump-registers <file>` - по окончании выполнения записать дамп регистров ровно в `<file>`: 32 строки вида `r0: <value>` (по одной на регистр). Родительские директории создаются при необходимости. К `-dm` применяется та же проверка пути к файлу.
 
 **Поведение:**
 - Читает образ через `IFileService.ReadFile`, преобразует его в байты через Latin1, создаёт `VmEmulatorBuilder` и настраивает размер порта и количество портов на устройство.
@@ -138,23 +138,29 @@ nantuc run -p bin/program.bin -ram 4MB -l 100000 -t
 
 ### disasm
 
-Дизассемблирует бинарный образ в текстовое представление.
+Дизассемблирует бинарный образ. По умолчанию выводится текстовый листинг; с флагом `-tn`/`-toasm`/`-tonanasm` команда работает как декомпилятор и выдаёт компилируемый исходник Nanasm.
 
 **Обязательные параметры:**
 - `-f`, `-file <file>` - путь к бинарному файлу.
 
 **Опциональные параметры:**
-- `-cs`, `-codes <N>` - количество байт для дизассемблирования (по умолчанию размер файла).
-- `-s`, `-save <dir>` - сохранить результат в `<dir>/result-decompile.txt` вместо вывода в консоль.
+- `-cs`, `-codes <N>` - размер секции кода в байтах (по умолчанию размер файла). Оставшиеся после `-cs` байты считаются секцией `.data`.
+- `-tn`, `-toasm`, `-tonanasm` (алиасы `-to-asm`, `-to-nanasm`) - выдать компилируемый Nanasm вместо текстового листинга.
+- `-s`, `-save <dir>` - сохранить результат в `<dir>/result-decompile.txt` (листинг) или `<dir>/result-decompile.nanasm` (`-tn`) вместо вывода в консоль.
 
 **Поведение:**
-- Читает файл, преобразует текст в байты (Latin1), вызывает `StringDisassembler.Disassemble(bytes, codeSize)`.
+- Читает файл и преобразует текст в байты (Latin1).
+- В режиме листинга вызывает `StringDisassembler.Disassemble(bytes, codeSize)`.
+- В режиме декомпилятора вызывает `Disassembler.Disassemble(bytes, codeSize)`, получая `DisassemblyResult`, а затем `result.ToNanasm()` (`NanasmDecompiler.Decompile`). Цели переходов/вызовов и абсолютные адреса памяти/данных заменяются сгенерированными метками `label_1`, `label_2`, ... в порядке возрастания адреса; секция `.data` выводится директивами `.byte` по 8 байт (последняя может быть короче) без разделения данных по типам.
+- Для побайтового совпадения при пересборке образа с `.data` передайте через `-cs` размер секции кода вместе с выравнивающим паддингом до 8 байт (для `CompilationResult` это `CodeSize`). Декомпилятор отклоняет секцию данных, начинающуюся не по 8-байтовой границе, неполные инструкции и неразобранные хвостовые байты: пишет причину в stderr и возвращает `-1`.
+- Декомпилированный исходник можно скомпилировать, положив его как `.nanasm`-файл в проект и выполнив `nantuc compile`; собирайте его без других исходников, чтобы абсолютные адреса и раскладка не изменились.
 - `-cs` должен быть неотрицательным целым; при неверном значении выводит ошибку и возвращает `-2`.
-- Если `savePath` не задан, выводит текст в консоль; иначе сохраняет `<savePath>/result-decompile.txt` и сообщает `result saved in: <target>`.
+- Если `savePath` не задан, выводит текст в консоль; иначе сохраняет файл результата и сообщает `result saved in: <target>`.
 
 **Пример:**
 ```bash
 nantuc disasm -f bin/program.bin -cs 64 -s out
+nantuc disasm -f bin/program.bin -cs 64 -tn -s out
 ```
 
 ---
@@ -220,7 +226,12 @@ nantuc --version
    nantuc disasm -f ./bin/program.bin -cs 128 -s ./out
    ```
 
-4. **Добавить инклюд из файла и проверить его наличие:**
+4. **Декомпилировать секцию кода и секцию `.data` в компилируемый Nanasm:**
+   ```bash
+   nantuc disasm -f ./bin/program.bin -cs 128 -tn -s ./out
+   ```
+
+5. **Добавить инклюд из файла и проверить его наличие:**
    ```bash
    nantuc lib add -p ./print.nc
    nantuc lib exist print.nc
@@ -232,7 +243,7 @@ nantuc --version
 
 `Nantuc.Cli` ссылается на:
 
-- **`Nantuc.VmApplication.Extensions`** - предоставляет `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `StringDisassembler` и другие типы, необходимые для компиляции, исполнения и дизассемблирования.
+- **`Nantuc.VmApplication.Extensions`** - предоставляет `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `Disassembler`, `DisassemblyResult`, `NanasmDecompiler`, `StringDisassembler` и другие типы, необходимые для компиляции, исполнения, дизассемблирования и декомпиляции.
 - **`Nantuc.Compiler`** (транзитивно через `VmApplication.Extensions`) - компилятор Nantuc C и ассемблер.
 - **`Nantuc.Kernel`** (транзитивно) - ядро виртуальной машины.
 - **`Nantuc.Common`** - общие типы (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType` и т.д.).
@@ -245,7 +256,7 @@ nantuc --version
 - **Путь к инклюдам по умолчанию** - `Program` передаёт `Path.Combine(AppContext.BaseDirectory, "include")` в `ProjectsPathsConfig`. `Program` и конструктор `FileSystemLibraryFileService` создают директорию, если её нет.
 - **Проект и инклюды** - `FileSystemLibraryFileService` при чтении файла сначала ищет его в `IncludePath`, затем в `ProjectPath` (текущая рабочая директория). `SaveFile` перезаписывает файл, уже существующий в `IncludePath`; иначе пишет в `ProjectPath`.
 - **Кодировка** - файлы проекта и инклюдов читаются и пишутся в UTF-8. Бинарные образы преобразуются в/из строки с кодировкой Latin1 (побайтовое соответствие).
-- **Коды возврата** - команды возвращают `0` при успехе, отрицательные значения при ошибках: `-1` при ошибке компиляции/исполнения (а также при ошибках `lib` или отсутствии команды), `-2` при неверных аргументах, `-3` при неизвестной команде, `-4` если `compile`, `run` или `disasm` вызваны вообще без аргументов. `lib exist` возвращает `1`, если инклюд не найден (это результат проверки, а не ошибка). `run` возвращает `(int)regs[RegType.r0]`, поэтому успешная программа может вернуть любое целое значение.
+- **Коды возврата** - команды возвращают `0` при успехе, отрицательные значения при ошибках: `-1` при ошибке компиляции/исполнения, ошибке декомпилятора, ошибках `lib` или отсутствии команды; `-2` при неверных аргументах; `-3` при неизвестной команде; `-4` если `compile`, `run` или `disasm` вызваны вообще без аргументов. `lib exist` возвращает `1`, если инклюд не найден (это результат проверки, а не ошибка). `run` возвращает `(int)regs[RegType.r0]`, поэтому успешная программа может вернуть любое целое значение.
 - **Оптимизация** - при `compile -o` в `VmHostProjectBuilder` передаётся null-оптимизатор, поэтому `Build()` создаёт `VmCompilerOptimizator` по умолчанию со стандартными наборами правил AST и IR; после `CompileToIR(..., true)` выполняются 5 проходов `OptimizationIR(res, 5)` и `Build()`.
 
 ---

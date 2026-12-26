@@ -4,9 +4,9 @@
 Where Nantuc is heading and what to expect.
 
 ## v1.0.0 - Must
-- Names/Namespace: Improve class names/object model.
+- Names/Namespace: Finalize naming and class object model changes.
 - API freeze: The public API practically does not change, but there is no guarantee that changes will not be required.
-- VM Security: Resolve issues with `OpCode.*_UNSAFE`.
+- VM Security: address issues with `OpCode.*_UNSAFE` (either remove them or keep them, subject to `-p:ENABLE_UNSAFE_OPCODES=false`).
 - Documentation: System design rules, `live-objects.md`, documentation of dangerous and implicit places.
 
 ## v1.0.0 - Should
@@ -15,6 +15,7 @@ Where Nantuc is heading and what to expect.
 
 ## v1.0.0 - Stretch
 - Compiler: ternary operators.
+- Compiler: Implement IR and AST optimization rules.
 
 ## After v1.0
 - `VmApplication`: Modular/extensible builder.

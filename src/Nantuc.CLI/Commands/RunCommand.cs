@@ -10,7 +10,7 @@ using System.Text;
 
 namespace Nantuc.CLI.Commands;
 
-public class RunCommand(string path, PortSize portSize, DevicePortSize devicePortSize, RamSize ram, long limit, bool showTimer, string? pathToDumbMemory, string? pathToDumbRegisters, TextWriter wr, IFileSystem fs, IFileService file)
+public class RunCommand(string path, PortSize portSize, DevicePortSize devicePortSize, RamSize ram, long limit, bool showTimer, string? pathTodumpMemory, string? pathTodumpRegisters, TextWriter wr, IFileSystem fs, IFileService file)
 {
     private static bool HaveTimerArg(ReadOnlySpan<string> args) => CLIHelper.HaveFlag(["-timer", "-lt", "-t"], args);
     
@@ -82,11 +82,11 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
 
         var regs = ctx.GetRegistersSnapshot();
 
-        if (!string.IsNullOrWhiteSpace(pathToDumbMemory))
-            DumpMemory(ctx, pathToDumbMemory!);
+        if (!string.IsNullOrWhiteSpace(pathTodumpMemory))
+            DumpMemory(ctx, pathTodumpMemory!);
 
-        if (!string.IsNullOrWhiteSpace(pathToDumbRegisters))
-            DumpRegisters(regs, pathToDumbRegisters!);
+        if (!string.IsNullOrWhiteSpace(pathTodumpRegisters))
+            DumpRegisters(regs, pathTodumpRegisters!);
 
         return (int)regs[RegType.r0];
     }
@@ -138,14 +138,14 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
         }
 
         if (!TryGetOptionalFilePath(args, fileSystem, error,
-                ["-dm", "-dumbm", "-dumb-memory"], "-dm", out var pathToDumbMemory))
+                ["-dm", "-dumpm", "-dump-memory"], "-dm", out var pathTodumpMemory))
         {
             command = null;
             return false;
         }
 
         if (!TryGetOptionalFilePath(args, fileSystem, error,
-                ["-dr", "-dumbr", "-dumb-registers"], "-dr", out var pathToDumbRegisters))
+                ["-dr", "-dumpr", "-dump-registers"], "-dr", out var pathTodumpRegisters))
         {
             command = null;
             return false;
@@ -158,8 +158,8 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
             GetRamSize(args),
             GetLimitSteps(args),
             HaveTimerArg(args),
-            pathToDumbMemory,
-            pathToDumbRegisters,
+            pathTodumpMemory,
+            pathTodumpRegisters,
             error,
             fileSystem,
             fileService);

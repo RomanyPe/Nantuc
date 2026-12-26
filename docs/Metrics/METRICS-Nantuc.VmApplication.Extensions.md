@@ -6,43 +6,44 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 217 |
-| C# files | 28 |
-| Total lines | 3954 |
-| C# classes | 21 |
+| Members analysed | 225 |
+| C# files | 29 |
+| Total lines | 4215 |
+| C# classes | 22 |
 | C# records | 6 |
 | C# enums | 3 |
-| Analysed LOC | 1100 |
-| Cognitive avg | 1.5 |
+| Analysed LOC | 1227 |
+| Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 4 |
-| Cognitive max | 31 |
-| Cyclomatic avg | 2.4 |
+| Cognitive max | 42 |
+| Cyclomatic avg | 2.7 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 4 |
 | Cyclomatic max | 48 |
-| MI avg | 78.7 |
+| MI avg | 78.3 |
 | MI minimum | 28.1 |
 
-Highest risk member: `Disassembler..Disassemble` (cognitive 31, cyclomatic 16) — `Disassembler.cs:12`
+Highest risk member: `NanasmDecompiler.Decompile` (cognitive 42, cyclomatic 34) — `NanasmDecompiler.cs:59`
 Lowest maintainability: `IRLog.FormatAsmItem` (MI 28.1) — `IRLog.cs:21`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 203 |
+| Light | 0-5 | 210 |
 | Moderate | 6-10 | 5 |
 | High | 11-20 | 7 |
-| Severe | 21+ | 2 |
+| Severe | 21+ | 3 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 217 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 225 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| src/Nantuc.VmApplication.Extension/Disassembler/Disassembler.cs | 12 | Disassembler. | Disassemble | 31 | 16 | 70 | 4 | 1 | 33.4 |
+| src/Nantuc.VmApplication.Extension/Disassembler/NanasmDecompiler.cs | 59 | NanasmDecompiler | Decompile | 42 | 34 | 78 | 4 | 2 | 29.9 |
+| src/Nantuc.VmApplication.Extension/Disassembler/Disassembler.cs | 27 | Disassembler | Disassemble | 31 | 16 | 67 | 4 | 3 | 34.0 |
 | src/Nantuc.VmApplication.Extension/Disassembler/StringDisassembler.cs | 105 | StringDisassembler | WriteSectionData | 26 | 11 | 21 | 4 | 6 | 48.5 |
 | src/Nantuc.VmApplication.Extension/Debugging/Debugger.cs | 168 | Debugger | Continue | 15 | 13 | 22 | 3 | 1 | 49.2 |
 | src/Nantuc.VmApplication.Extension/Debugging/Debugger.cs | 104 | Debugger | StepOver | 13 | 13 | 20 | 2 | 0 | 50.3 |
@@ -61,5 +62,4 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 217 me
 | src/Nantuc.VmApplication.Extension/Emulator/IO/SynchronousIOStream.cs | 42 | SynchronousIOStream | EmitByte | 5 | 6 | 21 | 2 | 1 | 51.5 |
 | src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 319 | AsyncDevice | BatchStepDebug | 5 | 5 | 6 | 2 | 2 | 66.2 |
 | src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/ReusableWakeSignal.cs | 56 | ReusableWakeSignal | Complete | 5 | 5 | 14 | 2 | 1 | 58.2 |
-| src/Nantuc.VmApplication.Extension/AsyncDeviceExtensions/AsyncDevice.cs | 196 | AsyncDevice | RunSimulationLoopWithLimit | 5 | 4 | 11 | 2 | 2 | 60.8 |
 

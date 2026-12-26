@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-> A platform for executing bytecode with its own Nantuc C language (almost full C), Nanasm assembler, compiler, virtual machine, and public API for embedding.
+> A toolkit for executing bytecode with its own C dialect, Nantuc C, Nanasm assembler, compiler, virtual machine, and public API for embedding.
 > **Project version:** specified in `CHANGELOG.md`, semver guaranteed.
 > Written in C# (.NET 10). Compiler and runtime are separated into layers, `unsafe` code is isolated in the core, and the public API is a thin facade with safe `Try*` methods and `IdState` diagnostics.
 
@@ -18,7 +18,7 @@
 
 Here is the combined description:
 
-**Nantuc** is a low-level scripting engine for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like Nantuc C language and the Nanasm assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
+**Nantuc** is a low-level scripting toolkit for .NET, intended for cases where you need C-level control but cannot trust the code. It includes the C-like Nantuc C language and the Nanasm assembler with a disassembler and step-by-step debugging, as well as a full pipeline: lexer, parser, AST optimizer, bytecode generator, assembler, and register VM with memory and a port bus. It includes I/O devices, explicit In/Out, an embedding API, a thin CLI (`nantuc`), and isolation so that a script crash does not crash the host.
 
 The repository contains: Hello world in Nantuc C, a playable snake game (console and browser), an allocator test, a WAsm demo (Blazor WebAssembly), and two VM benchmarks.
 
@@ -116,7 +116,7 @@ if (fault.Status != BiosStatus.EndProgram)
 
 Detailed walkthrough (explanation of ports `0x10`/`0x12`, `QueuedIOStream`, diagnostics) - in [`samples/Nantuc.Samples.Minimal/README.md`](samples/Nantuc.Samples.Minimal/README.md).
 
-**The same via CLI (`nantuc`)** - the package is installed as a .NET global tool and covers the whole pipeline: `compile` -> `run` -> `disasm` + include management via `lib`.
+**The same via CLI (`nantuc`)** - the package is installed as a .NET global tool and covers the whole pipeline: `compile` -> `run` -> `disasm` (listing or Nanasm decompiler) + include management via `lib`.
 
 ```bash
 # Install CLI as a .NET global tool
@@ -130,6 +130,9 @@ nantuc run -p ./bin/program.bin -ram 8MB -l 500000 -t
 
 # Disassemble first 128 bytes into ./out/result-decompile.txt
 nantuc disasm -f ./bin/program.bin -cs 128 -s ./out
+
+# Decompile code and .data back into compilable Nanasm (./out/result-decompile.nanasm)
+nantuc disasm -f ./bin/program.bin -cs 128 -tn -s ./out
 
 # Add include from file and check its presence
 nantuc lib add -p ./print.nc

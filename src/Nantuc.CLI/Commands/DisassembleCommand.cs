@@ -1,5 +1,4 @@
-﻿using Nantuc.Common;
-using Nantuc.VmApplication.Extensions.Disassembler;
+﻿using Nantuc.VmApplication.Extensions.Disassembler;
 using Nantuc.VmApplication.Project;
 using System.Diagnostics.CodeAnalysis;
 
@@ -10,8 +9,12 @@ public class DisassembleCommand(
     IFileService fileService,
     string path,
     int? codeSize,
-    string? savePath = null)
+    string? savePath = null,
+    bool toNanasm = false,
+    TextWriter? error = null)
 {
+    private static readonly string[] NanasmFlags = ["-tn", "-toasm", "-tonanasm", "-to-asm", "-to-nanasm"];
+
     public static bool TryCreate(
         ReadOnlySpan<string> args,
         IFileService fileService,
@@ -46,7 +49,8 @@ public class DisassembleCommand(
 
         CLIHelper.TryGetArgByFlag(["-s", "-save"], args, out var savePath);
 
-        command = new DisassembleCommand(output, fileService, path, codeSizen, savePath);
+        bool toNanasm = CLIHelper.HaveFlag(NanasmFlags, args);
+        command = new DisassembleCommand(output, fileService, path, codeSizen, savePath, toNanasm, error);
         return true;
     }
 
@@ -54,7 +58,25 @@ public class DisassembleCommand(
     {
         var bytes = CLIHelper.GetBytesFromText(fileService.ReadFile(path));
         codeSize ??= bytes.Length;
-        var text = StringDisassembler.Disassemble(bytes, codeSize.Value);
+
+        string text;
+        if (toNanasm)
+        {
+            try
+            {
+                var result = Disassembler.Disassemble(bytes, codeSize.Value);
+                text = result.ToNanasm();
+            }
+            catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentOutOfRangeException)
+            {
+                (error ?? wr).WriteLine($"disasm: {ex.Message}");
+                return -1;
+            }
+        }
+        else
+        {
+            text = StringDisassembler.Disassemble(bytes, codeSize.Value);
+        }
 
         if (savePath is null)
         {
@@ -62,7 +84,8 @@ public class DisassembleCommand(
             return 0;
         }
 
-        var target = fileService.Combine(savePath, "result-decompile.txt");
+        var fileName = toNanasm ? "result-decompile.nanasm" : "result-decompile.txt";
+        var target = fileService.Combine(savePath, fileName);
         fileService.SaveFile(target, text);
         wr.WriteLine($"result saved in: {target}");
         return 0;

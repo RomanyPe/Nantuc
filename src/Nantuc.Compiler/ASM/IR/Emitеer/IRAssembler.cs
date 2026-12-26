@@ -38,6 +38,8 @@ public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter)
     // Записывает 32-битную инструкцию без 64-битных данных
     public override void EmitInstruction(uint instruction)
     {
+        if (InstructionDecoder.GetOpCode(instruction) == OpCode.END)
+            HasEndInstruction = true;
         _items.Add(new AsmInstruction(instruction));
     }
 
@@ -45,6 +47,8 @@ public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter)
     public override void EmitInstruction64(uint instruction, ulong data)
     {
         var op = InstructionDecoder.GetOpCode(instruction);
+        if (op == OpCode.END)
+            HasEndInstruction = true;
         if (!InstructionDecoder.HasNeed64IntData(op))
         {
             ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, 
@@ -94,4 +98,3 @@ public partial class IRAssembler(ulong baseAddress, ErrorReporter ErrorReporter)
         return ms.ToArray();
     }
 }
-

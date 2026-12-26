@@ -92,7 +92,7 @@ internal sealed class FunctionAbiTable
         HashSet<RegType>? mainClobbers = null;
         if (metas.TryGetValue("main", out var mainMeta))
         {
-            mainClobbers = new HashSet<RegType>(mainMeta.UsedRegisters);
+            mainClobbers = [.. mainMeta.UsedRegisters];
             if (mainMeta.HasInlineAsm) mainClobbers.UnionWith(AllHomeRegisters);
             if (mainMeta.HasIndirectCall) mainClobbers.UnionWith(leafClobbers);
             foreach (var callee in mainMeta.DirectCallees)

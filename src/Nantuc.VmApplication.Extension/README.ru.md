@@ -26,8 +26,9 @@
 
 `Nantuc.VmApplication.Extensions` - это "готовые решения" ("батарейки") для основного API. Здесь нет новых абстракций ядра, только расширения поверх существующих: `DeviceContext`, `AsyncDeviceContext`, `VmHost`, `VmHostProject`, `VmEmulator`, `IPortController`. Вы можете не подключать этот модуль - основной API работает и без него. Но с ним вы получаете:
 
-- **Дизассемблер** (`Disassembler` / `StringDisassembler` / `InstructionFormatter`): разбирает `CompilationResult.Program` на `DecodedInstruction[]` + `DecodedDataChunk[]` и текстовое представление (как `objdump`).
+- **Дизассемблер** (`Disassembler` / `StringDisassembler` / `InstructionFormatter` / `NanasmDecompiler`): разбирает `CompilationResult.Program` (или сырые байты образа) на `DecodedInstruction[]` + `DecodedDataChunk[]`, формирует текстовое представление (как `objdump`) и декомпилирует `DisassemblyResult` обратно в компилируемый исходник Nanasm.
 - **Отладчик** (`Debugger`): пошаговое выполнение поверх `DeviceContext` - `Step` / `StepOver` / `StepOut` / `Continue` / `ContinueTo` / `RunToEnd`, точки останова, попытка восстановления стека вызовов (best-effort), чтение оперативной памяти (`ReadUInt16/32/64`, `ReadCString`), дизассемблирование текущей инструкции через `StringDisassembler`. Не использует `AsRawDevice` или `unsafe` - только публичный API `DeviceContext` / `ProcessorSnapshot`.
+> отладчик ждет переработки
 - **Устройства ввода-вывода** (`NumericIOStream`, `SynchronousIOStream`, `QueuedIOStream`): вывод байтов/UTF-8/UTF-16 из ВМ в `TextWriter`. Плюс `PortCharEncoding` и `OutputPortLayout` (макет 8-байтового окна).
 - **Асинхронное устройство** (`AsyncDevice`, `AsyncDeviceContext`, `AsyncDeviceExtension`, `ReusableWakeSignal`): устройство ВМ с собственной оперативной памятью, процессором и блоком портов ввода-вывода; асинхронные `Run` / `DebugRun` / `Step` / `StepDebug`, поддержка HALT/пробуждения, режимы Step/Continuous, вспомогательные методы регистрации и утилиты для работы с памятью. Пространство имен - `Nantuc.VmApplication.Extensions.AsyncDeviceExtensions`.
 - **Утилиты компиляции** (`ProjectExtension`, `VMHostRunExtensions`): `host.Project.CompileToIR("int main(){}", 0, true, SourceLanguage.NantucC)` и `host.RunAndKeep(...)`, `host.RunOnce(...)`, `host.RunAndCleanup(...)` - одна строка вместо конвейера - плюс их асинхронные аналоги `host.AsyncRunAndKeep(...)`, `host.AsyncRunOnce(...)`, `host.AsyncRunAndCleanup(...)`, построенные на базе `AsyncDeviceContext`. Все варианты могут регистрировать UART через `QueuedIOStream`, если передан параметр `output`.
@@ -64,9 +65,10 @@ Nantuc.VmApplication.Extensions/
  ├── Disassembler/
  │   ├── DecodedDataChunk.cs                   # record struct (Address, Value, Bytes, DecodedString, ByteLength)
  │   ├── DecodedInstruction.cs                 # record struct (Address, RawInstruction, OpCode, Reg1, Reg2, DataSize, Data64?, ByteLength)
- │   ├── Disassembler.cs                       # public static: extension(res).Disassemble(int?) -> DisassemblyResult
- │   ├── DisassemblyResult.cs                  # sealed: Instructions, DataChunks, BaseAddress, CodeSize, TotalSize, BytesConsumed, HasDataSection
+ │   ├── Disassembler.cs                       # public static: extension(res).Disassemble(int?) and Disassemble(ReadOnlySpan<byte>, int?, ulong) -> DisassemblyResult
+ │   ├── DisassemblyResult.cs                  # sealed: Instructions, DataChunks, BaseAddress, CodeSize, TotalSize, BytesConsumed, HasDataSection; ToNanasm()
  │   ├── InstructionFormatter.cs               # static: Format(DisassemblyResult | DecodedInstruction); Format(StringBuilder, ...)
+ │   ├── NanasmDecompiler.cs                   # static: Decompile(DisassemblyResult) -> compilable Nanasm; extension(res).DecompileToNanasm(int?)
  │   └── StringDisassembler.cs                 # static: Disassemble(ReadOnlySpan<byte>, int, ulong) -> string; extension(res).DisassembleToString()
  ├── Emulator/IO/
  │   ├── NumericIOStream.cs                    # синхронный: записывает числовые коды символов
@@ -99,9 +101,10 @@ Nantuc.VmApplication.Extensions/
 ## API
 
 ### Дизассемблер
-*(Описание структур `DecodedInstruction`, `DecodedDataChunk`, `DisassemblyResult`, `Disassembler`, `StringDisassembler`, `InstructionFormatter` оставлено без изменений в сигнатурах, переведены только пояснения)*
 - `compilation.Disassemble()` - весь поток как код; `compilation.Disassemble(codeSize: compilation.CodeSize)` - с секцией данных.
+- `Disassembler.Disassemble(ReadOnlySpan<byte> program, int? codeSize = null, ulong baseAddress = 0)` - то же самое для сырых байтов образа.
 - Формат: `XXXXXXXX: XXXXXXXX MNEMONIC [data = 0x...]` - как в `objdump`. Для секции данных: `XXXXXXXX: XX XX ... .data 0xXXXXXXXXXXXXXXXX "string"`.
+- `NanasmDecompiler.Decompile(DisassemblyResult)`, `disassembly.ToNanasm()` и `compilation.DecompileToNanasm(codeSize)` возвращают компилируемый исходник Nanasm. Цели переходов/вызовов и абсолютные адреса данных/памяти становятся метками `label_1`, `label_2`, ... в порядке возрастания адреса; секция `.data` выводится сырыми директивами `.byte` (по 8 байт, последняя может быть короче) без разделения по типам. Для побайтовой пересборки начало `.data` должно быть выровнено на 8 байт (передавайте размер секции кода с выравнивающим паддингом, например `compilation.CodeSize`); иначе выбрасывается `NotSupportedException`.
 
 ### Отладчик
 - `DebugStopReason` - `enum`: `None` (отладчик еще не останавливался), `StepComplete` (выполнена одна инструкция), `Breakpoint` (сработала точка останова), `Completed` (программа выполнила END), `Faulted` (BiosStatus != EndProgram && != Success), `Sleeping` (HALT), `StepLimit` (достигнут лимит шагов в Continue), `UserStop` (RequestStop()), `Error` (внутренняя ошибка отладчика).
@@ -257,6 +260,7 @@ foreach (var inst in disasm.Instructions)
 foreach (var chunk in disasm.DataChunks)
     Console.WriteLine($"{chunk.Address:X8}: {chunk.Value:X16}  \"{chunk.DecodedString}\"");
 Console.WriteLine(comp.DisassembleToString());
+Console.WriteLine(comp.DecompileToNanasm(comp.CodeSize)); // компилируемый Nanasm
 ```
 
 **Пошаговая отладка с точками останова:**

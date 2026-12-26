@@ -8,20 +8,20 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 | --- | ---: |
 | Members analysed | 563 |
 | C# files | 122 |
-| Total lines | 10744 |
+| Total lines | 10759 |
 | C# classes | 121 |
 | C# records | 6 |
 | C# enums | 1 |
-| Analysed LOC | 4812 |
+| Analysed LOC | 4820 |
 | Cognitive avg | 3.9 |
 | Cognitive median | 1 |
 | Cognitive p90 | 11 |
 | Cognitive max | 64 |
-| Cyclomatic avg | 4.5 |
+| Cyclomatic avg | 4.6 |
 | Cyclomatic median | 2 |
 | Cyclomatic p90 | 10 |
 | Cyclomatic max | 44 |
-| MI avg | 72.5 |
+| MI avg | 72.4 |
 | MI minimum | 21.4 |
 
 Highest risk member: `Parser.ParseInlineAsm` (cognitive 64, cyclomatic 32) — `Parser.Statements.cs:251`

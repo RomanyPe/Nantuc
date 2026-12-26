@@ -9,7 +9,8 @@ public struct GlobalInfo(
     bool isConst = false,
     bool isPointedConst = false,
     bool isSigned = false)
-{    public string Type = type;
+{    
+    public string Type = type;
     public bool IsArray = isArray;
     public bool IsPointer = isPointer;
     public string? PointedType = pointedType;

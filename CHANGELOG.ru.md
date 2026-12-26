@@ -10,6 +10,19 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [Unreleased]
+
+### Добавлено
+- **`Nantuc.VmApplication.Extensions`**: новый `NanasmDecompiler`, преобразующий `DisassemblyResult` обратно в компилируемый исходник Nanasm — `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` и `NanasmDecompiler.Decompile(...)`. Восстанавливает все формы инструкций, заменяет цели переходов/вызовов и абсолютные адреса памяти/данных сгенерированными метками (`label_1`, `label_2`, ...), а секцию `.data` выводит сырыми директивами `.byte` без разделения по типам. Добавлена перегрузка `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` для построения `DisassemblyResult` из сырых байтов образа (используется CLI).
+- **Режим декомпилятора в CLI `disasm`**: флаги `-tn`, `-toasm`, `-tonanasm` (алиасы `-to-asm`, `-to-nanasm`) выводят компилируемый Nanasm вместо текстового листинга; с `-s <dir>` результат сохраняется в `<dir>/result-decompile.nanasm`. Команда `help` и README CLI документируют новый режим. Для побайтового совпадения при наличии `.data` нужно передать через `-cs` размер секции кода вместе с выравнивающим паддингом.
+- **`.data` в проектных `.nanasm`**: `ProjectBuilder` теперь разрешает секцию `.data` в проектных `.nanasm`-файлах и asm-инклюдах (раньше это позволял только автономный парсер), поэтому декомпилированные исходники с данными собираются через `nantuc compile`.
+- **Тесты**: добавлены `NanasmDecompilerTests` (круговой обход форм инструкций, `.data`, C-программы с данными, ошибки выравнивания/неразобранных байтов) и CLI-тесты новых флагов, сохранения `.nanasm`, справки и цикла compile-decompile-compile-run.
+
+### Изменено
+- **Компилятор**: завершающий `END` больше не дописывается автоматически, если в коде уже есть явная инструкция `END` (`AssemblerBase.HasEndInstruction`). Пустые проекты и чистый Nanasm без `END` по-прежнему получают завершающий `END`; изменение сохраняет побайтовую идентичность пересобранного вывода декомпилятора.
+- **`DefaultFileService.GetNameFiles`**: использует `EnumerationOptions` вместо старой реализации, убраны лишниие аллокации - используется `HashSet<string>.AlternateLookup<ReadOnlySpan<char>>` 
+- **BREAKING:** переименование `IProjectFilesConfig.ExtensionsAsm` -> `IProjectFilesConfig.ExtensionsNanasm`
+
 ## [0.47.0] - 2026-12-25
 
 ### Добавлено

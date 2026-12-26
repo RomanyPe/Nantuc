@@ -20,4 +20,9 @@ public sealed class DisassemblyResult(
     public bool HasDataSection => DataChunks.Length > 0;
 
     public override string ToString() => InstructionFormatter.Format(this);
+
+    /// <summary>
+    /// Возвращает компилируемый исходник Nanasm, восстановленный из этого результата.
+    /// </summary>
+    public string ToNanasm() => NanasmDecompiler.Decompile(this);
 }

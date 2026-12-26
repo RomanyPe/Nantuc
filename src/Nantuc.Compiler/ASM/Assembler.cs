@@ -36,12 +36,16 @@ public class DirectAssembler : AssemblerBase
     /// <summary>Записать 32-битную инструкцию (без дополнительных данных).</summary>
     public override void EmitInstruction(uint instruction)
     {
+        if (InstructionDecoder.GetOpCode(instruction) == OpCode.END)
+            HasEndInstruction = true;
         _writer.Write(instruction);
     }
 
     /// <summary>Записать инструкцию с последующим 64-битным операндом (выравнивание по 8).</summary>
     public override void EmitInstruction64(uint instruction, ulong data)
     {
+        if (InstructionDecoder.GetOpCode(instruction) == OpCode.END)
+            HasEndInstruction = true;
         _writer.Write(instruction);
         Align8();
         _writer.Write(data);

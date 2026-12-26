@@ -4,7 +4,7 @@ using System.IO.Abstractions;
 
 namespace Nantuc.CLI;
 
-public interface IRibraryFileService : IFileService
+public interface ILibraryFileService : IFileService
 {
     // Возвращает имена всех инклюдов в IncludePath
     IEnumerable<string> ListLibraries();

@@ -1,28 +1,40 @@
-﻿using Nantuc.VmApplication.Project;
+﻿using System.IO.Enumeration;
+using Nantuc.VmApplication.Project;
 
 namespace Nantuc.VmApplication.Default;
-
-/// <summary>
-/// Класс реализующий <see cref="IFileService"/>, работает с файловой системой, хранит файлы на диске
-/// </summary>
+/// 
+/// Класс реализующий , работает с файловой системой, хранит файлы на диске
+/// 
 public sealed class DefaultFileService : IFileService
 {
+    private static readonly EnumerationOptions SafeEnumerationOptions = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System
+    };
     public IEnumerable<string> GetNameFiles(IProjectFilesConfig pathConfig)
     {
-        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(pathConfig.ProjectPath))
+            return [];
+        var extensions = new HashSet<string>(
+            pathConfig.ExtensionsNantucC.Concat(pathConfig.ExtensionsNanasm),
+            StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
 
+        var enumerator = new FileSystemEnumerable<string>(
+            directory: pathConfig.ProjectPath,
+            transform: static (ref entry) => entry.ToFullPath(),
+            options: SafeEnumerationOptions)
+        {
+            ShouldRecursePredicate = static (ref entry) =>
+                !entry.FileName.StartsWith('.'),
 
-        AddRange(extensions, pathConfig.ExtensionsNantucC);
-        AddRange(extensions, pathConfig.ExtensionsAsm);
+            ShouldIncludePredicate = (ref entry) =>
+                !entry.IsDirectory &&
+                extensions.Contains(Path.GetExtension(entry.FileName))
+        };
 
-        return Directory.EnumerateFiles(pathConfig.ProjectPath, "*.*", SearchOption.AllDirectories)
-            .Where(f => extensions.Contains(Path.GetExtension(f)));
-    }
-    
-    private static void AddRange(HashSet<string> extensions, IReadOnlyList<string> exts)
-    {
-        foreach (var ext in exts)
-            extensions.Add(ext);
+        return enumerator.Order(StringComparer.Ordinal);
     }
     public string ReadFile(string filePath) => File.ReadAllText(filePath);
     public void SaveFile(string filePath, string content) => File.WriteAllText(filePath, content);

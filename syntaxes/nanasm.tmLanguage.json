@@ -66,7 +66,7 @@
     },
     "directives": {
       "name": "keyword.control.directive.nanasm",
-      "match": "(?i)(?<![\\w.])(\\.section\\ \\.code|\\.section\\ \\.text|\\.section\\ \\.data|\\.section\\ \\.bss|\\.string|\\.dword|\\.asciz|\\.ascii|\\.space|\\.data|\\.quad|\\.text|\\.zero|\\.code|\\.byte|\\.word|\\.bss|db|dd|dq|dw)(?!\\w)"
+      "match": "(?i)(?<![\\w.])(\\.section\\ \\.code|\\.section\\ \\.data|\\.section\\ \\.text|\\.section\\ \\.bss|\\.string|\\.ascii|\\.asciz|\\.dword|\\.space|\\.byte|\\.code|\\.data|\\.quad|\\.text|\\.word|\\.zero|\\.bss|db|dd|dq|dw)(?!\\w)"
     },
     "labels": {
       "name": "entity.name.label.nanasm",
@@ -74,7 +74,7 @@
     },
     "instructions": {
       "name": "keyword.mnemonic.nanasm",
-      "match": "(?i)\\b(STORE_IND|LOAD_IND|CALL_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|LOAD|WAKE|PUSH|HALT|CALL|TEST|SUB|RET|END|OUT|MOV|DIV|INC|ADD|JMP|XOR|MOD|NOT|AND|POP|NOP|DEC|CMP|LDI|SHL|JNZ|SHR|JG|JB|IN|JZ|JL|JA|OR)\\b"
+      "match": "(?i)\\b(STORE_IND|CALL_IND|LOAD_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|CALL|HALT|LOAD|PUSH|TEST|WAKE|ADD|AND|CMP|DEC|DIV|END|INC|JMP|JNZ|LDI|MOD|MOV|NOP|NOT|OUT|POP|RET|SHL|SHR|SUB|XOR|IN|JA|JB|JG|JL|JZ|OR)\\b"
     },
     "sizes": {
       "name": "storage.modifier.size.nanasm",
@@ -82,7 +82,7 @@
     },
     "registers": {
       "name": "variable.language.register.nanasm",
-      "match": "(?i)\\b(r27|r19|r25|r16|r13|r21|r24|r14|r17|r11|rFL|r23|r18|r26|r15|r12|rSP|rIP|r22|rHP|r20|r10|r9|r7|r5|r1|r4|r8|r3|r6|r2|r0)\\b"
+      "match": "(?i)\\b(r10|r11|r12|r13|r14|r15|r16|r17|r18|r19|r20|r21|r22|r23|r24|r25|r26|r27|rFL|rHP|rIP|rSP|r0|r1|r2|r3|r4|r5|r6|r7|r8|r9)\\b"
     },
     "numbers": {
       "name": "constant.numeric.nanasm",

@@ -10,6 +10,19 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [Unreleased]
+
+### Added
+- **`Nantuc.VmApplication.Extensions`**: new `NanasmDecompiler` that converts a `DisassemblyResult` back into compilable Nanasm source - `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` and `NanasmDecompiler.Decompile(...)`. It restores all instruction forms, replaces control-flow targets and absolute memory/data addresses with generated labels (`label_1`, `label_2`, ...), and emits the `.data` section as raw `.byte` directives without splitting it by type. Added `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` to build a `DisassemblyResult` from raw image bytes (used by the CLI).
+- **CLI `disasm` decompiler mode**: flags `-tn`, `-toasm`, `-tonanasm` (aliases `-to-asm`, `-to-nanasm`) emit compilable Nanasm instead of the textual listing; with `-s <dir>` the result is saved as `<dir>/result-decompile.nanasm`. The `help` command and CLI READMEs document the new mode. Byte-for-byte reassembly requires the code section size including alignment padding to be passed via `-cs` when the image has a `.data` section.
+- **Nanasm `.data` in projects**: `ProjectBuilder` now allows the `.data` section in project `.nanasm` files and asm includes (previously only the standalone parser allowed it), so decompiled sources with data can be built with `nantuc compile`.
+- **Tests**: added `NanasmDecompilerTests` (instruction-format round-trip, `.data` round-trip, C-with-data round-trip, alignment/trailing-bytes errors) and CLI tests for the new flags, saved `.nanasm` file, help text, and compile-decompile-compile-run round-trip.
+
+### Changed
+- **Compiler**: the automatic trailing `END` is no longer appended when the code already contains an explicit `END` instruction (`AssemblerBase.HasEndInstruction`). Empty projects and pure Nanasm programs without `END` still receive the trailing `END` as before; the change keeps recompiled decompiler output byte-identical.
+- **`DefaultFileService.GetNameFiles`**: uses `EnumerationOptions` instead of the previous implementation; unnecessary allocations have been removed by utilizing `HashSet<string>.AlternateLookup<ReadOnlySpan<char>>`.
+- **BREAKING:** renaming `IProjectFilesConfig.ExtensionsAsm` -> `IProjectFilesConfig.ExtensionsNanasm`
+
 ## [0.47.0] - 2026-12-25
 
 ### Added

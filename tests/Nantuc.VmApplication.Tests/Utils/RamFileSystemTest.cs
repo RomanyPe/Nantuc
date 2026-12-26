@@ -10,7 +10,7 @@ public class RamFileServiceTests
         public string BaseDirectory { get; init; } = "/base";
         public string ProjectPath { get; init; } = "/base/project";
         public string IncludePath { get; init; } = "/base/include";
-        public IReadOnlyList<string> ExtensionsAsm { get; init; } = [".asm", ".nanasm"];
+        public IReadOnlyList<string> ExtensionsNanasm { get; init; } = [".asm", ".nanasm"];
         public IReadOnlyList<string> ExtensionsNantucC { get; init; } = [".c", ".nc"];
     }
 
@@ -245,7 +245,7 @@ public class RamFileServiceTests
         var config = new TestConfig
         {
             ExtensionsNantucC = [],
-            ExtensionsAsm = [],
+            ExtensionsNanasm = [],
         };
 
         Assert.Empty(fs.GetNameFiles(config));
@@ -260,7 +260,7 @@ public class RamFileServiceTests
         var config = new TestConfig
         {
             ExtensionsNantucC = null!,
-            ExtensionsAsm = null!,
+            ExtensionsNanasm = null!,
         };
 
         Assert.Empty(fs.GetNameFiles(config));

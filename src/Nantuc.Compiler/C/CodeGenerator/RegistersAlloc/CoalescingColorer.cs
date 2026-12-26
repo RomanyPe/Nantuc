@@ -202,7 +202,7 @@ internal sealed class CoalescingColorer(
                 if (!_g.Adj.ContainsKey(name)) continue;
                 var root = Alias(name);
                 if (!forbiddenByRoot.TryGetValue(root, out var set))
-                    forbiddenByRoot[root] = set = new HashSet<RegType>();
+                    forbiddenByRoot[root] = set = [];
                 set.UnionWith(forbidden);
             }
         }

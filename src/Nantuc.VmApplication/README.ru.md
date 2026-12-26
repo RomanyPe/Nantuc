@@ -347,10 +347,10 @@ public interface IFileService
   - `Combine` = `Path.Combine` + канонизация: оба разделителя (`\` и `/`) сводятся к одному, разрешаются `.` и `..`, убираются повторные и хвостовые разделители; признак абсолютности (`/`, `C:`) сохраняется.
   - `Exist` / `ReadFile` / `SaveFile` работают по каноническому пути: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` - один и тот же файл. Абсолютный и относительный пути (`/file.c` vs `file.c`) - **разные** файлы.
   - Сравнение путей регистронезависимо по умолчанию (как Windows). Конструктор: `new RamFileService(caseSensitive: true)` - для регистрозависимого режима; `separator` - для выбора символа-разделителя в канонических путях.
-  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsAsm` / `ExtensionsNantucC`) сравниваются через `StringComparison.Ordinal` (как в оригинале - `main.MINIC` не считается `.nc`).
+  - `GetNameFiles`: `IncludePath` из конфигурации канонизируется перед сравнением, `StartsWith` использует тот же `StringComparison`, что и словарь. Расширения (`ExtensionsNanasm` / `ExtensionsNantucC`) сравниваются через `StringComparison.Ordinal` (как в оригинале - `main.MINIC` не считается `.nc`).
   - Каталоги существуют неявно: `SaveFile("a/b/c.c", ...)` подразумевает `a/` и `a/b/`. Отдельного `CreateDirectory` нет - контракт этого не требует.
 
-`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsNantucC`, `static Default`.
+`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsNanasm`, `ExtensionsNantucC`, `static Default`.
 ### Оптимизаторы
 
 ```csharp

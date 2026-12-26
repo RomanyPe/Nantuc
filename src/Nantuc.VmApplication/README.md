@@ -347,10 +347,10 @@ public interface IFileService
   - `Combine` = `Path.Combine` + canonicalization: both separators (`\` and `/`) are reduced to one, `.` and `..` are resolved, repeated and trailing separators are removed; the absoluteness flag (`/`, `C:`) is preserved.
   - `Exist` / `ReadFile` / `SaveFile` operate on the canonical path: `src\main.c`, `src/main.c`, `./src//main.c`, `src/sub/../main.c` - the same file. Absolute and relative paths (`/file.c` vs `file.c`) are **different** files.
   - Path comparison is case-insensitive by default (like Windows). Constructor: `new RamFileService(caseSensitive: true)` - for case-sensitive mode; `separator` - to choose the separator character in canonical paths.
-  - `GetNameFiles`: `IncludePath` from the configuration is canonicalized before comparison, `StartsWith` uses the same `StringComparison` as the dictionary. Extensions (`ExtensionsAsm` / `ExtensionsNantucC`) are compared via `StringComparison.Ordinal` (as in the original - `main.MINIC` is not considered `.nc`).
+  - `GetNameFiles`: `IncludePath` from the configuration is canonicalized before comparison, `StartsWith` uses the same `StringComparison` as the dictionary. Extensions (`ExtensionsNanasm` / `ExtensionsNantucC`) are compared via `StringComparison.Ordinal` (as in the original - `main.MINIC` is not considered `.nc`).
   - Directories exist implicitly: `SaveFile("a/b/c.c", ...)` implies `a/` and `a/b/`. There is no separate `CreateDirectory` - the contract does not require it.
 
-`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsAsm`, `ExtensionsNantucC`, `static Default`.
+`IProjectFilesConfig` - `BaseDirectory`, `ProjectPath`, `IncludePath`, `ExtensionsNanasm`, `ExtensionsNantucC`, `static Default`.
 ### Optimizers
 
 ```csharp

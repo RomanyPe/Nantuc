@@ -6,13 +6,13 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 269 |
-| C# files | 39 |
-| Total lines | 7391 |
-| C# classes | 50 |
+| Members analysed | 276 |
+| C# files | 40 |
+| Total lines | 7615 |
+| C# classes | 51 |
 | C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2148 |
+| Analysed LOC | 2287 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,7 +21,7 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 72.1 |
+| MI avg | 71.8 |
 | MI minimum | 30.8 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
@@ -31,14 +31,14 @@ Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleIn
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 267 |
+| Light | 0-5 | 274 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 269 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 276 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
