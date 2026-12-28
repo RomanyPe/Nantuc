@@ -1,5 +1,6 @@
 <Solution>
-  <Folder Name="/Элементы решения/">
+  <!-- Корневые файлы решения -->
+  <Folder Name="/Solution Items/">
     <File Path="CHANGELOG.md" />
     <File Path="CHANGELOG.ru.md" />
     <File Path="Directory.Build.props" />
@@ -8,58 +9,75 @@
     <File Path="ROADMAP.md" />
     <File Path="ROADMAP.ru.md" />
   </Folder>
-  <Folder Name="/Элементы решения/.github/" />
-  <Folder Name="/Элементы решения/.github/workflows/">
+
+  <!-- .github/workflows -->
+  <Folder Name="/.github/workflows/">
     <File Path=".github/workflows/build-and-tests.yml" />
     <File Path=".github/workflows/deploy-gh-pages.yml" />
     <File Path=".github/workflows/publish-nuget.yml" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/">
+
+  <!-- benchmarks -->
+  <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj" />
     <Project Path="benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj" Id="5da2093c-7afa-4421-8b86-5dfb445c4e1b" />
     <Project Path="benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/">
+
+  <Folder Name="/benchmarks/OtherLangs/">
     <File Path="benchmarks/OtherLangs/langs.json" />
     <File Path="benchmarks/OtherLangs/README.md" />
     <File Path="benchmarks/OtherLangs/README.ru.md" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/c/">
+
+  <Folder Name="/benchmarks/OtherLangs/c/">
     <File Path="benchmarks/OtherLangs/c/benchmarks.c" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/cpp/">
+
+  <Folder Name="/benchmarks/OtherLangs/cpp/">
     <File Path="benchmarks/OtherLangs/cpp/benchmarks.cpp" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/csharp/">
+
+  <Folder Name="/benchmarks/OtherLangs/csharp/">
     <File Path="benchmarks/OtherLangs/csharp/benchmarks.cs" />
     <File Path="benchmarks/OtherLangs/csharp/BenchmarksProject.csproj" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/java/">
+
+  <Folder Name="/benchmarks/OtherLangs/java/">
     <File Path="benchmarks/OtherLangs/java/Benchmarks.java" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/javascript/">
+
+  <Folder Name="/benchmarks/OtherLangs/javascript/">
     <File Path="benchmarks/OtherLangs/javascript/benchmarks.js" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/lua/">
+
+  <Folder Name="/benchmarks/OtherLangs/lua/">
     <File Path="benchmarks/OtherLangs/lua/benchmarks.lua" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/luajit/">
+
+  <Folder Name="/benchmarks/OtherLangs/luajit/">
     <File Path="benchmarks/OtherLangs/luajit/benchmarks.lua" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/python/">
+
+  <Folder Name="/benchmarks/OtherLangs/python/">
     <File Path="benchmarks/OtherLangs/python/benchmarks.py" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/ruby/">
+
+  <Folder Name="/benchmarks/OtherLangs/ruby/">
     <File Path="benchmarks/OtherLangs/ruby/benchmarks.rb" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/runner/">
+
+  <Folder Name="/benchmarks/OtherLangs/runner/">
     <File Path="benchmarks/OtherLangs/runner/run.py" />
   </Folder>
-  <Folder Name="/Элементы решения/benchmarks/OtherLangs/rust/">
+
+  <Folder Name="/benchmarks/OtherLangs/rust/">
     <File Path="benchmarks/OtherLangs/rust/benchmarks.rs" />
     <File Path="benchmarks/OtherLangs/rust/Cargo.toml" />
   </Folder>
-  <Folder Name="/Элементы решения/docs/">
+
+  <!-- docs -->
+  <Folder Name="/docs/">
     <File Path="docs/bytecode.md" />
     <File Path="docs/bytecode.ru.md" />
     <File Path="docs/error-codes.md" />
@@ -67,8 +85,10 @@
     <File Path="docs/live-objects.md" />
     <File Path="docs/METRICS.md" />
   </Folder>
-  <Folder Name="/Элементы решения/docs/Metrics/">
+
+  <Folder Name="/docs/Metrics/">
     <File Path="docs/Metrics/METRICS-Nantuc.Benchmarks.BenchmarkDotNet.md" />
+    <File Path="docs/Metrics/METRICS-Nantuc.Benchmarks.Core.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Benchmarks.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.CLI.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.CLI.Tests.md" />
@@ -84,12 +104,23 @@
     <File Path="docs/Metrics/METRICS-Nantuc.VmApplication.Extensions.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.VmApplication.md" />
   </Folder>
-  <Folder Name="/Элементы решения/samples/">
+
+  <!-- samples -->
+  <Folder Name="/samples/">
     <Project Path="samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj" />
     <Project Path="samples/Nantuc.Samples.Minimal/Nantuc.Samples.Minimal.csproj" />
     <Project Path="samples/Nantuc.Samples.Scratch/Nantuc.Samples.Scratch.csproj" />
   </Folder>
-  <Folder Name="/Элементы решения/src/">
+
+  <!-- scripts -->
+  <Folder Name="/scripts/">
+    <File Path="scripts/create-code-metrics.csx" />
+    <File Path="scripts/generate-syntax.csx" />
+    <File Path="scripts/git-commit-changelog.csx" />
+  </Folder>
+
+  <!-- src -->
+  <Folder Name="/src/">
     <File Path="src/Directory.Build.props" />
     <Project Path="src/Nantuc.CLI/Nantuc.CLI.csproj" />
     <Project Path="src/Nantuc.Common/Nantuc.Common.csproj" />
@@ -100,7 +131,15 @@
     <Project Path="src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj" />
     <Project Path="src/Nantuc.VmApplication/Nantuc.VmApplication.csproj" />
   </Folder>
-  <Folder Name="/Элементы решения/tests/">
+
+  <!-- syntaxes -->
+  <Folder Name="/syntaxes/">
+    <File Path="syntaxes/nanasm.tmLanguage.json" />
+    <File Path="syntaxes/nantuc-c.tmLanguage.json" />
+  </Folder>
+
+  <!-- tests -->
+  <Folder Name="/tests/">
     <Project Path="tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj" />
     <Project Path="tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj" />
   </Folder>

@@ -8,7 +8,7 @@ Path: `src/Nantuc.Common/Nantuc.Common.csproj`
 | --- | ---: |
 | Members analysed | 126 |
 | C# files | 18 |
-| Total lines | 2134 |
+| Total lines | 2138 |
 | C# classes | 7 |
 | C# records | 3 |
 | C# enums | 5 |
@@ -49,7 +49,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 126 me
 | src/Nantuc.Common/RamSize.cs | 153 | RamSize | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
 | src/Nantuc.Common/OpCodeExtension.cs | 12 | OpCodeExtension. | AsText | 1 | 44 | 51 | 1 | 0 | 33.7 |
 | src/Nantuc.Common/RegTypeExtension.cs | 28 | RegTypeExtension. | AsText | 1 | 33 | 34 | 1 | 0 | 40.1 |
-| src/Nantuc.Common/BiosStatusExtension.cs | 10 | BiosStatusExtension. | AsText | 1 | 13 | 17 | 1 | 0 | 52.8 |
+| src/Nantuc.Common/BiosStatusExtension.cs | 13 | BiosStatusExtension. | AsText | 1 | 13 | 17 | 1 | 0 | 52.8 |
 | src/Nantuc.Common/InstructionDecoder.cs | 115 | InstructionDecoder | HasNeed64IntData | 1 | 12 | 18 | 1 | 1 | 54.2 |
 | src/Nantuc.Common/IdStateExtension.cs | 89 | IdStateExtension. | AsText | 1 | 7 | 8 | 1 | 0 | 62.9 |
 | src/Nantuc.Common/IdStateExtension.cs | 76 | IdStateExtension. | ToIdState | 1 | 6 | 7 | 1 | 0 | 65.3 |

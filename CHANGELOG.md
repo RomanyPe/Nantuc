@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.49.0] - 2026-12-28
+
+### Added
+- **`ErrorCodeExtension.cs`** - extensions similar to `*Extension.cs` from Common
+
+### Changed
+- **BREAKING:** property `DiagnosticsCompilerExtension.ErrorCodesValidateTable` moved to `ErrorCodeExtension`
+- **`create-code-metrics.csx`**: updated to get the list of projects
+
 ## [0.48.0] - 2026-12-26
 
 ### Added

@@ -3,8 +3,11 @@
 public static class BiosStatusExtension
 {
     public const int LastValueInt = (int)LastValue;
+#if ENABLE_UNSAFE_OPCODES
+    public const BiosStatus LastValue = BiosStatus.UnsafeOpCodeForbidden;
+#else
     public const BiosStatus LastValue = BiosStatus.StackUnderflow;
-
+#endif
     extension(BiosStatus status)
     {
         public string AsText => status switch

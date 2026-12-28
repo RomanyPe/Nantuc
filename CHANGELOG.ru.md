@@ -10,6 +10,15 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.49.0] - 2026-12-28
+
+### Добавлено
+- **`ErrorCodeExtension.cs`** - расширения на подобие `*Extension.cs` из Common
+
+### Изменено
+- **BREAKING:** свойство `DiagnosticsCompilerExtension.ErrorCodesValidateTable` перемещено в `ErrorCodeExtension`
+- **`create-code-metrics.csx`**: обновлено получение списка проектов
+
 ## [0.48.0] - 2026-12-26
 
 ### Добавлено

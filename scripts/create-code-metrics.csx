@@ -17,28 +17,30 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 
 static class Program
 {
-    static readonly string[] Projects =
-    [
-        "src/Nantuc.CLI/Nantuc.CLI.csproj",
-        "src/Nantuc.Common/Nantuc.Common.csproj",
-        "src/Nantuc.Compiler/Nantuc.Compiler.csproj",
-        "src/Nantuc.Contracts/Nantuc.Contracts.csproj",
-        "src/Nantuc.Diagnostics/Nantuc.Diagnostics.csproj",
-        "src/Nantuc.Kernel/Nantuc.Kernel.csproj",
-        "src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj",
-        "src/Nantuc.VmApplication/Nantuc.VmApplication.csproj",
-        "samples/Nantuc.Samples.Minimal/Nantuc.Samples.Minimal.csproj",
-        "samples/Nantuc.Samples.Scratch/Nantuc.Samples.Scratch.csproj",
-        "samples/Nantuc.Samples.InWeb/Nantuc.Samples.InWeb.csproj",
-        "benchmarks/Nantuc.Benchmarks/Nantuc.Benchmarks.csproj",
-        "benchmarks/Nantuc.Benchmarks.BenchmarkDotNet/Nantuc.Benchmarks.BenchmarkDotNet.csproj",
-        "benchmarks/Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj",
-        "tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj",
-        "tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj",
-    ];
+    private static string[] GetProjectsFromSlnx(string slnxPath)
+    {
+        var doc = XDocument.Load(slnxPath);
+
+        // Задаем приоритет директорий для красивого порядка в сводной таблице
+        string[] order = ["src/", "tests/", "samples/", "benchmarks/"];
+
+        return doc.Descendants("Project")
+                  .Select(p => p.Attribute("Path")?.Value)
+                  .Where(path => !string.IsNullOrWhiteSpace(path))
+                  .Select(path => path!.Replace('\\', '/'))
+                  .OrderBy(path =>
+                  {
+                      var idx = Array.FindIndex(order, prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+                      return idx == -1 ? int.MaxValue : idx;
+                  })
+                  .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+                  .ToArray();
+    }
+
 
     public static int Execute(string[] args)
     {
@@ -49,6 +51,14 @@ static class Program
             return 1;
         }
         Directory.SetCurrentDirectory(topLevel.Trim());
+
+        if (!File.Exists("Nantuc.slnx"))
+        {
+            Console.Error.WriteLine("error: Nantuc.slnx не найден в корне репозитория");
+            return 1;
+        }
+
+        var projects = GetProjectsFromSlnx("Nantuc.slnx");
 
         if (Capture("codemetrics", "--version").Code != 2)
         {
@@ -93,7 +103,7 @@ static class Program
         }
         NormalizePaths("docs/METRICS.md");
 
-        foreach (var proj in Projects)
+        foreach (var proj in projects)
         {
             string name = Path.GetFileNameWithoutExtension(proj);
             string outputPath = $"docs/Metrics/METRICS-{name}.md";

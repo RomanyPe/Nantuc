@@ -2,7 +2,6 @@
 using Nantuc.Diagnostics;
 using Nantuc.VmApplication;
 using Nantuc.VmApplication.Emulator.Abstraction;
-using Nantuc.VmApplication.Extensions.Diagnostics;
 
 namespace Nantuc.Tests;
 
@@ -57,10 +56,36 @@ public class TestHost
     [Fact]
     public void ErrorCode_AllValuesDefined_AndNamesMatch()
     {
-        Assert.True(
-            DiagnosticsCompilerExtension.ErrorCodesValidateTable.
-            SetEquals(Enum.GetValues<ErrorCode>()));
+        var values = Enum.GetValues<ErrorCode>();
+
+        // 1. Таблица диапазонов точно совпадает со всеми значениями enum (нет дыр и лишних кодов)
+        Assert.True(ErrorCodeExtension.ErrorCodesValidateTable.SetEquals(values));
+
+        // 2. Проверка Min* и Max*
+        AssertRange(values, 1000, 1099, ErrorCodeExtension.MinCommon, ErrorCodeExtension.MaxCommon);
+        AssertRange(values, 1100, 1199, ErrorCodeExtension.MinLexer, ErrorCodeExtension.MaxLexer);
+        AssertRange(values, 1200, 1299, ErrorCodeExtension.MinParser, ErrorCodeExtension.MaxParser);
+        AssertRange(values, 1300, 1399, ErrorCodeExtension.MinCodeGen, ErrorCodeExtension.MaxCodeGen);
+        AssertRange(values, 1400, 1499, ErrorCodeExtension.MinAsm, ErrorCodeExtension.MaxAsm);
+
+        // 3. Проверка AsText для всех значений и для неизвестного кода (фолбэк)
+        foreach (var er in values)
+            Assert.Equal(er.ToString(), er.AsText);
+
+        Assert.Equal("9999", ((ErrorCode)9999).AsText);
+
+        static void AssertRange(ErrorCode[] allValues, uint blockStart, uint blockEnd, ErrorCode expectedMin, ErrorCode expectedMax)
+        {
+            var inBlock = allValues
+                .Where(v => (uint)v >= blockStart && (uint)v <= blockEnd)
+                .ToArray();
+
+            Assert.NotEmpty(inBlock);
+            Assert.Equal(inBlock.Min(), expectedMin);
+            Assert.Equal(inBlock.Max(), expectedMax);
+        }
     }
+
 
     [Fact]
     public void TestindIdState()

@@ -8,11 +8,11 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 | --- | ---: |
 | Members analysed | 225 |
 | C# files | 29 |
-| Total lines | 4215 |
+| Total lines | 4167 |
 | C# classes | 22 |
 | C# records | 6 |
 | C# enums | 3 |
-| Analysed LOC | 1227 |
+| Analysed LOC | 1225 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 4 |

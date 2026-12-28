@@ -8,11 +8,11 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | --- | ---: |
 | Members analysed | 276 |
 | C# files | 40 |
-| Total lines | 7615 |
+| Total lines | 7640 |
 | C# classes | 51 |
 | C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2287 |
+| Analysed LOC | 2301 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,7 +21,7 @@ Path: `tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 71.8 |
+| MI avg | 71.7 |
 | MI minimum | 30.8 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
@@ -53,6 +53,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 276 me
 | tests/Nantuc.VmApplication.Tests/HaltWakeTests.cs | 40 | HaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun | 3 | 4 | 38 | 2 | 0 | 43.0 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncHaltWakeTests.cs | 45 | AsyncHaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun_Async | 3 | 4 | 38 | 2 | 0 | 43.1 |
 | tests/Nantuc.VmApplication.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 87 | 2 | 0 | 30.8 |
+| tests/Nantuc.VmApplication.Tests/TestHost.cs | 56 | TestHost | ErrorCode_AllValuesDefined_AndNamesMatch | 2 | 3 | 17 | 2 | 0 | 52.2 |
 | tests/Nantuc.VmApplication.Tests/Vm/AsyncVmReuseTests.cs | 81 | AsyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.6 |
 | tests/Nantuc.VmApplication.Tests/Vm/SyncVmReuseTests.cs | 79 | SyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.5 |
 | tests/Nantuc.VmApplication.Tests/VMHostTests.cs | 15 | VMHostTests | RunProgramWithIO | 1 | 3 | 14 | 1 | 4 | 54.5 |
@@ -61,5 +62,4 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 276 me
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 26 | DefaultErrorMessageProviderTests | DefaultTemplates_HasEntryForEveryDefinedCode | 1 | 2 | 3 | 1 | 0 | 75.4 |
 | tests/Nantuc.VmApplication.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 152 | DefaultErrorMessageProviderTests.MarkerProvider | TryGetTemplate | 1 | 2 | 3 | 1 | 1 | 77.7 |
 | tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 111 | ProgramBuilder | PatchUInt64 | 1 | 2 | 3 | 1 | 2 | 75.1 |
-| tests/Nantuc.VmApplication.Tests/Kernel/KernelTestHelpers.cs | 118 | ProgramBuilder | Align | 1 | 2 | 3 | 1 | 1 | 78.0 |
 

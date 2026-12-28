@@ -30,7 +30,7 @@
 /// для сообщений - в AOT/trimming рефлексия может быть урезана.
 /// </para>
 /// </remarks>
-public enum ErrorCode
+public enum ErrorCode : uint
 {
     // Общие
 
