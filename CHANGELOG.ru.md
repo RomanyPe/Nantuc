@@ -10,6 +10,15 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.50.1] - 2026-12-30
+
+### Добавлено
+- **`Processor.MpscRingBuffer.cs`:** `private sealed class MpscRingBuffer<T> where T : struct`, кольцевой буффер для ограничения количества сообщений процессору, использует алгоритм MPSC ring buffer (Vyukov)
+
+### Изменено
+- замена `ConcurrentQueue` на `MpscRingBuffer` для обоих очередей
+- использование свойств вместо `Volitale.Read` / `Volitale.Write` для вида `IsRunning = false` вместо `Volitale.Write(ref _isRunning, false)`, для лучшей читаемости
+
 ## [0.50.0] - 2026-12-30
 
 ### Добавлено

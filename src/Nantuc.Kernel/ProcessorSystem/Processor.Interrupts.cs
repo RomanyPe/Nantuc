@@ -13,13 +13,13 @@ public sealed partial class Processor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void CommandFetch()
     {
-        if (Volatile.Read(ref _hasCommand))
+        if (HasCommand)
         {
-            Volatile.Write(ref _hasCommand, false);
+            HasCommand = false;
 
-            if (Volatile.Read(ref _hasExternalCommand))
+            if (HasExternalCommand)
                 ProcessExternalCommandsSlow();
-            if (Volatile.Read(ref _hasSimulationStatus))
+            if (HasSimulationStatus)
                 ProcessSimulationStatusSlow();
         }
     }
@@ -27,7 +27,7 @@ public sealed partial class Processor
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void ProcessExternalCommandsSlow()
     {
-        Volatile.Write(ref _hasExternalCommand, false);
+        HasExternalCommand = false;
 
         while (_externalCommands.TryDequeue(out uint cmd))
         {
@@ -37,30 +37,30 @@ public sealed partial class Processor
 
         if (!_externalCommands.IsEmpty)
         {
-            Volatile.Write(ref _hasExternalCommand, true);
-            Volatile.Write(ref _hasCommand, true);
+            HasExternalCommand = true;
+            HasCommand = true;
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void ProcessSimulationStatusSlow()
     {
-        Volatile.Write(ref _hasSimulationStatus, false);
+        HasSimulationStatus = false;
 
         while (_statusFromSimulation.TryDequeue(out BiosStatus result))
         {
             if (result != BiosStatus.Success)
             {
                 _faultData = new(result, _lastFaultData, _registers[RegType.rIP], 0);
-                Volatile.Write(ref _isRunning, !IsTerminal(result) && _processorPolicy.ShouldContinue(_faultData));
+                IsRunning = !IsTerminal(result) && _processorPolicy.ShouldContinue(_faultData);
                 break;
             }
         }
 
         if (!_statusFromSimulation.IsEmpty)
         {
-            Volatile.Write(ref _hasSimulationStatus, true);
-            Volatile.Write(ref _hasCommand, true);
+            HasSimulationStatus = true;
+            HasCommand = true;
         }
     }
 

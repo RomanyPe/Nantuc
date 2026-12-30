@@ -10,12 +10,12 @@ public sealed partial class Processor
     public void Step()
     {
         CommandFetch();
-        if (!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping))
+        if (!IsRunning | IsSleeping)
             return;
         
-        if (Volatile.Read(ref _aborted))
+        if (IsAborted)
         {
-            Volatile.Write(ref _isRunning, false);
+            IsRunning = false;
             return; // пока что no-op, нужно решить ODE или no-op
         }
 
@@ -102,7 +102,7 @@ public sealed partial class Processor
         {
             _faultData = new(dat, _lastFaultData, ipBefore, opCode);
             _lastFaultData = 0;
-            Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData));
+            IsRunning = !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData);
         }
     }
 }

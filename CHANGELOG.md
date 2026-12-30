@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.50.1] - 2026-12-30
+
+### Added
+- **`Processor.MpscRingBuffer.cs`:** `private sealed class MpscRingBuffer<T> where T : struct`, a circular buffer for processor message throttling, using the MPSC ring buffer algorithm (Vyukov)
+
+### Changed
+- replaced `ConcurrentQueue` with `MpscRingBuffer` for both queues
+- using properties instead of `Volitale.Read` / `Volitale.Write` for `IsRunning = false` instead of `Volitale.Write(ref _isRunning, false)`, for better readability
+
 ## [0.50.0] - 2026-12-30
 
 ### Added

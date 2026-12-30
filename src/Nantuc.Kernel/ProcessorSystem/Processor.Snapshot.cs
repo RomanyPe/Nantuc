@@ -21,7 +21,7 @@ public sealed partial class Processor
             var fetchStatus = _ram.TryPeekInt32LE(ip, out uint inst);
             if (fetchStatus != BiosStatus.Success)
             {
-                return new(arr, _isRunning, _isSleeping, inst, ip, fetchStatus);
+                return new(arr, IsRunning, IsSleeping, inst, ip, fetchStatus);
             }
 
             ulong data = 0;
@@ -34,11 +34,11 @@ public sealed partial class Processor
                 fetchStatus = _ram.TryPeekInt64LE(dataIp, out data);
                 if (fetchStatus != BiosStatus.Success)
                 {
-                    return new(arr, _isRunning, _isSleeping, inst, dataIp, fetchStatus);
+                    return new(arr, IsRunning, IsSleeping, inst, dataIp, fetchStatus);
                 }
             }
 
-            return new(arr, _isRunning, _isSleeping, inst, data, BiosStatus.Success);
+            return new(arr, IsRunning, IsSleeping, inst, data, BiosStatus.Success);
         }
     }
 

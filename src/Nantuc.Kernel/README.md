@@ -56,6 +56,7 @@ Nantuc.Kernel/
 │   ├── Processor.Flags.cs                 - CMP/TEST/SetFlags (Z/N/C/OF)
 │   ├── Processor.Interrupts.cs            - CommandFetch/ProcessExternalCommandsSlow/ProcessSimulationStatusSlow
 │   ├── Processor.Memory.cs                - LOAD/STORE (+unsafe) + Get64IntData(out)
+│   ├── Processor.MpscRingBuffer.cs        - MpscRingBuffer
 │   ├── Processor.Ports.cs                 - IN/OUT/WAKE_INT
 │   ├── Processor.Snapshot.cs              - CurrentProcessorSnapshot (TryPeek*)
 │   ├── Processor.Stack.cs                 - PUSH/POP
@@ -359,7 +360,7 @@ Medium (higher than `Common`/`Contracts`, lower than `VmApplication`).
 
 1. `CommandFetch()`: `Volatile.Read(ref _hasCommand)` - if `true`, **first** `Volatile.Write(ref _hasCommand, false)`, then `ProcessExternalCommandsSlow`/`ProcessSimulationStatusSlow`.
 2. If `!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)` - exit (`|`, not `||`).
-3. If `Volatile.Read(ref _aborted)` - `Volatile.Write(ref _isRunning, false)` and exit (no instruction is fetched or executed).
+3. If `Volatile.Read(ref _aborted)` - `IsRunning = false` and exit (no instruction is fetched or executed).
 4. `ip = rIP`; `ipBefore = ip`; if `!_ram.TryReadInt32LE(ip, out rawInst)` - `dat = RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData)`; otherwise `opCode = GetOpCode(rawInst)`, `rIP += 4`, `switch` on the opcode -> `BiosStatus`.
 5. If `dat != Success` - `_faultData = new(dat, _lastFaultData, ipBefore, opCode)`, `_lastFaultData = 0`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
 

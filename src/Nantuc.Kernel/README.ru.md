@@ -56,6 +56,7 @@ Nantuc.Kernel/
 │   ├── Processor.Flags.cs                 - CMP/TEST/SetFlags (Z/N/C/OF)
 │   ├── Processor.Interrupts.cs            - CommandFetch/ProcessExternalCommandsSlow/ProcessSimulationStatusSlow
 │   ├── Processor.Memory.cs                - LOAD/STORE (+unsafe) + Get64IntData(out)
+│   ├── Processor.MpscRingBuffer.cs        - MpscRingBuffer
 │   ├── Processor.Ports.cs                 - IN/OUT/WAKE_INT
 │   ├── Processor.Snapshot.cs              - CurrentProcessorSnapshot (TryPeek*)
 │   ├── Processor.Stack.cs                 - PUSH/POP
@@ -359,7 +360,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 1. `CommandFetch()`: `Volatile.Read(ref _hasCommand)` - если `true`, **сначала** `Volatile.Write(ref _hasCommand, false)`, затем `ProcessExternalCommandsSlow`/`ProcessSimulationStatusSlow`.
 2. Если `!Volatile.Read(ref _isRunning) | Volatile.Read(ref _isSleeping)` - выход (`|`, а не `||`).
-3. Если `Volatile.Read(ref _aborted)` - `Volatile.Write(ref _isRunning, false)` и выход (инструкция не выбирается и не исполняется).
+3. Если `Volatile.Read(ref _aborted)` - `IsRunning = false` и выход (инструкция не выбирается и не исполняется).
 4. `ip = rIP`; `ipBefore = ip`; если `!_ram.TryReadInt32LE(ip, out rawInst)` - `dat = RecordFaultContext(_ram.UpdateAndReadStatus(), _ram.FaultData)`; иначе `opCode = GetOpCode(rawInst)`, `rIP += 4`, `switch` по опкоду -> `BiosStatus`.
 5. Если `dat != Success` - `_faultData = new(dat, _lastFaultData, ipBefore, opCode)`, `_lastFaultData = 0`, `Volatile.Write(ref _isRunning, !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData))`.
 

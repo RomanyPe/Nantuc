@@ -171,14 +171,14 @@ public sealed partial class Processor
 
     private BiosStatus EndProgram()
     {
-        Volatile.Write(ref _isRunning, false);
+        IsRunning = false;
         return BiosStatus.EndProgram;
     }
 
     private BiosStatus InstructionHALT()
     {
-        Volatile.Write(ref _isSleeping, true);
-        Volatile.Write(ref _hasCommand, true);
+        IsSleeping = true;
+        HasCommand = true;
         return BiosStatus.Success;
     }
 }

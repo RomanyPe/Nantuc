@@ -40,29 +40,75 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
         }
     }
 
+    private const int CapacityRingBuffer = 256;
     private ArrayRegisters _registers;
 
-    private readonly ConcurrentQueue<uint> _externalCommands = new();
-    private readonly ConcurrentQueue<BiosStatus> _statusFromSimulation = [];
+    private readonly MpscRingBuffer<uint> _externalCommands = new(CapacityRingBuffer);
+    private readonly MpscRingBuffer<BiosStatus> _statusFromSimulation = new(CapacityRingBuffer);
     private readonly IProcessorPolicy _processorPolicy = processorPolicy;
     private readonly MemoryBus _ram = ram;
     private readonly PortBus _portBus = portBus;
 
     private ulong _stackBase;
-    private bool _aborted = false;
-    private bool _isRunning = false;
-    private bool _hasSimulationStatus = false;
-    private bool _hasExternalCommand = false;
-    private bool _isSleeping = false;
-    private bool _hasCommand = false;
     private ulong _lastFaultData;
+
+    private bool _aborted;
+    public bool IsAborted
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _aborted);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private set => Volatile.Write(ref _aborted, value);
+    }
+
+    private bool _hasCommand;
+    private bool HasCommand
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _hasCommand);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => Volatile.Write(ref _hasCommand, value);
+    }
+
+    private bool _hasExternalCommand;
+    private bool HasExternalCommand
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _hasExternalCommand);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => Volatile.Write(ref _hasExternalCommand, value);
+    }
+
+    private bool _hasSimulationStatus;
+    private bool HasSimulationStatus
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _hasSimulationStatus);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        set => Volatile.Write(ref _hasSimulationStatus, value);
+    }
+
+    private bool _isRunning;
+    public bool IsRunning
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _isRunning);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private set => Volatile.Write(ref _isRunning, value);
+    }
+
+    private bool _isSleeping;
+    public bool IsSleeping
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Volatile.Read(ref _isSleeping);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private set => Volatile.Write(ref _isSleeping, value);
+    }
 
     private static ProcessorFault NullFaultData => new(BiosStatus.Success, 0, 0, OpCode.NOP);
     private ProcessorFault _faultData = NullFaultData;
 
-    public bool IsAborted => Volatile.Read(ref _aborted);
-    public bool IsSleeping => Volatile.Read(ref _isSleeping);
-    public bool IsRunning => Volatile.Read(ref _isRunning);
 
     public void InitHeap(ulong loadAddress, ulong length)
     {
@@ -75,16 +121,16 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void EnqueueBiosStatus(BiosStatus status)
     {
-        _statusFromSimulation.Enqueue(status);
-        Volatile.Write(ref _hasSimulationStatus, true);
-        Volatile.Write(ref _hasCommand, true);
+        _statusFromSimulation.TryEnqueue(status);
+        HasSimulationStatus = true;
+        HasCommand = true;
     }
 
     public void EnqueueExternalCommand(uint instruction)
     {
-        _externalCommands.Enqueue(instruction);
-        Volatile.Write(ref _hasExternalCommand, true);
-        Volatile.Write(ref _hasCommand, true);
+        _externalCommands.TryEnqueue(instruction);
+        HasExternalCommand = true;
+        HasCommand = true;
     }
 
     public void CopyRegisters(Span<ulong> destination)
@@ -134,8 +180,5 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
         for (RegType i = 0; i <= RegTypeExtension.LastValue; i++) _registers[i] = 0UL;
     }
 
-    public void Abort()
-    {
-        Volatile.Write(ref _aborted, true);
-    }
+    public void Abort() => IsAborted = true;
 }
