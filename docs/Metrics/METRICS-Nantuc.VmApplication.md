@@ -6,14 +6,14 @@ Path: `src/Nantuc.VmApplication/Nantuc.VmApplication.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 138 |
-| C# files | 30 |
-| Total lines | 2139 |
+| Members analysed | 139 |
+| C# files | 31 |
+| Total lines | 2152 |
 | C# classes | 20 |
 | C# records | 8 |
 | C# enums | 2 |
-| Analysed LOC | 433 |
-| Cognitive avg | 0.8 |
+| Analysed LOC | 436 |
+| Cognitive avg | 0.7 |
 | Cognitive median | 0 |
 | Cognitive p90 | 2 |
 | Cognitive max | 21 |
@@ -31,14 +31,14 @@ Lowest maintainability: `ProjectBuilder.Build` (MI 41.9) — `ProjectBuilder.cs:
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 135 |
+| Light | 0-5 | 136 |
 | Moderate | 6-10 | 1 |
 | High | 11-20 | 1 |
 | Severe | 21+ | 1 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 138 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 139 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,16 +50,16 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 138 me
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 138 | ProjectBuilder | ReadInclude | 4 | 5 | 13 | 1 | 4 | 56.1 |
 | src/Nantuc.VmApplication/Project/VmHostProject.cs | 127 | VmHostProject | CompileInternal | 4 | 4 | 12 | 2 | 5 | 57.5 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 128 | RamFileService | IsUnderPath | 3 | 4 | 6 | 1 | 3 | 67.1 |
-| src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 63 | SnapshotRegisters | Equals | 3 | 3 | 4 | 2 | 1 | 72.2 |
+| src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 58 | SnapshotRegisters | Equals | 3 | 3 | 4 | 2 | 1 | 72.2 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 172 | ProjectBuilder | GetSourceFiles | 3 | 3 | 7 | 2 | 2 | 64.8 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 199 | ProjectBuilder | HasExtension | 3 | 3 | 4 | 2 | 2 | 73.5 |
 | src/Nantuc.VmApplication/Project/ProjectBuilder.cs | 208 | ProjectBuilder | FindLang | 3 | 3 | 3 | 1 | 2 | 75.9 |
 | src/Nantuc.VmApplication/Project/VmHostProjectBuilder.cs | 52 | VmHostProjectBuilder | Build | 2 | 4 | 3 | 1 | 0 | 75.0 |
 | src/Nantuc.VmApplication/Default/DefaultFileService.cs | 16 | DefaultFileService | GetNameFiles | 2 | 3 | 16 | 1 | 1 | 54.0 |
 | src/Nantuc.VmApplication/Default/RamFileService.cs | 28 | RamFileService | RamFileService.ctor | 2 | 3 | 4 | 1 | 2 | 71.3 |
-| src/Nantuc.VmApplication/Emulator/DeviceContext.cs | 112 | DeviceContext | TryLoadProgram | 2 | 3 | 8 | 1 | 3 | 65.0 |
-| src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 23 | SnapshotRegisters | SnapshotRegisters.ctor | 2 | 3 | 3 | 1 | 1 | 74.5 |
+| src/Nantuc.VmApplication/Emulator/DeviceContext.cs | 97 | DeviceContext | TryLoadProgram | 2 | 3 | 8 | 1 | 3 | 65.0 |
 | src/Nantuc.VmApplication/Project/CompilationResult.cs | 56 | CompilationResult | Success | 2 | 3 | 1 | 0 | 0 | 87.8 |
 | src/Nantuc.VmApplication/Project/CompilationToILResult.cs | 56 | CompilationToIRResult | Build | 2 | 3 | 7 | 1 | 0 | 65.8 |
-| src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 103 | SnapshotRegisters | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
+| src/Nantuc.VmApplication/Emulator/SnapshotRegisters.cs | 98 | SnapshotRegisters | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
+| src/Nantuc.VmApplication/Project/VmHostProject.cs | 260 | VmHostProject | Compile | 2 | 2 | 9 | 2 | 3 | 64.4 |
 

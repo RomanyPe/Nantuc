@@ -171,14 +171,14 @@ public sealed partial class Processor
 
     private BiosStatus EndProgram()
     {
-        IsRunning = false;
+        _isRunning = false;
         return BiosStatus.EndProgram;
     }
 
     private BiosStatus InstructionHALT()
     {
-        IsSleeping = true;
-        HasCommand = true;
+        _isSleeping = true;
+        _hasCommand = true;
         return BiosStatus.Success;
     }
 }

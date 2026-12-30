@@ -52,59 +52,16 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
     private ulong _stackBase;
     private ulong _lastFaultData;
 
-    private bool _aborted;
-    public bool IsAborted
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _aborted);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private set => Volatile.Write(ref _aborted, value);
-    }
+    private volatile bool _isAborted;
+    private volatile bool _hasCommand;
+    private volatile bool _hasExternalCommand;
+    private volatile bool _hasSimulationStatus;
+    private volatile bool _isRunning;
+    private volatile bool _isSleeping;
 
-    private bool _hasCommand;
-    private bool HasCommand
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _hasCommand);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Volatile.Write(ref _hasCommand, value);
-    }
-
-    private bool _hasExternalCommand;
-    private bool HasExternalCommand
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _hasExternalCommand);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Volatile.Write(ref _hasExternalCommand, value);
-    }
-
-    private bool _hasSimulationStatus;
-    private bool HasSimulationStatus
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _hasSimulationStatus);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        set => Volatile.Write(ref _hasSimulationStatus, value);
-    }
-
-    private bool _isRunning;
-    public bool IsRunning
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _isRunning);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private set => Volatile.Write(ref _isRunning, value);
-    }
-
-    private bool _isSleeping;
-    public bool IsSleeping
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Volatile.Read(ref _isSleeping);
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private set => Volatile.Write(ref _isSleeping, value);
-    }
+    public bool IsSleeping => _isSleeping;
+    public bool IsRunning => _isRunning;
+    public bool IsAborted => _isAborted;
 
     private static ProcessorFault NullFaultData => new(BiosStatus.Success, 0, 0, OpCode.NOP);
     private ProcessorFault _faultData = NullFaultData;
@@ -122,15 +79,15 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
     public void EnqueueBiosStatus(BiosStatus status)
     {
         _statusFromSimulation.TryEnqueue(status);
-        HasSimulationStatus = true;
-        HasCommand = true;
+        _hasSimulationStatus = true;
+        _hasCommand = true;
     }
 
     public void EnqueueExternalCommand(uint instruction)
     {
         _externalCommands.TryEnqueue(instruction);
-        HasExternalCommand = true;
-        HasCommand = true;
+        _hasExternalCommand = true;
+        _hasCommand = true;
     }
 
     public void CopyRegisters(Span<ulong> destination)
@@ -143,7 +100,7 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void LaunchProgramm(ulong startAddress)
     {
-        if (IsAborted)
+        if (_isAborted)
             return;
         _faultData = NullFaultData;
         _isSleeping = false;
@@ -158,7 +115,7 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     public void Reset()
     {
-        if (IsAborted)
+        if (_isAborted)
             return;
         _stackBase = 0;
         _faultData = NullFaultData;
@@ -180,5 +137,5 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
         for (RegType i = 0; i <= RegTypeExtension.LastValue; i++) _registers[i] = 0UL;
     }
 
-    public void Abort() => IsAborted = true;
+    public void Abort() => _isAborted = true;
 }

@@ -13,13 +13,13 @@ public sealed partial class Processor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void CommandFetch()
     {
-        if (HasCommand)
+        if (_hasCommand)
         {
-            HasCommand = false;
+            _hasCommand = false;
 
-            if (HasExternalCommand)
+            if (_hasExternalCommand)
                 ProcessExternalCommandsSlow();
-            if (HasSimulationStatus)
+            if (_hasSimulationStatus)
                 ProcessSimulationStatusSlow();
         }
     }
@@ -27,7 +27,7 @@ public sealed partial class Processor
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void ProcessExternalCommandsSlow()
     {
-        HasExternalCommand = false;
+        _hasExternalCommand = false;
 
         while (_externalCommands.TryDequeue(out uint cmd))
         {
@@ -37,30 +37,30 @@ public sealed partial class Processor
 
         if (!_externalCommands.IsEmpty)
         {
-            HasExternalCommand = true;
-            HasCommand = true;
+            _hasExternalCommand = true;
+            _hasCommand = true;
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void ProcessSimulationStatusSlow()
     {
-        HasSimulationStatus = false;
+        _hasSimulationStatus = false;
 
         while (_statusFromSimulation.TryDequeue(out BiosStatus result))
         {
             if (result != BiosStatus.Success)
             {
                 _faultData = new(result, _lastFaultData, _registers[RegType.rIP], 0);
-                IsRunning = !IsTerminal(result) && _processorPolicy.ShouldContinue(_faultData);
+                _isRunning = !IsTerminal(result) && _processorPolicy.ShouldContinue(_faultData);
                 break;
             }
         }
 
         if (!_statusFromSimulation.IsEmpty)
         {
-            HasSimulationStatus = true;
-            HasCommand = true;
+            _hasSimulationStatus = true;
+            _hasCommand = true;
         }
     }
 

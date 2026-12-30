@@ -10,6 +10,19 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.51.0] - 2026-12-30
+
+### Added
+- **`Device`:** `public void Step(ref long localSteps)` method for batch updating the step counter and reducing auxiliary expenses for memory synchronization in the main execution loop
+- **`DeviceExecutionMode.cs`:** `public enum DeviceExecutionMode { Step, Continuous, ContinuousDebug, None }`, enum for execution modes
+- **`DeviceContext & AsyncDeviceContext`:** `DeviceContext.CurrentMode` and `AsyncDeviceContext.CurrentMode` properties for getting the current execution mode of the device.
+
+### Changed
+- a check was added to `DeviceContext.Step` and `DeviceContext.BatchStep` to match the execution mode of the device
+- a check was added to `AsyncDeviceContext.Step` and `AsyncDeviceContext.BatchStep` to match the execution mode of the device
+- the type of execution was changed from `ContinuousDebug` to `DeviceContext.DebugRun` and `AsyncDeviceContext.DebugRun`
+- the `get => Volatile.Read(ref ...)` and `set => Volatile.Write(ref ..., value)` properties were replaced with `volatile bool`
+
 ## [0.50.1] - 2026-12-30
 
 ### Added

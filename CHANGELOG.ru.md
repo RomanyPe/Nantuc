@@ -10,6 +10,19 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.51.0] - 2026-12-30
+
+### Добавлено
+- **`Device`:** `public void Step(ref long localSteps)` метод для пакетного обновления счетчика шагов и снижения накладных расходов на синхронизацию памяти в основном цикле выполнения
+- **`DeviceExecutionMode.cs`:** `public enum DeviceExecutionMode { Step, Continuous, ContinuousDebug, None }`, enum для режимов выполнения 
+- **`DeviceContext & AsyncDeviceContext`:** свойство `DeviceContext.CurrentMode` и `AsyncDeviceContext.CurrentMode` версий для получения текущего режима выполнения устройства.
+
+### Изменено
+- добавлена проверка в `DeviceContex.Step` и `DeviceContext.BatchStep` на соответствие режиму выполнения устройства
+- добавлена проверка в `AsyncDeviceContex.Step` и `AsyncDeviceContext.BatchStep` на соответствие режиму выполнения устройства
+- тип выполенения заменен на `ContinuousDebug` для `DeviceContex.DebugRun` и `AsyncDeviceContext.DebugRun`
+- замена свойств `get => Volitale.Read(ref ...)`, `set => Volitale.Write(ref ..., value)` на `volatile bool`
+
 ## [0.50.1] - 2026-12-30
 
 ### Добавлено

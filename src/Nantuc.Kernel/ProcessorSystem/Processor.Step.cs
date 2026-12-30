@@ -13,9 +13,9 @@ public sealed partial class Processor
         if (!IsRunning | IsSleeping)
             return;
         
-        if (IsAborted)
+        if (_isAborted)
         {
-            IsRunning = false;
+            _isRunning = false;
             return; // пока что no-op, нужно решить ODE или no-op
         }
 
@@ -102,7 +102,7 @@ public sealed partial class Processor
         {
             _faultData = new(dat, _lastFaultData, ipBefore, opCode);
             _lastFaultData = 0;
-            IsRunning = !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData);
+            _isRunning = !IsTerminal(dat) && _processorPolicy.ShouldContinue(_faultData);
         }
     }
 }

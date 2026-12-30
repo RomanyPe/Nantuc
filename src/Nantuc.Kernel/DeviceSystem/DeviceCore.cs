@@ -13,11 +13,10 @@ public sealed class DeviceCore : IDisposable
 
     public byte[] IoMemory { get; }
     public IProcessorPolicy ProcessorPolicy { get; }
-    private readonly Processor _processor;
-    private readonly MemoryBus _ram;
 
-    public Processor Processor => _processor;
-    public MemoryBus Ram => _ram;
+    public Processor Processor { get; }
+    public MemoryBus Ram { get; }
+
     public IReadOnlyNativeBuffer NativeReadOnlyBuffer => Ram.NativeReadOnlyBuffer;
     public bool IsRunning => Processor.IsRunning;
     public ulong MaxRamSize => Ram.Length;
@@ -28,8 +27,8 @@ public sealed class DeviceCore : IDisposable
         ProcessorPolicy = processorFaultPolicy;
         var ram = new MemoryBus(size);
         var processor = new Processor(ram, portBus, ProcessorPolicy);
-        _processor = processor;
-        _ram = ram;
+        Processor = processor;
+        Ram = ram;
 
         IoMemory = new byte[portBus.PortsOnDevice];
     }
@@ -132,8 +131,8 @@ public sealed class DeviceCore : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
             return;
-        _processor.Abort();
-        _ram.Dispose();
+        Processor.Abort();
+        Ram.Dispose();
         GC.SuppressFinalize(this);
     }
 }

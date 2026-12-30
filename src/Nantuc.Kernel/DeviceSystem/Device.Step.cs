@@ -19,16 +19,35 @@ public partial class Device
         }
         else if (_processor.IsRunning)
         {
-            Volatile.Write(ref _stepCounter, _stepCounter + 1);
+            StepCount++;
+        }
+    }
+
+    public void Step(ref long localSteps)
+    {
+        _processor.Step();
+
+        if (_processor.IsSleeping)
+        {
+            HandleSleepAndSync(ref localSteps);
+        }
+        else if (_processor.IsRunning)
+        {
+            localSteps++;
+            if ((localSteps & StepSyncMask) == 0)
+            {
+                StepCount = localSteps;
+            }
         }
     }
 
     public void BatchStep(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
+        long stepCounter = StepCount;
         for (int i = 0; _processor.IsRunning && i < count; i++)
-            Step();
-
+            Step(ref stepCounter);
+        StepCount = stepCounter;
     }
 
     public void StepDebug(Action<ProcessorSnapshot>? OnStep)

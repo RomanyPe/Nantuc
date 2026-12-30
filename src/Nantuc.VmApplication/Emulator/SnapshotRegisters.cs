@@ -1,5 +1,4 @@
 ﻿using Nantuc.Common;
-using Nantuc.Compiler.Asm.Utils;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -20,11 +19,11 @@ public readonly struct SnapshotRegisters : IEquatable<SnapshotRegisters>
     /// Конструктор
     /// </summary>
     /// <param name="values"><see cref="Span{T}"/> регистров</param>
-    public SnapshotRegisters(Span<ulong> values)
+    public SnapshotRegisters(ReadOnlySpan<ulong> values)
     {
         _values = new();
-        for (int i = 0; i <= RegTypeExtension.LastValueInt || i < values.Length; i++)
-            _values[i] = values[i];
+        int count = Math.Min(Count, values.Length);
+        values[..count].CopyTo(_values);
     }
 
     /// <summary>
@@ -43,11 +42,7 @@ public readonly struct SnapshotRegisters : IEquatable<SnapshotRegisters>
     /// </summary>
     /// <param name="r"><see cref="RegType"/>, чтобы нельзя было ошибиться с индексацией регистров в массиве</param>
     /// <returns></returns>
-    public ulong this[RegType r]
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _values[r.Int];
-    }
+    public ulong this[RegType r] => _values[r.Int];
 
 
     /// <summary>

@@ -15,26 +15,6 @@ namespace Nantuc.VmApplication.Emulator;
 /// </remarks>
 public class DeviceContext
 {
-	/// <summary>
-	/// Режим работы контекста устройства.
-	/// </summary>
-	private enum Mode
-	{
-		/// <summary>
-		/// Пошаговый режим выполнения.
-		/// </summary>
-		Step,
-
-		/// <summary>
-		/// Непрерывный режим выполнения.
-		/// </summary>
-		Continuous,
-
-		/// <summary>
-		/// Режим не установлен (устройство свободно).
-		/// </summary>
-		None
-	}
 
 	/// <summary>
 	/// Ссылка на устройство эмулятора.
@@ -44,7 +24,7 @@ public class DeviceContext
 	/// <summary>
 	/// Текущий режим работы контекста.
 	/// </summary>
-	private volatile Mode _mode = Mode.None;
+	private volatile DeviceExecutionMode _mode = DeviceExecutionMode.None;
 
 	/// <summary>
 	/// Небезопасный доступ к внутреннему устройству.
@@ -74,6 +54,11 @@ public class DeviceContext
 	public ulong RamSize => _device.MaxRamSize;
 
 	/// <summary>
+	/// Текущий режим выполнения устройства (актуально для UI и диагностики).
+	/// </summary>
+	public DeviceExecutionMode CurrentMode => _mode;
+
+	/// <summary>
 	/// Безопасная обёртка над нативным буфером, позволяет читать ОЗУ устройства.
 	/// </summary>
 	/// <returns>Объект <see cref="IReadOnlyNativeBuffer"/>, предоставляющий доступ только для чтения.</returns>
@@ -85,7 +70,7 @@ public class DeviceContext
 	public void Stop()
 	{
 		_device.Stop();
-		if (_mode == Mode.Step)
+		if (_mode == DeviceExecutionMode.Step)
 			_device.StepDebug(null); // дать процессору увидеть StopBySystem
 		SetNoneMode();
 	}
@@ -135,7 +120,7 @@ public class DeviceContext
 	public ProcessorResult Run(LaunchOptions? opt = null)
 	{
 		ThrowIfRunning();
-		ThrowByMode(Mode.Continuous);
+		ThrowByMode(DeviceExecutionMode.Continuous);
 
 		try
 		{
@@ -160,7 +145,7 @@ public class DeviceContext
 	public ProcessorResult DebugRun(LaunchOptionsDebug? opt = null)
 	{
 		ThrowIfRunning();
-		ThrowByMode(Mode.Continuous);
+		ThrowByMode(DeviceExecutionMode.ContinuousDebug);
 		try
 		{
 			opt ??= LaunchOptionsDebug.Default;
@@ -184,7 +169,7 @@ public class DeviceContext
 	public void RunStepMode(ulong startAddress = ProjectBuilder.BaseAddressProgram)
 	{
 		ThrowIfRunning();
-		ThrowByMode(Mode.Step);
+		ThrowByMode(DeviceExecutionMode.Step);
 		_device.RunStep(startAddress);
 	}
 
@@ -214,13 +199,21 @@ public class DeviceContext
 	/// <summary>
 	/// Выполняет один шаг устройства.
 	/// </summary>
-	public void Step() => _device.Step();
+	public void Step()
+	{
+		ThrowIfNotStepMode();
+		_device.Step();
+	}
 
 	/// <summary>
 	/// Выполняет несколько шагов устройства подряд.
 	/// </summary>
 	/// <param name="count">Количество шагов.</param>
-	public void BatchStep(int count) => _device.BatchStep(count);
+	public void BatchStep(int count)
+	{
+		ThrowIfNotStepMode();
+		_device.BatchStep(count);
+	}
 
 	/// <summary>
 	/// Завершает работу устройства из пошагового режима и сбрасывает режим контекста.
@@ -307,10 +300,10 @@ public class DeviceContext
 	/// <param name="mode">Устанавливаемый режим.</param>
 	/// <param name="msg">Сообщение исключения.</param>
 	/// <exception cref="InvalidOperationException">Контекст уже находится в каком-либо режиме.</exception>
-	private void ThrowByMode(Mode mode,
+	private void ThrowByMode(DeviceExecutionMode mode,
 		string msg = "The device operating mode is already set. Stop the device or wait for the current operation to complete.")
 	{
-		if (_mode != Mode.None)
+		if (_mode != DeviceExecutionMode.None)
 			throw new InvalidOperationException(msg);
 		_mode = mode;
 	}
@@ -323,12 +316,12 @@ public class DeviceContext
 	private void ThrowIfNotStepMode(
 		string msg = "The device operating mode is not set to 'Step'.")
 	{
-		if (_mode != Mode.Step)
+		if (_mode != DeviceExecutionMode.Step)
 			throw new InvalidOperationException(msg);
 	}
 
 	/// <summary>
-	/// Сбрасывает режим контекста в <see cref="Mode.None"/>.
+	/// Сбрасывает режим контекста в <see cref="DeviceExecutionMode.None"/>.
 	/// </summary>
-	private void SetNoneMode() => _mode = Mode.None;
+	private void SetNoneMode() => _mode = DeviceExecutionMode.None;
 }

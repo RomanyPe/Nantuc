@@ -6,6 +6,9 @@ namespace Nantuc.Kernel.DeviceSystem;
 
 public partial class Device
 {
+    private const long StepSyncInterval = 4096;
+    private const long StepSyncMask = StepSyncInterval - 1;
+
     /// <summary>
     /// Копирует текущие значения регистров процессора в указанный буфер.
     /// </summary>
@@ -36,7 +39,7 @@ public partial class Device
 
         var timeSpan = CreateTimeSimulationResult(startTimestamp);
 
-        return new(_core.GetLastFault(), timeSpan, _stepCounter);
+        return new(_core.GetLastFault(), timeSpan, StepCount);
     }
 
     /// <summary>
@@ -54,7 +57,7 @@ public partial class Device
         bool useSleepMode = delay != 0;
         RunSimulationLoopDebug(delay, useSleepMode, stepLimit, onStep);
 
-        return new(_core.GetLastFault(), TimeSpan.Zero, _stepCounter);
+        return new(_core.GetLastFault(), TimeSpan.Zero, StepCount);
     }
 
     /// <summary>
@@ -92,32 +95,17 @@ public partial class Device
 
     private void RunSimulationLoop()
     {
-        long localSteps = _stepCounter;
+        long localSteps = StepCount;
 
         while (_processor.IsRunning)
-        {
-            _processor.Step();
+            Step(ref localSteps);
 
-            if (_processor.IsSleeping)
-            {
-                HandleSleepAndSync(ref localSteps);
-            }
-            else if (_processor.IsRunning)
-            {
-                localSteps++;
-                if ((localSteps & 0xFFF) == 0)
-                {
-                    Volatile.Write(ref _stepCounter, localSteps);
-                }
-            }
-        }
-
-        Volatile.Write(ref _stepCounter, localSteps);
+        StepCount = localSteps;
     }
 
     private void RunSimulationLoopWithLimit(long stepLimit)
     {
-        long localSteps = _stepCounter;
+        long localSteps = StepCount;
 
         while (_processor.IsRunning)
         {
@@ -128,23 +116,10 @@ public partial class Device
                 break;
             }
 
-            _processor.Step();
-
-            if (_processor.IsSleeping)
-            {
-                HandleSleepAndSync(ref localSteps);
-            }
-            else if (_processor.IsRunning)
-            {
-                localSteps++;
-                if ((localSteps & 4095) == 0)
-                {
-                    Volatile.Write(ref _stepCounter, localSteps);
-                }
-            }
+            Step(ref localSteps);
         }
 
-        Volatile.Write(ref _stepCounter, localSteps);
+        StepCount = localSteps;
     }
 
     private void RunSimulationLoopDebug(int delay,
@@ -157,7 +132,7 @@ public partial class Device
         {
             onStep?.Invoke(_processor.CurrentProcessorSnapshot);
 
-            if (_stepCounter >= stepLimit)
+            if (StepCount >= stepLimit)
             {
                 _processor.EnqueueBiosStatus(BiosStatus.InfinityLoop);
                 _processor.Step();
@@ -175,7 +150,7 @@ public partial class Device
     {
         _core.ThrowIfDisposed();
         ThrowIfRun();
-        _stepCounter = 0;
+        StepCount = 0;
         _wakeSignal.Reset();
         _processor.Reset();
         _processor.LaunchProgramm(startIndex);
@@ -199,7 +174,7 @@ public partial class Device
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void HandleSleepAndSync(ref long localSteps)
     {
-        Volatile.Write(ref _stepCounter, localSteps);
+        StepCount = localSteps;
         ProcessorSleepWait();
     }
 

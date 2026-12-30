@@ -22,7 +22,6 @@ public sealed partial class Device : IPortController
     private readonly ManualResetEventSlim _wakeSignal = new(false);
     private readonly DeviceCore _core;
     private readonly Processor _processor;
-    private long _stepCounter = 0;
 
     public Device(PortBus portBus, RamSize size, IProcessorPolicy processorFaultPolicy)
     {
@@ -33,7 +32,12 @@ public sealed partial class Device : IPortController
     public IReadOnlyNativeBuffer NativeReadOnlyBuffer => _core.NativeReadOnlyBuffer;
     public bool IsRunning => _core.IsRunning;
     public ulong MaxRamSize => _core.MaxRamSize;
-    public long StepCount => Volatile.Read(ref _stepCounter);
+
+    public long StepCount
+    {
+        get => Volatile.Read(ref field);
+        private set => Volatile.Write(ref field, value);
+    }
 
     public void Dispose()
     {

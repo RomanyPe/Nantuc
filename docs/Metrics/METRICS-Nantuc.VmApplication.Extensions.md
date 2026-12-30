@@ -6,13 +6,13 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 243 |
+| Members analysed | 244 |
 | C# files | 29 |
-| Total lines | 4231 |
+| Total lines | 4224 |
 | C# classes | 22 |
 | C# records | 6 |
-| C# enums | 4 |
-| Analysed LOC | 1214 |
+| C# enums | 3 |
+| Analysed LOC | 1217 |
 | Cognitive avg | 1.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 4 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 5 |
 | Cyclomatic max | 44 |
-| MI avg | 77.5 |
+| MI avg | 77.6 |
 | MI minimum | 37.8 |
 
 Highest risk member: `Debugger.Continue` (cognitive 15, cyclomatic 13) — `Debugger.cs:168`
@@ -31,14 +31,14 @@ Lowest maintainability: `NanasmDecompiler.FormatInstruction` (MI 37.8) — `Nana
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 226 |
+| Light | 0-5 | 227 |
 | Moderate | 6-10 | 11 |
 | High | 11-20 | 6 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 243 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 244 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
