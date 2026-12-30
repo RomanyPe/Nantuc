@@ -10,7 +10,6 @@ Where Nantuc is heading and what to expect.
 - Documentation: System design rules, `live-objects.md`, documentation of dangerous and implicit places.
 
 ## v1.0.0 - Should
-- Compiler: arrays in structs.
 - Compiler: preprocessor directives: `#if`, `#endif`, etc.
 
 ## v1.0.0 - Stretch
