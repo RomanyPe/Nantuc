@@ -61,15 +61,20 @@ public static class NanasmDecompiler
         ArgumentNullException.ThrowIfNull(sb);
         ArgumentNullException.ThrowIfNull(result);
 
-        var instructions = result.Instructions;
-        var dataChunks = result.DataChunks;
+        ValidateResult(result);
+        var labels = AssignLabels(CollectLabelAddresses(result));
+        AppendTextSection(sb, result.Instructions, labels);
+        AppendDataSection(sb, result.DataChunks, labels);
+    }
 
+    private static void ValidateResult(DisassemblyResult result)
+    {
         if (result.BytesConsumed < result.TotalSize)
             throw new NotSupportedException(
                 $"The image has {result.TotalSize - result.BytesConsumed} undecoded trailing byte(s). " +
                 "The code size must end on an instruction boundary.");
 
-        foreach (var inst in instructions)
+        foreach (var inst in result.Instructions)
         {
             if (RequiresData64(inst.OpCode) && !inst.HasData64)
                 throw new NotSupportedException(
@@ -77,9 +82,9 @@ public static class NanasmDecompiler
                     "its 64-bit operand is missing.");
         }
 
-        if (dataChunks.Length > 0)
+        if (result.DataChunks.Length > 0)
         {
-            ulong dataOffset = dataChunks[0].Address - result.BaseAddress;
+            ulong dataOffset = result.DataChunks[0].Address - result.BaseAddress;
             if (dataOffset % 8 != 0)
                 throw new NotSupportedException(
                     "The .data section starts at offset 0x" + dataOffset.ToString("X") +
@@ -87,57 +92,78 @@ public static class NanasmDecompiler
                     "so byte-for-byte reconstruction is impossible. " +
                     "Pass the code section size including alignment padding as the code size.");
         }
+    }
 
+    private static SortedSet<ulong> CollectLabelAddresses(DisassemblyResult result)
+    {
         var instructionAddresses = new HashSet<ulong>();
-        foreach (var inst in instructions)
+        foreach (var inst in result.Instructions)
             instructionAddresses.Add(inst.Address);
 
         var dataAddresses = new HashSet<ulong>();
-        foreach (var chunk in dataChunks)
+        foreach (var chunk in result.DataChunks)
             dataAddresses.Add(chunk.Address);
 
         var labelAddresses = new SortedSet<ulong>();
-        foreach (var inst in instructions)
+        foreach (var inst in result.Instructions)
         {
             if (inst.Data64 is not ulong operand)
                 continue;
 
-            switch (inst.OpCode)
-            {
-                case OpCode.JMP:
-                case OpCode.JZ:
-                case OpCode.JNZ:
-                case OpCode.JG:
-                case OpCode.JL:
-                case OpCode.JA:
-                case OpCode.JB:
-                case OpCode.CALL:
-                    if (instructionAddresses.Contains(operand))
-                        labelAddresses.Add(operand);
-                    break;
-
-                case OpCode.LDI:
-                    if (dataAddresses.Contains(operand))
-                        labelAddresses.Add(operand);
-                    break;
-
-                case OpCode.LOAD:
-                case OpCode.STORE:
-#if ENABLE_UNSAFE_OPCODES
-                case OpCode.LOAD_UNSAFE:
-                case OpCode.STORE_UNSAFE:
-#endif
-                    if (instructionAddresses.Contains(operand) || dataAddresses.Contains(operand))
-                        labelAddresses.Add(operand);
-                    break;
-            }
+            if (IsLabelOperand(inst.OpCode, operand, instructionAddresses, dataAddresses))
+                labelAddresses.Add(operand);
         }
+        return labelAddresses;
+    }
 
+    private static bool IsLabelOperand(
+        OpCode opCode,
+        ulong operand,
+        HashSet<ulong> instructionAddresses,
+        HashSet<ulong> dataAddresses)
+    {
+        switch (opCode)
+        {
+            case OpCode.JMP:
+            case OpCode.JZ:
+            case OpCode.JNZ:
+            case OpCode.JG:
+            case OpCode.JL:
+            case OpCode.JA:
+            case OpCode.JB:
+            case OpCode.CALL:
+                return instructionAddresses.Contains(operand);
+
+            case OpCode.LDI:
+                return dataAddresses.Contains(operand);
+
+            case OpCode.LOAD:
+            case OpCode.STORE:
+#if ENABLE_UNSAFE_OPCODES
+            case OpCode.LOAD_UNSAFE:
+            case OpCode.STORE_UNSAFE:
+#endif
+                return instructionAddresses.Contains(operand) || dataAddresses.Contains(operand);
+
+            default:
+                return false;
+        }
+    }
+
+    private static Dictionary<ulong, string> AssignLabels(SortedSet<ulong> labelAddresses)
+    {
         var labels = new Dictionary<ulong, string>();
         int labelNumber = 1;
         foreach (ulong address in labelAddresses)
             labels[address] = $"label_{labelNumber++}";
+        return labels;
+    }
 
+    private static void AppendTextSection(
+        StringBuilder sb,
+        IReadOnlyList<DecodedInstruction> instructions,
+        IReadOnlyDictionary<ulong, string> labels)
+    {
         sb.AppendLine(".text");
         foreach (var inst in instructions)
         {
@@ -146,27 +172,33 @@ public static class NanasmDecompiler
 
             sb.Append("    ").AppendLine(FormatInstruction(inst, labels));
         }
+    }
 
-        if (dataChunks.Length > 0)
+    private static void AppendDataSection(
+        StringBuilder sb,
+        IReadOnlyList<DecodedDataChunk> dataChunks,
+        IReadOnlyDictionary<ulong, string> labels)
+    {
+        if (dataChunks.Count == 0)
+            return;
+
+        sb.AppendLine();
+        sb.AppendLine(".data");
+
+        foreach (var chunk in dataChunks)
         {
-            sb.AppendLine();
-            sb.AppendLine(".data");
+            if (labels.TryGetValue(chunk.Address, out string? label))
+                sb.Append(label).Append(':').AppendLine();
 
-            foreach (var chunk in dataChunks)
+            sb.Append("    .byte ");
+            int length = Math.Min(chunk.ByteLength, chunk.Bytes.Length);
+            for (int i = 0; i < length; i++)
             {
-                if (labels.TryGetValue(chunk.Address, out string? label))
-                    sb.Append(label).Append(':').AppendLine();
-
-                sb.Append("    .byte ");
-                int length = Math.Min(chunk.ByteLength, chunk.Bytes.Length);
-                for (int i = 0; i < length; i++)
-                {
-                    if (i > 0)
-                        sb.Append(", ");
-                    sb.Append("0x").Append(chunk.Bytes[i].ToString("X2"));
-                }
-                sb.AppendLine();
+                if (i > 0)
+                    sb.Append(", ");
+                sb.Append("0x").Append(chunk.Bytes[i].ToString("X2"));
             }
+            sb.AppendLine();
         }
     }
 

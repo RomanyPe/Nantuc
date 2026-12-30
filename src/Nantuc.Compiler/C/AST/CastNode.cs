@@ -10,4 +10,6 @@ public class CastNode(string typeName, int pointerLevel, ASTNode operand) : ASTN
     public bool IsPointer => PointerLevel > 0;
     public ASTNode Operand { get; set; } = operand;
     public override string NameNode => nameof(CastNode);
+
+    public override IEnumerable<ASTNode> Children => [Operand];
 }

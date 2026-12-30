@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class ProgramNode : ASTNode
 {
@@ -8,4 +8,6 @@ public class ProgramNode : ASTNode
     public List<string> IncludesList { get; set; } = [];
 
     public override string NameNode => nameof(ProgramNode);
+
+    public override IEnumerable<ASTNode> Children => [.. StructNodes, .. FunctionNodes, .. GlobalVarNodes];
 }

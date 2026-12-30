@@ -1,4 +1,4 @@
-﻿using Nantuc.Contracts;
+using Nantuc.Contracts;
 
 namespace Nantuc.Compiler.Asm.IR;
 
@@ -16,45 +16,56 @@ public class IROptimizer
     {
         _rules.ForEach(rule => rule.Clear());
 
-        bool changed;
         int passCount = 0;
-
+        bool changed;
         do
         {
-            changed = false;
-            int i = 0;
-            while (i < items.Count)
-            {
-                if (items[i] is AsmLabel)
-                {
-                    i++;
-                    continue;
-                }
-
-                bool ruleApplied = false;
-                foreach (var rule in _rules)
-                {
-                    if (rule.TryOptimize(items, i, passCount, out int nextIndex))
-                    {
-                        if (nextIndex < 0)
-                            nextIndex = 0;
-                        changed = true;
-                        ruleApplied = true;
-                        i = nextIndex;
-                        break;
-                    }
-                }
-
-                if (!ruleApplied)
-                {
-                    i++;
-                }
-            }
-
+            changed = RunPass(items, passCount);
             passCount++;
         }
         while (changed && passCount < maxPasses);
         return _rules.Select(static rule => rule.GetLogs());
     }
-}
 
+    private bool RunPass(List<AsmItem> items, int passCount)
+    {
+        bool changed = false;
+        int i = 0;
+        while (i < items.Count)
+        {
+            if (items[i] is AsmLabel)
+            {
+                i++;
+                continue;
+            }
+
+            if (TryApplyRule(items, i, passCount, out int nextIndex))
+            {
+                changed = true;
+                i = nextIndex;
+            }
+            else
+            {
+                i++;
+            }
+        }
+        return changed;
+    }
+
+    private bool TryApplyRule(
+        List<AsmItem> items, int index, int passCount, out int nextIndex)
+    {
+        foreach (var rule in _rules)
+        {
+            if (!rule.TryOptimize(items, index, passCount, out nextIndex))
+                continue;
+
+            if (nextIndex < 0)
+                nextIndex = 0;
+            return true;
+        }
+
+        nextIndex = 0;
+        return false;
+    }
+}

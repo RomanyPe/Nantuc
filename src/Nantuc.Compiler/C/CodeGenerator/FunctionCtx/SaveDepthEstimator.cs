@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.Expression;
 
 namespace Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
@@ -33,7 +33,9 @@ public static class SaveDepthEstimator
             AssignmentNode a => AssignmentDepth(a),
             FunctionCallNode fc => FunctionCallDepth(fc),
             IndirectCallNode ic => IndirectCallDepth(ic),
-            ArrayAccessNode aa => Depth(aa.Index),
+            ArrayAccessNode aa => aa.Target == null
+                ? Depth(aa.Index)
+                : Max(Depth(aa.Index), SaveSlot + Depth(aa.Target)),
             // Вычисление адреса вложенного поля/элемента может сохранять индекс.
             MemberAccessNode ma => Depth(ma.Object)
                                    + (ma.Object is ArrayAccessNode or MemberAccessNode ? SaveSlot : 0),
@@ -86,6 +88,9 @@ public static class SaveDepthEstimator
 
             // arr[i] = v / arr[i] op= v: кодогенератор сохраняет и значение,
             // и индекс (а в выражении - ещё и результат присваивания).
+            if (a.LValue is ArrayAccessNode aa)
+                return 3 * SaveSlot + Max(Depth(aa.Index), Depth(aa.Target), Depth(a.Value));
+
             if (a.IndexExpr != null)
                 return 3 * SaveSlot + Max(Depth(a.IndexExpr), Depth(a.Value));
 

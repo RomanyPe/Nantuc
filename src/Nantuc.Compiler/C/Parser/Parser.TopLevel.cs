@@ -64,13 +64,32 @@ public partial class Parser
             var (isPtr, pointedType) = DeclaratorShape(ftype, flevel);
             string fname = Expect(TokenType.Identifier).Value;
 
+            int arraySize = 0;
+            if (Current.Type == TokenType.Punctuation && Current.Value == "[")
+            {
+                Advance();
+                if (Current.Type != TokenType.Number)
+                    _erRep.Throw(ErrorCode.Parser_ArraySizeNotConstant,
+                        DiagnosticData.Of(_fileName),
+                        DiagnosticData.Of(fname));
+                arraySize = int.Parse(Current.Value);
+                Advance();
+                Expect(TokenType.Punctuation, "]");
+
+                if (arraySize <= 0)
+                    _erRep.Throw(ErrorCode.Parser_ArraySizeNotConstant,
+                        DiagnosticData.Of(_fileName),
+                        DiagnosticData.Of(fname));
+            }
+
             fields.Add(new StructField(
                 Type: ftype,
                 Name: fname,
                 PointerLevel: flevel,
                 IsConst: isPtr ? fptrConst : fprefixConst,
                 IsPointedConst: isPtr && fprefixConst,
-                PointedType: pointedType));
+                PointedType: pointedType,
+                ArraySize: arraySize));
 
             Expect(TokenType.Punctuation, ";");
         }

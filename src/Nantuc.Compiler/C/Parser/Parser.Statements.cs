@@ -252,83 +252,110 @@ public partial class Parser
     {
         Expect(TokenType.Keyword, "asm");
 
-        var operands = new List<InlineAsmOperand>();
-        if (Current.Type == TokenType.Punctuation && Current.Value == "(")
-        {
-            Advance();
-            if (!(Current.Type == TokenType.Punctuation && Current.Value == ")"))
-            {
-                while (true)
-                {
-                    Token first = Expect(TokenType.Identifier);
-                    if (NanasmLanguageDefinition.RegisterMap.TryGetValue(first.Value, out var register))
-                    {
-                        ValidateRegister(first, register);
-
-                        if (Current.Type == TokenType.Operator && Current.Value == "=")
-                        {
-                            Advance();
-                            operands.Add(new InlineAsmOperand(register, ParseAssignment()));
-                        }
-                        else
-                        {
-                            operands.Add(new InlineAsmOperand(register));
-                        }
-                    }
-                    else
-                    {
-                        // output bridge: C variable = Nanasm register
-                        if (!(Current.Type == TokenType.Operator && Current.Value == "="))
-                            Fail(first);
-                        Advance();
-
-                        Token registerToken = Expect(TokenType.Identifier);
-                        if (!NanasmLanguageDefinition.RegisterMap.TryGetValue(registerToken.Value, out var outputRegister))
-                            Fail(registerToken);
-                        ValidateRegister(registerToken, outputRegister);
-                        operands.Add(InlineAsmOperand.Output(first.Value, outputRegister));
-                    }
-
-                    if (Current.Type == TokenType.Punctuation && Current.Value == ",")
-                    {
-                        Advance();
-                        continue;
-                    }
-                    break;
-                }
-            }
-
-            var inputs = new HashSet<RegType>();
-            var outputs = new HashSet<RegType>();
-            var locks = new HashSet<RegType>();
-            foreach (var operand in operands)
-            {
-                bool duplicate;
-                if (operand.IsLock)
-                {
-                    duplicate = !locks.Add(operand.Register)
-                                || inputs.Contains(operand.Register)
-                                || outputs.Contains(operand.Register);
-                }
-                else if (operand.IsInput)
-                {
-                    duplicate = !inputs.Add(operand.Register) || locks.Contains(operand.Register);
-                }
-                else
-                {
-                    duplicate = !outputs.Add(operand.Register) || locks.Contains(operand.Register);
-                }
-
-                if (duplicate)
-                    _erRep.Throw(ErrorCode.NotSupported,
-                        DiagnosticData.Of($"duplicate inline asm register '{operand.Register.AsText}'"));
-            }
-
-            Expect(TokenType.Punctuation, ")");
-        }
+        var operands = ParseInlineAsmOperands();
 
         Expect(TokenType.Punctuation, "{");
+        string asmCode = ParseInlineAsmBody();
+        Expect(TokenType.Punctuation, "}");
+        if (Current.Type == TokenType.Punctuation && Current.Value == ";")
+            Advance();
 
+        return new InlineAsmNode(asmCode) { Operands = operands };
+    }
+
+    private List<InlineAsmOperand> ParseInlineAsmOperands()
+    {
+        var operands = new List<InlineAsmOperand>();
+        if (!IsPunctuation("("))
+            return operands;
+
+        Advance();
+        if (IsPunctuation(")"))
+        {
+            Expect(TokenType.Punctuation, ")");
+            return operands;
+        }
+
+        while (true)
+        {
+            operands.Add(ParseInlineAsmOperand());
+            if (!IsPunctuation(","))
+                break;
+            Advance();
+        }
+
+        ValidateInlineAsmRegisters(operands);
+        Expect(TokenType.Punctuation, ")");
+        return operands;
+    }
+
+    private InlineAsmOperand ParseInlineAsmOperand()
+    {
+        Token first = Expect(TokenType.Identifier);
+        if (!NanasmLanguageDefinition.RegisterMap.TryGetValue(first.Value, out var register))
+            return ParseInlineAsmOutputOperand(first);
+
+        ValidateInlineAsmRegister(first, register);
+        if (!IsOperator("="))
+            return new InlineAsmOperand(register);
+
+        Advance();
+        return new InlineAsmOperand(register, ParseAssignment());
+    }
+
+    /// <summary>Разбирает output bridge вида <c>C-переменная = nanasm_register</c>.</summary>
+    private InlineAsmOperand ParseInlineAsmOutputOperand(Token variableToken)
+    {
+        if (!IsOperator("="))
+            FailInlineAsmToken(variableToken);
+
+        Advance();
+        Token registerToken = Expect(TokenType.Identifier);
+        if (!NanasmLanguageDefinition.RegisterMap.TryGetValue(registerToken.Value, out var register))
+            FailInlineAsmToken(registerToken);
+
+        ValidateInlineAsmRegister(registerToken, register);
+        return InlineAsmOperand.Output(variableToken.Value, register);
+    }
+
+    private void ValidateInlineAsmRegisters(List<InlineAsmOperand> operands)
+    {
+        var inputs = new HashSet<RegType>();
+        var outputs = new HashSet<RegType>();
+        var locks = new HashSet<RegType>();
+        foreach (var operand in operands)
+        {
+            if (!RegisterInlineAsmOperand(operand, inputs, outputs, locks))
+                continue;
+
+            _erRep.Throw(ErrorCode.NotSupported,
+                DiagnosticData.Of($"duplicate inline asm register '{operand.Register.AsText}'"));
+        }
+    }
+
+    /// <summary>
+    /// Учитывает регистр операнда и возвращает <c>true</c>, если нарушена уникальность
+    /// (регистр повторён в том же роде операнда или конфликтует с другим родом).
+    /// </summary>
+    private static bool RegisterInlineAsmOperand(
+        InlineAsmOperand operand,
+        HashSet<RegType> inputs,
+        HashSet<RegType> outputs,
+        HashSet<RegType> locks)
+    {
+        if (operand.IsLock)
+            return !locks.Add(operand.Register)
+                   || inputs.Contains(operand.Register)
+                   || outputs.Contains(operand.Register);
+
+        if (operand.IsInput)
+            return !inputs.Add(operand.Register) || locks.Contains(operand.Register);
+
+        return !outputs.Add(operand.Register) || locks.Contains(operand.Register);
+    }
+
+    private string ParseInlineAsmBody()
+    {
         var sb = new StringBuilder();
         int braceDepth = 1;
         while (braceDepth > 0)
@@ -346,25 +373,27 @@ public partial class Parser
             Advance();
         }
 
-        Expect(TokenType.Punctuation, "}");
-        if (Current.Type == TokenType.Punctuation && Current.Value == ";")
-            Advance();
+        return sb.ToString().Trim();
+    }
 
-        return new InlineAsmNode(sb.ToString().Trim()) { Operands = operands };
+    private bool IsPunctuation(string value)
+        => Current.Type == TokenType.Punctuation && Current.Value == value;
 
-        void Fail(Token token)
-            => _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
-                DiagnosticData.Of(_fileName),
-                DiagnosticData.Of(token.Type.AsText),
-                DiagnosticData.Of(token.Value),
-                DiagnosticData.Of(token.Line),
-                DiagnosticData.Of(token.Column));
+    private bool IsOperator(string value)
+        => Current.Type == TokenType.Operator && Current.Value == value;
 
-        void ValidateRegister(Token token, RegType reg)
-        {
-            if ((int)reg > (int)RegType.r27)
-                _erRep.Throw(ErrorCode.NotSupported,
-                    DiagnosticData.Of($"inline asm register '{token.Value}'"));
-        }
+    private void FailInlineAsmToken(Token token)
+        => _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
+            DiagnosticData.Of(_fileName),
+            DiagnosticData.Of(token.Type.AsText),
+            DiagnosticData.Of(token.Value),
+            DiagnosticData.Of(token.Line),
+            DiagnosticData.Of(token.Column));
+
+    private void ValidateInlineAsmRegister(Token token, RegType reg)
+    {
+        if ((int)reg > (int)RegType.r27)
+            _erRep.Throw(ErrorCode.NotSupported,
+                DiagnosticData.Of($"inline asm register '{token.Value}'"));
     }
 }

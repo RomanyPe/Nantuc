@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class VariableNode(string type, string name, ASTNode? initializer = null) : ASTNode
 {
@@ -15,5 +15,8 @@ public class VariableNode(string type, string name, ASTNode? initializer = null)
     public bool IsPointedConst { get; set; }
 
     public override string NameNode => nameof(VariableNode);
+
+    public override IEnumerable<ASTNode> Children
+        => NonNull(Initializer).Concat(ArrayInitializer ?? []);
 
 }

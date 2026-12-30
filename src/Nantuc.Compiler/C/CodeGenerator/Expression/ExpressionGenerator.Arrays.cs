@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
@@ -231,6 +231,126 @@ public partial class ExpressionGenerator
         if (addrReg != Regs.Scratch0) return Regs.Scratch0;
         if (addrReg != Regs.Scratch1) return Regs.Scratch1;
         return Regs.Scratch2;
+    }
+
+    // ---------- Обобщённая индексация выражений ----------
+    /// <summary>
+    /// Чтение элемента массива/указателя. Для простого <c>arr[i]</c>
+    /// используется старая быстрая ветка, для <c>obj.field[i]</c> и
+    /// цепочек индексации - обобщённая.
+    /// </summary>
+    internal void LoadArrayElement(ArrayAccessNode arr, RegType targetReg)
+    {
+        if (arr.Target == null)
+        {
+            LoadArrayElementToR0(arr.ArrayName!, arr.Index, targetReg);
+            return;
+        }
+
+        string elemType = ResolveArrayElementType(arr);
+        if (_structTable.ContainsKey(elemType))
+            _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
+                DiagnosticData.Of("Cannot load struct value from array element (use member access)"));
+
+        OpCodeSize typeSize = CodeGenUtils.GetSizeForType(elemType, _asm.ErrorReporter);
+        bool signed = CodeGenUtils.IsSignedType(elemType);
+
+        ComputeArrayAccessAddress(arr, targetReg);
+        _asm.EmitLoadInd(targetReg, targetReg, typeSize);
+        _asm.EmitCastToType(targetReg, typeSize, signed);
+    }
+
+    /// <summary>Запись значения из Scratch0 в элемент массива/указателя.</summary>
+    internal void StoreR0ToArrayAccess(ArrayAccessNode arr)
+    {
+        if (arr.Target == null)
+        {
+            StoreR0ToArrayElement(arr.ArrayName!, arr.Index);
+            return;
+        }
+
+        string elemType = ResolveArrayElementType(arr);
+        if (_structTable.ContainsKey(elemType))
+            _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
+                DiagnosticData.Of("Cannot store struct value to array element"));
+
+        OpCodeSize size = CodeGenUtils.GetSizeForType(elemType, _asm.ErrorReporter);
+
+        int valueSlot = SaveRegToStack(Regs.Scratch0);
+        ComputeArrayAccessAddress(arr, Regs.Scratch1);
+        int addrSlot = SaveRegToStack(Regs.Scratch1);
+        RestoreRegFromStack(addrSlot, Regs.Scratch2);
+        RestoreRegFromStack(valueSlot, Regs.Scratch0);
+        _asm.EmitStoreInd(Regs.Scratch0, Regs.Scratch2, size);
+    }
+
+    /// <summary>
+    /// Адрес элемента arr[index] для любой формы ArrayAccessNode:
+    /// именованной arr[i] или индексации выражения obj.field[i] / a[i][j].
+    /// </summary>
+    internal void ComputeArrayAccessAddress(ArrayAccessNode arr, RegType addrReg)
+    {
+        if (arr.Target == null)
+        {
+            ComputeArrayElementAddress(arr.ArrayName!, arr.Index, addrReg);
+            return;
+        }
+
+        if (!TryResolveExprType(arr.Target, out string containerType)
+            || !CodeGenUtils.IsPointerTypeName(containerType))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_NonIndexableType,
+                DiagnosticData.Of(arr.Target.NameNode));
+
+        string elemType = CodeGenUtils.PeelPointer(containerType);
+        int elemBytes = (int)GetTypeSizeBytes(elemType);
+
+        RegType indexReg = PickIndexReg(addrReg);
+        GenerateExpression(arr.Index, indexReg);
+        if (elemBytes > 1) _asm.EmitMultiplyByConstant(indexReg, elemBytes, Regs.AddrScratch);
+        int slot = SaveRegToStack(indexReg);
+
+        GenerateExpression(arr.Target, addrReg);
+
+        RestoreRegFromStack(slot, indexReg);
+        _asm.EmitAdd(addrReg, indexReg);
+    }
+
+    internal OpCodeSize GetArrayAccessElemSize(ArrayAccessNode arr)
+        => CodeGenUtils.GetSizeForType(ResolveArrayElementType(arr), _asm.ErrorReporter);
+
+    internal bool IsArrayAccessElemSigned(ArrayAccessNode arr)
+        => CodeGenUtils.IsSignedType(ResolveArrayElementType(arr));
+
+    internal long GetArrayAccessElemSizeBytes(ArrayAccessNode arr)
+        => GetTypeSizeBytes(ResolveArrayElementType(arr));
+
+    internal long GetArrayAccessElemStepBytes(ArrayAccessNode arr)
+        => StepForType(ResolveArrayElementType(arr));
+
+    internal bool IsArrayAccessElementConst(ArrayAccessNode arr)
+    {
+        if (arr.Target == null)
+            return _varAccessor.IsPointedConst(arr.ArrayName ?? "");
+
+        if (arr.Target is MemberAccessNode member)
+        {
+            var (_, field, _) = ResolveMemberAccessType(member);
+            return field.IsConst || field.IsPointedConst;
+        }
+
+        if (arr.Target is ArrayAccessNode inner)
+            return IsArrayAccessElementConst(inner);
+
+        return false;
+    }
+
+    private string ResolveArrayElementType(ArrayAccessNode arr)
+    {
+        if (!TryResolveExprType(arr, out string elementType))
+            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_NonIndexableType,
+                DiagnosticData.Of(arr.ArrayName ?? arr.Target?.NameNode ?? arr.NameNode));
+
+        return elementType;
     }
 
     // ---------- Вспомогательное для массивов ----------

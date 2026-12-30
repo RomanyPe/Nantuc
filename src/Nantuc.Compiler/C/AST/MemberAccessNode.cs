@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class MemberAccessNode(ASTNode obj, string fieldName, bool isArrow) : ASTNode
 {
@@ -6,5 +6,7 @@ public class MemberAccessNode(ASTNode obj, string fieldName, bool isArrow) : AST
     public string FieldName { get; set; } = fieldName;
     public bool IsArrow { get; set; } = isArrow;
     public override string NameNode => nameof(MemberAccessNode);
+
+    public override IEnumerable<ASTNode> Children => [Object];
 
 }

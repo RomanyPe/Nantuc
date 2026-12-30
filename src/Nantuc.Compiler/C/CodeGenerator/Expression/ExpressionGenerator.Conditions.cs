@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 
@@ -103,33 +103,59 @@ public partial class ExpressionGenerator
         }
         if (trueLabel == null && falseLabel == null) return;
 
+        EmitBranchForBothLabels(op, trueLabel!, falseLabel!, isUnsigned);
+    }
+
+    private void EmitBranchForBothLabels(
+        string op, string trueLabel, string falseLabel, bool isUnsigned)
+    {
         switch (op)
         {
             case "==":
-                _asm.EmitJz(trueLabel!);
-                _asm.EmitJmp(falseLabel!);
+                _asm.EmitJz(trueLabel);
+                _asm.EmitJmp(falseLabel);
                 break;
             case "!=":
-                _asm.EmitJnz(trueLabel!);
-                _asm.EmitJmp(falseLabel!);
+                _asm.EmitJnz(trueLabel);
+                _asm.EmitJmp(falseLabel);
                 break;
             case "<":
-                if (isUnsigned) _asm.EmitJb(trueLabel!); else _asm.EmitJl(trueLabel!);
-                _asm.EmitJmp(falseLabel!);
+                EmitLessThanBranch(trueLabel, falseLabel, isUnsigned);
                 break;
             case ">":
-                if (isUnsigned) _asm.EmitJa(trueLabel!); else _asm.EmitJg(trueLabel!);
-                _asm.EmitJmp(falseLabel!);
+                EmitGreaterThanBranch(trueLabel, falseLabel, isUnsigned);
                 break;
             case "<=":
-                if (isUnsigned) _asm.EmitJa(falseLabel!); else _asm.EmitJg(falseLabel!);
-                _asm.EmitJmp(trueLabel!);
+                EmitLessOrEqualBranch(trueLabel, falseLabel, isUnsigned);
                 break;
             case ">=":
-                if (isUnsigned) _asm.EmitJb(falseLabel!); else _asm.EmitJl(falseLabel!);
-                _asm.EmitJmp(trueLabel!);
+                EmitGreaterOrEqualBranch(trueLabel, falseLabel, isUnsigned);
                 break;
         }
+    }
+
+    private void EmitLessThanBranch(string trueLabel, string falseLabel, bool isUnsigned)
+    {
+        if (isUnsigned) _asm.EmitJb(trueLabel); else _asm.EmitJl(trueLabel);
+        _asm.EmitJmp(falseLabel);
+    }
+
+    private void EmitGreaterThanBranch(string trueLabel, string falseLabel, bool isUnsigned)
+    {
+        if (isUnsigned) _asm.EmitJa(trueLabel); else _asm.EmitJg(trueLabel);
+        _asm.EmitJmp(falseLabel);
+    }
+
+    private void EmitLessOrEqualBranch(string trueLabel, string falseLabel, bool isUnsigned)
+    {
+        if (isUnsigned) _asm.EmitJa(falseLabel); else _asm.EmitJg(falseLabel);
+        _asm.EmitJmp(trueLabel);
+    }
+
+    private void EmitGreaterOrEqualBranch(string trueLabel, string falseLabel, bool isUnsigned)
+    {
+        if (isUnsigned) _asm.EmitJb(falseLabel); else _asm.EmitJl(falseLabel);
+        _asm.EmitJmp(trueLabel);
     }
 
     /// <summary>Один переход при ложном условии (для ==, !=, &lt;=, &gt;=).</summary>

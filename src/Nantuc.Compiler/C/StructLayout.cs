@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator;
 using Nantuc.Diagnostics;
 
@@ -33,12 +33,15 @@ public class StructLayout
                 size = CodeGenUtils.GetTypeSize(f.Type, structTable, ErrorReporter);
             }
 
+            if (f.IsArray)
+                size *= f.ArraySize;
+
             offset = (offset + align - 1) & ~(align - 1);
 
             _fields.Add(f.Name, new FieldInfo(
                 f.Name, f.Type, offset, size,
                 f.IsConst, f.IsPointedConst,
-                f.PointerLevel, f.PointedType));
+                f.PointerLevel, f.PointedType, f.ArraySize));
 
             offset += size;
         }
@@ -96,9 +99,12 @@ public record FieldInfo(
     string Name, string Type, int Offset, int Size,
     bool IsConst, bool IsPointedConst,
     int PointerLevel = 0,
-    string? PointedType = null)
+    string? PointedType = null,
+    int ArraySize = 0)
 {
     public bool IsPointer => PointerLevel > 0;
-    // value type: "node", "node*", "node**", "int", ...
+    public bool IsArray => ArraySize > 0;
+    // value type поля: "node", "node*", "node**", "int", ...
+    // Для поля-массива это тип элемента массива.
     public string ValueType => IsPointer ? Type + new string('*', PointerLevel) : Type;
 }

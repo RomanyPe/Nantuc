@@ -22,7 +22,11 @@ public partial class StatementGenerator
 
         // Порядок важен: сначала специализированные LValue-формы,
         // потом - оптимизации для простого имени.
-        if (assign.IndexExpr != null) { GenerateArrayAssignment(assign); return; }
+        if (ExpressionGenerator.GetArrayAccessTarget(assign) is { } arrAcc)
+        {
+            GenerateArrayAssignment(assign, arrAcc);
+            return;
+        }
         switch (assign.LValue)
         {
             case DereferenceNode d:
@@ -37,10 +41,10 @@ public partial class StatementGenerator
         GenerateSimpleAssignment(assign);
     }
 
-    private void GenerateArrayAssignment(AssignmentNode assign)
+    private void GenerateArrayAssignment(AssignmentNode assign, ArrayAccessNode arrAcc)
     {
         _exprGen.GenerateExpression(assign.Value, Regs.Scratch0);          // value -> r0
-        _exprGen.StoreR0ToArrayElement(assign.Name, assign.IndexExpr!);
+        _exprGen.StoreR0ToArrayAccess(arrAcc);
     }
 
     private void GenerateDerefAssignment(AssignmentNode assign, DereferenceNode deref)

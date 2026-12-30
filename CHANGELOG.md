@@ -10,6 +10,15 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.50.0] - 2026-12-30
+
+### Added
+- **`Nantuc.Compiler`: arrays in struct fields** - fields can be declared as `T field[N]` (including arrays of pointers and structs). Layout calculation and `sizeof` are supported, indexing `s.arr[i]`, `p->arr[i]`, and nested chains, pointer unwrapping, assignments (including compound and `++/--`), `&s.arr[i]`, and const check. Added tests in `StructTests`.
+
+### Changed
+- **`create-code-metrics.csx`**: refactoring without changing the logic — the main scenario is divided into named steps, the report generation is moved to `GenerateReport`, repository paths are normalized in `RepositoryPathNormalizer`, paths and report format are moved to constants
+- **refactoring difficult parts in `docs/METRICS.md`** - the most complex methods are broken down into named steps without changing behavior or generated code: `Parser.ParseInlineAsm`, `FunctionAbiTable.Build`/`Visit`, `InterferenceGraph.Build`, `InlineAsmAnalysis.Visit`, `RegisterAllocator.AllocateRegisters`, `CfgBuilder.Stmt`/`Expr`, `Liveness.Run`, `NanasmDecompiler.Decompile`, `Disassembler.Disassemble`, `CoalescingColorer.AssignColors`, `FunctionLabelCollector.Collect`, `VariableAccessAnalyzer.CollectAddressTakenVars`, `ExpressionGenerator.GenerateBinaryOp`/`GenerateFunctionCall`/`GenerateComparisonJump`/`TryResolveExprType`, `AssemblerParser.SplitStatements`, `StringDisassembler.WriteSectionData`, `IRLog.FormatAsmItem`, `Lexer.Tokenize`, and `IROptimizer.Optimize`. AST traversals are translated to a general property `ASTNode.Children`. Metrics are regenerated: cognitive max decreased from 64 to 21, number of members in severe range - from 27 to 5, minimum MI increased from 21.4 to 28.4
+
 ## [0.49.0] - 2026-12-28
 
 ### Added

@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
@@ -48,21 +48,45 @@ public partial class ExpressionGenerator
 
     private void GenerateFunctionCall(FunctionCallNode call, RegType targetReg)
     {
-        if (!_functionTable.TryGetValue(call.Name, out var targetFunc))
+        if (!TryResolveFunctionTarget(call, targetReg, out var targetFunc))
+            return;
+
+        ValidateArgumentCount(call, targetFunc);
+        EmitStackArguments(call, targetFunc);
+        EmitRegisterArguments(call, targetFunc);
+        EmitDirectCall(call, targetReg);
+    }
+
+    private bool TryResolveFunctionTarget(
+        FunctionCallNode call, RegType targetReg, out FunctionNode targetFunc)
+    {
+        targetFunc = null!;
+        if (_functionTable.TryGetValue(call.Name, out var found))
         {
-            // Может, это указатель на функцию?
-            if (_funcCtx.VarMap.TryGetValue(call.Name, out _) || _globalMem.Contains(call.Name))
-            {
-                GenerateIndirectCall(call, targetReg);
-                return;
-            }
-            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownFunction, DiagnosticData.Of(call.Name));
+            targetFunc = found;
+            return true;
         }
 
+        // Может, это указатель на функцию?
+        if (_funcCtx.VarMap.TryGetValue(call.Name, out _) || _globalMem.Contains(call.Name))
+        {
+            GenerateIndirectCall(call, targetReg);
+            return false;
+        }
+
+        _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownFunction, DiagnosticData.Of(call.Name));
+        return false;
+    }
+
+    private void ValidateArgumentCount(FunctionCallNode call, FunctionNode targetFunc)
+    {
         if (call.Arguments.Count != targetFunc.Parameters.Count)
             _asm.ErrorReporter.Throw(ErrorCode.CodeGen_ArgumentCountMismatch, DiagnosticData.Of(call.Name));
+    }
 
-        // 1) args 4+ -> pseudo-globals
+    // 1) args 4+ -> pseudo-globals
+    private void EmitStackArguments(FunctionCallNode call, FunctionNode targetFunc)
+    {
         for (int i = 4; i < call.Arguments.Count; i++)
         {
             GenerateExpression(call.Arguments[i], Regs.Scratch0);
@@ -72,17 +96,15 @@ public partial class ExpressionGenerator
                               : CodeGenUtils.GetSizeForType(param.Type, _asm.ErrorReporter);
             _asm.EmitStore(Regs.Scratch0, opSize, GlobalMemoryManager.GetLabel(globalName));
         }
+    }
 
-        // 2) args 0..3 - генерируем в r0..r3.
-        // Если все аргументы простые (имя/константа/sizeof), генерация в rN не трогает
-        // ранее заполненные r0..rN-1 - save-area не нужна вовсе.
+    // 2) args 0..3 - генерируем в r0..r3.
+    // Если все аргументы простые (имя/константа/sizeof), генерация в rN не трогает
+    // ранее заполненные r0..rN-1 - save-area не нужна вовсе.
+    private void EmitRegisterArguments(FunctionCallNode call, FunctionNode targetFunc)
+    {
         int regCount = Math.Min(call.Arguments.Count, 4);
-        bool needsSave = false;
-        for (int i = 0; i < regCount; i++)
-        {
-            if (!IsSimpleOperand(call.Arguments[i])) { needsSave = true; break; }
-        }
-
+        bool needsSave = NeedsArgumentSave(call, regCount);
         int[]? slots = needsSave ? new int[regCount] : null;
 
         for (int i = 0; i < regCount; i++)
@@ -108,7 +130,17 @@ public partial class ExpressionGenerator
         if (needsSave)
             for (int i = 0; i < regCount; i++)
                 RestoreRegFromStack(slots![i], RegisterMap.Arg(i, _asm.ErrorReporter));
+    }
 
+    private static bool NeedsArgumentSave(FunctionCallNode call, int regCount)
+    {
+        for (int i = 0; i < regCount; i++)
+            if (!IsSimpleOperand(call.Arguments[i])) return true;
+        return false;
+    }
+
+    private void EmitDirectCall(FunctionCallNode call, RegType targetReg)
+    {
         var saved = EmitCallerSaves(_funcCtx.Abi?.GetClobbersForDirect(call.Name));
         _asm.EmitCall($"func_{call.Name}");
         EmitCallerRestores(saved);

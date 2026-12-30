@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 
 namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
@@ -185,46 +185,76 @@ internal sealed class CoalescingColorer(
 
     private void AssignColors()
     {
-        var preferredByRoot = new Dictionary<string, RegType>(StringComparer.Ordinal);
-        if (_preferredColors is not null)
-        {
-            foreach (var (name, reg) in _preferredColors)
-            {
-                if (_g.Adj.ContainsKey(name)) preferredByRoot[Alias(name)] = reg;
-            }
-        }
-
-        var forbiddenByRoot = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
-        if (_forbiddenColors is not null)
-        {
-            foreach (var (name, forbidden) in _forbiddenColors)
-            {
-                if (!_g.Adj.ContainsKey(name)) continue;
-                var root = Alias(name);
-                if (!forbiddenByRoot.TryGetValue(root, out var set))
-                    forbiddenByRoot[root] = set = [];
-                set.UnionWith(forbidden);
-            }
-        }
+        var preferredByRoot = BuildPreferredByRoot();
+        var forbiddenByRoot = BuildForbiddenByRoot();
 
         while (_stack.Count > 0)
         {
             var n = _stack.Pop();
-            var free = new List<RegType>(_regs);
-            if (forbiddenByRoot.TryGetValue(Alias(n), out var forbidden))
-                free.RemoveAll(forbidden.Contains);
-            foreach (var w in _nb0[n])
-                if (_color.TryGetValue(Alias(w), out var c)) free.Remove(c);
-
-            if (free.Count == 0) Spills.Add(n);   // реальный спилл, не потенциальный
-            else if (preferredByRoot.TryGetValue(Alias(n), out var preferred) && free.Contains(preferred))
-                _color[n] = preferred;
-            else _color[n] = free[0];
+            var free = GetFreeColors(n, forbiddenByRoot);
+            AssignColor(n, free, preferredByRoot);
         }
+
         foreach (var n in _coalesced)
         {
             if (_color.TryGetValue(Alias(n), out var c)) _color[n] = c;
             else Spills.Add(n);
+        }
+    }
+
+    private Dictionary<string, RegType> BuildPreferredByRoot()
+    {
+        var preferredByRoot = new Dictionary<string, RegType>(StringComparer.Ordinal);
+        if (_preferredColors is null) return preferredByRoot;
+
+        foreach (var (name, reg) in _preferredColors)
+        {
+            if (_g.Adj.ContainsKey(name)) preferredByRoot[Alias(name)] = reg;
+        }
+        return preferredByRoot;
+    }
+
+    private Dictionary<string, HashSet<RegType>> BuildForbiddenByRoot()
+    {
+        var forbiddenByRoot = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
+        if (_forbiddenColors is null) return forbiddenByRoot;
+
+        foreach (var (name, forbidden) in _forbiddenColors)
+        {
+            if (!_g.Adj.ContainsKey(name)) continue;
+            var root = Alias(name);
+            if (!forbiddenByRoot.TryGetValue(root, out var set))
+                forbiddenByRoot[root] = set = [];
+            set.UnionWith(forbidden);
+        }
+        return forbiddenByRoot;
+    }
+
+    private List<RegType> GetFreeColors(
+        string n, Dictionary<string, HashSet<RegType>> forbiddenByRoot)
+    {
+        var free = new List<RegType>(_regs);
+        if (forbiddenByRoot.TryGetValue(Alias(n), out var forbidden))
+            free.RemoveAll(forbidden.Contains);
+        foreach (var w in _nb0[n])
+            if (_color.TryGetValue(Alias(w), out var c)) free.Remove(c);
+        return free;
+    }
+
+    private void AssignColor(
+        string n, List<RegType> free, Dictionary<string, RegType> preferredByRoot)
+    {
+        if (free.Count == 0)
+        {
+            Spills.Add(n);   // реальный спилл, не потенциальный
+        }
+        else if (preferredByRoot.TryGetValue(Alias(n), out var preferred) && free.Contains(preferred))
+        {
+            _color[n] = preferred;
+        }
+        else
+        {
+            _color[n] = free[0];
         }
     }
 }

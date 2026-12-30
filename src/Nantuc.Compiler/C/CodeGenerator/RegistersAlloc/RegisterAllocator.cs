@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.C.AST;
 
 namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
@@ -52,6 +52,34 @@ public static partial class RegisterAllocator
         Dictionary<string, StructLayout> structTable,
         IReadOnlySet<RegType>? extraReserved = null)
     {
+        var candidates = CollectCandidates(func, localVars, structTable);
+        var result = new RegisterAllocationResult();
+        if (candidates.Count == 0) return result;
+
+        var typeKeys = candidates.ToDictionary(kv => kv.Key, kv => TypeKey(kv.Value), StringComparer.Ordinal);
+        var regs = GetAvailableRegisters(BuildReservedRegisters(extraReserved));
+        var cfg = CfgBuilder.Build(func);
+        var preferredColors = BuildPreferredColors(func);
+
+        var live = new HashSet<string>(candidates.Keys, StringComparer.Ordinal);
+        var spilled = new HashSet<string>(StringComparer.Ordinal);
+
+        ColorVariables(cfg, typeKeys, regs, preferredColors, live, spilled, result);
+
+        foreach (var s in spilled) result.VarToRegister[s] = null;
+        result.SpillCount = spilled.Count;
+
+#if DEBUG
+        VerifyAllocation(cfg, result.VarToRegister);
+#endif
+        return result;
+    }
+
+    private static Dictionary<string, VariableNode> CollectCandidates(
+        FunctionNode func,
+        Dictionary<string, VariableNode> localVars,
+        Dictionary<string, StructLayout> structTable)
+    {
         var candidates = new Dictionary<string, VariableNode>(StringComparer.Ordinal);
         foreach (var (name, v) in localVars)
         {
@@ -62,71 +90,99 @@ public static partial class RegisterAllocator
 
         foreach (var a in VariableAccessAnalyzer.CollectAddressTakenVars(func.Body))
             candidates.Remove(a);
+        return candidates;
+    }
 
-        var result = new RegisterAllocationResult();
-        if (candidates.Count == 0) return result;
-
-        var typeKeys = candidates.ToDictionary(kv => kv.Key, kv => TypeKey(kv.Value), StringComparer.Ordinal);
-        var regs = GetAvailableRegisters(BuildReservedRegisters(extraReserved));
-        var cfg = CfgBuilder.Build(func);
+    private static Dictionary<string, RegType> BuildPreferredColors(FunctionNode func)
+    {
         var preferredColors = new Dictionary<string, RegType>(StringComparer.Ordinal);
         for (int i = 0; i < Math.Min(4, func.Parameters.Count); i++)
             preferredColors[func.Parameters[i].Name] = (RegType)i;
+        return preferredColors;
+    }
 
-        var live = new HashSet<string>(candidates.Keys, StringComparer.Ordinal);
-        var spilled = new HashSet<string>(StringComparer.Ordinal);
-
+    private static void ColorVariables(
+        CfgResult cfg,
+        Dictionary<string, string> typeKeys,
+        List<RegType> regs,
+        Dictionary<string, RegType> preferredColors,
+        HashSet<string> live,
+        HashSet<string> spilled,
+        RegisterAllocationResult result)
+    {
         while (true)
         {
             Liveness.Run(cfg.Rpo, live);
             var graph = InterferenceGraph.Build(cfg.Rpo, live, typeKeys);
-            var forbiddenColors = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
-            foreach (var name in CollectCallClobberedVariables(cfg, live))
-                forbiddenColors[name] = CallClobberedColors;
+            var forbiddenColors = BuildForbiddenColors(cfg, live);
             var colorer = new CoalescingColorer(graph, regs, preferredColors, forbiddenColors);
             colorer.Run();
 
             if (colorer.Spills.Count == 0)
             {
-                foreach (var n in live)
-                {
-                    var r = colorer.Color[n];
-                    result.VarToRegister[n] = r;
-                    result.UsedRegisters.Add(r);
-                }
-                result.CoalescedCount = colorer.CoalescedCount;
-
-                foreach (var ins in cfg.Instructions)
-                {
-                    if (ins.IsCopy && ins.Source is not null
-                        && colorer.Color.TryGetValue(ins.Defs[0], out var rd)
-                        && colorer.Color.TryGetValue(ins.Uses[0], out var rs) && rd == rs)
-                    {
-                        result.ElideCopies.Add(ins.Source);
-                    }
-
-                    foreach (var site in ins.UseSites)
-                    {
-                        if (!live.Contains(site.Name)) continue;
-                        if (ins.LiveOut.Contains(site.Name) || ins.Defs.Contains(site.Name)) continue;
-                        if (ins.Uses.Count(u => u == site.Name) != 1) continue;
-                        result.DeadAfterUse.Add(site);
-                    }
-                }
+                ApplyColoring(cfg, live, colorer, result);
                 break;
             }
 
             foreach (var s in colorer.Spills) { live.Remove(s); spilled.Add(s); }
             if (live.Count == 0) break;
         }
+    }
 
-        foreach (var s in spilled) result.VarToRegister[s] = null;
-        result.SpillCount = spilled.Count;
+    private static Dictionary<string, HashSet<RegType>> BuildForbiddenColors(
+        CfgResult cfg, HashSet<string> live)
+    {
+        var forbiddenColors = new Dictionary<string, HashSet<RegType>>(StringComparer.Ordinal);
+        foreach (var name in CollectCallClobberedVariables(cfg, live))
+            forbiddenColors[name] = CallClobberedColors;
+        return forbiddenColors;
+    }
 
-#if DEBUG
-        VerifyAllocation(cfg, result.VarToRegister);
-#endif
-        return result;
+    private static void ApplyColoring(
+        CfgResult cfg,
+        HashSet<string> live,
+        CoalescingColorer colorer,
+        RegisterAllocationResult result)
+    {
+        foreach (var n in live)
+        {
+            var r = colorer.Color[n];
+            result.VarToRegister[n] = r;
+            result.UsedRegisters.Add(r);
+        }
+        result.CoalescedCount = colorer.CoalescedCount;
+
+        foreach (var ins in cfg.Instructions)
+        {
+            if (TryGetElidedCopySource(ins, colorer.Color, out var source))
+                result.ElideCopies.Add(source);
+
+            MarkDeadAfterUse(ins, live, result);
+        }
+    }
+
+    private static bool TryGetElidedCopySource(
+        IrInstruction ins, Dictionary<string, RegType> color, out ASTNode source)
+    {
+        source = null!;
+        if (!ins.IsCopy || ins.Source is null) return false;
+        if (!color.TryGetValue(ins.Defs[0], out var rd)) return false;
+        if (!color.TryGetValue(ins.Uses[0], out var rs) || rd != rs) return false;
+
+        source = ins.Source;
+        return true;
+    }
+
+    private static void MarkDeadAfterUse(
+        IrInstruction ins, HashSet<string> live, RegisterAllocationResult result)
+    {
+        foreach (var site in ins.UseSites)
+        {
+            if (!live.Contains(site.Name)) continue;
+            if (ins.LiveOut.Contains(site.Name) || ins.Defs.Contains(site.Name)) continue;
+            if (ins.Uses.Count(u => u == site.Name) != 1) continue;
+            result.DeadAfterUse.Add(site);
+        }
     }
 
     /// <summary>

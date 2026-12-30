@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.IR;
 using Nantuc.Compiler.C.Optimizations;
 using Nantuc.Contracts;
@@ -19,109 +19,104 @@ public class IRLog(OptimizationId id) : IRogOptimization
     }
     
     private static string FormatAsmItem(AsmItem item)
-    {
-        if (item is AsmLabel label)
-            return $"{label.Name}:";
-
-        if (item is AsmInstruction inst)
+        => item switch
         {
-            var sb = new StringBuilder();
-            sb.Append(inst.OpCode.AsText);
+            AsmLabel label => $"{label.Name}:",
+            AsmInstruction inst => FormatInstruction(inst),
+            _ => "???",
+        };
 
-            // Суффикс размера для инструкций работы с памятью
-            if (inst.OpCode is OpCode.LOAD or OpCode.STORE 
-                or OpCode.LOAD_IND or OpCode.STORE_IND
-                #if ENABLE_UNSAFE_OPCODES
-                or OpCode.STORE_UNSAFE or OpCode.STORE_IND_UNSAFE
-                or OpCode.LOAD_UNSAFE or OpCode.LOAD_IND_UNSAFE 
-                #endif
-                )
-                sb.Append('.').Append(inst.Size.AsText);
+    private static string FormatInstruction(AsmInstruction inst)
+    {
+        var sb = new StringBuilder();
+        sb.Append(inst.OpCode.AsText);
 
-            sb.Append(' ');
+        // Суффикс размера для инструкций работы с памятью
+        if (IsMemoryAccessOpCode(inst.OpCode))
+            sb.Append('.').Append(inst.Size.AsText);
 
-            switch (inst.OpCode)
-            {
-                // Без операндов
-                case OpCode.NOP:
-                case OpCode.END:
-                case OpCode.RET:
-                case OpCode.HALT:
-                case OpCode.WAKE:
-                case OpCode.JMP_IND:
-                    return sb.ToString().TrimEnd();
+        sb.Append(' ');
 
-                case OpCode.INC:
-                case OpCode.DEC:
-                case OpCode.NOT:
-                case OpCode.PUSH:
-                case OpCode.POP:
-                case OpCode.WAKE_INT:
-                case OpCode.CALL_IND:
-                    return sb.Append(inst.FirstReg.AsText).ToString();
+        return GetOperandKind(inst.OpCode) switch
+        {
+            OperandKind.None => sb.ToString().TrimEnd(),
+            OperandKind.OneRegister => sb.Append(inst.FirstReg.AsText).ToString(),
+            OperandKind.TwoRegisters => sb.Append(inst.FirstReg.AsText).Append(", ")
+                .Append(inst.SecondReg.AsText).ToString(),
+            OperandKind.RegisterAndImmediate => FormatRegisterAndImmediate(sb, inst),
+            OperandKind.JumpTarget => FormatJumpTarget(sb, inst),
+            _ => "???",
+        };
+    }
 
-                // Два регистра (обычные)
-                case OpCode.CMP:
-                case OpCode.TEST:
-                case OpCode.MOD:
-                case OpCode.SHL:
-                case OpCode.MOV:
-                case OpCode.ADD:
-                case OpCode.SUB:
-                case OpCode.AND:
-                case OpCode.OR:
-                case OpCode.XOR:
-                case OpCode.IN:
-                case OpCode.OUT:
-                case OpCode.SHR:
-                case OpCode.DIV:
-                case OpCode.MULT_INT:
-                    return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
-
-                // Два регистра (с размером)
+    private static bool IsMemoryAccessOpCode(OpCode opCode) => opCode switch
+    {
+        OpCode.LOAD or OpCode.STORE or OpCode.LOAD_IND or OpCode.STORE_IND => true,
 #if ENABLE_UNSAFE_OPCODES
-                case OpCode.STORE_IND_UNSAFE:
-                case OpCode.LOAD_IND_UNSAFE:
+        OpCode.STORE_UNSAFE or OpCode.STORE_IND_UNSAFE
+            or OpCode.LOAD_UNSAFE or OpCode.LOAD_IND_UNSAFE => true,
 #endif
-                case OpCode.LOAD_IND:
-                case OpCode.STORE_IND:
-                    return sb.Append(inst.FirstReg.AsText).Append(", ").Append(inst.SecondReg.AsText).ToString();
+        _ => false,
+    };
 
-                // LDI: регистр, immediate/метка
-                case OpCode.LDI:
-                    sb.Append(inst.FirstReg.AsText).Append(", ");
-                    AppendImmediateOrLabel(sb, inst);
-                    return sb.ToString();
+    private static OperandKind GetOperandKind(OpCode opCode) => opCode switch
+    {
+        // Без операндов
+        OpCode.NOP or OpCode.END or OpCode.RET or OpCode.HALT or OpCode.WAKE or OpCode.JMP_IND
+            => OperandKind.None,
 
-                // LOAD/STORE: регистр, адрес (immediate/метка)
+        OpCode.INC or OpCode.DEC or OpCode.NOT or OpCode.PUSH or OpCode.POP
+            or OpCode.WAKE_INT or OpCode.CALL_IND
+            => OperandKind.OneRegister,
+
+        // Два регистра (обычные и с размером)
+        OpCode.CMP or OpCode.TEST or OpCode.MOD or OpCode.SHL or OpCode.MOV
+            or OpCode.ADD or OpCode.SUB or OpCode.AND or OpCode.OR or OpCode.XOR
+            or OpCode.IN or OpCode.OUT or OpCode.SHR or OpCode.DIV or OpCode.MULT_INT
+            or OpCode.LOAD_IND or OpCode.STORE_IND
+            => OperandKind.TwoRegisters,
 #if ENABLE_UNSAFE_OPCODES
-                case OpCode.LOAD_UNSAFE:
-                case OpCode.STORE_UNSAFE:
+        OpCode.STORE_IND_UNSAFE or OpCode.LOAD_IND_UNSAFE => OperandKind.TwoRegisters,
 #endif
-                case OpCode.LOAD:
-                case OpCode.STORE:
-                    sb.Append(inst.FirstReg.AsText).Append(", ");
-                    AppendImmediateOrLabel(sb, inst);
-                    return sb.ToString();
 
-                // Переходы и вызовы
-                case OpCode.JMP:
-                case OpCode.JZ:
-                case OpCode.JNZ:
-                case OpCode.JG:
-                case OpCode.JL:
-                case OpCode.CALL:
-                    if (inst.TargetLabel != null)
-                        return sb.Append(inst.TargetLabel).ToString();
-                    if (inst.Immediate.HasValue)
-                        return sb.Append("0x").Append(inst.Immediate.Value.ToString("X")).ToString();
-                    return sb.Append("???").ToString();
+        // LDI: регистр, immediate/метка; LOAD/STORE: регистр, адрес (immediate/метка)
+        OpCode.LDI or OpCode.LOAD or OpCode.STORE
+            => OperandKind.RegisterAndImmediate,
+#if ENABLE_UNSAFE_OPCODES
+        OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE => OperandKind.RegisterAndImmediate,
+#endif
 
-                default:
-                    return "???";
-            }
-        }
-        return "???";
+        // Переходы и вызовы
+        OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.JG or OpCode.JL or OpCode.CALL
+            => OperandKind.JumpTarget,
+
+        _ => OperandKind.Unknown,
+    };
+
+    private static string FormatRegisterAndImmediate(StringBuilder sb, AsmInstruction inst)
+    {
+        sb.Append(inst.FirstReg.AsText).Append(", ");
+        AppendImmediateOrLabel(sb, inst);
+        return sb.ToString();
+    }
+
+    private static string FormatJumpTarget(StringBuilder sb, AsmInstruction inst)
+    {
+        if (inst.TargetLabel != null)
+            return sb.Append(inst.TargetLabel).ToString();
+        if (inst.Immediate.HasValue)
+            return sb.Append("0x").Append(inst.Immediate.Value.ToString("X")).ToString();
+        return sb.Append("???").ToString();
+    }
+
+    private enum OperandKind
+    {
+        Unknown,
+        None,
+        OneRegister,
+        TwoRegisters,
+        RegisterAndImmediate,
+        JumpTarget,
     }
 
     private static void AppendImmediateOrLabel(StringBuilder sb, AsmInstruction inst)

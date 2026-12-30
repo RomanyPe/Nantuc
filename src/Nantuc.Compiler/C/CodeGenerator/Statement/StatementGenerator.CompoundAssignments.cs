@@ -1,6 +1,7 @@
 using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.CodeGenerator.Expression;
 
 namespace Nantuc.Compiler.C.CodeGenerator.Statement;
 
@@ -13,19 +14,24 @@ public partial class StatementGenerator
     {
         string baseOp = assign.CompoundOp!.TrimEnd('=');
 
-        if (assign.IndexExpr != null) { GenerateCompoundArrayElement(assign, baseOp); return; }
+        if (ExpressionGenerator.GetArrayAccessTarget(assign) is { } arrAcc)
+        {
+            GenerateCompoundArrayElement(arrAcc, baseOp, assign.Value);
+            return;
+        }
         if (assign.LValue is DereferenceNode d) { GenerateCompoundDeref(d, baseOp, assign.Value); return; }
         if (assign.LValue is MemberAccessNode m) { GenerateCompoundMember(m, baseOp, assign.Value); return; }
         GenerateCompoundIdent(assign.Name, baseOp, assign.Value);
     }
 
-    private void GenerateCompoundArrayElement(AssignmentNode assign, string baseOp)
+    private void GenerateCompoundArrayElement(ArrayAccessNode arrAcc, string baseOp, ASTNode rvalue)
     {
-        var (size, signed) = _types.GetArrayElem(assign.Name);
         GenerateCompoundIndirect(
-            reg => _exprGen.ComputeArrayElementAddress(assign.Name, assign.IndexExpr!, reg),
-            size, signed, baseOp, assign.Value,
-            _exprGen.GetIndexedElemStepBytes(assign.Name));
+            reg => _exprGen.ComputeArrayAccessAddress(arrAcc, reg),
+            _exprGen.GetArrayAccessElemSize(arrAcc),
+            _exprGen.IsArrayAccessElemSigned(arrAcc),
+            baseOp, rvalue,
+            _exprGen.GetArrayAccessElemStepBytes(arrAcc));
     }
 
     private void GenerateCompoundDeref(DereferenceNode deref, string baseOp, ASTNode rvalue)

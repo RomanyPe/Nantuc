@@ -52,7 +52,7 @@ public partial class ExpressionGenerator
 
             case ArrayAccessNode arr:
                 // &arr[i] / &p[i]
-                ComputeArrayElementAddress(arr.ArrayName, arr.Index, targetReg);
+                ComputeArrayAccessAddress(arr, targetReg);
                 return;
 
             case MemberAccessNode member:
@@ -148,10 +148,7 @@ public partial class ExpressionGenerator
                 return TryResolvePointedType(deref.Operand, out typeName);
 
             case AddressOfNode addrOf:
-                // тип(&x) = тип(x) + один уровень
-                if (!TryResolveExprType(addrOf.Operand, out string addrTargetType)) { typeName = ""; return false; }
-                typeName = CodeGenUtils.MakePointer(addrTargetType, 1);
-                return true;
+                return TryResolveAddressOfType(addrOf, out typeName);
 
             case LabelAddressNode:
                 // Адрес метки ведёт себя как void* (GNU C: labels as values).
@@ -162,44 +159,22 @@ public partial class ExpressionGenerator
                 typeName = CodeGenUtils.MakePointer(cast.TypeName, cast.PointerLevel);
                 return true;
 
-            case BinaryOpNode bin when bin.Operator is "+" or "-":
-                // p + i / i + p -> тип p
-                if (TryResolveExprType(bin.Left, out typeName) && CodeGenUtils.IsPointerTypeName(typeName))
-                    return true;
-                if (bin.Operator == "+"
-                    && TryResolveExprType(bin.Right, out typeName)
-                    && CodeGenUtils.IsPointerTypeName(typeName))
-                    return true;
-                typeName = "";
-                return false;
-
-            case ArrayAccessNode arr:
-                // arr[i] == *(arr + i): тип элемента
-                if (!TryResolveIdentifierType(arr.ArrayName, out string containerType)
-                    || !CodeGenUtils.IsPointerTypeName(containerType))
-                {
-                    typeName = "";
-                    return false;
-                }
-                typeName = CodeGenUtils.PeelPointer(containerType);
-                return true;
-
-            case MemberAccessNode member:
-                var (_, _, fieldType) = ResolveMemberAccessType(member);
-                typeName = fieldType;
-                return true;
-
-            case FunctionCallNode call when _functionTable.TryGetValue(call.Name, out var func):
-                typeName = CodeGenUtils.MakePointer(func.ReturnType, func.ReturnIsPointer ? 1 : 0);
-                return true;
-
-            case UnaryOpNode unop when unop.Operator is "-" or "~":
-                return TryResolveExprType(unop.Operand, out typeName);
-
+            case NumberNode:
+            case StringLiteralNode:
             case UnaryOpNode:
-                typeName = "int";
-                return true;
+            case SizeofTypeNode:
+            case SizeofExprNode:
+                return TryResolveSimpleExprType(expr, out typeName);
 
+            default:
+                return TryResolveCompositeExprType(expr, out typeName);
+        }
+    }
+
+    private bool TryResolveSimpleExprType(ASTNode expr, out string typeName)
+    {
+        switch (expr)
+        {
             case NumberNode:
                 typeName = "int";
                 return true;
@@ -211,11 +186,86 @@ public partial class ExpressionGenerator
             case SizeofTypeNode or SizeofExprNode:
                 typeName = "ulong";
                 return true;
+
+            case UnaryOpNode unop when unop.Operator is "-" or "~":
+                return TryResolveExprType(unop.Operand, out typeName);
+
+            case UnaryOpNode:
+                typeName = "int";
+                return true;
         }
 
         typeName = "";
         return false;
     }
+
+    private bool TryResolveCompositeExprType(ASTNode expr, out string typeName)
+    {
+        switch (expr)
+        {
+            case BinaryOpNode bin when bin.Operator is "+" or "-":
+                return TryResolvePointerArithmeticType(bin, out typeName);
+
+            case ArrayAccessNode arr:
+                return TryResolveArrayElementType(arr, out typeName);
+
+            case MemberAccessNode member:
+                var (_, _, fieldType) = ResolveMemberAccessType(member);
+                typeName = fieldType;
+                return true;
+
+            case FunctionCallNode call when _functionTable.TryGetValue(call.Name, out var func):
+                typeName = CodeGenUtils.MakePointer(func.ReturnType, func.ReturnIsPointer ? 1 : 0);
+                return true;
+        }
+
+        typeName = "";
+        return false;
+    }
+
+    private bool TryResolveAddressOfType(AddressOfNode addrOf, out string typeName)
+    {
+        // тип(&x) = тип(x) + один уровень
+        if (!TryResolveExprType(addrOf.Operand, out string addrTargetType))
+        {
+            typeName = "";
+            return false;
+        }
+        typeName = CodeGenUtils.MakePointer(addrTargetType, 1);
+        return true;
+    }
+
+    private bool TryResolvePointerArithmeticType(BinaryOpNode bin, out string typeName)
+    {
+        // p + i / i + p -> тип p
+        if (TryResolveExprType(bin.Left, out typeName) && CodeGenUtils.IsPointerTypeName(typeName))
+            return true;
+        if (bin.Operator == "+"
+            && TryResolveExprType(bin.Right, out typeName)
+            && CodeGenUtils.IsPointerTypeName(typeName))
+            return true;
+        typeName = "";
+        return false;
+    }
+
+    private bool TryResolveArrayElementType(ArrayAccessNode arr, out string typeName)
+    {
+        // arr[i] == *(arr + i): тип элемента
+        if (!TryResolveArrayContainerType(arr, out string containerType)
+            || !CodeGenUtils.IsPointerTypeName(containerType))
+        {
+            typeName = "";
+            return false;
+        }
+        typeName = CodeGenUtils.PeelPointer(containerType);
+        return true;
+    }
+
+    private bool TryResolveArrayContainerType(ArrayAccessNode arr, out string containerType)
+        => arr.Target != null
+            ? TryResolveExprType(arr.Target, out containerType)
+            : TryResolveIdentifierType(arr.ArrayName ?? "", out containerType);
+
 
     // ------------------------------------------------------------
     // Шаг ++/-- и +=/-= для lvalue.

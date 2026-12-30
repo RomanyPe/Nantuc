@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 // ============================================================
 // ASTNode - базовый класс узла AST (свойство NameNode).
@@ -43,4 +43,26 @@
 public abstract class ASTNode
 {
     public abstract string NameNode { get; }
+
+    /// <summary>
+    /// Непосредственные дочерние узлы в порядке их появления в исходном коде.
+    /// Используется общими обходами AST, чтобы не дублировать switch по всем типам узлов.
+    /// </summary>
+    public virtual IEnumerable<ASTNode> Children => [];
+
+    protected static IEnumerable<ASTNode> NonNull(params ReadOnlySpan<ASTNode?> nodes)
+    {
+        int count = 0;
+        for (int i = 0; i < nodes.Length; i++)
+            if (nodes[i] is not null) count++;
+
+        if (count == 0) return [];
+
+        var result = new ASTNode[count];
+        int j = 0;
+        for (int i = 0; i < nodes.Length; i++)
+            if (nodes[i] is { } n) result[j++] = n;
+
+        return result;
+    }
 }

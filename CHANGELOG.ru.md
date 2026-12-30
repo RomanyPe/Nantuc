@@ -10,6 +10,15 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.50.0] - 2026-12-30
+
+### Добавлено
+- **`Nantuc.Compiler`: массивы в полях структур** - поля можно объявлять как `T field[N]` (включая массивы указателей и структур). Поддерживаются расчёт layout и `sizeof`, индексация `s.arr[i]`, `p->arr[i]` и вложенные цепочки, распад в указатель, присваивания (включая compound и `++/--`), `&s.arr[i]` и проверка `const`. Добавлены тесты в `StructTests`.
+
+### Изменено
+- **`create-code-metrics.csx`**: рефакторинг без изменения логики — основной сценарий разделён на именованные шаги, генерация отчёта вынесена в `GenerateReport`, нормализация путей — в `RepositoryPathNormalizer`, пути и формат отчёта вынесены в константы
+- **рефакторинг проблемных мест из `docs/METRICS.md`** - самые сложные методы разобраны на небольшие именованные шаги без изменения поведения и генерируемого кода: `Parser.ParseInlineAsm`, `FunctionAbiTable.Build`/`Visit`, `InterferenceGraph.Build`, `InlineAsmAnalysis.Visit`, `RegisterAllocator.AllocateRegisters`, `CfgBuilder.Stmt`/`Expr`, `Liveness.Run`, `NanasmDecompiler.Decompile`, `Disassembler.Disassemble`, `CoalescingColorer.AssignColors`, `FunctionLabelCollector.Collect`, `VariableAccessAnalyzer.CollectAddressTakenVars`, `ExpressionGenerator.GenerateBinaryOp`/`GenerateFunctionCall`/`GenerateComparisonJump`/`TryResolveExprType`, `AssemblerParser.SplitStatements`, `StringDisassembler.WriteSectionData`, `IRLog.FormatAsmItem`, `Lexer.Tokenize` и `IROptimizer.Optimize`. Обходы AST переведены на общее свойство `ASTNode.Children`. Метрики перегенерированы: cognitive max снижен с 64 до 21, число members в severe-диапазоне - с 27 до 5, минимальный MI вырос с 21.4 до 28.4
+
 ## [0.49.0] - 2026-12-28
 
 ### Добавлено

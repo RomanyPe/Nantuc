@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class IncrementNode(ASTNode target, int delta, bool isPrefix) : ASTNode
 {
@@ -6,5 +6,7 @@ public class IncrementNode(ASTNode target, int delta, bool isPrefix) : ASTNode
     public int Delta { get; set; } = delta;    // +1 для ++, -1 для --
     public bool IsPrefix { get; set; } = isPrefix; // ++x = true, x++ = false
     public override string NameNode => nameof(IncrementNode);
+
+    public override IEnumerable<ASTNode> Children => [Target];
 
 }

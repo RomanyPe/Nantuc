@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class AssignmentNode(string name, ASTNode value, ASTNode? indexExpr = null) : ASTNode
 {
@@ -8,5 +8,7 @@ public class AssignmentNode(string name, ASTNode value, ASTNode? indexExpr = nul
     public ASTNode? LValue { get; set; }
     public string? CompoundOp { get; set; }
     public override string NameNode => nameof(AssignmentNode);
+
+    public override IEnumerable<ASTNode> Children => NonNull(Value, IndexExpr, LValue);
 
 }

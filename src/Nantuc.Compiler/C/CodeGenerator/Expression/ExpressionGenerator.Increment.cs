@@ -18,14 +18,20 @@ public partial class ExpressionGenerator
             case IdentifierNode id when _varAccessor.IsConst(id.Name):
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(id.Name));
                 break;
-            case ArrayAccessNode arr when _varAccessor.IsPointedConst(arr.ArrayName):
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(arr.ArrayName));
+            case ArrayAccessNode arr when IsArrayAccessElementConst(arr):
+                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst,
+                    DiagnosticData.Of(arr.ArrayName ?? arr.Target?.NameNode ?? arr.NameNode));
                 break;
             case DereferenceNode dr when dr.Operand is IdentifierNode p && _varAccessor.IsPointedConst(p.Name):
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(p.Name));
                 break;
-            case MemberAccessNode mem when ResolveMemberAccessType(mem).field.IsConst:   // ← новое
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(mem.FieldName));
+            case MemberAccessNode mem:
+                var (_, memField, _) = ResolveMemberAccessType(mem);
+                if (memField.IsArray)
+                    _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
+                        DiagnosticData.Of($"increment of array field '{mem.FieldName}'"));
+                if (memField.IsConst)
+                    _asm.ErrorReporter.Throw(ErrorCode.CodeGen_IncrementOfConst, DiagnosticData.Of(mem.FieldName));
                 break;
         }
 
@@ -89,10 +95,10 @@ public partial class ExpressionGenerator
 
     private void GenerateIncrementArray(ArrayAccessNode arrAcc, int delta, bool isPrefix, RegType targetReg)
         => GenerateIncrementIndirect(
-            reg => ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, reg),
-            GetIndexedElemSize(arrAcc.ArrayName),
-            IsArrayElemSigned(arrAcc.ArrayName),
-            GetIndexedElemStepBytes(arrAcc.ArrayName),
+            reg => ComputeArrayAccessAddress(arrAcc, reg),
+            GetArrayAccessElemSize(arrAcc),
+            IsArrayAccessElemSigned(arrAcc),
+            GetArrayAccessElemStepBytes(arrAcc),
             delta, isPrefix, targetReg);
 
     private void GenerateIncrementDeref(DereferenceNode deref, int delta, bool isPrefix, RegType targetReg)
@@ -108,8 +114,8 @@ public partial class ExpressionGenerator
         var (_, field, _) = ResolveMemberAccessType(member);
         GenerateIncrementIndirect(
             reg => GenerateMemberAddress(member, reg),
-            CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter),
-            CodeGenUtils.IsSignedType(field.Type),
+            CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter),
+            CodeGenUtils.IsSignedType(field.ValueType),
             GetLValueStepBytes(member),
             delta, isPrefix, targetReg);
     }

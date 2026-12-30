@@ -34,7 +34,7 @@ public partial class ExpressionGenerator
     {
         IdentifierNode id => GetVariableTypeSize(id.Name),
         DereferenceNode deref => GetPointedTypeSize(deref.Operand),
-        ArrayAccessNode arr => GetIndexedElemSizeBytes(arr.ArrayName),
+        ArrayAccessNode arr => GetArrayAccessElemSizeBytes(arr),
         MemberAccessNode mem => GetMemberTypeSize(mem),
         NumberNode => 4,   // int
         StringLiteralNode str => CodeGenUtils.GetSizeInBytes(       // char[N+1]: char == 2 байта

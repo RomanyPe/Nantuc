@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
+namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
 internal static class Liveness
 {
@@ -9,6 +9,13 @@ internal static class Liveness
     /// address-taken и агрегаты отфильтрованы до вызова (см. RegisterAllocator).
     /// </summary>
     public static void Run(List<BasicBlock> rpo, HashSet<string> tracked)
+    {
+        InitializeBlocks(rpo, tracked);
+        IterateToFixpoint(rpo);
+        ComputeInstructionLiveOut(rpo, tracked);
+    }
+
+    private static void InitializeBlocks(List<BasicBlock> rpo, HashSet<string> tracked)
     {
         foreach (var b in rpo)
         {
@@ -22,7 +29,10 @@ internal static class Liveness
             }
             b.LiveIn.Clear(); b.LiveOut.Clear();
         }
+    }
 
+    private static void IterateToFixpoint(List<BasicBlock> rpo)
+    {
         bool changed = true;
         while (changed)
         {
@@ -43,7 +53,10 @@ internal static class Liveness
                 }
             }
         }
+    }
 
+    private static void ComputeInstructionLiveOut(List<BasicBlock> rpo, HashSet<string> tracked)
+    {
         foreach (var b in rpo)
         {
             var live = new HashSet<string>(b.LiveOut, StringComparer.Ordinal);

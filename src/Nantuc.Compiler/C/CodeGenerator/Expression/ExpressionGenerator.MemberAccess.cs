@@ -25,7 +25,12 @@ public partial class ExpressionGenerator
                 if (node.IsArrow) GenerateMemberAccess(inner, targetReg);  // value: сам указатель
                 else GenerateMemberAddress(inner, targetReg); // address
                 break;
-            case ArrayAccessNode arrAcc: ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, targetReg); break;
+            case ArrayAccessNode arrAcc:
+                ComputeArrayAccessAddress(arrAcc, targetReg);
+                // arr[i]->f: элемент массива - указатель, загружаем его значение
+                if (node.IsArrow)
+                    _asm.EmitLoadInd(targetReg, targetReg, OpCodeSize.S64);
+                break;
             case DereferenceNode deref:
                 // (*p).f  -> базовый адрес = p
                 // (*pp)->f -> *pp уже указатель, его значение и есть адрес
@@ -46,87 +51,15 @@ public partial class ExpressionGenerator
 
     private void GenerateMemberAccess(MemberAccessNode node, RegType targetReg)
     {
-        string? structType = null;
-        switch (node.Object)
-        {
-            case IdentifierNode id:
-                structType = ResolveIdentifierStructType(id.Name);
-                break;
+        var (_, field, _) = ResolveMemberAccessType(node);
+        GenerateMemberAddress(node, targetReg);
 
-            case MemberAccessNode:
-                // Вложенный доступ: сначала вычислим адрес поля, потом загрузим значение
-                GenerateMemberAddress(node, targetReg);
-                var (_, fieldMem, _) = ResolveMemberAccessType(node);
-                OpCodeSize fieldSize = CodeGenUtils.GetSizeForType(fieldMem.ValueType, _asm.ErrorReporter);
-                _asm.EmitLoadInd(targetReg, targetReg, fieldSize);
-                _asm.EmitCastToType(targetReg, fieldSize, CodeGenUtils.IsSignedType(fieldMem.ValueType));
-                return;
+        // Поле-массив в выражении распадается в указатель на первый элемент.
+        if (field.IsArray) return;
 
-            case DereferenceNode:
-                // (*p).f / (*pp)->f: сначала адрес поля (с учётом базы), потом загрузка
-                GenerateMemberAddress(node, targetReg);
-                var (_, fieldDeref, _) = ResolveMemberAccessType(node);
-                OpCodeSize fieldDerefSize = CodeGenUtils.GetSizeForType(fieldDeref.ValueType, _asm.ErrorReporter);
-                _asm.EmitLoadInd(targetReg, targetReg, fieldDerefSize);
-                _asm.EmitCastToType(targetReg, fieldDerefSize, CodeGenUtils.IsSignedType(fieldDeref.ValueType));
-                return;
-
-            case ArrayAccessNode arrAcc:
-                string? arrStructType = ResolveArrayStructType(arrAcc.ArrayName);
-                var layoutArr = _structTable[arrStructType!];
-                var fieldArr = layoutArr.GetField(node.FieldName)
-                    ?? _asm.ErrorReporter.Throw<FieldInfo>(ErrorCode.CodeGen_UnknownField,
-                        DiagnosticData.Of(node.FieldName), DiagnosticData.Of(arrStructType!));
-
-                ComputeArrayElementAddress(arrAcc.ArrayName, arrAcc.Index, targetReg);
-                if (fieldArr.Offset > 0)
-                {
-                    _asm.EmitLdi(Regs.AddrScratch, (ulong)fieldArr.Offset);
-                    _asm.EmitAdd(targetReg, Regs.AddrScratch);
-                }
-                OpCodeSize fs = CodeGenUtils.GetSizeForType(fieldArr.ValueType, _asm.ErrorReporter);
-                _asm.EmitLoadInd(targetReg, targetReg, fs);
-                _asm.EmitCastToType(targetReg, fs, CodeGenUtils.IsSignedType(fieldArr.ValueType));
-                return;
-
-            default:
-                if (node.IsArrow)
-                {
-                    GenerateMemberAddress(node, targetReg);
-                    var (_, f, _) = ResolveMemberAccessType(node);
-                    OpCodeSize sz = CodeGenUtils.GetSizeForType(f.ValueType, _asm.ErrorReporter);
-                    _asm.EmitLoadInd(targetReg, targetReg, sz);
-                    _asm.EmitCastToType(targetReg, sz, CodeGenUtils.IsSignedType(f.ValueType));
-                    return;
-                }
-                _asm.ErrorReporter.Throw(ErrorCode.NotSupported, DiagnosticData.Of("Unsupported object for member access"));
-                break;
-        }
-
-        if (structType == null)
-            _asm.ErrorReporter.Throw(ErrorCode.CodeGen_UnknownStructType,
-                DiagnosticData.Of("Cannot determine struct type for member access"));
-
-        var layout = _structTable[structType];
-        var field = layout.GetField(node.FieldName)
-            ?? _asm.ErrorReporter.Throw<FieldInfo>(ErrorCode.CodeGen_UnknownField, 
-            DiagnosticData.Of(node.FieldName), 
-            DiagnosticData.Of(structType));
-
-        if (node.IsArrow) GenerateExpression(node.Object, targetReg);
-        else if (node.Object is IdentifierNode ident) _varAccessor.LoadAddressToRegister(ident.Name, targetReg);
-        else _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
-            DiagnosticData.Of("Dot access only supported for simple variables currently"));
-
-        if (field.Offset > 0)
-        {
-            _asm.EmitLdi(Regs.AddrScratch, (ulong)field.Offset);
-            _asm.EmitAdd(targetReg, Regs.AddrScratch);
-        }
-
-        OpCodeSize fieldSizeFinal = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);
-        _asm.EmitLoadInd(targetReg, targetReg, fieldSizeFinal);
-        _asm.EmitCastToType(targetReg, fieldSizeFinal, CodeGenUtils.IsSignedType(field.ValueType));
+        OpCodeSize fieldSize = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);
+        _asm.EmitLoadInd(targetReg, targetReg, fieldSize);
+        _asm.EmitCastToType(targetReg, fieldSize, CodeGenUtils.IsSignedType(field.ValueType));
     }
 
     private string? ResolveIdentifierStructType(string name)
@@ -154,7 +87,7 @@ public partial class ExpressionGenerator
         {
             IdentifierNode id => ResolveIdentifierStructType(id.Name),
             MemberAccessNode inner => PeelForArrow(ResolveMemberAccessType(inner).fieldType, node.IsArrow),
-            ArrayAccessNode arrAcc => ResolveArrayStructType(arrAcc.ArrayName),
+            ArrayAccessNode arrAcc => TryInferStructTypeFromPointerExpr(arrAcc),
             DereferenceNode => TryInferStructTypeFromPointerExpr(node.Object),
             BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-" =>
                 TryInferStructTypeFromPointerExpr(bin) ?? _asm.ErrorReporter.Throw<string>(
@@ -174,7 +107,11 @@ public partial class ExpressionGenerator
             DiagnosticData.Of(node.FieldName), 
             DiagnosticData.Of(structType));
 
-        return (layout, field, field.ValueType);   // было: field.Type
+        // Значение поля-массива в выражении - указатель на его элемент.
+        string valueType = field.IsArray
+            ? CodeGenUtils.MakePointer(field.ValueType, 1)
+            : field.ValueType;
+        return (layout, field, valueType);
     }
 
     /// <summary>
@@ -213,6 +150,7 @@ public partial class ExpressionGenerator
     private long GetMemberTypeSize(MemberAccessNode mem)
     {
         var (_, field, _) = ResolveMemberAccessType(mem);
+        if (field.IsArray) return field.Size;
         return GetTypeSizeBytes(field.ValueType);
     }
 }

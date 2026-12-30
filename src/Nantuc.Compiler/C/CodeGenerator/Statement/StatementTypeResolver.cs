@@ -141,7 +141,7 @@ public sealed class StatementTypeResolver(
                 return null;
 
             case ArrayAccessNode arrAcc:
-                return _exprGen.ResolveArrayStructType(arrAcc.ArrayName);
+                return _exprGen.TryInferStructTypeFromPointerExpr(arrAcc);
 
             case BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-":
                 var fromPtr = _exprGen.TryInferStructTypeFromPointerExpr(bin);

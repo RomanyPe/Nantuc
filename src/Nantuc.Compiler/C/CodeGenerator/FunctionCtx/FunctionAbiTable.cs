@@ -29,6 +29,8 @@ internal sealed class FunctionAbiTable
     private static readonly IReadOnlySet<RegType> Empty = new HashSet<RegType>();
     private static readonly RegType[] HomeRegisters = BuildHomeRegisters();
     private static readonly IReadOnlySet<RegType> AllHomeRegisters = HomeRegisters.ToHashSet();
+    private static readonly RegType[] CallerSavedRegisters =
+        [RegType.r0, RegType.r1, RegType.r2, RegType.r3];
 
     private readonly Dictionary<string, IReadOnlySet<RegType>> _directClobbers =
         new(StringComparer.Ordinal);
@@ -62,9 +64,35 @@ internal sealed class FunctionAbiTable
         IReadOnlyDictionary<string, FunctionContext> contexts)
     {
         var table = new FunctionAbiTable();
+        var metas = BuildMetadata(functions, contexts);
+
+        // 1) Leaf-функции (кроме main): их Clobbers = UsedRegisters.
+        //    Внешние функции в metas отсутствуют и считаются сохраняющими.
+        var leafClobbers = table.RegisterLeafFunctions(metas);
+
+        // 2) Clobbers main (он не сохраняет регистры, т.к. эпилог - END).
+        //    main тоже может вызывать leaf-функции / косвенно / иметь asm.
+        var mainClobbers = table.RegisterMainClobbers(metas, leafClobbers);
+
+        // 3) Косвенный вызов может попасть в leaf-функцию или main
+        //    (не-leaf функции сохраняют все свои Clobbers).
+        table.RegisterIndirectClobbers(leafClobbers, mainClobbers);
+
+        // 4) Не-leaf функции сохраняют всё, что могут затереть: свои
+        //    UsedRegisters + прямой вызов leaf-функций + косвенные вызовы.
+        table.RegisterNonLeafFunctions(metas, mainClobbers);
+
+        // 5) Внешние функции - как и раньше, считаем сохраняющими r5..r26.
+        table.RegisterExternalFunctions(functions);
+        return table;
+    }
+
+    private static Dictionary<string, FunctionMeta> BuildMetadata(
+        IReadOnlyList<FunctionNode> functions,
+        IReadOnlyDictionary<string, FunctionContext> contexts)
+    {
         var functionNames = functions.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
         var metas = new Dictionary<string, FunctionMeta>(StringComparer.Ordinal);
-
         foreach (var func in functions)
         {
             if (func.IsExternal) continue;
@@ -74,88 +102,106 @@ internal sealed class FunctionAbiTable
             Visit(func.Body, functionNames, meta);
             metas[func.Name] = meta;
         }
+        return metas;
+    }
 
-        // 1) Leaf-функции (кроме main): их Clobbers = UsedRegisters.
-        //    Внешние функции в metas отсутствуют и считаются сохраняющими.
+    private HashSet<RegType> RegisterLeafFunctions(
+        IReadOnlyDictionary<string, FunctionMeta> metas)
+    {
         var leafClobbers = new HashSet<RegType>();
         foreach (var meta in metas.Values)
         {
             if (meta.IsMain || !meta.IsLeaf) continue;
-            table._leafFunctions.Add(meta.Name);
+            _leafFunctions.Add(meta.Name);
             leafClobbers.UnionWith(meta.UsedRegisters);
-            table._directClobbers[meta.Name] = meta.UsedRegisters.ToHashSet();
-            table._savedRegisters[meta.Name] = Empty;
+            _directClobbers[meta.Name] = meta.UsedRegisters.ToHashSet();
+            _savedRegisters[meta.Name] = Empty;
         }
+        return leafClobbers;
+    }
 
-        // 2) Clobbers main (он не сохраняет регистры, т.к. эпилог - END).
-        //    main тоже может вызывать leaf-функции / косвенно / иметь asm.
-        HashSet<RegType>? mainClobbers = null;
-        if (metas.TryGetValue("main", out var mainMeta))
+    private HashSet<RegType>? RegisterMainClobbers(
+        IReadOnlyDictionary<string, FunctionMeta> metas,
+        HashSet<RegType> leafClobbers)
+    {
+        if (!metas.TryGetValue("main", out var mainMeta))
+            return null;
+
+        var mainClobbers = new HashSet<RegType>(mainMeta.UsedRegisters);
+        if (mainMeta.HasInlineAsm) mainClobbers.UnionWith(AllHomeRegisters);
+        if (mainMeta.HasIndirectCall) mainClobbers.UnionWith(leafClobbers);
+        foreach (var callee in mainMeta.DirectCallees)
         {
-            mainClobbers = [.. mainMeta.UsedRegisters];
-            if (mainMeta.HasInlineAsm) mainClobbers.UnionWith(AllHomeRegisters);
-            if (mainMeta.HasIndirectCall) mainClobbers.UnionWith(leafClobbers);
-            foreach (var callee in mainMeta.DirectCallees)
-            {
-                if (callee == "main") continue;
-                if (!metas.TryGetValue(callee, out var calleeMeta)) continue; // extern
-                if (calleeMeta.IsLeaf) mainClobbers.UnionWith(calleeMeta.UsedRegisters);
-            }
-
-            mainMeta.Clobbers = mainClobbers;
-            table._savedRegisters["main"] = Empty;
-            table._directClobbers["main"] = mainClobbers;
+            if (callee == "main") continue;
+            if (!metas.TryGetValue(callee, out var calleeMeta)) continue; // extern
+            if (calleeMeta.IsLeaf) mainClobbers.UnionWith(calleeMeta.UsedRegisters);
         }
 
-        // 3) Косвенный вызов может попасть в leaf-функцию или main
-        //    (не-leaf функции сохраняют все свои Clobbers).
-        var indirectClobbers = new HashSet<RegType>(leafClobbers);
-        if (mainClobbers is not null) indirectClobbers.UnionWith(mainClobbers);
-        table._indirectClobbers.UnionWith(indirectClobbers);
+        mainMeta.Clobbers = mainClobbers;
+        _savedRegisters["main"] = Empty;
+        _directClobbers["main"] = mainClobbers;
+        return mainClobbers;
+    }
 
-        // 4) Не-leaf функции сохраняют всё, что могут затереть: свои
-        //    UsedRegisters + прямой вызов leaf-функций + косвенные вызовы.
+    private void RegisterIndirectClobbers(
+        HashSet<RegType> leafClobbers,
+        HashSet<RegType>? mainClobbers)
+    {
+        _indirectClobbers.UnionWith(leafClobbers);
+        if (mainClobbers is not null)
+            _indirectClobbers.UnionWith(mainClobbers);
+    }
+
+    private void RegisterNonLeafFunctions(
+        IReadOnlyDictionary<string, FunctionMeta> metas,
+        HashSet<RegType>? mainClobbers)
+    {
         foreach (var meta in metas.Values)
         {
             if (meta.IsMain || meta.IsLeaf) continue;
 
-            var clobbers = new HashSet<RegType>(meta.UsedRegisters);
-            if (meta.HasInlineAsm) clobbers.UnionWith(AllHomeRegisters);
-            if (meta.HasIndirectCall) clobbers.UnionWith(indirectClobbers);
-            foreach (var callee in meta.DirectCallees)
-            {
-                if (callee == meta.Name) continue;
-                if (callee == "main")
-                {
-                    if (mainClobbers is not null) clobbers.UnionWith(mainClobbers);
-                    continue;
-                }
-                if (!metas.TryGetValue(callee, out var calleeMeta)) continue; // extern
-                if (calleeMeta.IsLeaf) clobbers.UnionWith(calleeMeta.UsedRegisters);
-            }
-
+            var clobbers = ComputeClobbers(meta, metas, mainClobbers);
             meta.Clobbers = clobbers;
             // r0..r3 - caller-saved ABI-регистры (аргументы/возврат): callee их не сохраняет.
             var saved = new HashSet<RegType>(clobbers);
-            saved.Remove(RegType.r0);
-            saved.Remove(RegType.r1);
-            saved.Remove(RegType.r2);
-            saved.Remove(RegType.r3);
-            table._savedRegisters[meta.Name] = saved;
+            saved.ExceptWith(CallerSavedRegisters);
+            _savedRegisters[meta.Name] = saved;
             // Не-leaf функция сохраняет все Clobbers => для вызывающего она
             // callee-saved: он ничего не сохраняет вокруг прямого вызова.
-            table._directClobbers[meta.Name] = Empty;
+            _directClobbers[meta.Name] = Empty;
         }
+    }
 
-        // 5) Внешние функции - как и раньше, считаем сохраняющими r5..r26.
+    private HashSet<RegType> ComputeClobbers(
+        FunctionMeta meta,
+        IReadOnlyDictionary<string, FunctionMeta> metas,
+        HashSet<RegType>? mainClobbers)
+    {
+        var clobbers = new HashSet<RegType>(meta.UsedRegisters);
+        if (meta.HasInlineAsm) clobbers.UnionWith(AllHomeRegisters);
+        if (meta.HasIndirectCall) clobbers.UnionWith(_indirectClobbers);
+        foreach (var callee in meta.DirectCallees)
+        {
+            if (callee == meta.Name) continue;
+            if (callee == "main")
+            {
+                if (mainClobbers is not null) clobbers.UnionWith(mainClobbers);
+                continue;
+            }
+            if (!metas.TryGetValue(callee, out var calleeMeta)) continue; // extern
+            if (calleeMeta.IsLeaf) clobbers.UnionWith(calleeMeta.UsedRegisters);
+        }
+        return clobbers;
+    }
+
+    private void RegisterExternalFunctions(IReadOnlyList<FunctionNode> functions)
+    {
         foreach (var func in functions)
         {
             if (!func.IsExternal) continue;
-            table._directClobbers[func.Name] = Empty;
-            table._savedRegisters[func.Name] = Empty;
+            _directClobbers[func.Name] = Empty;
+            _savedRegisters[func.Name] = Empty;
         }
-
-        return table;
     }
 
     private static RegType[] BuildHomeRegisters()
@@ -187,124 +233,28 @@ internal sealed class FunctionAbiTable
     // ------------------------------------------------------------
     private static void Visit(ASTNode? node, HashSet<string> functionNames, FunctionMeta meta)
     {
+        if (node is null) return;
+
         switch (node)
         {
-            case null:
-            case NumberNode:
-            case StringLiteralNode:
-            case IdentifierNode:
-            case SizeofTypeNode:
-            case BreakNode:
-            case ContinueNode:
-            case LabelNode:
-            case GotoNode:
-            case LabelAddressNode:
-                return;
-
             case FunctionCallNode call:
                 if (functionNames.Contains(call.Name))
                     meta.DirectCallees.Add(call.Name);
                 else
                     meta.HasIndirectCall = true;
-                foreach (var arg in call.Arguments) Visit(arg, functionNames, meta);
-                return;
+                break;
 
-            case IndirectCallNode indirect:
+            case IndirectCallNode:
                 meta.HasIndirectCall = true;
-                Visit(indirect.Callee, functionNames, meta);
-                foreach (var arg in indirect.Arguments) Visit(arg, functionNames, meta);
-                return;
+                break;
 
-            case InlineAsmNode asmNode:
+            case InlineAsmNode:
                 meta.HasInlineAsm = true;
-                foreach (var operand in asmNode.Operands)
-                    Visit(operand.Value, functionNames, meta);
-                return;
-
-            case BlockNode block:
-                foreach (var stmt in block.Statements) Visit(stmt, functionNames, meta);
-                return;
-
-            case IfNode ifNode:
-                Visit(ifNode.Condition, functionNames, meta);
-                Visit(ifNode.ThenBlock, functionNames, meta);
-                Visit(ifNode.ElseBlock, functionNames, meta);
-                return;
-
-            case WhileNode whileNode:
-                Visit(whileNode.Condition, functionNames, meta);
-                Visit(whileNode.Body, functionNames, meta);
-                return;
-
-            case DoWhileNode doWhile:
-                Visit(doWhile.Body, functionNames, meta);
-                Visit(doWhile.Condition, functionNames, meta);
-                return;
-
-            case ForNode forNode:
-                Visit(forNode.Init, functionNames, meta);
-                Visit(forNode.Condition, functionNames, meta);
-                Visit(forNode.Increment, functionNames, meta);
-                Visit(forNode.Body, functionNames, meta);
-                return;
-
-            case ReturnNode returnNode:
-                Visit(returnNode.Value, functionNames, meta);
-                return;
-
-            case ComputedGotoNode computed:
-                Visit(computed.Target, functionNames, meta);
-                return;
-
-            case VariableNode variable:
-                Visit(variable.Initializer, functionNames, meta);
-                if (variable.ArrayInitializer is not null)
-                    foreach (var item in variable.ArrayInitializer) Visit(item, functionNames, meta);
-                return;
-
-            case AssignmentNode assignment:
-                Visit(assignment.Value, functionNames, meta);
-                Visit(assignment.IndexExpr, functionNames, meta);
-                Visit(assignment.LValue, functionNames, meta);
-                return;
-
-            case BinaryOpNode binary:
-                Visit(binary.Left, functionNames, meta);
-                Visit(binary.Right, functionNames, meta);
-                return;
-
-            case UnaryOpNode unary:
-                Visit(unary.Operand, functionNames, meta);
-                return;
-
-            case CastNode cast:
-                Visit(cast.Operand, functionNames, meta);
-                return;
-
-            case ArrayAccessNode arrayAccess:
-                Visit(arrayAccess.Index, functionNames, meta);
-                return;
-
-            case AddressOfNode addressOf:
-                Visit(addressOf.Operand, functionNames, meta);
-                return;
-
-            case DereferenceNode dereference:
-                Visit(dereference.Operand, functionNames, meta);
-                return;
-
-            case MemberAccessNode member:
-                Visit(member.Object, functionNames, meta);
-                return;
-
-            case IncrementNode increment:
-                Visit(increment.Target, functionNames, meta);
-                return;
-
-            case SizeofExprNode sizeofExpr:
-                Visit(sizeofExpr.Operand, functionNames, meta);
-                return;
+                break;
         }
+
+        foreach (var child in node.Children)
+            Visit(child, functionNames, meta);
     }
 
     private sealed class FunctionMeta(string name, IEnumerable<RegType> usedRegisters)

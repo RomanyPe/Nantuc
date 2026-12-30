@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 
 namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
@@ -110,225 +110,232 @@ internal sealed class CfgBuilder
                 foreach (var s in blk.Statements) Stmt(s);
                 return;
 
-            case VariableNode v:
-                {
-                    var ins = Emit(v);
-                    Expr(v.Initializer, ins);
-                    if (v.ArrayInitializer is not null)
-                        foreach (var x in v.ArrayInitializer) Expr(x, ins);
-                    ins.Defs.Add(v.Name);
-                    return;
-                }
-
-            case AssignmentNode a:
-                {
-                    var ins = Emit(a);
-                    Expr(a.Value, ins);
-                    bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
-
-                    // Парсер кладёт LValue = IdentifierNode и для простого x = ..., поэтому
-                    // проверяем обе формы. Иначе присваивание получает ложное чтение x,
-                    // ломающее liveness/coalescing (см. StatementGenerator fast-path).
-                    if (a.LValue is null or IdentifierNode)
-                    {
-                        ins.Defs.Add(a.Name);
-                        if (compound)
-                        {
-                            // x += y читает x
-                            ins.Uses.Add(a.Name);
-                        }
-                        else if (a.Value is IdentifierNode src && !ins.HasCall && ins.Defs.Count == 1)
-                        {
-                            // чистая копия x = y - кандидат на coalescing
-                            ins.IsCopy = true;
-                            ins.CopyDst = a.Name;
-                            ins.CopySrc = src.Name;
-                            ins.Uses.Clear();
-                            ins.UseSites.Clear();
-                            ins.Uses.Add(src.Name);
-                            ins.UseSites.Add(src);
-                        }
-                    }
-                    else
-                    {
-                        // arr[i] = v, *p = v, obj.f = v
-                        Expr(a.LValue, ins);
-                        if (a.LValue is not ArrayAccessNode)
-                            Expr(a.IndexExpr, ins);
-                    }
-                    return;
-                }
-
-            case IncrementNode inc:
-                {
-                    var ins = Emit(inc);
-                    Expr(inc.Target, ins);
-                    if (inc.Target is IdentifierNode id)
-                    {
-                        ins.Defs.Add(id.Name);
-                        ins.Uses.Add(id.Name);
-                    }
-                    return;
-                }
-
-            case ReturnNode r:
-                Expr(r.Value, Emit(r));
-                Link(_cur, _exit);
-                _cur = NewBlock();
-                return;
-
-            case IfNode i:
-                {
-                    Expr(i.Condition, Emit(i));
-                    var thenB = NewBlock();
-                    var joinB = NewBlock();
-                    var elseB = i.ElseBlock is null ? joinB : NewBlock();
-                    Link(_cur, thenB);
-                    Link(_cur, elseB);
-                    _cur = thenB;
-                    Stmt(i.ThenBlock);
-                    Link(_cur, joinB);
-                    if (i.ElseBlock is not null)
-                    {
-                        _cur = elseB;
-                        Stmt(i.ElseBlock);
-                        Link(_cur, joinB);
-                    }
-                    _cur = joinB;
-                    return;
-                }
-
-            case WhileNode w:
-                {
-                    var head = NewBlock();
-                    var body = NewBlock();
-                    var exit = NewBlock();
-                    Link(_cur, head);
-                    _loops.Push((exit, head));
-                    _depth++;
-                    _cur = head;
-                    Expr(w.Condition, Emit(w));
-                    Link(head, body);
-                    Link(head, exit);
-                    _cur = body;
-                    Stmt(w.Body);
-                    Link(_cur, head);
-                    _depth--;
-                    _loops.Pop();
-                    _cur = exit;
-                    return;
-                }
-
-            case DoWhileNode dw:
-                {
-                    var body = NewBlock();
-                    var cond = NewBlock();
-                    var exit = NewBlock();
-                    Link(_cur, body);
-                    _loops.Push((exit, cond));
-                    _depth++;
-                    _cur = body;
-                    Stmt(dw.Body);
-                    Link(_cur, cond);
-                    _cur = cond;
-                    Expr(dw.Condition, Emit(dw));
-                    Link(cond, body);
-                    Link(cond, exit);
-                    _depth--;
-                    _loops.Pop();
-                    _cur = exit;
-                    return;
-                }
-
-            case ForNode f:
-                {
-                    Stmt(f.Init);
-                    var head = NewBlock();
-                    var body = NewBlock();
-                    var step = NewBlock();
-                    var exit = NewBlock();
-                    Link(_cur, head);
-                    _loops.Push((exit, step));
-                    _depth++;
-                    _cur = head;
-                    if (f.Condition is not null) Expr(f.Condition, Emit(f));
-                    Link(head, body);
-                    Link(head, exit);
-                    _cur = body;
-                    Stmt(f.Body);
-                    Link(_cur, step);
-                    _cur = step;
-                    Stmt(f.Increment);
-                    Link(step, head);
-                    _depth--;
-                    _loops.Pop();
-                    _cur = exit;
-                    return;
-                }
-
-            case BreakNode:
-                Link(_cur, _loops.Peek().Break);
-                _cur = NewBlock();
-                return;
-
-            case ContinueNode:
-                Link(_cur, _loops.Peek().Continue);
-                _cur = NewBlock();
-                return;
-
-            case LabelNode label:
-                {
-                    var labelBlock = GetLabelBlock(label.Name);
-                    Link(_cur, labelBlock);
-                    _cur = labelBlock;
-                    return;
-                }
-
-            case GotoNode goTo:
-                {
-                    Emit(goTo);
-                    Link(_cur, GetLabelBlock(goTo.Target));
-                    _cur = NewBlock();
-                    return;
-                }
-
-            case ComputedGotoNode computed:
-                {
-                    var computedIns = Emit(computed);
-                    Expr(computed.Target, computedIns);
-                    _indirectJumpBlocks.Add(_cur);
-                    _cur = NewBlock();
-                    return;
-                }
-
-            case InlineAsmNode asmNode:
-                {
-                    var ins = Emit(asmNode);
-                    foreach (var operand in asmNode.Operands)
-                    {
-                        if (operand.IsInput)
-                        {
-                            if (operand.Value is IdentifierNode id)
-                            {
-                                ins.Uses.Add(id.Name);
-                                ins.UseSites.Add(id);
-                            }
-                            else
-                            {
-                                Expr(operand.Value, ins);
-                            }
-                        }
-                        else if (operand.IsOutput)
-                        {
-                            ins.Defs.Add(operand.OutputVariable!);
-                        }
-                    }
-                    return;
-                }
+            case VariableNode v: StmtVariable(v); return;
+            case AssignmentNode a: StmtAssignment(a); return;
+            case IncrementNode inc: StmtIncrement(inc); return;
+            case ReturnNode r: StmtReturn(r); return;
+            case IfNode i: StmtIf(i); return;
+            case WhileNode w: StmtWhile(w); return;
+            case DoWhileNode dw: StmtDoWhile(dw); return;
+            case ForNode f: StmtFor(f); return;
+            case BreakNode: StmtBreak(); return;
+            case ContinueNode: StmtContinue(); return;
+            case LabelNode label: StmtLabel(label); return;
+            case GotoNode goTo: StmtGoto(goTo); return;
+            case ComputedGotoNode computed: StmtComputedGoto(computed); return;
+            case InlineAsmNode asmNode: StmtInlineAsm(asmNode); return;
 
             default:
                 Expr(n, Emit(n));
                 return;
+        }
+    }
+
+    private void StmtVariable(VariableNode v)
+    {
+        var ins = Emit(v);
+        Expr(v.Initializer, ins);
+        if (v.ArrayInitializer is not null)
+            foreach (var x in v.ArrayInitializer) Expr(x, ins);
+        ins.Defs.Add(v.Name);
+    }
+
+    private void StmtAssignment(AssignmentNode a)
+    {
+        var ins = Emit(a);
+        Expr(a.Value, ins);
+        bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
+
+        // Парсер кладёт LValue = IdentifierNode и для простого x = ..., поэтому
+        // проверяем обе формы. Иначе присваивание получает ложное чтение x,
+        // ломающее liveness/coalescing (см. StatementGenerator fast-path).
+        if (a.LValue is null or IdentifierNode)
+        {
+            ins.Defs.Add(a.Name);
+            if (compound)
+            {
+                // x += y читает x
+                ins.Uses.Add(a.Name);
+            }
+            else if (a.Value is IdentifierNode src && !ins.HasCall && ins.Defs.Count == 1)
+            {
+                // чистая копия x = y - кандидат на coalescing
+                ins.IsCopy = true;
+                ins.CopyDst = a.Name;
+                ins.CopySrc = src.Name;
+                ins.Uses.Clear();
+                ins.UseSites.Clear();
+                ins.Uses.Add(src.Name);
+                ins.UseSites.Add(src);
+            }
+        }
+        else
+        {
+            // arr[i] = v, *p = v, obj.f = v
+            Expr(a.LValue, ins);
+            if (a.LValue is not ArrayAccessNode)
+                Expr(a.IndexExpr, ins);
+        }
+    }
+
+    private void StmtIncrement(IncrementNode inc)
+    {
+        var ins = Emit(inc);
+        Expr(inc.Target, ins);
+        if (inc.Target is IdentifierNode id)
+        {
+            ins.Defs.Add(id.Name);
+            ins.Uses.Add(id.Name);
+        }
+    }
+
+    private void StmtReturn(ReturnNode r)
+    {
+        Expr(r.Value, Emit(r));
+        Link(_cur, _exit);
+        _cur = NewBlock();
+    }
+
+    private void StmtIf(IfNode i)
+    {
+        Expr(i.Condition, Emit(i));
+        var thenB = NewBlock();
+        var joinB = NewBlock();
+        var elseB = i.ElseBlock is null ? joinB : NewBlock();
+        Link(_cur, thenB);
+        Link(_cur, elseB);
+        _cur = thenB;
+        Stmt(i.ThenBlock);
+        Link(_cur, joinB);
+        if (i.ElseBlock is not null)
+        {
+            _cur = elseB;
+            Stmt(i.ElseBlock);
+            Link(_cur, joinB);
+        }
+        _cur = joinB;
+    }
+
+    private void StmtWhile(WhileNode w)
+    {
+        var head = NewBlock();
+        var body = NewBlock();
+        var exit = NewBlock();
+        Link(_cur, head);
+        _loops.Push((exit, head));
+        _depth++;
+        _cur = head;
+        Expr(w.Condition, Emit(w));
+        Link(head, body);
+        Link(head, exit);
+        _cur = body;
+        Stmt(w.Body);
+        Link(_cur, head);
+        _depth--;
+        _loops.Pop();
+        _cur = exit;
+    }
+
+    private void StmtDoWhile(DoWhileNode dw)
+    {
+        var body = NewBlock();
+        var cond = NewBlock();
+        var exit = NewBlock();
+        Link(_cur, body);
+        _loops.Push((exit, cond));
+        _depth++;
+        _cur = body;
+        Stmt(dw.Body);
+        Link(_cur, cond);
+        _cur = cond;
+        Expr(dw.Condition, Emit(dw));
+        Link(cond, body);
+        Link(cond, exit);
+        _depth--;
+        _loops.Pop();
+        _cur = exit;
+    }
+
+    private void StmtFor(ForNode f)
+    {
+        Stmt(f.Init);
+        var head = NewBlock();
+        var body = NewBlock();
+        var step = NewBlock();
+        var exit = NewBlock();
+        Link(_cur, head);
+        _loops.Push((exit, step));
+        _depth++;
+        _cur = head;
+        if (f.Condition is not null) Expr(f.Condition, Emit(f));
+        Link(head, body);
+        Link(head, exit);
+        _cur = body;
+        Stmt(f.Body);
+        Link(_cur, step);
+        _cur = step;
+        Stmt(f.Increment);
+        Link(step, head);
+        _depth--;
+        _loops.Pop();
+        _cur = exit;
+    }
+
+    private void StmtBreak()
+    {
+        Link(_cur, _loops.Peek().Break);
+        _cur = NewBlock();
+    }
+
+    private void StmtContinue()
+    {
+        Link(_cur, _loops.Peek().Continue);
+        _cur = NewBlock();
+    }
+
+    private void StmtLabel(LabelNode label)
+    {
+        var labelBlock = GetLabelBlock(label.Name);
+        Link(_cur, labelBlock);
+        _cur = labelBlock;
+    }
+
+    private void StmtGoto(GotoNode goTo)
+    {
+        Emit(goTo);
+        Link(_cur, GetLabelBlock(goTo.Target));
+        _cur = NewBlock();
+    }
+
+    private void StmtComputedGoto(ComputedGotoNode computed)
+    {
+        var computedIns = Emit(computed);
+        Expr(computed.Target, computedIns);
+        _indirectJumpBlocks.Add(_cur);
+        _cur = NewBlock();
+    }
+
+    private void StmtInlineAsm(InlineAsmNode asmNode)
+    {
+        var ins = Emit(asmNode);
+        foreach (var operand in asmNode.Operands)
+        {
+            if (operand.IsInput)
+            {
+                if (operand.Value is IdentifierNode id)
+                {
+                    ins.Uses.Add(id.Name);
+                    ins.UseSites.Add(id);
+                }
+                else
+                {
+                    Expr(operand.Value, ins);
+                }
+            }
+            else if (operand.IsOutput)
+            {
+                ins.Defs.Add(operand.OutputVariable!);
+            }
         }
     }
 
@@ -337,10 +344,7 @@ internal sealed class CfgBuilder
         switch (n)
         {
             case null: return;
-            case IdentifierNode id:
-                ins.Uses.Add(id.Name);
-                ins.UseSites.Add(id);
-                return;
+            case IdentifierNode id: UseIdentifier(id, ins); return;
             case BinaryOpNode b:
                 Expr(b.Left, ins);
                 Expr(b.Right, ins);
@@ -357,45 +361,14 @@ internal sealed class CfgBuilder
             case DereferenceNode d:
                 Expr(d.Operand, ins);
                 return;
-            case ArrayAccessNode aa:
-                ins.Uses.Add(aa.ArrayName);
-                Expr(aa.Index, ins);
-                return;
+            case ArrayAccessNode aa: ExprArrayAccess(aa, ins); return;
             case MemberAccessNode ma:
                 Expr(ma.Object, ins);
                 return;
-            case FunctionCallNode c:
-                ins.HasCall = true;
-                foreach (var a in c.Arguments) Expr(a, ins);
-                return;
-            case IndirectCallNode ic:
-                ins.HasCall = true;
-                Expr(ic.Callee, ins);
-                foreach (var a in ic.Arguments) Expr(a, ins);
-                return;
-            case AssignmentNode a:
-                Expr(a.Value, ins);
-                bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
-                if (a.LValue is null or IdentifierNode)
-                {
-                    ins.Defs.Add(a.Name);
-                    if (compound) ins.Uses.Add(a.Name);
-                }
-                else
-                {
-                    Expr(a.LValue, ins);
-                    if (a.LValue is not ArrayAccessNode)
-                        Expr(a.IndexExpr, ins);
-                }
-                return;
-            case IncrementNode i2:
-                Expr(i2.Target, ins);
-                if (i2.Target is IdentifierNode id2)
-                {
-                    ins.Defs.Add(id2.Name);
-                    ins.Uses.Add(id2.Name);
-                }
-                return;
+            case FunctionCallNode c: ExprCall(c, ins); return;
+            case IndirectCallNode ic: ExprIndirectCall(ic, ins); return;
+            case AssignmentNode a: ExprAssignment(a, ins); return;
+            case IncrementNode i2: ExprIncrement(i2, ins); return;
             case VariableNode v2:
                 Expr(v2.Initializer, ins);
                 ins.Defs.Add(v2.Name);
@@ -408,6 +381,59 @@ internal sealed class CfgBuilder
                 return;
             default:
                 return;
+        }
+    }
+
+    private static void UseIdentifier(IdentifierNode id, IrInstruction ins)
+    {
+        ins.Uses.Add(id.Name);
+        ins.UseSites.Add(id);
+    }
+
+    private void ExprArrayAccess(ArrayAccessNode aa, IrInstruction ins)
+    {
+        if (aa.Target != null) Expr(aa.Target, ins);
+        else ins.Uses.Add(aa.ArrayName!);
+        Expr(aa.Index, ins);
+    }
+
+    private void ExprCall(FunctionCallNode c, IrInstruction ins)
+    {
+        ins.HasCall = true;
+        foreach (var a in c.Arguments) Expr(a, ins);
+    }
+
+    private void ExprIndirectCall(IndirectCallNode ic, IrInstruction ins)
+    {
+        ins.HasCall = true;
+        Expr(ic.Callee, ins);
+        foreach (var a in ic.Arguments) Expr(a, ins);
+    }
+
+    private void ExprAssignment(AssignmentNode a, IrInstruction ins)
+    {
+        Expr(a.Value, ins);
+        bool compound = a.CompoundOp is not null && a.CompoundOp != "=";
+        if (a.LValue is null or IdentifierNode)
+        {
+            ins.Defs.Add(a.Name);
+            if (compound) ins.Uses.Add(a.Name);
+        }
+        else
+        {
+            Expr(a.LValue, ins);
+            if (a.LValue is not ArrayAccessNode)
+                Expr(a.IndexExpr, ins);
+        }
+    }
+
+    private void ExprIncrement(IncrementNode i2, IrInstruction ins)
+    {
+        Expr(i2.Target, ins);
+        if (i2.Target is IdentifierNode id2)
+        {
+            ins.Defs.Add(id2.Name);
+            ins.Uses.Add(id2.Name);
         }
     }
 

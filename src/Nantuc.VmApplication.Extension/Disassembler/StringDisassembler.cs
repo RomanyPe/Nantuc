@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.VmApplication.Project;
 using System.Text;
@@ -107,35 +107,9 @@ public static class StringDisassembler
         while (pos < size)
         {
             int chunkSize = Math.Min(8, size - pos);
-            ulong chunkVal = 0;
-
-            // Собираем 8 байт в 64-битное число (Little-Endian)
-            for (int i = 0; i < chunkSize; i++)
-                chunkVal |= (ulong)program[pos + i] << (i * 8);
-
-            // Формируем hex-строку байт (с выравниванием для последнего чанка)
-            string hexBytes = "";
-            for (int i = 0; i < 8; i++)
-            {
-                if (i < chunkSize) hexBytes += $"{program[pos + i]:X2} ";
-                else hexBytes += "   ";
-            }
-
-            // Пытаемся декодировать как строку (char = S16, 2 байта на символ)
-            string str = "";
-            for (int i = 0; i < chunkSize; i += 2)
-            {
-                if (i + 1 < chunkSize)
-                {
-                    ushort c = (ushort)(program[pos + i] | (program[pos + i + 1] << 8));
-                    if (c == 0) break; // Конец строки
-                                       // Если символ печатный (ASCII), добавляем, иначе точку
-                    if (c >= 32 && c < 127) str += (char)c;
-                    else str += ".";
-                }
-            }
-
-            string decodedStr = string.IsNullOrEmpty(str) ? "" : $"  \"{str}\"";
+            ulong chunkVal = ReadChunkValue(program, pos, chunkSize);
+            string hexBytes = FormatChunkBytes(program, pos, chunkSize);
+            string decodedStr = FormatDecodedString(program, pos, chunkSize);
 
             // Выводим: Адрес | Hex байты | Значение | Строка
             sb.AppendLine($"{currentIp:X8}: {hexBytes} .data 0x{chunkVal:X16}{decodedStr}");
@@ -144,5 +118,43 @@ public static class StringDisassembler
             currentIp += (ulong)chunkSize;
             length++;
         }
+    }
+
+    // Собираем 8 байт в 64-битное число (Little-Endian)
+    private static ulong ReadChunkValue(ReadOnlySpan<byte> program, int pos, int chunkSize)
+    {
+        ulong chunkVal = 0;
+        for (int i = 0; i < chunkSize; i++)
+            chunkVal |= (ulong)program[pos + i] << (i * 8);
+        return chunkVal;
+    }
+
+    // Формируем hex-строку байт (с выравниванием для последнего чанка)
+    private static string FormatChunkBytes(ReadOnlySpan<byte> program, int pos, int chunkSize)
+    {
+        string hexBytes = "";
+        for (int i = 0; i < 8; i++)
+        {
+            if (i < chunkSize) hexBytes += $"{program[pos + i]:X2} ";
+            else hexBytes += "   ";
+        }
+        return hexBytes;
+    }
+
+    // Пытаемся декодировать как строку (char = S16, 2 байта на символ)
+    private static string FormatDecodedString(ReadOnlySpan<byte> program, int pos, int chunkSize)
+    {
+        string str = "";
+        for (int i = 0; i < chunkSize; i += 2)
+        {
+            if (i + 1 >= chunkSize) continue;
+
+            ushort c = (ushort)(program[pos + i] | (program[pos + i + 1] << 8));
+            if (c == 0) break; // Конец строки
+            // Если символ печатный (ASCII), добавляем, иначе точку
+            if (c >= 32 && c < 127) str += (char)c;
+            else str += ".";
+        }
+        return string.IsNullOrEmpty(str) ? "" : $"  \"{str}\"";
     }
 }

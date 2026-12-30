@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
@@ -60,7 +60,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
             case FunctionCallNode call: GenerateFunctionCall(call, targetReg); break;
             case BinaryOpNode binop: GenerateBinaryOp(binop, targetReg); break;
             case UnaryOpNode unop: GenerateUnaryOp(unop, targetReg); break;
-            case ArrayAccessNode arr: LoadArrayElementToR0(arr.ArrayName, arr.Index, targetReg); break;
+            case ArrayAccessNode arr: LoadArrayElement(arr, targetReg); break;
             case AssignmentNode assign: GenerateAssignmentExpr(assign, targetReg); break;
             case DereferenceNode deref: GenerateDereference(deref, targetReg); break;
             case AddressOfNode addrOf: GenerateAddressOf(addrOf, targetReg); break;

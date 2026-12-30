@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.VmApplication.Project;
 using System.Collections.Immutable;
 using System.Text;
@@ -28,20 +28,49 @@ public static class Disassembler
         ReadOnlySpan<byte> program, int? codeSize = null, ulong baseAddress = 0)
     {
         int size = program.Length;
+        int actualCodeSize = ValidateCodeSize(codeSize, size);
 
+        var instrBuilder = ImmutableArray.CreateBuilder<DecodedInstruction>();
+        var dataBuilder = ImmutableArray.CreateBuilder<DecodedDataChunk>();
+
+        int pos = DecodeCode(program, actualCodeSize, baseAddress, instrBuilder, out ulong currentIp);
+
+        // Входим в данные, только если реально дошли до codeSize (или прошли его из-за data64).
+        // Если код оборвался на "неполной" инструкции - оставшиеся байты не трактуем как данные
+        // (полное соответствие строковой версии).
+        if (pos >= actualCodeSize)
+            DecodeData(program, ref pos, ref currentIp, dataBuilder);
+
+        return new DisassemblyResult(
+            instrBuilder.ToImmutable(),
+            dataBuilder.ToImmutable(),
+            baseAddress,
+            actualCodeSize,
+            totalSize: size,
+            bytesConsumed: pos);
+    }
+
+    private static int ValidateCodeSize(int? codeSize, int size)
+    {
         // Если codeSize не задан - весь поток считается кодом (обратная совместимость)
         int actualCodeSize = codeSize ?? size;
         if (actualCodeSize < 0 || actualCodeSize > size)
             throw new ArgumentOutOfRangeException(nameof(codeSize),
                 $"codeSize ({actualCodeSize}) must be in [0, {size}]");
+        return actualCodeSize;
+    }
 
-        var instrBuilder = ImmutableArray.CreateBuilder<DecodedInstruction>();
-        var dataBuilder = ImmutableArray.CreateBuilder<DecodedDataChunk>();
-
+    private static int DecodeCode(
+        ReadOnlySpan<byte> program,
+        int actualCodeSize,
+        ulong baseAddress,
+        ImmutableArray<DecodedInstruction>.Builder instrBuilder,
+        out ulong currentIp)
+    {
+        int size = program.Length;
         int pos = 0;
-        ulong currentIp = baseAddress;
+        currentIp = baseAddress;
 
-        // ---------- Секция кода ----------
         while (pos < actualCodeSize && pos + 4 <= size)
         {
             uint raw = BitConverter.ToUInt32(program.Slice(pos, 4));
@@ -88,53 +117,49 @@ public static class Disassembler
             currentIp = nextIp;
             pos = nextPos;
         }
+        return pos;
+    }
 
-        // ---------- Секция данных ----------
-        // Входим, только если реально дошли до codeSize (или прошли его из-за data64).
-        // Если код оборвался на "неполной" инструкции - оставшиеся байты не трактуем как данные
-        // (полное соответствие строковой версии).
-        if (pos >= actualCodeSize)
+    private static void DecodeData(
+        ReadOnlySpan<byte> program,
+        ref int pos,
+        ref ulong currentIp,
+        ImmutableArray<DecodedDataChunk>.Builder dataBuilder)
+    {
+        int size = program.Length;
+        while (pos < size)
         {
-            while (pos < size)
+            int chunkSize = Math.Min(8, size - pos);
+
+            // Собираем 8 байт в 64-битное число (Little-Endian)
+            ulong chunkVal = 0;
+            byte[] bytes = new byte[chunkSize];
+            for (int i = 0; i < chunkSize; i++)
             {
-                int chunkSize = Math.Min(8, size - pos);
-
-                // Собираем 8 байт в 64-битное число (Little-Endian)
-                ulong chunkVal = 0;
-                byte[] bytes = new byte[chunkSize];
-                for (int i = 0; i < chunkSize; i++)
-                {
-                    bytes[i] = program[pos + i];
-                    chunkVal |= (ulong)program[pos + i] << (i * 8);
-                }
-
-                // Пытаемся декодировать как строку (char = UTF-16LE, 2 байта на символ)
-                string? decodedStr = null;
-                var strBuf = new StringBuilder();
-                for (int i = 0; i + 1 < chunkSize; i += 2)
-                {
-                    ushort c = (ushort)(program[pos + i] | (program[pos + i + 1] << 8));
-                    if (c == 0) break; // Конец строки
-                    strBuf.Append(c >= 32 && c < 127 ? (char)c : '.');
-                }
-                if (strBuf.Length > 0)
-                    decodedStr = strBuf.ToString();
-
-                dataBuilder.Add(new DecodedDataChunk(
-                    currentIp, chunkVal, bytes, decodedStr, chunkSize));
-
-                pos += chunkSize;
-                currentIp += (ulong)chunkSize;
+                bytes[i] = program[pos + i];
+                chunkVal |= (ulong)program[pos + i] << (i * 8);
             }
-        }
 
-        return new DisassemblyResult(
-            instrBuilder.ToImmutable(),
-            dataBuilder.ToImmutable(),
-            baseAddress,
-            actualCodeSize,
-            totalSize: size,
-            bytesConsumed: pos);
+            string? decodedStr = DecodeChunkString(program, pos, chunkSize);
+            dataBuilder.Add(new DecodedDataChunk(
+                currentIp, chunkVal, bytes, decodedStr, chunkSize));
+
+            pos += chunkSize;
+            currentIp += (ulong)chunkSize;
+        }
+    }
+
+    // Пытаемся декодировать как строку (char = UTF-16LE, 2 байта на символ)
+    private static string? DecodeChunkString(ReadOnlySpan<byte> program, int pos, int chunkSize)
+    {
+        var strBuf = new StringBuilder();
+        for (int i = 0; i + 1 < chunkSize; i += 2)
+        {
+            ushort c = (ushort)(program[pos + i] | (program[pos + i + 1] << 8));
+            if (c == 0) break; // Конец строки
+            strBuf.Append(c >= 32 && c < 127 ? (char)c : '.');
+        }
+        return strBuf.Length > 0 ? strBuf.ToString() : null;
     }
 
     private static void ThrowIfNotSucces(CompilationResult res)

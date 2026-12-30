@@ -11,13 +11,20 @@ public partial class ExpressionGenerator
     // Присваивание в контексте выражения: результат (новое значение)
     // остаётся в targetReg. Покрывает все lvalue-формы и compound-op.
     // ============================================================
+    internal static ArrayAccessNode? GetArrayAccessTarget(AssignmentNode assign)
+        => assign.LValue as ArrayAccessNode
+           ?? (assign.IndexExpr != null
+               ? new ArrayAccessNode(assign.Name ?? "", assign.IndexExpr)
+               : null);
+
     internal void CheckConstTarget(AssignmentNode assign)
     {
         // arr[i] = ...
-        if (assign.IndexExpr != null)
+        if (GetArrayAccessTarget(assign) is { } arrAcc)
         {
-            if (!string.IsNullOrEmpty(assign.Name) && _varAccessor.IsPointedConst(assign.Name))
-                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(assign.Name));
+            if (IsArrayAccessElementConst(arrAcc))
+                _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst,
+                    DiagnosticData.Of(arrAcc.ArrayName ?? arrAcc.Target?.NameNode ?? ""));
             return;
         }
 
@@ -36,6 +43,9 @@ public partial class ExpressionGenerator
         if (assign.LValue is MemberAccessNode member)
         {
             var (_, field, _) = ResolveMemberAccessType(member);
+            if (field.IsArray)
+                _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
+                    DiagnosticData.Of($"assignment to array field '{member.FieldName}'"));
             if (field.IsConst)
                 _asm.ErrorReporter.Throw(ErrorCode.CodeGen_AssignmentToConst, DiagnosticData.Of(member.FieldName));
             return;
@@ -57,7 +67,7 @@ public partial class ExpressionGenerator
             TryGetBasePointerName(bin.Left) ?? TryGetBasePointerName(bin.Right),
         CastNode cast => TryGetBasePointerName(cast.Operand),
         DereferenceNode deref => TryGetBasePointerName(deref.Operand),
-        ArrayAccessNode arr => arr.ArrayName,
+        ArrayAccessNode arr => arr.ArrayName ?? (arr.Target != null ? TryGetBasePointerName(arr.Target) : null),
         _ => null,
     };
 
@@ -71,17 +81,17 @@ public partial class ExpressionGenerator
             return;
         }
 
-        // arr[i] = value
-        if (assign.IndexExpr != null)
+        // arr[i] = value / obj.field[i] = value
+        if (GetArrayAccessTarget(assign) is { } arrAcc)
         {
             GenerateExpression(assign.Value, targetReg);
             int slot = SaveRegToStack(targetReg);
             if (targetReg != Regs.Scratch0) _asm.EmitMov(Regs.Scratch0, targetReg);
-            StoreR0ToArrayElement(assign.Name, assign.IndexExpr);
+            StoreR0ToArrayAccess(arrAcc);
             RestoreRegFromStack(slot, targetReg);
 
-            OpCodeSize size = GetIndexedElemSize(assign.Name);
-            _asm.EmitCastToType(targetReg, size, IsArrayElemSigned(assign.Name));
+            OpCodeSize size = GetArrayAccessElemSize(arrAcc);
+            _asm.EmitCastToType(targetReg, size, IsArrayAccessElemSigned(arrAcc));
             return;
         }
 
@@ -110,8 +120,8 @@ public partial class ExpressionGenerator
             GenerateMemberAddress(member, Regs.Scratch0);
 
             var (_, field, _) = ResolveMemberAccessType(member);
-            OpCodeSize size = CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter);
-            bool signed = CodeGenUtils.IsSignedType(field.Type);
+            OpCodeSize size = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);
+            bool signed = CodeGenUtils.IsSignedType(field.ValueType);
 
             RestoreRegFromStack(slot, Regs.Scratch1);
             _asm.EmitCastToType(Regs.Scratch1, size, signed);
@@ -201,14 +211,14 @@ public partial class ExpressionGenerator
     {
         string baseOp = assign.CompoundOp!.TrimEnd('=');
 
-        if (assign.IndexExpr != null)
+        if (GetArrayAccessTarget(assign) is { } arrAcc)
         {
-            OpCodeSize size = GetIndexedElemSize(assign.Name);
-            bool signed = IsArrayElemSigned(assign.Name);
+            OpCodeSize size = GetArrayAccessElemSize(arrAcc);
+            bool signed = IsArrayAccessElemSigned(arrAcc);
             GenerateCompoundIndirectExpr(
-                reg => ComputeArrayElementAddress(assign.Name, assign.IndexExpr, reg),
+                reg => ComputeArrayAccessAddress(arrAcc, reg),
                 size, signed, baseOp, assign.Value, targetReg,
-                GetIndexedElemStepBytes(assign.Name));
+                GetArrayAccessElemStepBytes(arrAcc));
             return;
         }
 
@@ -226,8 +236,8 @@ public partial class ExpressionGenerator
         if (assign.LValue is MemberAccessNode member)
         {
             var (_, field, _) = ResolveMemberAccessType(member);
-            OpCodeSize size = CodeGenUtils.GetSizeForType(field.Type, _asm.ErrorReporter);
-            bool signed = CodeGenUtils.IsSignedType(field.Type);
+            OpCodeSize size = CodeGenUtils.GetSizeForType(field.ValueType, _asm.ErrorReporter);
+            bool signed = CodeGenUtils.IsSignedType(field.ValueType);
             GenerateCompoundIndirectExpr(
                 reg => GenerateMemberAddress(member, reg),
                 size, signed, baseOp, assign.Value, targetReg,

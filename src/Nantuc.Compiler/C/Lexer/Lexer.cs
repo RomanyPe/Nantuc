@@ -1,4 +1,4 @@
-﻿using Nantuc.Diagnostics;
+using Nantuc.Diagnostics;
 using System.Collections.Frozen;
 
 namespace Nantuc.Compiler.C.Lexer;
@@ -29,22 +29,9 @@ public partial class Lexer(string source, ErrorReporter errorReporter, string fi
         {
             char c = _source[_position];
 
-            if (char.IsWhiteSpace(c)) { SkipWhitespace(); continue; }
-            if (c == '/' && Peek() == '/') { SkipLineComment(); continue; }
-            if (c == '/' && Peek() == '*') { SkipBlockComment(); continue; }
-
-            if (char.IsLetter(c) || c == '_') { ReadIdentifier(); continue; }
-            if (char.IsDigit(c)) { ReadNumber(); continue; }
-            if (c == '"') { ReadString(); continue; }
-            if (c == '\'') { ReadChar(); continue; }
-            if (NantucCLanguageDefinition.Operators.Contains(c)) { ReadOperator(); continue; }
-
-            if (NantucCLanguageDefinition.Punctuation.Contains(c))
-            {
-                _tokens.Add(new Token(TokenType.Punctuation, c.ToString(), _line, _column));
-                Advance();
-                continue;
-            }
+            if (TryReadTrivia(c)) continue;
+            if (TryReadIdentifierOrLiteral(c)) continue;
+            if (TryReadOperatorOrPunctuation(c)) continue;
 
             _erRep.Throw(ErrorCode.Lexer_UnexpectedCharacter,
                 DiagnosticData.Of(_fileName),
@@ -55,6 +42,36 @@ public partial class Lexer(string source, ErrorReporter errorReporter, string fi
 
         _tokens.Add(new Token(TokenType.EOF, "", _line, _column));
         return _tokens;
+    }
+
+    private bool TryReadTrivia(char c)
+    {
+        if (char.IsWhiteSpace(c)) { SkipWhitespace(); return true; }
+        if (c == '/' && Peek() == '/') { SkipLineComment(); return true; }
+        if (c == '/' && Peek() == '*') { SkipBlockComment(); return true; }
+        return false;
+    }
+
+    private bool TryReadIdentifierOrLiteral(char c)
+    {
+        if (char.IsLetter(c) || c == '_') { ReadIdentifier(); return true; }
+        if (char.IsDigit(c)) { ReadNumber(); return true; }
+        if (c == '"') { ReadString(); return true; }
+        if (c == '\'') { ReadChar(); return true; }
+        return false;
+    }
+
+    private bool TryReadOperatorOrPunctuation(char c)
+    {
+        if (NantucCLanguageDefinition.Operators.Contains(c)) { ReadOperator(); return true; }
+
+        if (NantucCLanguageDefinition.Punctuation.Contains(c))
+        {
+            _tokens.Add(new Token(TokenType.Punctuation, c.ToString(), _line, _column));
+            Advance();
+            return true;
+        }
+        return false;
     }
 
     // ---------- Позиционирование ----------

@@ -65,7 +65,7 @@ public partial class Parser
                 return left switch
                 {
                     IdentifierNode id => new AssignmentNode(id.Name, right) { LValue = left, CompoundOp = op },
-                    ArrayAccessNode arr => new AssignmentNode(arr.ArrayName, right, arr.Index) { LValue = left, CompoundOp = op },
+                    ArrayAccessNode arr => new AssignmentNode(arr.ArrayName ?? "", right, arr.Index) { LValue = left, CompoundOp = op },
                     MemberAccessNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
                     DereferenceNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
                     _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment, 
@@ -325,15 +325,6 @@ public partial class Parser
         string name = Current.Value;
         Advance();
 
-        if (Current.Type == TokenType.Punctuation && Current.Value == "[")
-        {
-            // a[i]
-            Expect(TokenType.Punctuation, "[");
-            ASTNode index = ParseExpression();
-            Expect(TokenType.Punctuation, "]");
-            return new ArrayAccessNode(name, index);
-        }
-
         if (Current.Type == TokenType.Punctuation && Current.Value == "(")
         {
             // f(args)
@@ -376,6 +367,19 @@ public partial class Parser
     {
         while (true)
         {
+            if (Current.Type == TokenType.Punctuation && Current.Value == "[")
+            {
+                Advance();
+                ASTNode index = ParseExpression();
+                Expect(TokenType.Punctuation, "]");
+                // Для простого arr[i] сохраняем старую форму с именем,
+                // для obj.field[i] / a[i][j] - индексируем выражение.
+                expr = expr is IdentifierNode id
+                    ? new ArrayAccessNode(id.Name, index)
+                    : new ArrayAccessNode(expr, index);
+                continue;
+            }
+
             if ((Current.Type == TokenType.Punctuation && Current.Value == ".")
                 || Current.Type == TokenType.Arrow)
             {

@@ -5,4 +5,6 @@ public class ComputedGotoNode(ASTNode target) : ASTNode
 {
     public ASTNode Target { get; set; } = target;
     public override string NameNode => nameof(ComputedGotoNode);
+
+    public override IEnumerable<ASTNode> Children => [Target];
 }

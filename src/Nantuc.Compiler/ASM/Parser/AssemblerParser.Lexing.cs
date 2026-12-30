@@ -1,4 +1,4 @@
-﻿using Nantuc.Diagnostics;
+using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.Asm.Parser;
 
@@ -35,76 +35,7 @@ public partial class AssemblerParser
     }
 
     private static IEnumerable<string> SplitStatements(string code)
-    {
-        int start = 0;
-        char quoteChar = '\0'; // '\0' - вне кавычек, '"' или '\'' - внутри литерала
-
-        for (int i = 0; i < code.Length; i++)
-        {
-            char c = code[i];
-
-            if (quoteChar != '\0')
-            {
-                // Пропускаем экранированный символ (например, \" или \\)
-                if (c == '\\' && i + 1 < code.Length)
-                {
-                    i++;
-                    continue;
-                }
-                // Закрытие кавычки
-                if (c == quoteChar)
-                {
-                    quoteChar = '\0';
-                }
-                // Если внутри кавычек встретился перевод строки - сбрасываем состояние,
-                // чтобы незакрытая кавычка не сломала парсинг следующих строк
-                else if (c == '\n')
-                {
-                    string brokenLine = code[start..i].Trim();
-                    if (brokenLine.Length > 0) yield return brokenLine;
-                    start = i + 1;
-                    quoteChar = '\0';
-                }
-                continue;
-            }
-
-            // Вход в строковый или символьный литерал
-            if (c == '"' || c == '\'')
-            {
-                quoteChar = c;
-                continue;
-            }
-
-            // Однострочный комментарий '//' вне кавычек
-            if (c == '/' && i + 1 < code.Length && code[i + 1] == '/')
-            {
-                string beforeComment = code[start..i].Trim();
-                if (beforeComment.Length > 0) yield return beforeComment;
-
-                // Пропускаем всё до конца физической строки
-                int nl = code.IndexOf('\n', i + 2);
-                if (nl < 0) yield break; // Комментарий до самого конца файла
-
-                i = nl;
-                start = nl + 1;
-                continue;
-            }
-
-            // Разделитель инструкций вне кавычек
-            if (c == '\n' || c == ';')
-            {
-                string stmt = code[start..i].Trim();
-                if (stmt.Length > 0) yield return stmt;
-                start = i + 1;
-            }
-        }
-
-        if (start < code.Length)
-        {
-            string lastStmt = code[start..].Trim();
-            if (lastStmt.Length > 0) yield return lastStmt;
-        }
-    }
+        => new StatementScanner(code).Scan();
 
     private bool ProcessSectionDirective(string line)
     {
@@ -218,5 +149,94 @@ public partial class AssemblerParser
         foreach (var item in _pendingData)
             _asm.EmitData(item.Label ?? "", item.Data, item.Relocations);
         _pendingData.Clear();
+    }
+
+    /// <summary>
+    /// Однопроходный сканер инструкций: учитывает строковые/символьные литералы,
+    /// комментарии <c>//</c> и разделители <c>;</c>/перевод строки.
+    /// </summary>
+    private sealed class StatementScanner(string code)
+    {
+        private readonly string _code = code;
+        private readonly List<string> _statements = [];
+        private int _start;
+        private char _quoteChar; // '\0' - вне кавычек, '"' или '\'' - внутри литерала
+
+        public IEnumerable<string> Scan()
+        {
+            for (int i = 0; i < _code.Length; i++)
+            {
+                char c = _code[i];
+
+                if (_quoteChar != '\0')
+                {
+                    ScanQuoted(c, ref i);
+                    continue;
+                }
+
+                // Вход в строковый или символьный литерал
+                if (c == '"' || c == '\'')
+                {
+                    _quoteChar = c;
+                    continue;
+                }
+
+                // Однострочный комментарий '//' вне кавычек
+                if (c == '/' && i + 1 < _code.Length && _code[i + 1] == '/')
+                {
+                    AddStatement(_start, i);
+                    int nl = _code.IndexOf('\n', i + 2);
+                    if (nl < 0)
+                    {
+                        _start = _code.Length; // Комментарий до самого конца файла
+                        break;
+                    }
+                    i = nl;
+                    _start = nl + 1;
+                    continue;
+                }
+
+                // Разделитель инструкций вне кавычек
+                if (c == '\n' || c == ';')
+                {
+                    AddStatement(_start, i);
+                    _start = i + 1;
+                }
+            }
+
+            AddStatement(_start, _code.Length);
+            return _statements;
+        }
+
+        private void ScanQuoted(char c, ref int i)
+        {
+            // Пропускаем экранированный символ (например, \" или \\)
+            if (c == '\\' && i + 1 < _code.Length)
+            {
+                i++;
+                return;
+            }
+            // Закрытие кавычки
+            if (c == _quoteChar)
+            {
+                _quoteChar = '\0';
+                return;
+            }
+            // Если внутри кавычек встретился перевод строки - сбрасываем состояние,
+            // чтобы незакрытая кавычка не сломала парсинг следующих строк
+            if (c == '\n')
+            {
+                AddStatement(_start, i);
+                _start = i + 1;
+                _quoteChar = '\0';
+            }
+        }
+
+        private void AddStatement(int start, int end)
+        {
+            string statement = _code[start..end].Trim();
+            if (statement.Length > 0)
+                _statements.Add(statement);
+        }
     }
 }

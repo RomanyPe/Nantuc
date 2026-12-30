@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class ForNode(ASTNode? init, ASTNode? condition, ASTNode? increment, BlockNode body) : ASTNode
 {
@@ -7,6 +7,8 @@ public class ForNode(ASTNode? init, ASTNode? condition, ASTNode? increment, Bloc
     public ASTNode? Increment { get; set; } = increment;
     public BlockNode Body { get; set; } = body;
     public override string NameNode => nameof(ForNode);
+
+    public override IEnumerable<ASTNode> Children => NonNull(Init, Condition, Increment, Body);
 
 
 }

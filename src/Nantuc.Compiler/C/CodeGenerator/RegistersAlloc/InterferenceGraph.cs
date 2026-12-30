@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
+namespace Nantuc.Compiler.C.CodeGenerator.RegistersAlloc;
 
 internal sealed class InterferenceGraph
 {
@@ -11,49 +11,83 @@ internal sealed class InterferenceGraph
         List<BasicBlock> rpo, HashSet<string> live, Dictionary<string, string> typeKey)
     {
         var g = new InterferenceGraph();
-        foreach (var n in live)
-        {
-            g.Adj[n] = new(StringComparer.Ordinal);
-            g.Moves[n] = [];
-            g.SpillCost[n] = 0.01;
-        }
+        g.Initialize(live);
 
         foreach (var b in rpo)
         {
             foreach (var ins in b.Code)
-            {
-                // Цена спилла: чтение ~4 инструкции, запись ~3, в цикле ×10 за уровень.
-                double w = Math.Pow(10, ins.LoopDepth);
-                foreach (var u in ins.Uses) if (live.Contains(u)) g.SpillCost[u] += 4 * w;
-                foreach (var d in ins.Defs) if (live.Contains(d)) g.SpillCost[d] += 3 * w;
-
-                bool isCopy = ins is { IsCopy: true, Defs.Count: 1, Uses.Count: 1 }
-                              && live.Contains(ins.Defs[0]) && live.Contains(ins.Uses[0])
-                              && ins.Defs[0] != ins.Uses[0]
-                              // CAST в StoreFromRegister канонизирует home-регистр:
-                              // объединять можно только одинаковые типы.
-                              && typeKey[ins.Defs[0]] == typeKey[ins.Uses[0]];
-
-                if (isCopy)
-                {
-                    var d = ins.Defs[0]; var s = ins.Uses[0];
-                    foreach (var v in ins.LiveOut)
-                        if (v != d && v != s) g.AddEdge(d, v);   // ребро d–s НЕ добавляем
-                    g.Moves[d].Add(ins); g.Moves[s].Add(ins);
-                    g.AllMoves.Add(ins);
-                }
-                else
-                {
-                    foreach (var d in ins.Defs)
-                    {
-                        if (!live.Contains(d)) continue;
-                        foreach (var v in ins.LiveOut) if (v != d) g.AddEdge(d, v);
-                    }
-                }
-            }
+                g.ProcessInstruction(ins, live, typeKey);
         }
 
         return g;
+    }
+
+    private void Initialize(HashSet<string> live)
+    {
+        foreach (var n in live)
+        {
+            Adj[n] = new(StringComparer.Ordinal);
+            Moves[n] = [];
+            SpillCost[n] = 0.01;
+        }
+    }
+
+    private void ProcessInstruction(
+        IrInstruction ins, HashSet<string> live, Dictionary<string, string> typeKey)
+    {
+        AddSpillCosts(ins, live);
+
+        // CAST в StoreFromRegister канонизирует home-регистр:
+        // объединять можно только одинаковые типы.
+        if (IsCoalescableCopy(ins, live, typeKey))
+            AddCopyInterference(ins, live);
+        else
+            AddDefinitionInterference(ins, live);
+    }
+
+    /// <summary>Цена спилла: чтение ~4 инструкции, запись ~3, в цикле ×10 за уровень.</summary>
+    private void AddSpillCosts(IrInstruction ins, HashSet<string> live)
+    {
+        double w = Math.Pow(10, ins.LoopDepth);
+        foreach (var u in ins.Uses)
+            if (live.Contains(u)) SpillCost[u] += 4 * w;
+        foreach (var d in ins.Defs)
+            if (live.Contains(d)) SpillCost[d] += 3 * w;
+    }
+
+    private static bool IsCoalescableCopy(
+        IrInstruction ins, HashSet<string> live, Dictionary<string, string> typeKey)
+    {
+        if (ins is not { IsCopy: true, Defs.Count: 1, Uses.Count: 1 })
+            return false;
+
+        string def = ins.Defs[0];
+        string use = ins.Uses[0];
+        return live.Contains(def)
+               && live.Contains(use)
+               && def != use
+               && typeKey[def] == typeKey[use];
+    }
+
+    private void AddCopyInterference(IrInstruction ins, HashSet<string> live)
+    {
+        string d = ins.Defs[0];
+        string s = ins.Uses[0];
+        foreach (var v in ins.LiveOut)
+            if (v != d && v != s) AddEdge(d, v);   // ребро d–s НЕ добавляем
+        Moves[d].Add(ins);
+        Moves[s].Add(ins);
+        AllMoves.Add(ins);
+    }
+
+    private void AddDefinitionInterference(IrInstruction ins, HashSet<string> live)
+    {
+        foreach (var d in ins.Defs)
+        {
+            if (!live.Contains(d)) continue;
+            foreach (var v in ins.LiveOut)
+                if (v != d) AddEdge(d, v);
+        }
     }
 
     private void AddEdge(string a, string b)

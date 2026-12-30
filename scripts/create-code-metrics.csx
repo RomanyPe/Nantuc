@@ -1,4 +1,6 @@
-﻿// scripts/create-code-metrics.csx
+﻿#nullable enable
+
+// scripts/create-code-metrics.csx
 //
 // Отдельный скрипт для dotnet-script.
 // Генерирует docs/METRICS.md и docs/Metrics/METRICS-*.md через codemetrics,
@@ -19,141 +21,189 @@ using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 
-static class Program
+const string SolutionFileName = "Nantuc.slnx";
+const string SummaryReportPath = "docs/METRICS.md";
+const string ProjectReportsDirectory = "docs/Metrics";
+const string ReportFormat = "markdown";
+
+return GenerateCodeMetrics();
+
+static int GenerateCodeMetrics()
 {
-    private static string[] GetProjectsFromSlnx(string slnxPath)
+    if (!TryEnterRepository(out string repositoryRoot))
+        return 1;
+
+    if (!File.Exists(SolutionFileName))
     {
-        var doc = XDocument.Load(slnxPath);
-
-        // Задаем приоритет директорий для красивого порядка в сводной таблице
-        string[] order = ["src/", "tests/", "samples/", "benchmarks/"];
-
-        return doc.Descendants("Project")
-                  .Select(p => p.Attribute("Path")?.Value)
-                  .Where(path => !string.IsNullOrWhiteSpace(path))
-                  .Select(path => path!.Replace('\\', '/'))
-                  .OrderBy(path =>
-                  {
-                      var idx = Array.FindIndex(order, prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-                      return idx == -1 ? int.MaxValue : idx;
-                  })
-                  .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
-                  .ToArray();
+        Console.Error.WriteLine($"error: {SolutionFileName} не найден в корне репозитория");
+        return 1;
     }
 
+    string[] projects = GetProjectsFromSolution(SolutionFileName);
 
-    public static int Execute(string[] args)
+    if (!IsCodemetricsAvailable())
     {
-        var (gitRc, topLevel, _) = Capture("git", "rev-parse", "--show-toplevel");
-        if (gitRc != 0 || string.IsNullOrWhiteSpace(topLevel))
-        {
-            Console.Error.WriteLine("error: не внутри git-репозитория");
-            return 1;
-        }
-        Directory.SetCurrentDirectory(topLevel.Trim());
+        Console.Error.WriteLine("error: codemetrics не найден в PATH. Установите его или укажите полный путь.");
+        return 1;
+    }
 
-        if (!File.Exists("Nantuc.slnx"))
-        {
-            Console.Error.WriteLine("error: Nantuc.slnx не найден в корне репозитория");
-            return 1;
-        }
+    Directory.CreateDirectory(ProjectReportsDirectory);
 
-        var projects = GetProjectsFromSlnx("Nantuc.slnx");
+    var pathNormalizer = new RepositoryPathNormalizer(repositoryRoot);
 
-        if (Capture("codemetrics", "--version").Code != 2)
-        {
-            Console.Error.WriteLine("error: codemetrics не найден в PATH. Установите его или укажите полный путь.");
-            return 1;
-        }
+    int summaryExitCode = GenerateReport(SolutionFileName, SummaryReportPath, pathNormalizer);
+    if (summaryExitCode != 0)
+    {
+        Console.Error.WriteLine($"error: codemetrics failed for {SolutionFileName}");
+        return summaryExitCode;
+    }
 
-        Directory.CreateDirectory("docs/Metrics");
+    foreach (string project in projects)
+    {
+        string projectName = Path.GetFileNameWithoutExtension(project);
+        string reportPath = $"{ProjectReportsDirectory}/METRICS-{projectName}.md";
 
-        // Полный путь к корню репозитория с завершающим слешем
-        string rootDir = Path.GetFullPath(Directory.GetCurrentDirectory())
+        if (GenerateReport(project, reportPath, pathNormalizer) != 0)
+            Console.Error.WriteLine($"warning: не удалось сгенерировать метрики для {project}");
+    }
+
+    return 0;
+}
+
+static bool TryEnterRepository(out string repositoryRoot)
+{
+    (int exitCode, string topLevel, _) = Capture("git", "rev-parse", "--show-toplevel");
+    if (exitCode != 0 || string.IsNullOrWhiteSpace(topLevel))
+    {
+        Console.Error.WriteLine("error: не внутри git-репозитория");
+        repositoryRoot = string.Empty;
+        return false;
+    }
+
+    Directory.SetCurrentDirectory(topLevel.Trim());
+    repositoryRoot = Path.GetFullPath(Directory.GetCurrentDirectory());
+    return true;
+}
+
+static string[] GetProjectsFromSolution(string solutionPath)
+{
+    XDocument solution = XDocument.Load(solutionPath);
+
+    // Задаем приоритет директорий для красивого порядка в сводной таблице.
+    string[] directoryOrder = ["src/", "tests/", "samples/", "benchmarks/"];
+
+    return solution.Descendants("Project")
+        .Select(project => project.Attribute("Path")?.Value)
+        .Where(path => !string.IsNullOrWhiteSpace(path))
+        .Select(path => path!.Replace('\\', '/'))
+        .OrderBy(path => GetDirectoryPriority(path, directoryOrder))
+        .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+}
+
+static int GetDirectoryPriority(string path, string[] directoryOrder)
+{
+    int index = Array.FindIndex(
+        directoryOrder,
+        prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
+    return index == -1 ? int.MaxValue : index;
+}
+
+// codemetrics не поддерживает --version и завершается на этом аргументе с кодом 2
+// (ошибка аргументов). Именно этот код и используется как признак доступности команды.
+static bool IsCodemetricsAvailable() => Capture("codemetrics", "--version").ExitCode == 2;
+
+static int GenerateReport(string targetPath, string reportPath, RepositoryPathNormalizer pathNormalizer)
+{
+    int exitCode = RunVisible(
+        "codemetrics",
+        targetPath,
+        "--format", ReportFormat,
+        "--output", reportPath);
+
+    if (exitCode == 0)
+        pathNormalizer.Normalize(reportPath);
+
+    return exitCode;
+}
+
+static (int ExitCode, string StdOut, string StdErr) Capture(string executable, params string[] arguments)
+{
+    var startInfo = new ProcessStartInfo(executable)
+    {
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+    };
+
+    foreach (string argument in arguments)
+        startInfo.ArgumentList.Add(argument);
+
+    try
+    {
+        using var process = Process.Start(startInfo)!;
+
+        string stdout = process.StandardOutput.ReadToEnd();
+        string stderr = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+
+        return (process.ExitCode, stdout, stderr);
+    }
+    catch (Win32Exception)
+    {
+        return (127, string.Empty, $"{executable}: command not found");
+    }
+}
+
+static int RunVisible(string executable, params string[] arguments)
+{
+    (int exitCode, string stdout, string stderr) = Capture(executable, arguments);
+
+    if (stdout.Length > 0)
+        Console.Write(stdout);
+    if (stderr.Length > 0)
+        Console.Error.Write(stderr);
+
+    return exitCode;
+}
+
+/// <summary>
+/// Убирает из сгенерированного Markdown абсолютный путь к корню репозитория
+/// (в обычном и URI-виде) и приводит разделители пути к прямым слешам.
+/// </summary>
+sealed class RepositoryPathNormalizer
+{
+    private readonly string _rootDirectory;
+    private readonly string _rootUri;
+
+    public RepositoryPathNormalizer(string repositoryRoot)
+    {
+        // Полный путь к корню репозитория с завершающим слешем.
+        _rootDirectory = repositoryRoot
                              .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                          + Path.DirectorySeparatorChar;
 
         // URI-вариант на случай ссылок вида file:///C:/...
-        string rootUri = new Uri(rootDir).AbsoluteUri;
-
-        void NormalizePaths(string markdownPath)
-        {
-            if (!File.Exists(markdownPath))
-                return;
-
-            string content = File.ReadAllText(markdownPath);
-
-            // 1. URI-пути
-            content = content.Replace(rootUri, string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            // 2. Обычные абсолютные пути к корню решения
-            content = content.Replace(rootDir, string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            // 3. Обратные слеши Windows -> прямые
-            content = content.Replace('\\', '/');
-
-            File.WriteAllText(markdownPath, content);
-        }
-
-        int mrc = RunVisible("codemetrics", "Nantuc.slnx", "--format", "markdown", "--output", "docs/METRICS.md");
-        if (mrc != 0)
-        {
-            Console.Error.WriteLine("error: codemetrics failed for Nantuc.slnx");
-            return mrc;
-        }
-        NormalizePaths("docs/METRICS.md");
-
-        foreach (var proj in projects)
-        {
-            string name = Path.GetFileNameWithoutExtension(proj);
-            string outputPath = $"docs/Metrics/METRICS-{name}.md";
-
-            int rc = RunVisible("codemetrics", proj, "--format", "markdown",
-                                "--output", outputPath);
-            if (rc != 0)
-            {
-                Console.Error.WriteLine($"warning: не удалось сгенерировать метрики для {proj}");
-                continue;
-            }
-
-            NormalizePaths(outputPath);
-        }
-
-        return 0;
+        _rootUri = new Uri(_rootDirectory).AbsoluteUri;
     }
 
-    static (int Code, string StdOut, string StdErr) Capture(string exe, params string[] args)
+    public void Normalize(string markdownPath)
     {
-        var psi = new ProcessStartInfo(exe)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
+        if (!File.Exists(markdownPath))
+            return;
 
-        try
-        {
-            using var p = Process.Start(psi)!;
-            string stdout = p.StandardOutput.ReadToEnd();
-            string stderr = p.StandardError.ReadToEnd();
-            p.WaitForExit();
-            return (p.ExitCode, stdout, stderr);
-        }
-        catch (Win32Exception)
-        {
-            return (127, "", $"{exe}: command not found");
-        }
-    }
+        string content = File.ReadAllText(markdownPath);
 
-    static int RunVisible(string exe, params string[] args)
-    {
-        var (code, stdout, stderr) = Capture(exe, args);
-        if (stdout.Length > 0) Console.Write(stdout);
-        if (stderr.Length > 0) Console.Error.Write(stderr);
-        return code;
+        // 1. URI-пути
+        content = content.Replace(_rootUri, string.Empty, StringComparison.OrdinalIgnoreCase);
+
+        // 2. Обычные абсолютные пути к корню решения
+        content = content.Replace(_rootDirectory, string.Empty, StringComparison.OrdinalIgnoreCase);
+
+        // 3. Обратные слеши Windows -> прямые
+        content = content.Replace('\\', '/');
+
+        File.WriteAllText(markdownPath, content);
     }
 }
-
-// ---------- точка входа dotnet-script ----------
-Environment.Exit(Program.Execute(Args?.ToArray() ?? []));

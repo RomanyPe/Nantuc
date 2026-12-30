@@ -13,7 +13,7 @@ public partial class ExpressionGenerator
     {
         NumberNode => true,                // литералы - long
         IdentifierNode id => IsIdentifierSigned(id.Name),
-        ArrayAccessNode arr => IsArrayElemSigned(arr.ArrayName),
+        ArrayAccessNode arr => IsArrayAccessElemSigned(arr),
         DereferenceNode deref => IsPointedSigned(deref.Operand),
         MemberAccessNode ma => IsMemberSigned(ma),
         AddressOfNode => false,               // адрес -> указатель
@@ -65,6 +65,7 @@ public partial class ExpressionGenerator
     private bool IsMemberSigned(MemberAccessNode ma)
     {
         var (_, field, _) = ResolveMemberAccessType(ma);
+        if (field.IsArray || field.IsPointer) return false;   // array decay / pointer -> unsigned
         return CodeGenUtils.IsSignedType(field.Type);
     }
 
@@ -81,7 +82,7 @@ public partial class ExpressionGenerator
 
     private bool IsAssignmentResultSigned(AssignmentNode assign)
     {
-        if (assign.IndexExpr != null) return IsArrayElemSigned(assign.Name);
+        if (GetArrayAccessTarget(assign) is { } arrAcc) return IsArrayAccessElemSigned(arrAcc);
         if (assign.LValue is DereferenceNode d) return IsPointedSigned(d.Operand);
         if (assign.LValue is MemberAccessNode m) return IsMemberSigned(m);
         return IsIdentifierSigned(assign.Name);

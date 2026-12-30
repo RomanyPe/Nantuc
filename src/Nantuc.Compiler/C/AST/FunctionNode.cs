@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.AST;
+namespace Nantuc.Compiler.C.AST;
 
 public class FunctionNode(string name, string returnType, BlockNode body) : ASTNode
 {
@@ -10,5 +10,7 @@ public class FunctionNode(string name, string returnType, BlockNode body) : ASTN
     public bool IsExternal { get; set; }
     public bool ReturnIsPointer { get; set; }
     public override string NameNode => nameof(FunctionNode);
+
+    public override IEnumerable<ASTNode> Children => [.. Parameters, Body];
 
 }
