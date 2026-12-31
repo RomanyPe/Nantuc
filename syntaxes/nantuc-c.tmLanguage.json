@@ -71,8 +71,8 @@
       ]
     },
     "directives": {
-      "name": "keyword.control.directive.include.nantuc-c",
-      "match": "#\\s*include\\b"
+      "name": "keyword.control.directive.nantuc-c",
+      "match": "#\\s*\\b(include|define|ifndef|pragma|endif|ifdef|undef|elif|else|if)\\b"
     },
     "keywords": {
       "patterns": [
@@ -96,7 +96,7 @@
     },
     "operators": {
       "name": "keyword.operator.nantuc-c",
-      "match": "==|!=|<=|>=|&&|\\|\\||<<|>>|->|\\+\\+|--|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|[!#%&*+\\-/<=>\\^|~]"
+      "match": "==|!=|<=|>=|&&|\\|\\||<<|>>|->|\\+\\+|--|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|[!#%&*+\\-/<=>?\\^|~]"
     },
     "punctuation": {
       "name": "punctuation.nantuc-c",

@@ -7,7 +7,7 @@ namespace Nantuc.Compiler.C.Parser;
 public partial class Parser
 {
     // ============================================================
-    // Верхний уровень: struct, #include, extern, глобальные
+    // Верхний уровень: struct, extern, глобальные
     // переменные и определения функций.
     // ============================================================
     private void ParseTopLevelItem(ProgramNode program)
@@ -15,12 +15,6 @@ public partial class Parser
         if (IsStructDeclaration())
         {
             program.StructNodes.Add(ParseStructDeclaration());
-            return;
-        }
-
-        if (Current.Type == TokenType.Operator && Current.Value == "#")
-        {
-            ParseIncludeDirective(program);
             return;
         }
 
@@ -96,19 +90,6 @@ public partial class Parser
         Expect(TokenType.Punctuation, "}");
         if (Current.Value == ";") Advance();
         return new StructDeclNode(name, fields);
-    }
-
-    private void ParseIncludeDirective(ProgramNode program)
-    {
-        Expect(TokenType.Operator, "#");
-        string directive = Expect(TokenType.Identifier).Value;
-        if (directive != "include")
-            _erRep.Throw(ErrorCode.Parser_UnknownDirective,
-                DiagnosticData.Of(_fileName),
-                DiagnosticData.Of(directive));
-
-        string filePath = Expect(TokenType.String).Value.Trim('"');
-        program.IncludesList.Add(filePath);
     }
 
     private void ParseExternDeclaration(ProgramNode program)

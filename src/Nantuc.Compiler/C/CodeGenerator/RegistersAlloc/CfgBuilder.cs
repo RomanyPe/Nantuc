@@ -349,6 +349,13 @@ internal sealed class CfgBuilder
                 Expr(b.Left, ins);
                 Expr(b.Right, ins);
                 return;
+            // Ветви тернарного оператора исполняются альтернативно; для
+            // консервативной liveness объединяем использования всех трёх частей.
+            case TernaryNode t:
+                Expr(t.Condition, ins);
+                Expr(t.WhenTrue, ins);
+                Expr(t.WhenFalse, ins);
+                return;
             case UnaryOpNode u:
                 Expr(u.Operand, ins);
                 return;

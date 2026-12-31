@@ -30,6 +30,8 @@ public partial class ExpressionGenerator
             _ => true,
         },
         BinaryOpNode bin => IsBinaryResultSigned(bin),
+        TernaryNode ternary => IsExpressionSigned(ternary.WhenTrue)
+                               && IsExpressionSigned(ternary.WhenFalse),
         IncrementNode inc => IsExpressionSigned(inc.Target),
         AssignmentNode assign => IsAssignmentResultSigned(assign),
         CastNode cast => !cast.IsPointer && CodeGenUtils.IsSignedType(cast.TypeName),

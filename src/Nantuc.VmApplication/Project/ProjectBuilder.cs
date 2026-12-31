@@ -44,6 +44,7 @@ public static class ProjectBuilder
             combinedAst.FunctionNodes.AddRange(ast.FunctionNodes);
             combinedAst.GlobalVarNodes.AddRange(ast.GlobalVarNodes);
             combinedAst.StructNodes.AddRange(ast.StructNodes);
+            combinedAst.Pragmas.AddRange(ast.Pragmas);
         }
 
         IEnumerable<IReadOnlyLogOptimization> resLog = optimize

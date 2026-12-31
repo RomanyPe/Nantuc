@@ -115,9 +115,48 @@ public enum ErrorCode : uint
     Parser_IncludeNotFound = 1209,
 
     /// <summary>
-    /// 
+    /// Превышена допустимая глубина вложенности выражений/операторов.
     /// </summary>
     Parser_NestingTooDeep = 1210,
+
+    /// <summary>
+    /// Условная директива препроцессора (<c>#if</c>, <c>#ifdef</c>, <c>#ifndef</c>)
+    /// не закрыта соответствующей <c>#endif</c> до конца файла.
+    /// </summary>
+    Parser_UnclosedDirective = 1211,
+
+    /// <summary>
+    /// Директива <c>#else</c>, <c>#elif</c> или <c>#endif</c> встретилась без
+    /// открывающей её условной директивы.
+    /// </summary>
+    Parser_UnexpectedDirective = 1212,
+
+    /// <summary>
+    /// <c>#elif</c> или повторный <c>#else</c> после <c>#else</c> в одном условном блоке.
+    /// </summary>
+    Parser_DuplicateElse = 1213,
+
+    /// <summary>
+    /// Некорректный синтаксис директивы препроцессора: нет имени макроса,
+    /// лишние токены, незакрытый список параметров и т.п.
+    /// </summary>
+    Parser_InvalidDirectiveSyntax = 1214,
+
+    /// <summary>
+    /// Некорректное или отсутствующее выражение в директиве <c>#if</c>/<c>#elif</c>.
+    /// </summary>
+    Parser_InvalidDirectiveExpression = 1215,
+
+    /// <summary>
+    /// Function-like макрос вызван с неверным количеством аргументов.
+    /// </summary>
+    Parser_MacroArgumentCountMismatch = 1216,
+
+    /// <summary>
+    /// Раскрытие макросов превысило защитный лимит (защита от бесконечной
+    /// или взрывной рекурсии макросов).
+    /// </summary>
+    Parser_MacroExpansionTooDeep = 1217,
 
     // Генератор кода (CodeGen)
 

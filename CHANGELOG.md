@@ -10,6 +10,21 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.52.0] - 2026-12-31
+
+### Added
+- **`Nantuc.Compiler` preprocessor:** the parser now preprocesses the token stream before grammar parsing. Added conditional compilation directives `#if`, `#elif`, `#else`, `#endif`, `#ifdef`, `#ifndef`, the `defined` operator, and the null directive `#`. Inactive branches are skipped without parsing; conditionals can be nested.
+- **`Nantuc.Compiler` macros:** added `#define` (object-like and function-like, without variadic parameters, `#` stringizing or `##` token pasting) and `#undef` (undefined macro is a no-op). `#if`/`#elif` expressions support integer and character literals, arithmetic, shifts, comparisons, bitwise/logical operators, ternary `?:`, and macro substitution; remaining identifiers evaluate to `0`.
+- **`Nantuc.Compiler` pragma foundation:** `#pragma` is recognized, its name and arguments are recorded in `ProgramNode.Pragmas` as `PragmaDirective` entries, and pragmas currently have no effect on compilation. Pragmas in inactive branches are not recorded.
+- **`Nantuc C` ternary operator:** added `condition ? whenTrue : whenFalse` as a full expression operator (new `TernaryNode`). Supports nesting, right-associative false branch, full-expression true branch, C precedence relative to `||`, assignment and comma, short-circuit evaluation of only the selected branch, pointer/struct-pointer results, `sizeof`, and constant folding in initializers. Code generation emits branch labels and writes the selected branch directly to the target register; type/signedness resolution, save-depth estimation, CFG/liveness, and canonical-value checks account for the new node. Added `TernaryTests` with positive, type-conversion, side-effect, and syntax-error cases.
+- **`Nantuc.Compiler` language definition and syntax:** added `NantucCLanguageDefinition.Directives` and `DirectiveRegex` covering all supported preprocessor directives (`include`, `define`, `undef`, `if`, `ifdef`, `ifndef`, `elif`, `else`, `endif`, `pragma`). `scripts/generate-syntax.csx` now reads directives from the language definition instead of hardcoding `include`, and the regenerated `syntaxes/nantuc-c.tmLanguage.json` highlights every directive and the `?` operator. Added directive drift tests.
+- **Diagnostics:** new `ErrorCode` values `Parser_UnclosedDirective` (1211), `Parser_UnexpectedDirective` (1212), `Parser_DuplicateElse` (1213), `Parser_InvalidDirectiveSyntax` (1214), `Parser_InvalidDirectiveExpression` (1215), `Parser_MacroArgumentCountMismatch` (1216), and `Parser_MacroExpansionTooDeep` (1217), with default message templates and error-code documentation.
+- **Tests:** added `PreprocessorTests` covering conditional directives, nested and inactive branches, object-like and function-like macros, `#undef`, `defined`, constant expressions, macro-expanded include paths, pragma recording, error codes, and diagnostics.
+
+### Changed
+- **`Nantuc.Compiler`:** `#include` is now handled by the preprocessor; it still populates `ProgramNode.IncludesList`, supports a macro-expanded header path, and is ignored in inactive branches.
+- **`Nantuc.Compiler`:** `?` was added to the Nantuc C operator set so ternary expressions can be tokenized in both the preprocessor and normal Nantuc C.
+
 ## [0.51.0] - 2026-12-30
 
 ### Added

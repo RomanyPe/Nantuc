@@ -11,7 +11,7 @@ public static class ErrorCodeExtension
     public const ErrorCode MaxLexer = ErrorCode.Lexer_UnterminatedString;
 
     public const ErrorCode MinParser = ErrorCode.Parser_UnknownType;
-    public const ErrorCode MaxParser = ErrorCode.Parser_NestingTooDeep;
+    public const ErrorCode MaxParser = ErrorCode.Parser_MacroExpansionTooDeep;
 
     public const ErrorCode MinCodeGen = ErrorCode.CodeGen_UnknownTypeSize;
     public const ErrorCode MaxCodeGen = ErrorCode.CodeGen_ArgumentIndexOutOfRange;
@@ -73,6 +73,13 @@ public static class ErrorCodeExtension
             ErrorCode.Parser_IncludeAmbiguous => nameof(ErrorCode.Parser_IncludeAmbiguous),
             ErrorCode.Parser_IncludeNotFound => nameof(ErrorCode.Parser_IncludeNotFound),
             ErrorCode.Parser_NestingTooDeep => nameof(ErrorCode.Parser_NestingTooDeep),
+            ErrorCode.Parser_UnclosedDirective => nameof(ErrorCode.Parser_UnclosedDirective),
+            ErrorCode.Parser_UnexpectedDirective => nameof(ErrorCode.Parser_UnexpectedDirective),
+            ErrorCode.Parser_DuplicateElse => nameof(ErrorCode.Parser_DuplicateElse),
+            ErrorCode.Parser_InvalidDirectiveSyntax => nameof(ErrorCode.Parser_InvalidDirectiveSyntax),
+            ErrorCode.Parser_InvalidDirectiveExpression => nameof(ErrorCode.Parser_InvalidDirectiveExpression),
+            ErrorCode.Parser_MacroArgumentCountMismatch => nameof(ErrorCode.Parser_MacroArgumentCountMismatch),
+            ErrorCode.Parser_MacroExpansionTooDeep => nameof(ErrorCode.Parser_MacroExpansionTooDeep),
 
             ErrorCode.CodeGen_UnknownTypeSize => nameof(ErrorCode.CodeGen_UnknownTypeSize),
             ErrorCode.CodeGen_UnknownOpCodeSize => nameof(ErrorCode.CodeGen_UnknownOpCodeSize),

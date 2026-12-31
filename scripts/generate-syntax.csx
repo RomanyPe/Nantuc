@@ -124,6 +124,7 @@ sealed record LanguageData(
     string[] CBuiltinTypes,
     string[] CTypeQualifiers,
     string[] CMiscKeywords,
+    string[] CDirectives,
     char[] COperators,
     char[] CPunctuation,
     string[] AsmDirectives,
@@ -156,6 +157,7 @@ static LanguageData ReadDefinitions(string buildDirectory)
             ReadValues<string>(compiler, cTypeName, "BuiltinTypes"),
             ReadValues<string>(compiler, cTypeName, "TypeQualifiers"),
             ReadValues<string>(compiler, cTypeName, "MiscKeywords"),
+            ReadValues<string>(compiler, cTypeName, "Directives"),
             ReadValues<char>(compiler, cTypeName, "Operators"),
             ReadValues<char>(compiler, cTypeName, "Punctuation"),
             ReadValues<string>(compiler, asmTypeName, "Directives"),
@@ -251,6 +253,7 @@ var cMultiOps = MultiCharOperators(cOperators);
 var cOperatorPattern = string.IsNullOrEmpty(cMultiOps)
     ? CharClass(cOperators)
     : cMultiOps + "|" + CharClass(cOperators);
+var cDirectivePattern = "#\\s*" + WordGroup(definitions.CDirectives);
 
 var nantucC = new
 {
@@ -302,8 +305,8 @@ var nantucC = new
         },
         directives = new
         {
-            name = "keyword.control.directive.include.nantuc-c",
-            match = "#\\s*include\\b"
+            name = "keyword.control.directive.nantuc-c",
+            match = cDirectivePattern
         },
         keywords = new
         {

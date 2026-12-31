@@ -12,6 +12,7 @@ namespace Nantuc.Compiler.C.CodeGenerator.Expression;
 // Partial-класс разбит по зонам ответственности:
 //   - ExpressionGenerator.cs             - диспетчеризация (этот файл)
 //   - ExpressionGenerator.Binary.cs      - бинарные операторы, сравнения, &&/||
+//   - ExpressionGenerator.Ternary.cs     - тернарный оператор ?: (короткое замыкание)
 //   - ExpressionGenerator.Unary.cs       - унарные операторы
 //   - ExpressionGenerator.Assignment.cs  - присваивания (в т.ч. compound)
 //   - ExpressionGenerator.Increment.cs   - ++/--
@@ -70,6 +71,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
             case SizeofExprNode se: GenerateSizeofExpr(se, targetReg); break;
             case IndirectCallNode ic: GenerateIndirectCall(ic, targetReg); break;
             case CastNode ca: GenerateCast(ca, targetReg); break;
+            case TernaryNode ternary: GenerateTernary(ternary, targetReg); break;
             default:
                 _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
                     DiagnosticData.Of($"Unsupported expression: {expr.NameNode}"));

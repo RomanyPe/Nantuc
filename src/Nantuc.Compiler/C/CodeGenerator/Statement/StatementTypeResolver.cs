@@ -150,6 +150,9 @@ public sealed class StatementTypeResolver(
                         DiagnosticData.Of("Cannot determine struct type from pointer arithmetic"));
                 return fromPtr;
 
+            case TernaryNode ternary:
+                return _exprGen.TryInferStructTypeFromPointerExpr(ternary);
+
             case DereferenceNode:
                 // (*p).f / (*pp)->f / (**ppp)->f
                 return _exprGen.TryInferStructTypeFromPointerExpr(rootObject);

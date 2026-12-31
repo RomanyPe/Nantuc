@@ -12,6 +12,7 @@ namespace Nantuc.Compiler.C.AST;
 //   - VariableNode.cs           - объявление локальной или глобальной переменной
 //   - BlockNode.cs              - составной оператор { ... }
 //   - IfNode.cs                 - условное ветвление if / else
+//   - TernaryNode.cs            - тернарный оператор condition ? a : b
 //   - WhileNode.cs              - цикл с предусловием while
 //   - DoWhileNode.cs            - цикл с постусловием do-while
 //   - ForNode.cs                - цикл со счётчиком for
@@ -38,6 +39,7 @@ namespace Nantuc.Compiler.C.AST;
 //   - IndirectCallNode.cs       - косвенный вызов через указатель на функцию
 //   - IdentifierNode.cs         - идентификатор (имя переменной или функции)
 //   - NumberNode.cs             - числовой литерал
+//   - PragmaDirective.cs        - запись директивы #pragma (не AST-узел, метаданные ProgramNode)
 // ============================================================
 
 public abstract class ASTNode

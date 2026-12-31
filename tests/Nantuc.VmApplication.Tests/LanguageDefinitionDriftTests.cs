@@ -27,6 +27,21 @@ public class LanguageDefinitionDriftTests
     }
 
     [Fact]
+    public void NantucC_DirectiveRegex_matches_every_directive()
+    {
+        foreach (var directive in NantucCLanguageDefinition.Directives)
+            Assert.Matches(NantucCLanguageDefinition.DirectiveRegex, "#" + directive);
+    }
+
+    [Fact]
+    public void NantucC_DirectiveRegex_does_not_match_unknown_or_prefix()
+    {
+        Assert.DoesNotMatch(NantucCLanguageDefinition.DirectiveRegex, "#included");
+        Assert.DoesNotMatch(NantucCLanguageDefinition.DirectiveRegex, "#ifdefx");
+        Assert.DoesNotMatch(NantucCLanguageDefinition.DirectiveRegex, "#unknown");
+    }
+
+    [Fact]
     public void Asm_MnemonicRegex_matches_every_mnemonic()
     {
         foreach (var m in NanasmLanguageDefinition.Mnemonics)

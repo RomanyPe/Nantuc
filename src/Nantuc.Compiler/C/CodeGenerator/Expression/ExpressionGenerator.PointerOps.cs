@@ -166,6 +166,9 @@ public partial class ExpressionGenerator
             case SizeofExprNode:
                 return TryResolveSimpleExprType(expr, out typeName);
 
+            case TernaryNode ternary:
+                return TryResolveTernaryType(ternary, out typeName);
+
             default:
                 return TryResolveCompositeExprType(expr, out typeName);
         }
@@ -193,6 +196,47 @@ public partial class ExpressionGenerator
             case UnaryOpNode:
                 typeName = "int";
                 return true;
+        }
+
+        typeName = "";
+        return false;
+    }
+
+    /// <summary>
+    /// Тип результата тернарного оператора: берём тип ветви-ветви,
+    /// отдавая предпочтение указателю (как при смешении указателя и 0).
+    /// </summary>
+    private bool TryResolveTernaryType(TernaryNode ternary, out string typeName)
+    {
+        bool trueKnown = TryResolveExprType(ternary.WhenTrue, out string trueType);
+        bool falseKnown = TryResolveExprType(ternary.WhenFalse, out string falseType);
+
+        if (trueKnown && falseKnown)
+        {
+            if (CodeGenUtils.IsPointerTypeName(trueType))
+            {
+                typeName = trueType;
+                return true;
+            }
+            if (CodeGenUtils.IsPointerTypeName(falseType))
+            {
+                typeName = falseType;
+                return true;
+            }
+
+            typeName = trueType;
+            return true;
+        }
+
+        if (trueKnown)
+        {
+            typeName = trueType;
+            return true;
+        }
+        if (falseKnown)
+        {
+            typeName = falseType;
+            return true;
         }
 
         typeName = "";

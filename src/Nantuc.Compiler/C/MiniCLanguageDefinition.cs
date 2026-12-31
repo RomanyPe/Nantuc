@@ -35,12 +35,23 @@ public static class NantucCLanguageDefinition
         "struct", "sizeof", "asm",
     ];
 
+    /// <summary>
+    /// Поддерживаемые директивы препроцессора (без ведущего <c>#</c>).
+    /// Единый source of truth для парсера, подсветки и генератора синтаксисов.
+    /// </summary>
+    public static FrozenSet<string> Directives { get; } =
+    [
+        "include", "define", "undef",
+        "if", "ifdef", "ifndef", "elif", "else", "endif",
+        "pragma",
+    ];
+
     public static FrozenSet<char> Punctuation { get; } =
         ['(', ')', '{', '}', '[', ']', ';', ',', '.', ':'];
 
     /// <summary>Символы, которые лексер считает операторами.</summary>
     public static FrozenSet<char> Operators { get; } =
-        ['+', '-', '*', '/', '%', '=', '!', '<', '>', '&', '|', '^', '~', '#'];
+        ['+', '-', '*', '/', '%', '=', '!', '<', '>', '&', '|', '^', '~', '#', '?'];
 
     // Агрегат для подсветки / лексера — оставляем, чтобы не ломать существующие места.
     public static FrozenSet<string> TypeAndStorageKeywords { get; } =
@@ -59,4 +70,7 @@ public static class NantucCLanguageDefinition
 
     /// <summary>Регекс для подсветки типов и модификаторов.</summary>
     public static Regex TypeAndStorageRegex { get; } = WordRegexBuilder.Build(TypeAndStorageKeywords);
+
+    /// <summary>Регекс для распознавания директив препроцессора (с ведущим <c>#</c>).</summary>
+    public static Regex DirectiveRegex { get; } = new(@"#\s*" + WordRegexBuilder.Build(Directives));
 }

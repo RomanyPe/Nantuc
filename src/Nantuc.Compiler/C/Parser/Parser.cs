@@ -8,6 +8,8 @@
 //   - Parser.Statements.cs    - if/while/for/do/return/break/continue/asm
 //   - Parser.Expressions.cs   - приоритетная цепочка выражений
 //   - Parser.Literals.cs      - строковые и символьные литералы
+//   - Parser.Preprocessor.cs  - препроцессор: #define/#undef, условные директивы, #include/#pragma
+//   - Parser.DirectiveExpression.cs - вычисление выражений #if/#elif
 // ============================================================
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.Lexer;
@@ -20,7 +22,7 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep, string file
     private const int MaxRecursionDepth = 256;
     private readonly string _fileName = fileName;
 
-    private readonly List<Token> _tokens = tokens;
+    private List<Token> _tokens = tokens;
     private readonly ErrorReporter _erRep = erRep;
     private readonly HashSet<string> _structNames = new(StringComparer.Ordinal);
     private int _position;
@@ -33,6 +35,7 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep, string file
     public ProgramNode Parse()
     {
         var program = new ProgramNode();
+        Preprocess(program);
         while (Current.Type != TokenType.EOF)
             ParseTopLevelItem(program);
         return program;

@@ -34,7 +34,7 @@
    `DiagnosticData`. The number of placeholders must match the number of arguments
    at the call site; the compiler does not check this.
 4. **File prefix for lexer/parser codes.** Templates in the `Lexer_*` (1100–1102)
-   and `Parser_*` (1200–1210, except include codes 1208/1209) ranges start with
+   and `Parser_*` (1200–1217, except include codes 1208/1209) ranges start with
    `{0}` = source file name. This lets the tooling show
    `main.nc: expected ';', got '}' at 10:5` without parsing the message text.
    `Lexer` gets the file name via `Lexer._fileName`, `Parser` — via
@@ -49,12 +49,12 @@
 |---|---|---|---|
 | 1000–1099 | General | 2 | stable |
 | 1100–1199 | Lexer | 3 | stable |
-| 1200–1299 | Parser | 11 | stable |
+| 1200–1299 | Parser | 18 | stable |
 | 1300–1399 | Code generator (CodeGen) | 20 | stable |
 | 1400–1499 | DirectAssembler | 5 | stable |
 | 1500+ | - | 0 | free |
 
-**41** codes are defined in total.
+**48** codes are defined in total.
 
 ---
 
@@ -79,7 +79,7 @@
 
 ## Parser (1200–1299)
 
-> **File prefix convention.** All error codes in the 1200–1210 range, except
+> **File prefix convention.** All error codes in the 1200–1217 range, except
 > `Parser_IncludeAmbiguous` and `Parser_IncludeNotFound`, start their template
 > with `{0}` = source file name (provided by `Parser._fileName`).
 > The two include-related codes are thrown from `ProjectBuilder.ReadInclude`, where
@@ -98,6 +98,13 @@
 | `Parser_IncludeAmbiguous` | 1208 | `The file {0} exists in both {1} and {2}; please select a specific file.` | `include` found multiple candidates with the same name. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
 | `Parser_IncludeNotFound` | 1209 | `The file {0} not found in "{1}" and "{2}"` | The `include` was not found in the project files or the `include` folder. Placeholders: file, path 1, path 2. Thrown from `ProjectBuilder.ReadInclude` — file prefix not used. |
 | `Parser_NestingTooDeep` | 1210 | `{0}: nesting level exceeds the limit of {1}` | The recursive descent exceeded the allowed nesting depth. Placeholders: file, the maximum allowed depth. Guards against stack overflow on nested parentheses, unary operators, and assignment chains. |
+| `Parser_UnclosedDirective` | 1211 | `{0}: unterminated #{1} directive at {2}:{3}` | An `#if`/`#ifdef`/`#ifndef` block is not closed by `#endif` before EOF. Placeholders: file, directive name, line, column of the opening `#`. |
+| `Parser_UnexpectedDirective` | 1212 | `{0}: unexpected #{1} directive without matching #if at {2}:{3}` | `#else`, `#elif` or `#endif` has no opening conditional directive. Placeholders: file, directive name, line, column. |
+| `Parser_DuplicateElse` | 1213 | `{0}: #{1} after #else in conditional block at {2}:{3}` | `#else` appears twice in one conditional block, or `#elif` appears after `#else`. Placeholders: file, directive name, line, column. |
+| `Parser_InvalidDirectiveSyntax` | 1214 | `{0}: invalid syntax of #{1} directive at {2}:{3}: {4}` | Malformed directive: missing macro name, extra tokens, unterminated parameter list, duplicate parameter, variadic macro (not supported). Placeholders: file, directive name, line, column, detail. |
+| `Parser_InvalidDirectiveExpression` | 1215 | `{0}: invalid expression in #{1} directive at {2}:{3}: {4}` | Missing or invalid integer constant expression in `#if`/`#elif`, including division by zero and malformed `defined`. Placeholders: file, directive name, line, column, detail. |
+| `Parser_MacroArgumentCountMismatch` | 1216 | `{0}: macro '{1}' expects {2} argument(s), got {3} at {4}:{5}` | A function-like macro is invoked with the wrong number of arguments. Placeholders: file, macro name, expected count, actual count, line, column. |
+| `Parser_MacroExpansionTooDeep` | 1217 | `{0}: macro expansion limit of {1} exceeded at {2}:{3}` | Macro expansion produced more tokens than the safety limit (guards against runaway recursion). Placeholders: file, token limit, line, column. |
 
 ## Code generator (1300–1399)
 

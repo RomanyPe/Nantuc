@@ -54,7 +54,7 @@ public partial class Parser
         EnterRecursion();
         try
         {
-            ASTNode left = ParseLogicalOr();
+            ASTNode left = ParseConditional();
             if (Current.Type == TokenType.Operator &&
                 Current.Value is "=" or "+=" or "-=" or "*=" or "/=" or "%=" or
                                 "&=" or "|=" or "^=" or "<<=" or ">>=")
@@ -76,6 +76,34 @@ public partial class Parser
         }
         finally { ExitRecursion(); }
     }
+
+    /// <summary>
+    /// Тернарный оператор: <c>condition ? whenTrue : whenFalse</c>.
+    /// Ветвь whenTrue - полноценное expression (как в C, допускает запятую),
+    /// ветвь whenFalse - conditional-expression (правоассоциативно: a ? b : c ? d : e).
+    /// </summary>
+    private ASTNode ParseConditional()
+    {
+        ASTNode condition = ParseLogicalOr();
+        if (!(Current.Type == TokenType.Operator && Current.Value == "?"))
+            return condition;
+        return ParseTernaryTail(condition);
+    }
+
+    private TernaryNode ParseTernaryTail(ASTNode condition)
+    {
+        EnterRecursion();
+        try
+        {
+            Expect(TokenType.Operator, "?");
+            ASTNode whenTrue = ParseExpression();
+            Expect(TokenType.Punctuation, ":");
+            ASTNode whenFalse = ParseConditional();
+            return new TernaryNode(condition, whenTrue, whenFalse);
+        }
+        finally { ExitRecursion(); }
+    }
+
     private ASTNode ParseLogicalOr()
     {
         ASTNode left = ParseLogicalAnd();

@@ -33,6 +33,13 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
         [ErrorCode.Parser_IncludeAmbiguous] = "The file {0} exists in both {1} and {2}; please select a specific file.",
         [ErrorCode.Parser_IncludeNotFound] = "The file {0} not found in \"{1}\" and \"{2}\"",
         [ErrorCode.Parser_NestingTooDeep] = "{0}: nesting level exceeds the limit of {1}",
+        [ErrorCode.Parser_UnclosedDirective] = "{0}: unterminated #{1} directive at {2}:{3}",
+        [ErrorCode.Parser_UnexpectedDirective] = "{0}: unexpected #{1} directive without matching #if at {2}:{3}",
+        [ErrorCode.Parser_DuplicateElse] = "{0}: #{1} after #else in conditional block at {2}:{3}",
+        [ErrorCode.Parser_InvalidDirectiveSyntax] = "{0}: invalid syntax of #{1} directive at {2}:{3}: {4}",
+        [ErrorCode.Parser_InvalidDirectiveExpression] = "{0}: invalid expression in #{1} directive at {2}:{3}: {4}",
+        [ErrorCode.Parser_MacroArgumentCountMismatch] = "{0}: macro '{1}' expects {2} argument(s), got {3} at {4}:{5}",
+        [ErrorCode.Parser_MacroExpansionTooDeep] = "{0}: macro expansion limit of {1} exceeded at {2}:{3}",
 
         [ErrorCode.CodeGen_UnknownTypeSize] = "Unknown type '{0}' for memory size",
         [ErrorCode.CodeGen_UnknownOpCodeSize] = "Unknown opcode size: {0}",

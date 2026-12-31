@@ -183,6 +183,9 @@ public partial class ExpressionGenerator
             DereferenceNode d => MayAliasWithExpr(reg, d.Operand),
             AddressOfNode ao => MayAliasWithExpr(reg, ao.Operand),
             IncrementNode inc => MayAliasWithExpr(reg, inc.Target),
+            TernaryNode t => MayAliasWithExpr(reg, t.Condition)
+                             || MayAliasWithExpr(reg, t.WhenTrue)
+                             || MayAliasWithExpr(reg, t.WhenFalse),
             AssignmentNode => true,// Присваивание внутри выражения может читать/писать что угодно
             FunctionCallNode or IndirectCallNode => true,// Вызов может читать любые регистры (через сохранение/восстановление)
             _ => false,

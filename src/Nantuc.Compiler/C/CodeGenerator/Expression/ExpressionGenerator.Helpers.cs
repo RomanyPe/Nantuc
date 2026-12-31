@@ -75,6 +75,8 @@ public partial class ExpressionGenerator
                               || b.Operator is "&&" or "||" => true,   // результат 0/1
             BinaryOpNode b when b.Operator == "," => IsCanonicalValue(b.Right, size, isSigned, false),
             UnaryOpNode u when u.Operator == "!" => true,              // результат 0/1
+            TernaryNode t => IsCanonicalValue(t.WhenTrue, size, isSigned, isPointer)
+                             && IsCanonicalValue(t.WhenFalse, size, isSigned, isPointer),
             _ => false,
         };
     }

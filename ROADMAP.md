@@ -10,10 +10,9 @@ Where Nantuc is heading and what to expect.
 - Documentation: System design rules, `live-objects.md`, documentation of dangerous and implicit places.
 
 ## v1.0.0 - Should
-- Compiler: preprocessor directives: `#if`, `#endif`, etc.
+- none
 
 ## v1.0.0 - Stretch
-- Compiler: ternary operators.
 - Compiler: Implement IR and AST optimization rules.
 
 ## After v1.0

@@ -29,6 +29,7 @@ public static class SaveDepthEstimator
 
             // ----- Выражения -----
             BinaryOpNode b => BinaryDepth(b),
+            TernaryNode t => Max(Depth(t.Condition), Depth(t.WhenTrue), Depth(t.WhenFalse)),
             UnaryOpNode u => Depth(u.Operand),
             AssignmentNode a => AssignmentDepth(a),
             FunctionCallNode fc => FunctionCallDepth(fc),

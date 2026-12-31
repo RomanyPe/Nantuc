@@ -92,6 +92,7 @@ public partial class ExpressionGenerator
             BinaryOpNode bin when bin.Operator == "+" || bin.Operator == "-" =>
                 TryInferStructTypeFromPointerExpr(bin) ?? _asm.ErrorReporter.Throw<string>(
                     ErrorCode.CodeGen_UnknownStructType, DiagnosticData.Of("Cannot determine struct type from pointer arithmetic")),
+            TernaryNode ternary => TryInferStructTypeFromPointerExpr(ternary),
             _ => null,
         };
 
