@@ -9,6 +9,7 @@
     <File Path="ROADMAP.md" />
     <File Path="ROADMAP.ru.md" />
   </Folder>
+  <Folder Name="/.github/" />
 
   <!-- .github/workflows -->
   <Folder Name="/.github/workflows/">
@@ -101,8 +102,8 @@
     <File Path="docs/Metrics/METRICS-Nantuc.Samples.Minimal.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Samples.Scratch.md" />
     <File Path="docs/Metrics/METRICS-Nantuc.Tests.md" />
-    <File Path="docs/Metrics/METRICS-Nantuc.VmApplication.Extensions.md" />
-    <File Path="docs/Metrics/METRICS-Nantuc.VmApplication.md" />
+    <File Path="docs/Metrics/METRICS-Nantuc.Hosting.Extensions.md" />
+    <File Path="docs/Metrics/METRICS-Nantuc.Hosting.md" />
   </Folder>
 
   <!-- samples -->
@@ -128,8 +129,8 @@
     <Project Path="src/Nantuc.Contracts/Nantuc.Contracts.csproj" />
     <Project Path="src/Nantuc.Diagnostics/Nantuc.Diagnostics.csproj" />
     <Project Path="src/Nantuc.Kernel/Nantuc.Kernel.csproj" />
-    <Project Path="src/Nantuc.VmApplication.Extension/Nantuc.VmApplication.Extensions.csproj" />
-    <Project Path="src/Nantuc.VmApplication/Nantuc.VmApplication.csproj" />
+    <Project Path="src/Nantuc.Hosting.Extension/Nantuc.Hosting.Extensions.csproj" />
+    <Project Path="src/Nantuc.Hosting/Nantuc.Hosting.csproj" />
   </Folder>
 
   <!-- syntaxes -->
@@ -141,6 +142,6 @@
   <!-- tests -->
   <Folder Name="/tests/">
     <Project Path="tests/Nantuc.CLI.Tests/Nantuc.CLI.Tests.csproj" />
-    <Project Path="tests/Nantuc.VmApplication.Tests/Nantuc.Tests.csproj" />
+    <Project Path="tests/Nantuc.Hosting.Tests/Nantuc.Tests.csproj" />
   </Folder>
 </Solution>

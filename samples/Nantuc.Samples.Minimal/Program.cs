@@ -1,9 +1,9 @@
 ﻿using Nantuc.Common;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Emulator.IO;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Extensions.StdLibraries;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Emulation.IO;
+using Nantuc.Hosting.Extensions.Execution;
+using Nantuc.Hosting.Extensions.StdLibraries;
 
 const string source =
 	"""
@@ -15,7 +15,7 @@ const string source =
 	}
 	""";
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 
 host.Project.SaveFileProject("main.nc", source);
 host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);

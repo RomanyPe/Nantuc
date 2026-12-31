@@ -1,20 +1,20 @@
 ﻿@page "/"
+@using System.Linq
 @using System.Net
 @using System.Text
 @using System.Text.RegularExpressions
-@using System.Linq
 @using System.Threading
 @using Microsoft.AspNetCore.Components.Web
-@using Nantuc.VmApplication.Project
-@using Nantuc.Common
-@using Nantuc.VmApplication
-@using Nantuc.VmApplication.Emulator
-@using Nantuc.VmApplication.Extensions.Emulator.IO
-@using Nantuc.VmApplication.Extensions.Host
-@using Nantuc.VmApplication.Extensions.StdLibraries
-@using Nantuc.VmApplication.Extensions.Disassembler
-@using Nantuc.VmApplication.Extensions.AsyncDeviceExtensions
 @using Microsoft.JSInterop
+@using Nantuc.Common
+@using Nantuc.Hosting
+@using Nantuc.Hosting.Emulation
+@using Nantuc.Hosting.Extensions.AsyncDeviceExtensions
+@using Nantuc.Hosting.Extensions.Disassembler
+@using Nantuc.Hosting.Extensions.Emulation.IO
+@using Nantuc.Hosting.Extensions.Execution
+@using Nantuc.Hosting.Extensions.StdLibraries
+@using Nantuc.Hosting.Project
 
 @inject IJSRuntime JS
 
@@ -267,9 +267,9 @@
         $@"(?<comment>//[^\n]*|/\*[\s\S]*?\*/)"
         + $@"|(?<string>""(?:\\.|[^""\\])*"")"
         + $@"|(?<directive>#include\b)"
-        + $@"|(?<control>(?:{VmHostProject.NantucCControlFlow}))"
-        + $@"|(?<keyword>(?:{VmHostProject.NantucCKeyword}))"
-        + $@"|(?<type>(?:{VmHostProject.NantucCTypeAndStorage}))"
+        + $@"|(?<control>(?:{HostProject.NantucCControlFlow}))"
+        + $@"|(?<keyword>(?:{HostProject.NantucCKeyword}))"
+        + $@"|(?<type>(?:{HostProject.NantucCTypeAndStorage}))"
         + $@"|(?<method>\b[A-Za-z_]\w*(?=\s*\())"
         + $@"|(?<number>\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)\b)",
         RegexOptions.Compiled);
@@ -277,10 +277,10 @@
     private static readonly Regex NanasmRegex = new(
         $@"(?<comment>//[^\n]*)"
         + $@"|(?<string>""(?:\\.|[^""\\])*"")"
-        + $@"|(?<directive>(?:{VmHostProject.NanasmDirectives}))"
-        + $@"|(?<mnemonic>(?:{VmHostProject.NanasmMnemonics}))"
-        + $@"|(?<opcodesize>(?:{VmHostProject.NanasmOpCodeSizes}))"
-        + $@"|(?<register>(?:{VmHostProject.AsmRegisters}))"
+        + $@"|(?<directive>(?:{HostProject.NanasmDirectives}))"
+        + $@"|(?<mnemonic>(?:{HostProject.NanasmMnemonics}))"
+        + $@"|(?<opcodesize>(?:{HostProject.NanasmOpCodeSizes}))"
+        + $@"|(?<register>(?:{HostProject.AsmRegisters}))"
         + $@"|(?<number>\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)\b)",
         RegexOptions.Compiled);
 
@@ -584,7 +584,7 @@
         bool runVm,
         bool disassemble = false)
     {
-        using var host = VmHostFactory.CreateDefault();
+        using var host = HostFactory.CreateDefault();
 
         // 1) Встроенные библиотеки — пользовательские файлы ниже их переопределяют.
         host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);

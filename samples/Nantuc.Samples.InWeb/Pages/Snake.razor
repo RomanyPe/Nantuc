@@ -2,10 +2,10 @@
 @using System.Collections.Concurrent
 @using Microsoft.JSInterop
 @using Nantuc.Common
-@using Nantuc.VmApplication
-@using Nantuc.VmApplication.Emulator
-@using Nantuc.VmApplication.Extensions.AsyncDeviceExtensions
-@using Nantuc.VmApplication.Extensions.Host
+@using Nantuc.Hosting
+@using Nantuc.Hosting.Emulation
+@using Nantuc.Hosting.Extensions.AsyncDeviceExtensions
+@using Nantuc.Hosting.Extensions.Execution
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
@@ -208,7 +208,7 @@
     private bool _running, _disposed, _showGameOver;
     private int _score;
 
-    private VmHost? _host;
+    private Host? _host;
     private AsyncDeviceContext? _ctx;
     private MonochromeMonitor? _monitor;
     private SnakeCommander? _commander;
@@ -265,7 +265,7 @@
 
         try
         {
-            _host = VmHostFactory.CreateDefault();
+            _host = HostFactory.CreateDefault();
             _host.Project.SaveFileProject("snake.nc", LibCode.snake_nc);
             _host.Project.SaveFileInclude("monitor.nanasm", LibCode.monitor_nanasm);
             _host.Project.SaveFileInclude("commander.nanasm", LibCode.commander_nanasm);

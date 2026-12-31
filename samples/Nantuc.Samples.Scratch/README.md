@@ -1,8 +1,8 @@
 # Nantuc.Samples.Scratch - README
 
 > A sandbox for experiments on the Nantuc platform: an allocator test (`Program.cs`), a "Snake" game with a monochrome monitor and keyboard (`SnakeGame/`), and the embedded Nantuc sources `monitor.nanasm` / `input.nanasm` / `halt.nanasm` / `snake.nc` (`SnakeGame/LibCode.cs`).
-> Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively - `VmApplication`, `Compiler`, `Kernel`).
-> [← Root](../../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
+> Depends on `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)` (transitively - `Hosting`, `Compiler`, `Kernel`).
+> [← Root](../../README.md), [Hosting](../../src/Nantuc.Hosting/README.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
 
 ## Table of contents
 - [About this module](#about-this-module)
@@ -17,7 +17,7 @@
 
 `Nantuc.Samples.Scratch` is a **collection of experiments** (a scratchpad), not a single example. The project contains two independent scenarios, switched by a command-line argument:
 
-1. **The "Snake" game** - launched with the flag `-snake <period>` (e.g., `dotnet run -- -snake 150`). The class `SnakeGameOnNantuc` creates a `VmHost`, registers a `MonochromeMonitor` (32×16) on `sector 1`, the VM on `sector 0`, compiles `LibCode.snake_nc` (includes `monitor.nanasm`, `input.nanasm`, `halt.nanasm`), and starts the VM. The game runs in an infinite loop `while (1) { Halt(); tick(); render(); }`; a `Timer` wakes the processor every `period` ms (`portBus.WakeProcessor(0)`), and the keyboard is read on a background thread and written to `portBus.WritePort(0, code)`.
+1. **The "Snake" game** - launched with the flag `-snake <period>` (e.g., `dotnet run -- -snake 150`). The class `SnakeGameOnNantuc` creates a `Host`, registers a `MonochromeMonitor` (32×16) on `sector 1`, the VM on `sector 0`, compiles `LibCode.snake_nc` (includes `monitor.nanasm`, `input.nanasm`, `halt.nanasm`), and starts the VM. The game runs in an infinite loop `while (1) { Halt(); tick(); render(); }`; a `Timer` wakes the processor every `period` ms (`portBus.WakeProcessor(0)`), and the keyboard is read on a background thread and written to `portBus.WritePort(0, code)`.
 2. **The allocator test** - launched by default (without arguments, or whenever the arguments are not `-snake <positive period>`). It calls `host.RunAndKeep(...)` with `source1`, which compiles the Nantuc C program (`alloc`/`free` via `Libraries.alloc_nc`), registers the VM with `DeviceSpec.Create`, runs it with UTF-8 output on `Console.Out`, prints diagnostics on failure, dumps the registers, and disassembles RAM via `StringDisassembler`. The program returns `1..7` for different failures and `10` for success in `r0`; `Program.cs` prints `r0` but does not check that it equals 10.
 
 **How to run:**
@@ -32,7 +32,7 @@ dotnet run
 
 There is also a `Game` profile in `Properties/launchSettings.json` (`-snake 150`), so from the IDE it is enough to select it - `dotnet run --launch-profile Game`.
 
-The project shows how `VmApplication` + `Extensions` can be used to assemble a **real game**: multiple devices on the port bus, background input, a timer ticker, ANSI rendering to the console, and HALT/WAKE for an energy-efficient game loop.
+The project shows how `Hosting` + `Extensions` can be used to assemble a **real game**: multiple devices on the port bus, background input, a timer ticker, ANSI rendering to the console, and HALT/WAKE for an energy-efficient game loop.
 
 ## Local project tree
 
@@ -40,7 +40,7 @@ Namespace `Nantuc.Samples.Scratch` (root) + `Nantuc.Samples.Scratch.SnakeGame` (
 
 ```
 Nantuc.Samples.Scratch/
-├── Nantuc.Samples.Scratch.csproj   # net10.0, Exe, ref -> VmApplication.Extensions
+├── Nantuc.Samples.Scratch.csproj   # net10.0, Exe, ref -> Hosting.Extensions
 ├── Program.cs                       # top-level: -snake dispatch + allocator test
 ├── Properties/
 │   └── launchSettings.json          # profiles Default / Game (-snake 150) / WSL
@@ -78,7 +78,7 @@ If `-snake` is not passed (or there is only one argument), the allocator test ru
 | Step | What it does |
 |---|---|
 | `source1` | Nantuc C: `#include "alloc.nc"`, `int main()` with alloc/free scenarios, `return s` (10 on success) |
-| `using var host = VmHostFactory.CreateDefault();` | `RamFileService` + default port bus (`PortSize.KB64`, `DevicePortSize.B16`) |
+| `using var host = HostFactory.CreateDefault();` | `RamFileService` + default port bus (`PortSize.KB64`, `DevicePortSize.B16`) |
 | `host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm)` | asm-lib (bump + free-list helpers) into `IncludePath` |
 | `host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc)` | C-lib (first-fit allocator) into `IncludePath` |
 | `host.RunAndKeep(source: source1, lang: SourceLanguage.NantucC, ram: RamSize.KB128, optimize: true, deviceName: "ConsoleVM", sector: 0, output: Console.Out, encoding: PortCharEncoding.Utf8)` | Compiles `source1` via `CompileToIR(source, 0, optimize, lang).Build()`, registers the VM (`DeviceSpec.Create(ram, name: deviceName)`, 128 KiB RAM, default fault policy) on `sector 0`, registers a `QueuedIOStream(output, encoding)` named `"ConsoleVM-console"` on `sector 1`, loads at 0, and runs with `new LaunchOptions(StartAddress: 0)` |
@@ -87,7 +87,7 @@ If `-snake` is not passed (or there is only one argument), the allocator test ru
 | `outcome.Device.GetRegistersSnapshot()` | Dump of `r0..r5`, `rSP`, `rHP` |
 | `GetRamAsNewArray(0, (nuint)hpPrt)` + `StringDisassembler.Disassemble(ramSnap, outcome.Compilation.CodeSize)` | RAM disassembly from 0 up to the current `rHP`; `outcome.Compilation` is `CompilationResult` |
 
-`RunAndKeep` is an extension from `Nantuc.VmApplication.Extensions.Host` and returns `RunOutcome(Device, DeviceId, Compilation, StepCount, Success, Diagnostics, FaultInfo)`. It compiles `source1` directly (there is no `SaveFileProject` call), uses `TryRegisterDevice`/`TryGetDeviceContext` internally, and unregisters the UART before returning; the VM stays registered (`DeviceId`), so `outcome.Device` can still be inspected.
+`RunAndKeep` is an extension from `Nantuc.Hosting.Extensions.Execuiton` and returns `RunOutcome(Device, DeviceId, Compilation, StepCount, Success, Diagnostics, FaultInfo)`. It compiles `source1` directly (there is no `SaveFileProject` call), uses `TryRegisterDevice`/`TryGetDeviceContext` internally, and unregisters the UART before returning; the VM stays registered (`DeviceId`), so `outcome.Device` can still be inspected.
 
 `source1` returns an `int` (`return s;` - 10 on success), but `Run()` returns `ProcessorResult`, and the return code is in `r0`. `RunAndKeep` sets `Success` only from `result.Fault.Status == BiosStatus.EndProgram`, not from `r0`. `Program.cs` prints `r0` in the register dump but **does not check** that it equals 10. See [What to fix, item 3](#what-to-fix).
 
@@ -106,7 +106,7 @@ public class SnakeGameOnNantuc(int period = 200)
 
 The sequence in `Run()`:
 
-1. `VmHostFactory.CreateDefault()`.
+1. `HostFactory.CreateDefault()`.
 2. `SaveFileProject("snake.nc", ...)` / `SaveFileInclude` for `monitor.nanasm`, `halt.nanasm`, `input.nanasm`.
 3. `MonochromeMonitor(32, 16, RenderToConsole)`.
 4. `DeviceSpec.Create(ramSize: RamSize.MB16, name: "SnakeVM")` -> `RegisterDevice(handle, sector: 0)`.
@@ -252,7 +252,7 @@ new SnakeGameOnNantuc(period: 200).Run();
 ```csharp
 using Nantuc.Common;
 using Nantuc.Samples.Scratch.SnakeGame;
-using Nantuc.VmApplication;
+using Nantuc.Hosting;
 
 var monitor = new MonochromeMonitor(64, 32, (fb, w, h) =>
 {
@@ -264,7 +264,7 @@ var monitor = new MonochromeMonitor(64, 32, (fb, w, h) =>
     }
 });
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 var vmState = host.Emulator.TryRegisterDevice(DeviceSpec.Create(RamSize.MB16, name: "VM"), sector: 0, out _);
 var monitorState = host.Emulator.TryRegisterDevice(monitor, name: "monitor", sector: 1, out _);
 if (vmState != IdState.Valid || monitorState != IdState.Valid) return;
@@ -407,7 +407,7 @@ In descending order of severity. References to files and lines.
    Fix: remove `when (running)` or use `catch (Exception ex) { if (running) Console.WriteLine(...); }`.
 
 8. **`SnakeGameOnNantuc` - monitor ports (`0x10..0x13`) are hardcoded for `DevicePortSize.B16`.**
-   File: `SnakeGame/LibCode.cs`, `monitor_nanasm` + `SnakeGame/SnakeGameOnNantuc.cs` (`VmHostFactory.CreateDefault()` with no parameters).
+   File: `SnakeGame/LibCode.cs`, `monitor_nanasm` + `SnakeGame/SnakeGameOnNantuc.cs` (`HostFactory.CreateDefault()` with no parameters).
    The base of `sector 1` = `1 * PortsOnDevice`. With the default `B16` = `0x10` - it matches. If `portsPerDevice` changes - it will break.
    Fix: either document in a comment in `SnakeGameOnNantuc` ("requires DevicePortSize.B16, sector 1 -> base 0x10"), or pass `portsPerDevice: DevicePortSize.B16` explicitly in `CreateDefault`, or compute the base in C# and pass it to `snake_nc` via a global.
 

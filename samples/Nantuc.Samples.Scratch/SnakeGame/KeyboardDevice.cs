@@ -1,4 +1,4 @@
-﻿using Nantuc.VmApplication.Emulator.Abstraction;
+﻿using Nantuc.Hosting.Emulation.Abstraction;
 
 namespace Nantuc.Samples.Scratch.SnakeGame;
 

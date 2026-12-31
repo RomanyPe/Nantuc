@@ -1,15 +1,15 @@
 ﻿using Nantuc.Benchmarks.Core;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Project;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Execution;
+using Nantuc.Hosting.Project;
 using System.Runtime;
 
 namespace Nantuc.Benchmarks;
 
-public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
+public class BenchRunner(Host host, int deviceId, BenchCase benchCase)
 {
-    private readonly VmHost _host = host;
+    private readonly Host _host = host;
     private readonly int _deviceId = deviceId;
     private readonly BenchCase _case = benchCase;
     private readonly List<double> _mipsLogs = [];

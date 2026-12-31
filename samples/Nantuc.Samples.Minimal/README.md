@@ -2,8 +2,8 @@
 
 > A minimal working example of the Nantuc platform: compiles a Nantuc C program "Hello world. Привет мир", runs it on the virtual machine, and prints a UTF-16 string to `Console.Out` via a port device.
 > Shows the full path "source -> bytecode -> VM -> I/O" on a single screen.
-> Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively - `VmApplication`, `Compiler`, `Kernel`).
-> [← Root](../../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
+> Depends on `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)` (transitively - `Hosting`, `Compiler`, `Kernel`).
+> [← Root](../../README.md), [Hosting](../../src/Nantuc.Hosting/README.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
 
 ## Table of contents
 - [About this module](#about-this-module)
@@ -16,12 +16,12 @@
 
 ## About this module
 
-`Nantuc.Samples.Minimal` is a **single `Program.cs` file with top-level statements** (no `class Program`, no namespace). The project is an `Exe`, `net10.0`, and depends only on `VmApplication.Extensions`. This is the "hello world" for the platform: if you have never seen Nantuc, start here.
+`Nantuc.Samples.Minimal` is a **single `Program.cs` file with top-level statements** (no `class Program`, no namespace). The project is an `Exe`, `net10.0`, and depends only on `Hosting.Extensions`. This is the "hello world" for the platform: if you have never seen Nantuc, start here.
 
 What the example demonstrates:
 
-1. **`VmHostFactory.CreateDefault()`** - creating a `VmHost` (project + emulator) in one line.
-2. **`SaveFileProject` / `SaveFileInclude`** - writing the source and include files to `RamFileService` (in-memory, no real file system). It uses `Libraries.print_nc` and `Libraries.io_nanasm` from `VmApplication.Extensions`.
+1. **`HostFactory.CreateDefault()`** - creating a `Host` (project + emulator) in one line.
+2. **`SaveFileProject` / `SaveFileInclude`** - writing the source and include files to `RamFileService` (in-memory, no real file system). It uses `Libraries.print_nc` and `Libraries.io_nanasm` from `Hosting.Extensions`.
 3. **`DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM")`** - a VM with 16 MiB RAM and the name `"ConsoleVM"`.
 4. **`QueuedIOStream(Console.Out, PortCharEncoding.Utf16)`** - an asynchronous output device, UTF-16LE, registered on `sector 1`.
 5. **`TryRegisterDevice`** - registers the VM on `sector 0` and the I/O on `sector 1`. Returns `IdState` instead of `int < 0`.
@@ -49,7 +49,7 @@ One file:
 
 ```
 Nantuc.Samples.Minimal/
-├── Nantuc.Samples.Minimal.csproj   # net10.0, Exe, ref -> VmApplication.Extensions
+├── Nantuc.Samples.Minimal.csproj   # net10.0, Exe, ref -> Hosting.Extensions
 └── Program.cs                       # top-level statements, 60 lines
 ```
 
@@ -63,7 +63,7 @@ There is no public API - it is an `Exe`. Below is the execution flow so that the
 
 | Step | Code | What it does |
 |---|---|---|
-| 1 | `using var host = VmHostFactory.CreateDefault();` | A `VmHost` with `RamFileService` + the default `PortBus` (`PortSize.KB64`, `DevicePortSize.B16`) |
+| 1 | `using var host = HostFactory.CreateDefault();` | A `Host` with `RamFileService` + the default `PortBus` (`PortSize.KB64`, `DevicePortSize.B16`) |
 | 2 | `host.Project.SaveFileProject("main.nc", source);` | Puts the source into `RamFileService` under `ProjectPath/main.nc` |
 | 3 | `host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);` | Puts the asm lib into `IncludePath/io.nanasm` |
 | 4 | `host.Project.SaveFileInclude("print.nc", Libraries.print_nc);` | Puts the C lib into `IncludePath/print.nc` |
@@ -75,7 +75,7 @@ There is no public API - it is an `Exe`. Below is the execution flow so that the
 | 10 | `ProcessorResult fault = vm.Run();` | Runs until `END`/a fault, returns `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
 | 11 | `if (fault.Fault.Status != BiosStatus.EndProgram) ...` | Checks `fault.Fault.Status` and reports `fault.Fault.InstructionPointer` |
 
-`CompileToIR(ulong, bool)` - an extension from `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (`ProjectExtension`). Internally it calls `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` and passes the files to `VmHostProject.CompileToIR(files, baseAddress, optimize)` (which uses `ProjectBuilder.Build`).
+`CompileToIR(ulong, bool)` - an extension from `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)` (`ProjectExtension`). Internally it calls `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` and passes the files to `HostProject.CompileToIR(files, baseAddress, optimize)` (which uses `ProjectBuilder.Build`).
 
 `TryRegisterDevice`/`TryGetDeviceContext` - the new emulator API, returning `IdState`/`bool` instead of "magic" negative ids and `null`. See the "`IdState` vs `int` / `null`" section below.
 
@@ -116,7 +116,7 @@ fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "project", "main.nc"), source
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "io.nanasm"), Libraries.io_nanasm);
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "print.nc"), Libraries.print_nc);
 
-using var host = VmHostFactory.CreateDefault(fileService: fs);
+using var host = HostFactory.CreateDefault(fileService: fs);
 ```
 
 `DefaultFileService.SaveFile` calls `File.WriteAllText`, so the `project` and `include` directories must already exist.
@@ -133,10 +133,10 @@ using var host = VmHostFactory.CreateDefault(fileService: fs);
 - Run `dotnet run` in `Nantuc.Samples.Minimal` - the screen will print `Hello world. Привет мир` (UTF-16).
 - Use it as a template for your own examples: copy the structure `SaveFileProject` -> `TryRegisterDevice` -> `TryGetDeviceContext` -> `CompileToIR` -> `TryLoadProgram` -> `Run`.
 - Check the `IdState` from `TryRegisterDevice` - this replaces the old `deviceId < 0` check.
-- For debugging, replace `Run()` with `RunStepMode` + `StepDebug`, as in the `[VmApplication README](../../src/Nantuc.VmApplication/README.md)`.
+- For debugging, replace `Run()` with `RunStepMode` + `StepDebug`, as in the `[Hosting README](../../src/Nantuc.Hosting/README.md)`.
 
 **What you should not do:**
-- Change `portsPerDevice` in `VmHostFactory.CreateDefault(...)` without recalculating `portWrite`/`portFlush` in `print.nc` (see [Special information](#special-information)).
+- Change `portsPerDevice` in `HostFactory.CreateDefault(...)` without recalculating `portWrite`/`portFlush` in `print.nc` (see [Special information](#special-information)).
 - Rely on `optimize: true` changing the generated code while no AST rules are registered (see [What to fix, item 2](#what-to-fix)).
 - Rely on `Console.Out` for Cyrillic on Windows without explicitly setting `Console.OutputEncoding` (see [What to fix, item 3](#what-to-fix)).
 
@@ -168,7 +168,7 @@ These are **absolute addresses** in the VM's port space, not offsets. `PortBus` 
 - Sector 1 -> base `1 * 16 = 16 = 0x10`.
 - `Data` (offset 0) -> `0x10`, `Flush` (offset 2) -> `0x12`.
 
-If you change `portsPerDevice` in `VmHostFactory.CreateDefault` (e.g., to `DevicePortSize.B32` = 32), the base of sector 1 becomes `0x20`, and `portWrite = 0x10` lands in **sector 0** (the VM itself), and the output will disappear or break. This is a limitation of the example, not of the platform.
+If you change `portsPerDevice` in `HostFactory.CreateDefault` (e.g., to `DevicePortSize.B32` = 32), the base of sector 1 becomes `0x20`, and `portWrite = 0x10` lands in **sector 0** (the VM itself), and the output will disappear or break. This is a limitation of the example, not of the platform.
 
 The addresses are placed in the global variables `portWrite`/`portFlush` so that they can be changed to match your sector topology.
 
@@ -193,7 +193,7 @@ The string `"Hello world. Привет мир"` verifies that:
 
 ### `optimize: true` - no-op
 
-`CompileToIR(0, optimize: true)` enables only AST optimizations. But the default `VmHostProject.Optimizator.VmAstOptimizer` is created with no rules (`Count == 0`), so the call does nothing. In this example `optimize: true` is a "flag for the future". See [What to fix, item 2](#what-to-fix).
+`CompileToIR(0, optimize: true)` enables only AST optimizations. But the default `HostProject.Optimizator.CompilerAstOptimizer` is created with no rules (`Count == 0`), so the call does nothing. In this example `optimize: true` is a "flag for the future". See [What to fix, item 2](#what-to-fix).
 
 ### `Run()` / `DebugRun()` and `ProcessorResult`
 
@@ -215,11 +215,11 @@ The string `"Hello world. Привет мир"` verifies that:
 ## What to fix
 
 1. **`QueuedIOStream` in WAsm - background drain.**  
-   File: `Nantuc.VmApplication.Extension/Emulator/IO/QueuedIOStream.cs`. In WAsm, `Task.Run` may not execute before the end of a synchronous `Main`, because there is no event loop for the background task.  
+   File: `Nantuc.Hosting.Extension/Emulator/IO/QueuedIOStream.cs`. In WAsm, `Task.Run` may not execute before the end of a synchronous `Main`, because there is no event loop for the background task.  
    Fix: for WAsm examples use `SynchronousIOStream`, or document in `README`/`STDLIBRARIES` that `QueuedIOStream` requires an explicit `await`/`Dispose`.
 
 2. **`optimize: true` is currently a no-op.**  
-   File: `Program.cs` + `Nantuc.VmApplication/Project/VmCompilerOptimizator.cs`. The default `AstOptimizer` is created with no rules (`VmHostProject.Optimizator.VmAstOptimizer.Count == 0`), so `optimize: true` only calls the empty `Optimize` pipeline.  
+   File: `Program.cs` + `Nantuc.Hosting/Project/CompilerOptimizer.cs`. The default `AstOptimizer` is created with no rules (`HostProject.Optimizator.CompilerAstOptimizer.Count == 0`), so `optimize: true` only calls the empty `Optimize` pipeline.  
    Fix: either register real AST rules, or document `optimize` as a reserved flag and pass `false` in the example.
 
 3. **Cyrillic in `Console.Out`.**  

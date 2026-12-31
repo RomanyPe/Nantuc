@@ -1,5 +1,5 @@
 {
-  "$schema": "https://github.com",
+  "$schema": "https://github.com/martinring/tmlanguage",
   "name": "NaNasm",
   "scopeName": "source.nanasm",
   "fileTypes": [
@@ -74,7 +74,7 @@
     },
     "instructions": {
       "name": "keyword.mnemonic.nanasm",
-      "match": "(?i)\\b(STORE_IND|CALL_IND|LOAD_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|CALL|HALT|LOAD|PUSH|TEST|WAKE|ADD|AND|CMP|DEC|DIV|END|INC|JMP|JNZ|LDI|MOD|MOV|NOP|NOT|OUT|POP|RET|SHL|SHR|SUB|XOR|IN|JA|JB|JG|JL|JZ|OR)\\b"
+      "match": "(?i)\\b(STORE_IND_UNSAFE|LOAD_IND_UNSAFE|STORE_UNSAFE|LOAD_UNSAFE|STORE_IND|CALL_IND|LOAD_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|CALL|HALT|LOAD|PUSH|TEST|WAKE|ADD|AND|CMP|DEC|DIV|END|INC|JMP|JNZ|LDI|MOD|MOV|NOP|NOT|OUT|POP|RET|SHL|SHR|SUB|XOR|IN|JA|JB|JG|JL|JZ|OR)\\b"
     },
     "sizes": {
       "name": "storage.modifier.size.nanasm",

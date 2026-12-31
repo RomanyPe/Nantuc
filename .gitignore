@@ -486,3 +486,4 @@ git-commit-changelog.sh
 
 # Manual CLI test scratch
 .scratch-cli/
+.scratch/

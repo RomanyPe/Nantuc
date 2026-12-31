@@ -1,5 +1,5 @@
 {
-  "$schema": "https://github.com",
+  "$schema": "https://github.com/martinring/tmlanguage",
   "name": "Nantuc C",
   "scopeName": "source.nantuc-c",
   "fileTypes": [

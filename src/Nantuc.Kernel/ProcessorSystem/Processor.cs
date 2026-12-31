@@ -17,7 +17,7 @@ namespace Nantuc.Kernel.ProcessorSystem;
 /// очереди внешних команд и статусов BIOS. Основной цикл исполнения - <see cref="Step"/>.
 /// </para>
 /// <para>
-/// <see cref="Step"/> и метод <see cref="LaunchProgramm"/> не являются потокобезопасными
+/// <see cref="Step"/> и метод <see cref="LaunchProgram"/> не являются потокобезопасными
 /// относительно друг друга; <see cref="EnqueueExternalCommand"/> и <see cref="EnqueueBiosStatus"/>
 /// можно вызывать из другого потока - они используют lock-free очередь и <c>Volatile</c>-запись флагов.
 /// </para>
@@ -51,7 +51,7 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
 
     private ulong _stackBase;
     private ulong _lastFaultData;
-
+    private bool _allowUnsafeOpCodes;
     private volatile bool _isAborted;
     private volatile bool _hasCommand;
     private volatile bool _hasExternalCommand;
@@ -98,10 +98,11 @@ public sealed partial class Processor(MemoryBus ram, PortBus portBus, IProcessor
             destination[i] = _registers[(RegType)i];
     }
 
-    public void LaunchProgramm(ulong startAddress)
+    public void LaunchProgram(ulong startAddress)
     {
         if (_isAborted)
             return;
+        _allowUnsafeOpCodes = _processorPolicy.AllowUnsafeOpCodes;
         _faultData = NullFaultData;
         _isSleeping = false;
         _registers[RegType.rIP] = startAddress;

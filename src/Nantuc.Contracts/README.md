@@ -1,7 +1,7 @@
 # Nantuc.Contracts - README
 
 > Nantuc platform contracts: interfaces for the port bus, processor, fault policies, and optimizations.  
-> The only layer that `Kernel`, `VmApplication`, and `Extensions` all depend on.  
+> The only layer that `Kernel`, `Hosting`, and `Extensions` all depend on.  
 > [← Root](../README.md), [Common](../../src/Nantuc.Common/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
 
 ## Table of contents
@@ -14,9 +14,9 @@
 
 ## About this module
 
-`Nantuc.Contracts` is the platform's abstraction layer. There is no processor logic, no buses, no devices, no state here: only `interface`s, `readonly record struct`s for results, and one `readonly struct` with validation (`OptimizationId`). Everything the kernel user should be able to call is declared here; the implementation lives in `Kernel`/`VmApplication`/`Extensions`.
+`Nantuc.Contracts` is the platform's abstraction layer. There is no processor logic, no buses, no devices, no state here: only `interface`s, `readonly record struct`s for results, and one `readonly struct` with validation (`OptimizationId`). Everything the kernel user should be able to call is declared here; the implementation lives in `Kernel`/`Hosting`/`Extensions`.
 
-The module depends only on `Nantuc.Common` (for `BiosStatus` and `ProcessorFault`). `Kernel` depends on `Contracts`, `VmApplication` - on `Kernel`, `Extensions` - on `Contracts`/`Common`. `Contracts` is the single point where these three layers converge without circular references.
+The module depends only on `Nantuc.Common` (for `BiosStatus` and `ProcessorFault`). `Kernel` depends on `Contracts`, `Hosting` - on `Kernel`, `Extensions` - on `Contracts`/`Common`. `Contracts` is the single point where these three layers converge without circular references.
 
 Key roles of the module:
 - Port bus: `IPortBus`, `IPortUse`, `IPortController`, `ReadPortResult`.
@@ -113,7 +113,7 @@ public interface IProcessorPolicy
 
 **`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML on the struct and `<param>` exists. `Name` is nullable `string?`.
 
-**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint index]: byte`, and five `CopyTo` overloads: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` and `(Span<byte> destination)`. Only `Length` and the indexer have XML comments. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WAsm](#wasm--cross-platform)). Additional helpers (`ToArray`, `CopyTo` with `Span`/`Memory`/`Stream`/typed elements, `TryCopyTo`, `Read<T>`) are provided by the separate static class `ReadOnlyNativeBufferExtensions` in `Nantuc.VmApplication.Extensions.DeviceCtx` (`Nantuc.VmApplication.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); they are not part of `Contracts`.
+**`IReadOnlyNativeBuffer`** - a read-only buffer: `Length: nuint`, `this[nuint index]: byte`, and five `CopyTo` overloads: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` and `(Span<byte> destination)`. Only `Length` and the indexer have XML comments. Despite "Native" in the name, the interface itself is managed. The implementation may be over `NativeMemory`, but that is the concern of the implementing layer (see [WAsm](#wasm--cross-platform)). Additional helpers (`ToArray`, `CopyTo` with `Span`/`Memory`/`Stream`/typed elements, `TryCopyTo`, `Read<T>`) are provided by the separate static class `ReadOnlyNativeBufferExtensions` in `Nantuc.Hosting.Extensions.DeviceCtx` (`Nantuc.Hosting.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); they are not part of `Contracts`.
 
 **Measurement results** - `TimeSimulationResult` was removed from `Contracts` in 0.36. A run now returns `ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`, declared in `Nantuc.Common` (`ProcessorFault.cs`). `Elapsed` is measured only when the timer is enabled (`LaunchOptions.ShowTimer`).
 
@@ -211,11 +211,11 @@ foreach (OptimizationLogEntry e in entries)
 
 ## How close the module is to the user
 
-Medium. Contracts are what the extension author and the `VmApplication` user see, but not what a Nantuc C program author writes.
+Medium. Contracts are what the extension author and the `Hosting` user see, but not what a Nantuc C program author writes.
 
 - The extension author (custom device, disassembler, debugger) implements `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - and this is their main entry into the platform.
 - The optimization compiler author works with `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- A Nantuc C/nanasm program author does not import this module - they work through `VmApplication`.
+- A Nantuc C/nanasm program author does not import this module - they work through `Hosting`.
 
 **What you should do:**
 - Implement `IPortUse` (not `IPortBus`) for your own devices; `IPortBus` is the bus, not a device.
@@ -273,7 +273,7 @@ Not defined in `Nantuc.Contracts`. `OptimizationId` is character-based, not rela
 
 ### Platform limitations
 
-- Target framework: `net10.0`. `Contracts` itself has no `extension` blocks (the extension members on `IReadOnlyNativeBuffer` live in `Nantuc.VmApplication.Extensions`).
+- Target framework: `net10.0`. `Contracts` itself has no `extension` blocks (the extension members on `IReadOnlyNativeBuffer` live in `Nantuc.Hosting.Extensions`).
 - There is no `unsafe` in this module.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 - `[DebuggerDisplay]` is present only on `OptimizationId`. On `ReadPortResult`/`OptimizationLogEntry`/`DeviceInfo` - not; `record struct` generates a normal `ToString()` out of the box.

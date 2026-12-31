@@ -96,9 +96,8 @@ public enum BiosStatus : byte
     /// </summary>
     StackUnderflow,
 
-#if ENABLE_UNSAFE_OPCODES
+
     UnsafeOpCodeForbidden,
-#endif
 
 
 }

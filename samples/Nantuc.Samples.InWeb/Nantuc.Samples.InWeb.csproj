@@ -19,7 +19,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\Nantuc.VmApplication.Extension\Nantuc.VmApplication.Extensions.csproj" />
+		<ProjectReference Include="..\..\src\Nantuc.Hosting.Extension\Nantuc.Hosting.Extensions.csproj" />
 	</ItemGroup>
 
 </Project>

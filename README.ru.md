@@ -42,8 +42,8 @@
 
 ```csharp
 using Nantuc.Common;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Extensions.StdLibraries;
+using Nantuc.Hosting.Extensions.Execuiton;
+using Nantuc.Hosting.Extensions.StdLibraries;
 
 const string source =
     """
@@ -51,7 +51,7 @@ const string source =
     void main() { print("Hello world"); }
     """;
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 
 host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
@@ -66,11 +66,11 @@ if (!result.Success)
 
 ```csharp
 using Nantuc.Common;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Emulator.IO;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Extensions.StdLibraries;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Emulation.IO;
+using Nantuc.Hosting.Extensions.Execuiton;
+using Nantuc.Hosting.Extensions.StdLibraries;
 
 const string source =
     """
@@ -78,7 +78,7 @@ const string source =
     void main() { print("Hello world"); }
     """;
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 host.Project.SaveFileProject("main.nc", source);
 host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
@@ -148,7 +148,7 @@ nantuc lib exist print.nc
 - **VM с изолированным `unsafe`**: нативная RAM через `NativeMemory`, регистры в `InlineArray` (без аллокаций на шаг), порт-шина с маршрутизацией `address -> (device, offset)`.
 - **Безопасный API**: `TryRegisterDevice`/`TryGetDeviceContext` вместо `id < 0` + `!`, `IdState` вместо магических `-1..-4`, `ProcessorResult` из `Run`/`DebugRun`, `TryLoadProgram` вместо исключений, `Pause()`/`Resume()` для управления из другого потока.
 - **Устройства как first-class**: VM сама является устройством (`IPortController`) - можно вкладывать VM друг в друга, подключать UART, мониторы, клавиатуры.
-- **Публичный API без хаков**: `VmHost` / `DeviceContext` / `VmHostProject` - весь unsafe и нативные буферы спрятаны в `Nantuc.Kernel`.
+- **Публичный API без хаков**: `Host` / `DeviceContext` / `HostProject` - весь unsafe и нативные буферы спрятаны в `Nantuc.Kernel`.
 - **Дизассемблер и отладчик**: секции кода/данных, текстовый и структурный вывод; `Debugger` поверх `DeviceContext` с `Step`/`StepOver`/`StepOut`/`Continue`/`RunToEnd`, точками останова, `RequestStop` из другого потока, best-effort стеком вызовов, чтением RAM.
 - **CLI `nantuc`**: тонкая обёртка над публичным API (`compile`, `run`, `disasm`, `lib`, `help`), без собственной логики компиляции/исполнения; ставится как .NET global tool (`Nantuc.CLI`).
 - **WAsm-сэмпл (`Nantuc.Samples.InWeb`)**: Blazor WebAssembly-приложение с двумя страницами - универсальный раннер Nantuc C-программ (`/`) и интерактивная змейка на `<canvas>` (`/snake`). Показывает `RunStepMode`+`BatchStep` с кооперативным yield через `SnakeCommander`, `MonochromeMonitor` 32×16, JS Interop и `SynchronousIOStream` через `StringWriter`.
@@ -157,7 +157,7 @@ nantuc lib exist print.nc
 
 ## Безопасный API
 
-Публичный API `Nantuc.VmApplication` следует паттерну "Try + IdState + ProcessorResult":
+Публичный API `Nantuc.Hosting` следует паттерну "Try + IdState + ProcessorResult":
 
 | Сценарий | Старый (raw) путь | Безопасный путь |
 |---|---|---|
@@ -167,13 +167,13 @@ nantuc lib exist print.nc
 | Запуск VM | `Run()` -> `void` | `Run(opt)` -> `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
 | Остановка по лимиту | `RunWithLimit(...)` | `Run(new LaunchOptions(StepLimit: N))` |
 | Пауза/возобновление | - (было только `Stop`) | `Pause()` / `Resume()` - queue-based, безопасно из другого потока |
-| Пошаговое исполнение | - | `Debugger` (в `VmApplication.Extensions`) поверх `RunStepMode`/`StepDebug` |
+| Пошаговое исполнение | - | `Debugger` (в `Hosting.Extensions`) поверх `RunStepMode`/`StepDebug` |
 
 - **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - неинициализированное значение трактуется как успех, поэтому инициализируйте явно, если нужно отличать "не присвоено".
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. На успехе `Status == EndProgram`; на падении - `DivOnZero`/`SegmentationFault`/... с точным `IP` и `OpCode`.
 - **`ProcessorResult`** (`Nantuc.Common`) - `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; возвращается из `Run`/`DebugRun`. Итог запуска проверяйте через `result.Fault.Status`, а длительность и число шагов берите из `Elapsed`/`Steps`.
 - **`IProcessorPolicy`** - используется **внутри** VM; `Run`/`DebugRun` возвращают уже `ProcessorResult` с готовым `Fault`, отдельная политика не нужна.
-- **`Debugger`** (`Nantuc.VmApplication.Extensions.Debugging`) - не добавляет контрактов в `Kernel`/`VmApplication`, работает через публичный API. Подробности - в [`Nantuc.VmApplication.Extension/README.ru.md`](src/Nantuc.VmApplication.Extension/README.ru.md#отладчик).
+- **`Debugger`** (`Nantuc.Hosting.Extensions.Debugging`) - не добавляет контрактов в `Kernel`/`Hosting`, работает через публичный API. Подробности - в [`Nantuc.Hosting.Extension/README.ru.md`](src/Nantuc.Hosting.Extension/README.ru.md#отладчик).
 
 ## Архитектура
 
@@ -186,13 +186,13 @@ nantuc lib exist print.nc
 └──────────────────────────────────────────────────────────────────────────────────┘
                               │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│  Nantuc.VmApplication.Extensions                                                 │
+│  Nantuc.Hosting.Extensions                                                       │
 │  (дизассемблер, отладчик, I/O, стандартные оптимизации, библиотеки, утилиты)     │
 └──────────────────────────────────────────────────────────────────────────────────┘
                               │
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│  Nantuc.VmApplication                                                            │
-│  (VmHost, DeviceContext, VmEmulator, VmHostProject, CompilationResult)           │
+│  Nantuc.Hosting                                                                  │
+│  (Host, DeviceContext, Emulator, HostProject, CompilationResult)                 │
 └──────────────────────────────────────────────────────────────────────────────────┘
               │                                │
 ┌──────────────────────────┐    ┌──────────────────────────────────────────────────┐
@@ -217,9 +217,9 @@ nantuc lib exist print.nc
 Ключевые инварианты:
 - **`Diagnostics` не зависит ни от одного проекта Nantuc** - автор компилятора не тянет unsafe-ядро ради кодов ошибок.
 - **Компилятор не зависит от рантайма** - `Nantuc.Compiler` знает только `Common` + `Contracts` + `Diagnostics`.
-- **`VmApplication` - единственный модуль, который одновременно знает про компилятор и рантайм**; он склеивает "скомпилировать" и "запустить". Отладчик, дизассемблер и бенчмарки живут выше по слоям.
-- **`Nantuc.CLI` - верхний слой**: не содержит собственной логики, только разбирает аргументы и вызывает `VmApplication`/`Extensions`.
-- **`Nantuc.Samples.InWeb` - верхний слой** (Blazor WebAssembly): не содержит собственной логики VM, только `VmHost` + `AsyncDeviceContext` + кастомные `IPortController` (`MonochromeMonitor`, `SnakeCommander`) и JS Interop для `<canvas>`.
+- **`Hosting` - единственный модуль, который одновременно знает про компилятор и рантайм**; он склеивает "скомпилировать" и "запустить". Отладчик, дизассемблер и бенчмарки живут выше по слоям.
+- **`Nantuc.CLI` - верхний слой**: не содержит собственной логики, только разбирает аргументы и вызывает `Hosting`/`Extensions`.
+- **`Nantuc.Samples.InWeb` - верхний слой** (Blazor WebAssembly): не содержит собственной логики VM, только `Host` + `AsyncDeviceContext` + кастомные `IPortController` (`MonochromeMonitor`, `SnakeCommander`) и JS Interop для `<canvas>`.
 
 ## Модули и NuGet
 
@@ -232,18 +232,18 @@ nantuc lib exist print.nc
 | `Nantuc.Diagnostics` | `ErrorCode`, `DiagnosticData` (AOT-safe), `IErrorMessageProvider`, `ErrorReporter`, `CodeException` | [README](src/Nantuc.Diagnostics/README.ru.md) |
 | `Nantuc.Kernel` | `Processor`, `MemoryBus`, `PortBus`, `ManagerDevices` (`TryAddDevice` -> `IdState`), `Device` (`Run`/`DebugRun` -> `ProcessorResult`) | [README](src/Nantuc.Kernel/README.ru.md) |
 | `Nantuc.Compiler` | `Lexer`, `Parser`, AST, `FunctionGenerator`, `DirectAssembler`, `IRAssembler`, `AssemblerParser`, `IROptimizer`, `AstOptimizer`, `const`-correctness | [README](src/Nantuc.Compiler/README.ru.md) |
-| `Nantuc.VmApplication` | `VmHost`, `DeviceContext`, `VmEmulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `VmHostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.VmApplication/README.ru.md) |
-| `Nantuc.VmApplication.Extensions` | Дизассемблер, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.VmApplication.Extension/README.ru.md) |
+| `Nantuc.Hosting` | `Host`, `DeviceContext`, `Emulator` (`TryRegisterDevice`/`TryGetDeviceContext`), `HostProject`, `CompilationResult`, `DeviceSpec` | [README](src/Nantuc.Hosting/README.ru.md) |
+| `Nantuc.Hosting.Extensions` | Дизассемблер, `Debugger`, `SynchronousIOStream`/`QueuedIOStream`, `Libraries`, `RunAndKeep`/`RunOnce` | [README](src/Nantuc.Hosting.Extension/README.ru.md) |
 | `Nantuc.CLI` | CLI `nantuc`: `compile`, `run`, `disasm`, `lib`, `help`; ставится как .NET global tool | [README](src/Nantuc.CLI/README.ru.md) |
 
-**Зависимости (снизу вверх):** `Common` -> `Contracts` -> `Diagnostics` -> `Kernel` -> `Compiler` -> `VmApplication` -> `VmApplication.Extensions` -> `Nantuc.CLI`.
+**Зависимости (снизу вверх):** `Common` -> `Contracts` -> `Diagnostics` -> `Kernel` -> `Compiler` -> `Hosting` -> `Hosting.Extensions` -> `Nantuc.CLI`.
 
 **Что ставить под сценарий:**
 
 ```bash
 # Запустить Nantuc C-программу (остальное подтянется транзитивно)
-dotnet add package Nantuc.VmApplication
-dotnet add package Nantuc.VmApplication.Extensions
+dotnet add package Nantuc.Hosting
+dotnet add package Nantuc.Hosting.Extensions
 
 # Только компилятор, без рантайма (без unsafe / NativeMemory)
 dotnet add package Nantuc.Compiler
@@ -265,7 +265,7 @@ nantuc help
 - **.NET 10 SDK** (все проекты таргетят `net10.0`).
 - **C# 14**: `extension`-блоки, `[InlineArray]`, `params ReadOnlySpan`, `field`-keyword, `FrozenDictionary`/`FrozenSet`, primary constructors.
 - **Windows / Linux / macOS / AoT** (другие платформы не тестировались, но Nantuc не привязан к конкретной платформе).
-- **WAsm**: `Common`/`Contracts`/`Diagnostics` - полностью WAsm-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` имеют ограничения (блокирующие вызовы, лимиты линейной памяти, single-thread browser). Рабочий пример для WAsm - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `VmHost` + `AsyncDeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. Для WAsm не используются `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` - вместо этого `RunStepMode`+`BatchStep` и кооперативный yield через порт.
+- **WAsm**: `Common`/`Contracts`/`Diagnostics` - полностью WAsm-safe; `Compiler`, `Kernel`, `Extensions`, `Benchmarks`, `CLI` имеют ограничения (блокирующие вызовы, лимиты линейной памяти, single-thread browser). Рабочий пример для WAsm - **`Nantuc.Samples.InWeb`** (Blazor WebAssembly): `Host` + `AsyncDeviceContext` + `MonochromeMonitor` + `SnakeCommander` + JS Interop. Для WAsm не используются `Thread`/`Console.ReadKey`/`Halt+WakeProcessor` - вместо этого `RunStepMode`+`BatchStep` и кооперативный yield через порт.
 
 ## Сборка и запуск
 
@@ -313,10 +313,10 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 | `OtherLangs` | Сравнение с 10 другими языками на тех же 14 Nantuc C-кейсах: свой процесс, свой раннер, сводный `results.json`/`results.csv` | [README](benchmarks/OtherLangs/README.ru.md) |
 | `Nantuc.CLI` | `nantuc`: `compile`/`run`/`disasm`/`lib`/`help`, установка как .NET global tool | [README](src/Nantuc.CLI/README.ru.md) |
 
-Дополнительные примеры (полный цикл с диагностикой, пошаговая отладка, своя оптимизация, Pause/Resume) - в README соответствующих модулей (`VmApplication`, `VmApplication.Extensions`, `CLI`).
+Дополнительные примеры (полный цикл с диагностикой, пошаговая отладка, своя оптимизация, Pause/Resume) - в README соответствующих модулей (`Hosting`, `Hosting.Extensions`, `CLI`).
 
 ## Метрики и качество
-- **Тестовое покрытие (xUnit):** **~700 автоматических тестов** в двух проектах (`Nantuc.Tests` - 714, `Nantuc.CLI.Tests` - 44):
+- **Тестовое покрытие (xUnit):** **~900 автоматических тестов** в двух проектах (`Nantuc.Tests` - 857, `Nantuc.CLI.Tests` - 44):
   - **Компилятор:** проверка `const`-корректности, операторы, приведения типов, указатели, управление потоком, указатели на функции, структуры, массивы, переполнения, ABI/аллокация регистров, inline asm с операндами и комплексные проверки в виде стандартных библиотек.
   - **Диагностика:** провайдеры сообщений об ошибках (кейсы `ErrorCode` + прямые проверки), AOT-безопасные данные диагностики, обработка исключений и проверки ошибок компилятора.
   - **VM и хост:** изоляция памяти и безопасность (`VmSecurityTests`), защита от небезопасных опкодов (`UnsafeOpCodeTests`), цикл `HALT/WAKE`, переиспользование VM и контроль расхождения спецификации языка.
@@ -327,7 +327,6 @@ dotnet run --project Nantuc.Benchmarks.BenchmarkDotNet -c Release -- --filter *C
 
 **В работе / планы:**
 - JIT-компилятор на C/C++ (отдельный проект).
-- **Отладчик:** frame pointer в `Processor` для точного `GetCallStack`, `Debugger.Reset()`/`Reload()`, UI-панель для IDE (через `Stopped`-событие).
 - **CLI:** интерактивный REPL-режим, конфигурационный файл проекта вместо флагов на каждую команду.
 - Более подробно - [ROADMAP.ru.md](ROADMAP.ru.md)
 
@@ -360,7 +359,7 @@ dotnet test -c Release
 - Спецификация байткода: [`docs/bytecode.ru.md`](docs/bytecode.ru.md)
 - Справочник кодов ошибок: [`docs/error-codes.ru.md`](docs/error-codes.ru.md)
 - Метрики: [`docs/METRICS.md`](docs/METRICS.md) и отдельные метрики для каждого модуля [`docs/Metrics`](docs/Metrics)
-- Встроенные библиотеки Nantuc C/nanasm: [`src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md`](src/Nantuc.VmApplication.Extension/STDLIBRARIES.ru.md)
+- Встроенные библиотеки Nantuc C/nanasm: [`src/Nantuc.Hosting.Extension/STDLIBRARIES.ru.md`](src/Nantuc.Hosting.Extension/STDLIBRARIES.ru.md)
 - CLI: [`src/Nantuc.CLI/README.ru.md`](src/Nantuc.CLI/README.ru.md)
 - Сравнение с другими языками (OtherLangs): [`benchmarks/OtherLangs/README.ru.md`](benchmarks/OtherLangs/README.ru.md)
 - README сэмплов: [`samples/Nantuc.Samples.Minimal/README.ru.md`](samples/Nantuc.Samples.Minimal/README.ru.md), [`samples/Nantuc.Samples.Scratch/README.ru.md`](samples/Nantuc.Samples.Scratch/README.ru.md), [`samples/Nantuc.Samples.InWeb/README.ru.md`](samples/Nantuc.Samples.InWeb/README.ru.md)

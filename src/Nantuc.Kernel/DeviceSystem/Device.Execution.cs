@@ -153,7 +153,7 @@ public partial class Device
         StepCount = 0;
         _wakeSignal.Reset();
         _processor.Reset();
-        _processor.LaunchProgramm(startIndex);
+        _processor.LaunchProgram(startIndex);
     }
 
     private void ThrowIfRun()

@@ -1,5 +1,5 @@
-﻿using Nantuc.VmApplication.Extensions.Disassembler;
-using Nantuc.VmApplication.Project;
+﻿using Nantuc.Hosting.Extensions.Disassembler;
+using Nantuc.Hosting.Project;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Nantuc.CLI.Commands;

@@ -118,10 +118,9 @@ public static class InstructionDecoder
         if ((uint)opCode > (uint)OpCodeExtension.LastValue)
             ThrowOutOfRange(opCode);
 
-#if ENABLE_UNSAFE_OPCODES
+
     if (opCode is OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE)
         return true;
-#endif
 
         return opCode is
             OpCode.LDI or          // константа

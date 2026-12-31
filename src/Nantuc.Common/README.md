@@ -391,7 +391,7 @@ int down    = addr.AlignDown(8);  // 8
 
 Low. This is the platform's internal foundation, not a user-facing API.
 
-- A user who writes programs in Nantuc C or Nanasm should not import `Nantuc.Common` directly - they work through `VmApplication` / `Kernel`.
+- A user who writes programs in Nantuc C or Nanasm should not import `Nantuc.Common` directly - they work through `Hosting` / `Kernel`.
 - An extension author (disassembler, debugger, custom devices, custom backends) will use this module constantly - opcodes, registers, and units of measurement live here.
 - A compiler author (Nantuc C frontend -> Nanasm) must coordinate generation with `OpCode` and `HasNeed64IntData`.
 
@@ -436,7 +436,7 @@ Fixed in `<remarks>` of `RegType`:
 - 32 registers of 64 bits in `Processor`'s `ArrayRegisters` (`fixed ulong[32]`; the `RegType` remarks still say `[InlineArray(32)]`).
 - `r0..r27` - general-purpose registers. **No** hardware-zeroed register; for zeroing - `XOR rN, rN`.
 - `rFL` - flags: bit 0 - Zero, bit 1 - Negative, bit 2 - Carry, bit 3 - Overflow. **Updated only by `CMP` and `TEST`**; arithmetic and logic instructions do not change flags. Initial value - `0`.
-- `rSP` - stack pointer. Initialized in `Processor.LaunchProgramm` to the top of RAM, aligned to 8 bytes. `rSP -= 8` on `PUSH`/`CALL`, `rSP += 8` on `POP`/`RET`.
+- `rSP` - stack pointer. Initialized in `Processor.LaunchProgram` to the top of RAM, aligned to 8 bytes. `rSP -= 8` on `PUSH`/`CALL`, `rSP += 8` on `POP`/`RET`.
 - `rHP` - heap pointer. Initialized via `Processor.InitRegHP`; used to detect the "stack ↔ heap" collision.
 - `rIP` - instruction pointer. At the start of `Processor.Step`, a 32-bit word is read at `rIP`, then `rIP += 4`. Immediate operands are read separately with 8-byte alignment.
 

@@ -1,7 +1,7 @@
 # Nantuc.Contracts - README
 
 > Контракты платформы Nantuc: интерфейсы шины портов, процессора, политик падения и оптимизаций.  
-> Единственный слой, от которого зависят и `Kernel`, и `VmApplication`, и `Extensions`.  
+> Единственный слой, от которого зависят и `Kernel`, и `Hosting`, и `Extensions`.  
 > [← Корень](../README.ru.md), [Common](../../src/Nantuc.Common/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
 
 ## Содержание
@@ -14,9 +14,9 @@
 
 ## Об этом модуле
 
-`Nantuc.Contracts` - это слой абстракций платформы. Здесь нет ни логики процессора, ни шин, ни устройств, ни состояния: только `interface`-ы, `readonly record struct`-ы для результатов и один `readonly struct` с валидацией (`OptimizationId`). Всё, что должен уметь вызывать пользователь ядра, объявлено здесь; реализация живёт в `Kernel`/`VmApplication`/`Extensions`.
+`Nantuc.Contracts` - это слой абстракций платформы. Здесь нет ни логики процессора, ни шин, ни устройств, ни состояния: только `interface`-ы, `readonly record struct`-ы для результатов и один `readonly struct` с валидацией (`OptimizationId`). Всё, что должен уметь вызывать пользователь ядра, объявлено здесь; реализация живёт в `Kernel`/`Hosting`/`Extensions`.
 
-Модуль зависит только от `Nantuc.Common` (для `BiosStatus` и `ProcessorFault`). `Kernel` зависит от `Contracts`, `VmApplication` - от `Kernel`, `Extensions` - от `Contracts`/`Common`. `Contracts` - единственная точка, где эти три слоя сходятся без циклических ссылок.
+Модуль зависит только от `Nantuc.Common` (для `BiosStatus` и `ProcessorFault`). `Kernel` зависит от `Contracts`, `Hosting` - от `Kernel`, `Extensions` - от `Contracts`/`Common`. `Contracts` - единственная точка, где эти три слоя сходятся без циклических ссылок.
 
 Ключевые роли модуля:
 - Шина портов: `IPortBus`, `IPortUse`, `IPortController`, `ReadPortResult`.
@@ -112,7 +112,7 @@ public interface IProcessorPolicy
 
 **`DeviceInfo`** - `readonly record struct (int Id, uint Sector, string? Name)`. XML на структуре и `<param>` есть. `Name` - nullable `string?`.
 
-**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint index]: byte` и пять перегрузок `CopyTo`: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` и `(Span<byte> destination)`. XML-комментарии есть только у `Length` и индексатора. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WAsm](#wasm--кроссплатформенность)). Дополнительные помощники (`ToArray`, `CopyTo` с `Span`/`Memory`/`Stream`/типизированными элементами, `TryCopyTo`, `Read<T>`) предоставляет отдельный статический класс `ReadOnlyNativeBufferExtensions` в `Nantuc.VmApplication.Extensions.DeviceCtx` (`Nantuc.VmApplication.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); к `Contracts` они не относятся.
+**`IReadOnlyNativeBuffer`** - read-only буфер: `Length: nuint`, `this[nuint index]: byte` и пять перегрузок `CopyTo`: `(Span<byte> destination, nuint start, nuint length)`, `(Span<byte> destination, int start, int length)`, `(Span<byte> destination, nuint length)`, `(Span<byte> destination, int length)` и `(Span<byte> destination)`. XML-комментарии есть только у `Length` и индексатора. Несмотря на "Native" в имени, сам интерфейс - managed. Реализация может быть над `NativeMemory`, но это забота реализующего слоя (см. [WAsm](#wasm--кроссплатформенность)). Дополнительные помощники (`ToArray`, `CopyTo` с `Span`/`Memory`/`Stream`/типизированными элементами, `TryCopyTo`, `Read<T>`) предоставляет отдельный статический класс `ReadOnlyNativeBufferExtensions` в `Nantuc.Hosting.Extensions.DeviceCtx` (`Nantuc.Hosting.Extension/DeviceCtx/ReadOnlyNativeBufferExtensions.cs`); к `Contracts` они не относятся.
 
 **Результаты замеров** - `TimeSimulationResult` удалён из `Contracts` в 0.36. Теперь запуск возвращает `ProcessorResult(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`, объявленный в `Nantuc.Common` (`ProcessorFault.cs`). `Elapsed` измеряется только при включённом таймере (`LaunchOptions.ShowTimer`).
 
@@ -210,11 +210,11 @@ foreach (OptimizationLogEntry e in entries)
 
 ## Приближенность модуля к пользователю
 
-Средняя. Контракты - это то, что видит автор расширений и пользователь `VmApplication`, но не то, что пишет автор программы на Nantuc C.
+Средняя. Контракты - это то, что видит автор расширений и пользователь `Hosting`, но не то, что пишет автор программы на Nantuc C.
 
 - Автор расширений (кастомное устройство, дизассемблер, отладчик) реализует `IPortUse`/`IPortController`/`IReadOnlyNativeBuffer` - и это его основной вход в платформу.
 - Автор компилятора оптимизаций работает с `OptimizationId`/`OptimizationLogEntry`/`IReadOnlyLogOptimization`.
-- Автор программы на Nantuc C/nanasm этот модуль не импортирует - он работает через `VmApplication`.
+- Автор программы на Nantuc C/nanasm этот модуль не импортирует - он работает через `Hosting`.
 
 **Что стоит делать:**
 - Реализовывать `IPortUse` (а не `IPortBus`) для собственных устройств; `IPortBus` - это шина, не устройство.
@@ -272,7 +272,7 @@ foreach (OptimizationLogEntry e in entries)
 
 ### Ограничения платформ
 
-- Целевой framework: `net10.0`. В самом `Contracts` нет `extension`-блоков (extension-члены для `IReadOnlyNativeBuffer` живут в `Nantuc.VmApplication.Extensions`).
+- Целевой framework: `net10.0`. В самом `Contracts` нет `extension`-блоков (extension-члены для `IReadOnlyNativeBuffer` живут в `Nantuc.Hosting.Extensions`).
 - `unsafe` в этом модуле нет.
 - `Nullable=enable`, `ImplicitUsings=enable`.
 - `[DebuggerDisplay]` есть только на `OptimizationId`. На `ReadPortResult`/`OptimizationLogEntry`/`DeviceInfo` - нет; `record struct` генерирует нормальный `ToString()` из коробки.

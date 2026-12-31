@@ -1,10 +1,10 @@
 ﻿using BenchmarkDotNet.Attributes;
 using Nantuc.Benchmarks.Core;
 using Nantuc.Common;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Project;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Execution;
+using Nantuc.Hosting.Project;
 
 namespace Nantuc.Benchmarks.BenchmarkDotNet;
 
@@ -47,7 +47,7 @@ public class NantucBenchmarks
         new BenchCase("Sort",         SourceCasesNantucC.sortMc,            0, 0, SourceLanguage.NantucC),
     ];
 
-    private VmHost _host = null!;
+    private Host _host = null!;
     private int _deviceId;
     private BenchCase _case = null!;
 
@@ -60,7 +60,7 @@ public class NantucBenchmarks
     [GlobalSetup]
     public void GlobalSetup()
     {
-        _host = VmHostFactory.CreateDefault();
+        _host = HostFactory.CreateDefault();
         var spec = DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM");
         _deviceId = _host.Emulator.RegisterDevice(spec, sector: 0);
         _case = Case;

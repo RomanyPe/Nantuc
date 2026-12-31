@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
-const string Schema = "https://github.com";
+const string Schema = "https://github.com/martinring/tmlanguage";
 
 var jsonOptions = new JsonSerializerOptions
 {

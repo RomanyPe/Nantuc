@@ -1,12 +1,12 @@
 ﻿using Nantuc.Common;
 using Nantuc.Samples.Scratch.SnakeGame;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Extensions.DeviceCtx;
-using Nantuc.VmApplication.Extensions.Disassembler;
-using Nantuc.VmApplication.Extensions.Emulator.IO;
-using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Extensions.StdLibraries;
-using Nantuc.VmApplication.Project;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Extensions.DeviceCtx;
+using Nantuc.Hosting.Extensions.Disassembler;
+using Nantuc.Hosting.Extensions.Emulation.IO;
+using Nantuc.Hosting.Extensions.Execution;
+using Nantuc.Hosting.Extensions.StdLibraries;
+using Nantuc.Hosting.Project;
 
 const string source1 =
     """
@@ -57,7 +57,7 @@ if (args.Length >= 2 && args[0] == "-snake")
     return;
 }
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 
 host.Project.SaveFileInclude("heap.nanasm", Libraries.heap_nanasm);
 host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);

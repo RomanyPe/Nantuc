@@ -1,6 +1,4 @@
-﻿using Nantuc.VmApplication.Project;
-
-namespace Nantuc.Benchmarks.Core;
+﻿namespace Nantuc.Benchmarks.Core;
 
 public static class SourceCasesNanasm
 {

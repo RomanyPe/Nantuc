@@ -9,16 +9,8 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Safe (Default)
-            unsafe: false
-          - name: Unsafe
-            unsafe: true
 
-    name: Build & Test (${{ matrix.name }})
+    name: Build & Test
 
     steps:
       - name: Checkout
@@ -32,26 +24,22 @@ jobs:
           cache-dependency-path: '**/*.csproj'
 
       - name: Restore
-        run: dotnet restore Nantuc.slnx -p:RunAOTCompilation=false -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
+        run: dotnet restore Nantuc.slnx -p:RunAOTCompilation=false
 
       - name: Build
         run: >
           dotnet build Nantuc.slnx --configuration Release --no-restore
           -p:RunAOTCompilation=false
-          -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
 
       - name: Test
         run: >
           dotnet test Nantuc.slnx --configuration Release --no-build --verbosity normal
           -p:RunAOTCompilation=false
-          -p:EnableUnsafeOpcodes=${{ matrix.unsafe }}
 
       - name: Install dotnet-script
-        if: ${{ !matrix.unsafe }}
         run: dotnet tool install -g dotnet-script
 
       - name: Verify syntax files are up to date
-        if: ${{ !matrix.unsafe }}
         shell: bash
         run: |
           set -euo pipefail

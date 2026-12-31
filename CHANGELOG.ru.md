@@ -10,6 +10,16 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.53.0] - 2026-12-31
+
+### Изменено
+- **BREAKING `namespaces`:** `Hosting` -> `Hosting`, `Nantuc.Hosting.Extensions.Execuiton` -> `Nantuc.Hosting.Extensions.Execution`, `Nantuc.Hosting.Emulator` -> `Nantuc.Hosting.Emulation`,  `Nantuc.Hosting.Extensions.Emulator` -> `Nantuc.Hosting.Extensions.Emulation`
+- **BREAKING `name classes`:** приписки `Vm*` убраны у всех классов, у частей оптимизаторов и частей компилятора заменена на `Compiler`: `VmAstOptimizer` -> `CompilerAstOptimizer`, `VmIROptimizer` -> `CompilerIROptimizer`, `CompilerOptimizator` -> `CompilerOptimizer`. (PS некоторые изменения затрагивают переименования но сюда не записаны)
+- **`Processor`:** проверяет флаг `_allowUnsafeOpCodes` для `*_UNSAFE` опкодов вместо `IProcessorPolicy.AllowUnsafeOpCodes`; флаг обновляется только при `Processor.LaunchProgram`
+
+### Удалено
+- **BREAKING:** флаг `ENABLE_UNSAFE_OPCODES` и `#if ENABLE_UNSAFE_OPCODES`
+
 ## [0.52.0] - 2026-12-31
 
 ### Добавлено
@@ -68,7 +78,7 @@
 ## [0.48.0] - 2026-12-26
 
 ### Добавлено
-- **`Nantuc.VmApplication.Extensions`**: новый `NanasmDecompiler`, преобразующий `DisassemblyResult` обратно в компилируемый исходник Nanasm — `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` и `NanasmDecompiler.Decompile(...)`. Восстанавливает все формы инструкций, заменяет цели переходов/вызовов и абсолютные адреса памяти/данных сгенерированными метками (`label_1`, `label_2`, ...), а секцию `.data` выводит сырыми директивами `.byte` без разделения по типам. Добавлена перегрузка `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` для построения `DisassemblyResult` из сырых байтов образа (используется CLI).
+- **`Nantuc.Hosting.Extensions`**: новый `NanasmDecompiler`, преобразующий `DisassemblyResult` обратно в компилируемый исходник Nanasm — `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` и `NanasmDecompiler.Decompile(...)`. Восстанавливает все формы инструкций, заменяет цели переходов/вызовов и абсолютные адреса памяти/данных сгенерированными метками (`label_1`, `label_2`, ...), а секцию `.data` выводит сырыми директивами `.byte` без разделения по типам. Добавлена перегрузка `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` для построения `DisassemblyResult` из сырых байтов образа (используется CLI).
 - **Режим декомпилятора в CLI `disasm`**: флаги `-tn`, `-toasm`, `-tonanasm` (алиасы `-to-asm`, `-to-nanasm`) выводят компилируемый Nanasm вместо текстового листинга; с `-s <dir>` результат сохраняется в `<dir>/result-decompile.nanasm`. Команда `help` и README CLI документируют новый режим. Для побайтового совпадения при наличии `.data` нужно передать через `-cs` размер секции кода вместе с выравнивающим паддингом.
 - **`.data` в проектных `.nanasm`**: `ProjectBuilder` теперь разрешает секцию `.data` в проектных `.nanasm`-файлах и asm-инклюдах (раньше это позволял только автономный парсер), поэтому декомпилированные исходники с данными собираются через `nantuc compile`.
 - **Тесты**: добавлены `NanasmDecompilerTests` (круговой обход форм инструкций, `.data`, C-программы с данными, ошибки выравнивания/неразобранных байтов) и CLI-тесты новых флагов, сохранения `.nanasm`, справки и цикла compile-decompile-compile-run.
@@ -159,11 +169,11 @@
 ### Изменено
 - `ManagerDevices`: `lock` заменен на `Interlocked` для `Dispose`; 
 - `ManagerDevices`: если менеджер не регистрирует устройство, то оно теперь не вызывает `Dispose` автоматически
-- `VmEmulator`: добавлены проверки что `Device` зарегистрировано, при отказе он вызывает `Dispose` для `Device`
+- `Emulator`: добавлены проверки что `Device` зарегистрировано, при отказе он вызывает `Dispose` для `Device`
 - `Processor.Abort()`: блокирует возможность менять флаг `IsRunning`; при `_aborted = true` в `Step` жестко останавливает процессор
 
 ### Исправлено
-- после вызова `Processor.Abort()` методы `LaunchProgramm` и `Reset` не позволяют процессору менять свои данные (поменять флаг IsRunning на true)
+- после вызова `Processor.Abort()` методы `LaunchProgram` и `Reset` не позволяют процессору менять свои данные (поменять флаг IsRunning на true)
 
 ## [0.41.1] - 2026-12-11
 
@@ -173,7 +183,7 @@
 ## [0.41.0] - 2026-12-11
 
 ### Добавлено
-- `VmHostProject` — расширенная фасадом для подсветки синтаксиса. К уже существующим
+- `HostProject` — расширенная фасадом для подсветки синтаксиса. К уже существующим
   `NanasmMnemonics` (`NanasmLanguageDefinition.MnemonicRegex`), `AsmRegisters`
   (`NanasmLanguageDefinition.RegisterRegex`) и `NantucCKeyword`
   (`NantucCLanguageDefinition.KeywordRegex`) добавлены четыре новых статических
@@ -232,7 +242,7 @@
 - **Nantuc.Samples.InWeb**: тёмная тема перенесена из scoped‑CSS компонента
   в глобальный `app.css`; в scoped‑файле остались только правила для
   `runtime-section` / `registers-panel`.
-- **Nantuc.Samples.InWeb**: хост `VmHostFactory.CreateDefault()`,
+- **Nantuc.Samples.InWeb**: хост `HostFactory.CreateDefault()`,
   `SynchronousIOStream` и live‑писатель создаются на каждый запуск внутри
   `using` — нативные дескрипторы не переживают метод, ручная очистка ресурсов
   при смене страницы не требуется.
@@ -459,7 +469,7 @@
 ## [0.32.0] - 2026-12-06
 
 ### Добавлено
-- тесты Kernel в `tests/Nantuc.VmApplication.Tests/Kernel`: исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math шины портов, id/переиспользование слотов реестра устройств и контракты `Dispose`;
+- тесты Kernel в `tests/Nantuc.Hosting.Tests/Kernel`: исполнение инструкций, флаги/переходы, стек/`CALL`/`RET`, сбои, снимки, проверяемый доступ к ОЗУ, sector math шины портов, id/переиспользование слотов реестра устройств и контракты `Dispose`;
 - `NanasmEncoderCompatibilityTests` - побайтовая сверка `ProgramBuilder` с текстовым nanasm.
 
 ### Изменено
@@ -560,7 +570,7 @@
 - `Device` разделен на 5 `partial` файлов
 - полностью выполнено:
 	-  снимок больше не бросает: `TryPeek*` + guard по `OpCodeExtension.LastValue`
-	- `LaunchProgramm` сбрасывает `_faultData`
+	- `LaunchProgram` сбрасывает `_faultData`
 	- `HasNeed64IntData` включает `JA`/`JB`, 13 опкодов
 	- `FaultData` больше не протухает: `ipBefore`, `_lastFaultData = 0` после фиксации
 	-  `InstructionPointer` = адрес сбойной инструкции (`ipBefore`)
@@ -685,11 +695,11 @@
 - Добавлен файл `AsyncDeviceExtension.cs`; полностью воспроизводит API-методы `GetRamAsNewArray`, `CopyRamTo`, `TryCopyRamTo` и `ReadRam<T>`; добавляет расширение API:
 	- `ManagerDevices`:
 		- `AsyncDevice CreateAsyncDevice(RamSize, IProcessorPolicy)` - аналогично нативному `ManagerDevices.CreateDevice`
-	- `VmEmulator`:
-		- `AsyncDeviceContext? GetAsyncDeviceContext(int)` - аналогично нативному `VmEmulator.GetDeviceContext`
-		- `bool TryGetAsyncDeviceContext(int, out AsyncDeviceContext?)` - аналогично нативному `VmEmulator.TryGetDeviceContext`
-		- `int RegisterAsyncDevice(DeviceSpec, uint)` - аналогично нативному `VmEmulator.RegisterDevice`
-		- `IdState TryRegisterAsyncDevice(DeviceSpec, uint, out int)` - аналогично нативному `VmEmulator.TryRegisterDevice`
+	- `Emulator`:
+		- `AsyncDeviceContext? GetAsyncDeviceContext(int)` - аналогично нативному `Emulator.GetDeviceContext`
+		- `bool TryGetAsyncDeviceContext(int, out AsyncDeviceContext?)` - аналогично нативному `Emulator.TryGetDeviceContext`
+		- `int RegisterAsyncDevice(DeviceSpec, uint)` - аналогично нативному `Emulator.RegisterDevice`
+		- `IdState TryRegisterAsyncDevice(DeviceSpec, uint, out int)` - аналогично нативному `Emulator.TryRegisterDevice`
 - Добавлен файл `ReusableWakeSignal.cs`; компонент `ReusableWakeSignal` для работы `AsyncDevice` в асинхронной среде, использует только `AsyncDevice`
 - Асинхронные варианты `*` для `RunAndKeep`, `RunOnce`, `RunAndCleanup`, а также новый класс `AsyncRunOutcome`
 - Тесты для стандартных библиотек
@@ -721,7 +731,7 @@
 - Переработан класс `PortBus`: его 6 полей заменены свойствами, возвращающими результаты битового сдвига
 - Немного переписано условие в `Device.LoadProgram` и `Device.TryLoadProgram` для более безопасного и предсказуемого поведения
 - **BREAKING:** Переименовано пространство имён `Nantuc.Kernel.Utilies` (`Utilies` -> `Managers`)
-- **BREAKING:** Переименован метод `VmEmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
+- **BREAKING:** Переименован метод `EmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
 - **BREAKING:** Первичный конструктор `ManagerDevices(PortBus)` заменён на `ManagerDevices(PortSize, DevicePortSize)` в `ManagerDevices`
 - **BREAKING:** Исправлена опечатка в имени класса `VmPojectUnsafeExtension` -> `VmProjectUnsafeExtension`
 
@@ -939,7 +949,7 @@
 - рефакторинг класса `RamFileService`, теперь он лучше эмулирует реальную фс, но все еще считается Mock классом
 
 ### Добавлено
-- класс `VmCompilerOptimizatorExtension` - позволяет вытащить из `VmCompilerOptimizator` IR и AST оптимизаторы из слоя `Nantuc.Compiler`
+- класс `CompilerOptimizerExtension` - позволяет вытащить из `CompilerOptimizer` IR и AST оптимизаторы из слоя `Nantuc.Compiler`
 - добавлены флаги дамба ОЗУ и регистров для CLI команды `run`
 - `try - finally` блок для `DeviceContext.Run` и `DeviceContext.DebugRun` чтобы корректно возвращаться из запущенного состояния в незапущенное
 
@@ -978,7 +988,7 @@
 ## [0.8.3] - 2026-11-05
 
 ### Добавлено
-- новые std библиотеки в `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`: `imath`, `bitops`, `ovf`
+- новые std библиотеки в `Nantuc.Hosting.Extensions.StdLibraries.Libraries`: `imath`, `bitops`, `ovf`
 - добавлен тест на аллокатор из `std`
  
 ### Изменено
@@ -1016,7 +1026,7 @@
 ## [0.7.4] - 2026-11-01
 
 ### Добавлено
-- **Отладчик** в `Nantuc.VmApplication.Extensions.Debugging`:
+- **Отладчик** в `Nantuc.Hosting.Extensions.Debugging`:
 	- `Debugger` - пошаговое исполнение поверх `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, точки останова (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (единственный потокобезопасный метод - `volatile bool`), `Wake()` из `HALT` (через `ctx.Resume()`), чтение RAM (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), дизассемблирование (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` через `StringDisassembler`), best-effort стек вызовов (`GetCallStack`), событие `Stopped`. Не использует `AsRawDevice`/`unsafe` - только публичный API `DeviceContext` (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
 	- `DebugStop` (`readonly record struct`) - `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; свойство `IsTerminal` (`Completed || Faulted || Error`).
 	- `DebugStopReason` (`enum`) - `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
@@ -1069,7 +1079,7 @@
 - Тесты на работу компилятора разделены на более мелкие файлы.
 
 ### Документация
-- **VmApplication README:** исправлены разделы "API и конструкторы", "Callback’и и результаты", "Типы и возвращаемые значения", "Файлы, загрузка и документация".
+- **Hosting README:** исправлены разделы "API и конструкторы", "Callback’и и результаты", "Типы и возвращаемые значения", "Файлы, загрузка и документация".
 - **Корневой README:** метрики кода перенесены в `docs/METRICS.md`.
 - Мелкие правки документации.
 
@@ -1110,7 +1120,7 @@
 
 ### Исправлено
 - `InstructionDecode.HasNeed64IntData(Opcode opcode)` ранее игнорировал `LOAD_UNSAFE` и `STORE_UNSAFE` - теперь они занесены в таблицу.
-- Исправлена и дополнена XML-документация для класса `VmHostProject`.
+- Исправлена и дополнена XML-документация для класса `HostProject`.
 
 ### Документация
 - Добавлена более подробная XML-документация к `AlignmentExtensions`.
@@ -1120,7 +1130,7 @@
 
 ### Добавлено
 - Компилятор Nanasm различает сегменты `.data` и `.code`.
-- `Nantuc.VmApplication.Unsafe` - новые классы для получения объектов `Kernel`.
+- `Nantuc.Hosting.Unsafe` - новые классы для получения объектов `Kernel`.
 - Полная поддержка WAsm и AOT Native.
 - Новые тесты:
   - проверка, что ID, приходящий при неверных данных, невалиден;

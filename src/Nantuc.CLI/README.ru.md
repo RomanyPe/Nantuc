@@ -1,7 +1,7 @@
 ﻿# Nantuc.Cli - README
 
 > Консольный интерфейс платформы Nantuc: компиляция проекта в байткод, запуск программ в виртуальной машине, дизассемблирование и управление библиотеками инклюдов.
-> [← Корень](../../README.ru.md), [Common](../Nantuc.Common/README.ru.md), [Contracts](../Nantuc.Contracts/README.ru.md), [Diagnostics](../Nantuc.Diagnostics/README.ru.md), [Kernel](../Nantuc.Kernel/README.ru.md), [Compiler](../Nantuc.Compiler/README.ru.md), [VmApplication](../Nantuc.VmApplication/README.ru.md)
+> [← Корень](../../README.ru.md), [Common](../Nantuc.Common/README.ru.md), [Contracts](../Nantuc.Contracts/README.ru.md), [Diagnostics](../Nantuc.Diagnostics/README.ru.md), [Kernel](../Nantuc.Kernel/README.ru.md), [Compiler](../Nantuc.Compiler/README.ru.md), [Hosting](../Nantuc.Hosting/README.ru.md)
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## Об этом модуле
 
-`Nantuc.Cli` - это точка входа для работы с платформой Nantuc из командной строки. Модуль является тонкой обёрткой над публичным API `Nantuc.VmApplication` и предоставляет следующие команды:
+`Nantuc.Cli` - это точка входа для работы с платформой Nantuc из командной строки. Модуль является тонкой обёрткой над публичным API `Nantuc.Hosting` и предоставляет следующие команды:
 
 - **compile** (`compile`, `nancl`, `build`) - компиляция исходных файлов проекта (Nantuc C / Nanasm) в бинарный образ `program.bin`;
 - **run** - загрузка и исполнение скомпилированной программы в эмуляторе виртуальной машины;
@@ -34,7 +34,7 @@
 - **help** (`help`, `h`) - вывод справки;
 - **version** (`--version`, `version`) - вывод версии пакета.
 
-CLI не содержит собственной логики компиляции или исполнения - все операции делегируются соответствующим сервисам из `Nantuc.VmApplication` и `Nantuc.Compiler`. Задача модуля - разобрать аргументы командной строки, настроить файловый сервис и пути проекта, вызвать нужный сценарий и вывести результат (или ошибку) в консоль.
+CLI не содержит собственной логики компиляции или исполнения - все операции делегируются соответствующим сервисам из `Nantuc.Hosting` и `Nantuc.Compiler`. Задача модуля - разобрать аргументы командной строки, настроить файловый сервис и пути проекта, вызвать нужный сценарий и вывести результат (или ошибку) в консоль.
 
 Модуль таргетит `net10.0` и использует `Testably.Abstractions` для абстракции над файловой системой, что позволяет тестировать команды с `MockFileSystem`.
 
@@ -95,7 +95,7 @@ dotnet tool uninstall --global Nantuc.Cli
 
 **Поведение:**
 - Без флага оптимизации вызывается `Compile(BaseAddressProgram, false)` и результат сохраняется как есть.
-- С флагом оптимизации вызывается `CompileToIR(BaseAddressProgram, true)`, затем `OptimizationIR(res, 5)` и `Build()`. `VmHostProjectBuilder` собирается с `WithOptimizator(null)`, поэтому `Build()` создаёт `VmCompilerOptimizator` по умолчанию (стандартные наборы правил AST и IR).
+- С флагом оптимизации вызывается `CompileToIR(BaseAddressProgram, true)`, затем `OptimizationIR(res, 5)` и `Build()`. `HostProjectBuilder` собирается с `WithOptimizator(null)`, поэтому `Build()` создаёт `CompilerOptimizer` по умолчанию (стандартные наборы правил AST и IR).
 - При ошибках компиляции выводит `code.Errors` в writer команды `wr` (`CliApplication` передаёт туда stdout) и возвращает код `-1`.
 - При успехе сохраняет `<dir>/program.bin` через `IFileService.SaveFile`; недостающие родительские директории создаёт `FileSystemLibraryFileService.SaveFile`.
 
@@ -123,7 +123,7 @@ nantuc compile -s bin -o
 - `-dr`, `-dumpr`, `-dump-registers <file>` - по окончании выполнения записать дамп регистров ровно в `<file>`: 32 строки вида `r0: <value>` (по одной на регистр). Родительские директории создаются при необходимости. К `-dm` применяется та же проверка пути к файлу.
 
 **Поведение:**
-- Читает образ через `IFileService.ReadFile`, преобразует его в байты через Latin1, создаёт `VmEmulatorBuilder` и настраивает размер порта и количество портов на устройство.
+- Читает образ через `IFileService.ReadFile`, преобразует его в байты через Latin1, создаёт `EmulatorBuilder` и настраивает размер порта и количество портов на устройство.
 - Регистрирует устройство VM (`DeviceSpec.Create(ram)`) в секторе `0` и устройство ввода-вывода `SynchronousIOStream(Console.Out, PortCharEncoding.Utf16)` под именем `"iostream"` в секторе `1`.
 - Загружает программу по адресу `0` с `TryLoadProgram`. При ошибке загрузки выводит сообщение об ошибке и возвращает `-1`.
 - Запускает программу через `ctx.Run(new LaunchOptions(0, limit, showTimer))`, который возвращает `ProcessorResult(Fault, Elapsed, Steps)`. Всегда печатает `Total steps` и `Elapsed`; если `res.Fault.Status != BiosStatus.EndProgram`, выводит статус сбоя, fault data, instruction pointer и opcode.
@@ -243,8 +243,8 @@ nantuc --version
 
 `Nantuc.Cli` ссылается на:
 
-- **`Nantuc.VmApplication.Extensions`** - предоставляет `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `Disassembler`, `DisassemblyResult`, `NanasmDecompiler`, `StringDisassembler` и другие типы, необходимые для компиляции, исполнения, дизассемблирования и декомпиляции.
-- **`Nantuc.Compiler`** (транзитивно через `VmApplication.Extensions`) - компилятор Nantuc C и ассемблер.
+- **`Nantuc.Hosting.Extensions`** - предоставляет `HostProjectBuilder`, `EmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `Disassembler`, `DisassemblyResult`, `NanasmDecompiler`, `StringDisassembler` и другие типы, необходимые для компиляции, исполнения, дизассемблирования и декомпиляции.
+- **`Nantuc.Compiler`** (транзитивно через `Hosting.Extensions`) - компилятор Nantuc C и ассемблер.
 - **`Nantuc.Kernel`** (транзитивно) - ядро виртуальной машины.
 - **`Nantuc.Common`** - общие типы (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType` и т.д.).
 - **`Testably.Abstractions`** `11.1.0` - абстракция файловой системы для тестируемости.
@@ -257,6 +257,6 @@ nantuc --version
 - **Проект и инклюды** - `FileSystemLibraryFileService` при чтении файла сначала ищет его в `IncludePath`, затем в `ProjectPath` (текущая рабочая директория). `SaveFile` перезаписывает файл, уже существующий в `IncludePath`; иначе пишет в `ProjectPath`.
 - **Кодировка** - файлы проекта и инклюдов читаются и пишутся в UTF-8. Бинарные образы преобразуются в/из строки с кодировкой Latin1 (побайтовое соответствие).
 - **Коды возврата** - команды возвращают `0` при успехе, отрицательные значения при ошибках: `-1` при ошибке компиляции/исполнения, ошибке декомпилятора, ошибках `lib` или отсутствии команды; `-2` при неверных аргументах; `-3` при неизвестной команде; `-4` если `compile`, `run` или `disasm` вызваны вообще без аргументов. `lib exist` возвращает `1`, если инклюд не найден (это результат проверки, а не ошибка). `run` возвращает `(int)regs[RegType.r0]`, поэтому успешная программа может вернуть любое целое значение.
-- **Оптимизация** - при `compile -o` в `VmHostProjectBuilder` передаётся null-оптимизатор, поэтому `Build()` создаёт `VmCompilerOptimizator` по умолчанию со стандартными наборами правил AST и IR; после `CompileToIR(..., true)` выполняются 5 проходов `OptimizationIR(res, 5)` и `Build()`.
+- **Оптимизация** - при `compile -o` в `HostProjectBuilder` передаётся null-оптимизатор, поэтому `Build()` создаёт `CompilerOptimizer` по умолчанию со стандартными наборами правил AST и IR; после `CompileToIR(..., true)` выполняются 5 проходов `OptimizationIR(res, 5)` и `Build()`.
 
 ---

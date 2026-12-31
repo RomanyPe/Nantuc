@@ -1,7 +1,7 @@
 ﻿using Nantuc.Common;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Host;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Execution;
 using System.Text;
 
 
@@ -14,7 +14,7 @@ public class SnakeGameOnNantuc(int period = 200)
     private readonly int _period = period;
     public void Run()
     {
-        using var host = VmHostFactory.CreateDefault();
+        using var host = HostFactory.CreateDefault();
 
         host.Project.SaveFileProject("snake.nc", LibCode.snake_nc);
         host.Project.SaveFileInclude("monitor.nanasm", LibCode.monitor_nanasm);

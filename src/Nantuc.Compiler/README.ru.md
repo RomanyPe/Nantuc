@@ -560,7 +560,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" �
 
 ## Приближенность модуля к пользователю
 
-Средняя. Пользователь Nantuc C работает через `VmApplication.Compile(source)`, автор языка/расширений - здесь.
+Средняя. Пользователь Nantuc C работает через `Hosting.Compile(source)`, автор языка/расширений - здесь.
 
 - Автор нового синтаксиса - `Lexer`/`Parser` (partials в `Parser/*.cs`)/`ASTNode` (`C/AST/`).
 - Автор оптимизаций - `IAstOptimizationRule`/`IOptimizerIRRule`.

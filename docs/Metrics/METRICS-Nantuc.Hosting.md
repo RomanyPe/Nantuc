@@ -1,0 +1,65 @@
+# Code Metrics Report
+
+Path: `src/Nantuc.Hosting/Nantuc.Hosting.csproj`
+
+## Summary
+
+| Metric | Value |
+| --- | ---: |
+| Members analysed | 139 |
+| C# files | 31 |
+| Total lines | 2153 |
+| C# classes | 20 |
+| C# records | 8 |
+| C# enums | 2 |
+| Analysed LOC | 437 |
+| Cognitive avg | 0.7 |
+| Cognitive median | 0 |
+| Cognitive p90 | 2 |
+| Cognitive max | 21 |
+| Cyclomatic avg | 1.7 |
+| Cyclomatic median | 1 |
+| Cyclomatic p90 | 3 |
+| Cyclomatic max | 16 |
+| MI avg | 83.7 |
+| MI minimum | 41.5 |
+
+Highest risk member: `RamFileService.Normalize` (cognitive 21, cyclomatic 16) — `RamFileService.cs:80`
+Lowest maintainability: `ProjectBuilder.Build` (MI 41.5) — `ProjectBuilder.cs:25`
+
+## Risk bands
+
+| Band | Range | Members |
+| --- | --- | ---: |
+| Light | 0-5 | 136 |
+| Moderate | 6-10 | 1 |
+| High | 11-20 | 1 |
+| Severe | 21+ | 1 |
+
+## Members
+
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 139 member(s).
+
+| File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| src/Nantuc.Hosting/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 25 | ProjectBuilder | Build | 11 | 12 | 36 | 1 | 7 | 41.5 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 96 | ProjectBuilder | ResolveIncludesRecursive | 6 | 6 | 17 | 2 | 7 | 53.6 |
+| src/Nantuc.Hosting/Project/HostProject.cs | 184 | HostProject | OptimizationIR | 5 | 6 | 15 | 2 | 2 | 54.5 |
+| src/Nantuc.Hosting/Default/RamFileService.cs | 63 | RamFileService | HasAnyExtension | 5 | 5 | 5 | 2 | 2 | 69.4 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 139 | ProjectBuilder | ReadInclude | 4 | 5 | 13 | 1 | 4 | 56.1 |
+| src/Nantuc.Hosting/Project/HostProject.cs | 126 | HostProject | CompileInternal | 4 | 4 | 12 | 2 | 5 | 57.5 |
+| src/Nantuc.Hosting/Default/RamFileService.cs | 128 | RamFileService | IsUnderPath | 3 | 4 | 6 | 1 | 3 | 67.1 |
+| src/Nantuc.Hosting/Emulation/SnapshotRegisters.cs | 58 | SnapshotRegisters | Equals | 3 | 3 | 4 | 2 | 1 | 72.2 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 173 | ProjectBuilder | GetSourceFiles | 3 | 3 | 7 | 2 | 2 | 64.8 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 200 | ProjectBuilder | HasExtension | 3 | 3 | 4 | 2 | 2 | 73.5 |
+| src/Nantuc.Hosting/Project/ProjectBuilder.cs | 209 | ProjectBuilder | FindLang | 3 | 3 | 3 | 1 | 2 | 75.9 |
+| src/Nantuc.Hosting/Project/HostProjectBuilder.cs | 52 | HostProjectBuilder | Build | 2 | 4 | 3 | 1 | 0 | 75.0 |
+| src/Nantuc.Hosting/Default/DefaultFileService.cs | 16 | DefaultFileService | GetNameFiles | 2 | 3 | 16 | 1 | 1 | 54.0 |
+| src/Nantuc.Hosting/Default/RamFileService.cs | 28 | RamFileService | RamFileService.ctor | 2 | 3 | 4 | 1 | 2 | 71.3 |
+| src/Nantuc.Hosting/Emulation/DeviceContext.cs | 97 | DeviceContext | TryLoadProgram | 2 | 3 | 8 | 1 | 3 | 65.0 |
+| src/Nantuc.Hosting/Project/CompilationResult.cs | 56 | CompilationResult | Success | 2 | 3 | 1 | 0 | 0 | 87.8 |
+| src/Nantuc.Hosting/Project/CompilationToILResult.cs | 56 | CompilationToIRResult | Build | 2 | 3 | 7 | 1 | 0 | 65.8 |
+| src/Nantuc.Hosting/Emulation/SnapshotRegisters.cs | 98 | SnapshotRegisters | Equals | 2 | 2 | 1 | 0 | 1 | 90.3 |
+| src/Nantuc.Hosting/Project/HostProject.cs | 259 | HostProject | Compile | 2 | 2 | 9 | 2 | 3 | 64.4 |
+

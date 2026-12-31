@@ -10,6 +10,16 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.53.0] - 2026-12-31
+
+### Changed
+- **BREAKING `namespaces`:** `Hosting` -> `Hosting`, `Nantuc.Hosting.Extensions.Execuiton` -> `Nantuc.Hosting.Extensions.Execution`, `Nantuc.Hosting.Emulator` -> `Nantuc.Hosting.Emulation`, `Nantuc.Hosting.Extensions.Emulator` -> `Nantuc.Hosting.Extensions.Emulation`
+- **BREAKING `class names`:** the `Vm*` prefixes have been removed from all classes; for optimizer parts and compiler parts, they were replaced with `Compiler`: `VmAstOptimizer` -> `CompilerAstOptimizer`, `VmIROptimizer` -> `CompilerIROptimizer`, `CompilerOptimizator` -> `CompilerOptimizer`. (PS: some changes involve renames but are not listed here)
+- **`Processor`:** checks the `_allowUnsafeOpCodes` flag for `*_UNSAFE` opcodes instead of `IProcessorPolicy.AllowUnsafeOpCodes`; the flag is updated only in `Processor.LaunchProgram`
+
+### Removed
+- **BREAKING:** the `ENABLE_UNSAFE_OPCODES` flag and `#if ENABLE_UNSAFE_OPCODES`
+
 ## [0.52.0] - 2026-12-31
 
 ### Added
@@ -68,7 +78,7 @@ Short labels:
 ## [0.48.0] - 2026-12-26
 
 ### Added
-- **`Nantuc.VmApplication.Extensions`**: new `NanasmDecompiler` that converts a `DisassemblyResult` back into compilable Nanasm source - `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` and `NanasmDecompiler.Decompile(...)`. It restores all instruction forms, replaces control-flow targets and absolute memory/data addresses with generated labels (`label_1`, `label_2`, ...), and emits the `.data` section as raw `.byte` directives without splitting it by type. Added `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` to build a `DisassemblyResult` from raw image bytes (used by the CLI).
+- **`Nantuc.Hosting.Extensions`**: new `NanasmDecompiler` that converts a `DisassemblyResult` back into compilable Nanasm source - `DisassemblyResult.ToNanasm()`, `CompilationResult.DecompileToNanasm(int? codeSize = null)` and `NanasmDecompiler.Decompile(...)`. It restores all instruction forms, replaces control-flow targets and absolute memory/data addresses with generated labels (`label_1`, `label_2`, ...), and emits the `.data` section as raw `.byte` directives without splitting it by type. Added `Disassembler.Disassemble(ReadOnlySpan<byte>, int?, ulong)` to build a `DisassemblyResult` from raw image bytes (used by the CLI).
 - **CLI `disasm` decompiler mode**: flags `-tn`, `-toasm`, `-tonanasm` (aliases `-to-asm`, `-to-nanasm`) emit compilable Nanasm instead of the textual listing; with `-s <dir>` the result is saved as `<dir>/result-decompile.nanasm`. The `help` command and CLI READMEs document the new mode. Byte-for-byte reassembly requires the code section size including alignment padding to be passed via `-cs` when the image has a `.data` section.
 - **Nanasm `.data` in projects**: `ProjectBuilder` now allows the `.data` section in project `.nanasm` files and asm includes (previously only the standalone parser allowed it), so decompiled sources with data can be built with `nantuc compile`.
 - **Tests**: added `NanasmDecompilerTests` (instruction-format round-trip, `.data` round-trip, C-with-data round-trip, alignment/trailing-bytes errors) and CLI tests for the new flags, saved `.nanasm` file, help text, and compile-decompile-compile-run round-trip.
@@ -159,11 +169,11 @@ Short labels:
 ### Changed
 - `ManagerDevices`: replaced `lock` with `Interlocked` for `Dispose`
 - `ManagerDevices`: no longer calls `Dispose` automatically if device registration fails
-- `VmEmulator`: added checks to verify that `Device` is registered; calls `Dispose` on the `Device` if registration is rejected
+- `Emulator`: added checks to verify that `Device` is registered; calls `Dispose` on the `Device` if registration is rejected
 - `Processor.Abort()`: prevents modifying the `IsRunning` flag; forcefully halts the processor in `Step` when `_aborted = true`
 
 ### Fixed
-- prevented `LaunchProgramm` and `Reset` from modifying processor state (setting the `IsRunning` flag to `true`) after `Processor.Abort()` is called
+- prevented `LaunchProgram` and `Reset` from modifying processor state (setting the `IsRunning` flag to `true`) after `Processor.Abort()` is called
 
 ## [0.41.1] - 2026-12-11
 
@@ -173,7 +183,7 @@ Short labels:
 ## [0.41.0] - 2026-12-11
 
 ### Added
-- `VmHostProject` — extended with a syntax highlighting facade. In addition to the existing `NanasmMnemonics` (`NanasmLanguageDefinition.MnemonicRegex`), `AsmRegisters` (`NanasmLanguageDefinition.RegisterRegex`), and `NantucCKeyword` (`NantucCLanguageDefinition.KeywordRegex`), four new static properties have been added:
+- `HostProject` — extended with a syntax highlighting facade. In addition to the existing `NanasmMnemonics` (`NanasmLanguageDefinition.MnemonicRegex`), `AsmRegisters` (`NanasmLanguageDefinition.RegisterRegex`), and `NantucCKeyword` (`NantucCLanguageDefinition.KeywordRegex`), four new static properties have been added:
   - `NanasmOpCodeSizes` -> `NanasmLanguageDefinition.OpCodeSizeRegex` (operand size modifiers: `S8`/`S16`/`S32`/`S64`);
   - `NanasmDirectives` -> `NanasmLanguageDefinition.DirectiveRegex` (assembler directives: `.section .text|.data|.bss`, `.byte`, `.word`, `.dword`, `.quad`, `.ascii[z]`, `.string`, `.space`, `.zero`, `.code`, ...);
   - `NantucCControlFlow` -> `NantucCLanguageDefinition.ControlFlowRegex` (branching/loops/jumps: `if`, `else`, `while`, `for`, `do`, `break`, `continue`, `return`);
@@ -191,7 +201,7 @@ Short labels:
 - **Nantuc.Samples.InWeb**: migrated from `CompileToIR(baseAddress, optimize)` to `Compile(baseAddress, optimize)` — ready-made optimizers are not yet available, so the `optimize` flag is reserved for future use; it is passed as `false` for both disassembly (for readability) and execution (for CLI parity).
 - **Nantuc.Samples.InWeb**: switched to `AsText()` methods (`BiosStatus.AsText`, `IdState.AsText`, `RegType.AsText`, etc.) instead of `ToString()` when rendering statuses, opcodes, and registers.
 - **Nantuc.Samples.InWeb**: moved the dark theme from component-scoped CSS to the global `app.css`; only rules for `runtime-section` and `registers-panel` remain in the scoped file.
-- **Nantuc.Samples.InWeb**: `VmHostFactory.CreateDefault()`, `SynchronousIOStream`, and the live writer are now instantiated per run inside `using` blocks — native handles do not outlive the method, eliminating the need for manual resource cleanup on page navigation.
+- **Nantuc.Samples.InWeb**: `HostFactory.CreateDefault()`, `SynchronousIOStream`, and the live writer are now instantiated per run inside `using` blocks — native handles do not outlive the method, eliminating the need for manual resource cleanup on page navigation.
 
 ### Fixed
 - **Nantuc.Samples.InWeb**: a named regex group containing a hyphen (`(?<opcode-size>...)`) crashed the component during type initialization — .NET interprets `(?<a-b>...)` as a **balanced group** and throws a `RegexParseException` (`UndefinedNamedReference, b`). Renamed the group to `opcodesize`. General rule: when wrapping library regexes, group names must match `^\w+$` (hyphens are invalid).
@@ -398,7 +408,7 @@ Short labels:
 ## [0.32.0] - 2026-12-06
 
 ### Added
-- Kernel tests in `tests/Nantuc.VmApplication.Tests/Kernel`: processor execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port-bus sector math, device registry ids/slot reuse, and `Dispose` contracts.
+- Kernel tests in `tests/Nantuc.Hosting.Tests/Kernel`: processor execution, flags/branches, stack/`CALL`/`RET`, faults, snapshots, checked RAM access, port-bus sector math, device registry ids/slot reuse, and `Dispose` contracts.
 - `NanasmEncoderCompatibilityTests`: byte-for-byte parity between the test `ProgramBuilder` and the textual nanasm assembler.
 
 ### Changed
@@ -499,7 +509,7 @@ Short labels:
 - `Device` split into 5 `partial` files
 - Fully completed:
   - Snapshots no longer throw: `TryPeek*` + guard on `OpCodeExtension.LastValue`
-  - `LaunchProgramm` resets `_faultData`
+  - `LaunchProgram` resets `_faultData`
   - `HasNeed64IntData` includes `JA`/`JB`, 13 opcodes total
   - `FaultData` no longer goes stale: `ipBefore`, `_lastFaultData = 0` after latching
   - `InstructionPointer` = address of the faulting instruction (`ipBefore`)
@@ -625,11 +635,11 @@ Short labels:
 - Added file `AsyncDeviceExtension.cs`; fully replicates the API methods `GetRamAsNewArray`, `CopyRamTo`, `TryCopyRamTo`, and `ReadRam<T>`; adds extension API:
 	- `ManagerDevices`:
 		- `AsyncDevice CreateAsyncDevice(RamSize, IProcessorPolicy)` - analogous to the native `ManagerDevices.CreateDevice`
-	- `VmEmulator`:
-		- `AsyncDeviceContext? GetAsyncDeviceContext(int)` - analogous to the native `VmEmulator.GetDeviceContext`
-		- `bool TryGetAsyncDeviceContext(int, out AsyncDeviceContext?)` - analogous to the native `VmEmulator.TryGetDeviceContext`
-		- `int RegisterAsyncDevice(DeviceSpec, uint)` - analogous to the native `VmEmulator.RegisterDevice`
-		- `IdState TryRegisterAsyncDevice(DeviceSpec, uint, out int)` - analogous to the native `VmEmulator.TryRegisterDevice`
+	- `Emulator`:
+		- `AsyncDeviceContext? GetAsyncDeviceContext(int)` - analogous to the native `Emulator.GetDeviceContext`
+		- `bool TryGetAsyncDeviceContext(int, out AsyncDeviceContext?)` - analogous to the native `Emulator.TryGetDeviceContext`
+		- `int RegisterAsyncDevice(DeviceSpec, uint)` - analogous to the native `Emulator.RegisterDevice`
+		- `IdState TryRegisterAsyncDevice(DeviceSpec, uint, out int)` - analogous to the native `Emulator.TryRegisterDevice`
 - Added file `ReusableWakeSignal.cs`; `ReusableWakeSignal` component for `AsyncDevice` operation in an asynchronous environment, uses only `AsyncDevice`
 - `Async*` variations for `RunAndKeep`, `RunOnce`, `RunAndCleanup`, and a new class `AsyncRunOutcome`
 - Tests for standard libraries
@@ -661,7 +671,7 @@ Short labels:
 - Refactored the `PortBus` class: replaced its 6 fields with properties that return bit-shift results
 - Slightly rewrote the condition in `Device.LoadProgram` and `Device.TryLoadProgram` for a safer and more predictable behavior
 - **BREAKING:** Renamed namespace `Nantuc.Kernel.Utilies` (`Utilies` -> `Managers`)
-- **BREAKING:** Renamed method `VmEmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
+- **BREAKING:** Renamed method `EmulatorUnsafeExtension.GetRawEmulator` (`GetRawEmulator` -> `GetRawManagerDevices`)
 - **BREAKING:** Replaced the primary constructor `ManagerDevices(PortBus)` with `ManagerDevices(PortSize, DevicePortSize)` in `ManagerDevices`
 - **BREAKING:** Fixed a typo in the class name `VmPojectUnsafeExtension` -> `VmProjectUnsafeExtension`
 
@@ -880,7 +890,7 @@ Short labels:
 - refactored the `RamFileService` class; it now better emulates a real file system but is still considered a Mock class
 
 ### Added
-- `VmCompilerOptimizatorExtension` class - allows extracting IR and AST optimizers from `VmCompilerOptimizator` from the `Nantuc.Compiler` layer
+- `CompilerOptimizerExtension` class - allows extracting IR and AST optimizers from `CompilerOptimizer` from the `Nantuc.Compiler` layer
 - added RAM and register dump flags for the CLI `run` command
 - `try - finally` block for `DeviceContext.Run` and `DeviceContext.DebugRun` to correctly return from the running state to the non-running state
 
@@ -919,7 +929,7 @@ Short labels:
 ## [0.8.3] - 2026-11-05
 
 ### Added
-- new std libraries in `Nantuc.VmApplication.Extensions.StdLibraries.Libraries`: `imath`, `bitops`, `ovf`
+- new std libraries in `Nantuc.Hosting.Extensions.StdLibraries.Libraries`: `imath`, `bitops`, `ovf`
 - added a test for the allocator from `std`
 - 
 ### Changed
@@ -957,7 +967,7 @@ Short labels:
 ## [0.7.4] - 2026-11-01
 
 ### Added
-- **Debugger** in `Nantuc.VmApplication.Extensions.Debugging`:
+- **Debugger** in `Nantuc.Hosting.Extensions.Debugging`:
 	- `Debugger` - step-by-step execution on top of `DeviceContext`: `Step`/`StepOver`/`StepOut`/`Continue`/`ContinueTo`/`RunToEnd`, breakpoints (`AddBreakpoint`/`RemoveBreakpoint`/`ClearBreakpoints`/`HasBreakpoint`), `RequestStop()` (the only thread-safe method - `volatile bool`), `Wake()` from `HALT` (via `ctx.Resume()`), RAM reads (`ReadRam`/`CopyRamTo`/`ReadByte`/`ReadUInt16`/`ReadUInt32`/`ReadUInt64`/`ReadChar`/`ReadCString`), disassembly (`CurrentInstruction`/`DisassembleAt`/`DisassembleProgram` via `StringDisassembler`), best-effort call stack (`GetCallStack`), `Stopped` event. Does not use `AsRawDevice`/`unsafe` - only the public `DeviceContext` API (`RunStepMode`/`StepDebug`/`GetRegistersSnapshot`/`NativeReadOnlyBuffer`).
 	- `DebugStop` (`readonly record struct`) - `Reason` + `InstructionPointer` + `StepCount` + `ProcessorSnapshot` + `ProcessorFault`; property `IsTerminal` (`Completed || Faulted || Error`).
 	- `DebugStopReason` (`enum`) - `None`/`StepComplete`/`Breakpoint`/`Completed`/`Faulted`/`Sleeping`/`StepLimit`/`UserStop`/`Error`.
@@ -1010,7 +1020,7 @@ Short labels:
 - Compiler tests have been split into smaller files.
 
 ### Documentation
-- **VmApplication README:** fixed sections "API and constructors", "Callbacks and results", "Types and return values", "Files, loading, and documentation".
+- **Hosting README:** fixed sections "API and constructors", "Callbacks and results", "Types and return values", "Files, loading, and documentation".
 - **Root README:** code metrics moved to `docs/METRICS.md`.
 - Minor documentation edits.
 
@@ -1051,7 +1061,7 @@ Short labels:
 
 ### Fixed
 - `InstructionDecode.HasNeed64IntData(Opcode opcode)` previously ignored `LOAD_UNSAFE` and `STORE_UNSAFE` - they are now included in the table.
-- XML documentation for the `VmHostProject` class has been fixed and supplemented.
+- XML documentation for the `HostProject` class has been fixed and supplemented.
 
 ### Documentation
 - More detailed XML documentation has been added to `AlignmentExtensions`.
@@ -1061,7 +1071,7 @@ Short labels:
 
 ### Added
 - The Nanasm compiler distinguishes `.data` and `.code` segments.
-- `Nantuc.VmApplication.Unsafe` - new classes for obtaining `Kernel` objects.
+- `Nantuc.Hosting.Unsafe` - new classes for obtaining `Kernel` objects.
 - Full support for WAsm and Native AOT.
 - New tests:
   - check that the ID returned with invalid data is invalid;

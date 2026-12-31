@@ -24,6 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 static class Program
 {
@@ -37,6 +38,11 @@ static class Program
     static bool NoPush = false;
     static bool ForceTag = false;
     static bool SignTag = false;
+
+    // Сколько ждать EOF на stdout/stderr после выхода дочернего процесса.
+    // MSBuild node reuse, VBCSCompiler и restore-демоны могут держать
+    // унаследованные пайпы открытыми уже после выхода прямого ребёнка.
+    static readonly TimeSpan PipeDrainTimeout = TimeSpan.FromSeconds(10);
 
     static readonly List<string> CleanupPaths = [];
 
@@ -138,8 +144,14 @@ static class Program
         if (!skipBuild && File.Exists(compilerProj))
         {
             Console.WriteLine($"build: {compilerProj} (Release)");
+            // -nodeReuse:false и -p:UseSharedCompilation=false не дают
+            // MSBuild-нодам и VBCSCompiler пережить дочерний процесс:
+            // иначе они наследуют пайпы и держат их открытыми, из-за чего
+            // ReadToEnd/чтение stderr может блокироваться навсегда.
             int brc = RunVisible("dotnet", "build", compilerProj,
-                "-c", "Release", "--nologo", "-v", "minimal");
+                "-c", "Release", "--nologo", "-v", "minimal",
+                "-nodeReuse:false",
+                "-p:UseSharedCompilation=false");
             if (brc != 0)
             {
                 Console.Error.WriteLine("error: не удалось собрать Nantuc.Compiler для генерации синтаксиса");
@@ -498,6 +510,16 @@ Environment:
     }
 
     // ---------- запуск процессов ----------
+    //
+    // ВАЖНО: stdout и stderr читаются ПАРАЛЛЕЛЬНО. Последовательное чтение
+    // (сначала ReadToEnd(stdout), потом ReadToEnd(stderr)) — классический
+    // deadlock: если ребёнок пишет много в stderr, буфер переполняется,
+    // ребёнок блокируется на записи, а мы в это время ждём EOF на stdout.
+    //
+    // Кроме того, ждём закрытия пайпов с таймаутом: MSBuild node reuse,
+    // VBCSCompiler и restore-демоны наследуют пайпы и могут держать их
+    // открытыми уже после выхода прямого дочернего процесса. Без таймаута
+    // ReadToEnd() зависает навсегда.
     static (int Code, string StdOut, string StdErr) Capture(string exe, params string[] args)
     {
         var psi = new ProcessStartInfo(exe)
@@ -511,9 +533,17 @@ Environment:
         try
         {
             using var p = Process.Start(psi)!;
-            string stdout = p.StandardOutput.ReadToEnd();
-            string stderr = p.StandardError.ReadToEnd();
+
+            // Параллельное чтение обоих потоков.
+            var outTask = p.StandardOutput.ReadToEndAsync();
+            var errTask = p.StandardError.ReadToEndAsync();
+
             p.WaitForExit();
+
+            // Дожидаемся EOF на пайпах, но не вечно.
+            string stdout = outTask.Wait(PipeDrainTimeout) ? outTask.Result : "";
+            string stderr = errTask.Wait(PipeDrainTimeout) ? errTask.Result : "";
+
             return (p.ExitCode, stdout, stderr);
         }
         catch (Win32Exception)

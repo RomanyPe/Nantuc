@@ -337,7 +337,7 @@ Organization notes:
 - **Call-aware coloring (Stage 3)**: non-leaf functions may still place variables in `r0..r3` when their live range does not overlap a call instruction - `CollectCallClobberedVariables` forbids `r0..r3` only for call-clobbered variables. Functions with inline asm reserve `r0..r3` for RA entirely (`FunctionContext.Create`). Calls never save/restore `r0..r3` around `CALL`.
 - **Indirect calls** may reach any leaf function or `main`: the caller saves its intersection with `IndirectClobbers` = union of leaf clobber sets + `main` clobbers. `main` saves nothing and ends with `END`, but participates in this analysis as a clobbering function. External (`extern`/Nanasm) functions are not analyzed and are treated as preserving home registers.
 - **Parameter marshalling**: parameters 0..3 arrive in `r0..r3`; a parameter whose home is `r0..r3` uses a parallel-move scheduler (cycles are broken through `Scratch0`), a home above `r3` gets a direct `MOV`, a stack home gets `ADDR_SCRATCH = offset; ADDR_SCRATCH += rSP; STORE_IND incoming`. Parameters 4+ come through pseudo-globals `__param_<func>_<name>` and are loaded after the ABI moves (because their home may also be `r0..r3`); `EmitStackParam` requires a register home and emits `LOAD` + cast for non-pointers.
-- **Effect**: `int sum(int a, int b) { return a + b; }` now compiles to 3 instructions - `ADD r0, r1; CASTS.S32 r0; RET` (covered by `tests/Nantuc.VmApplication.Tests/Compiler/AbiTests.cs`).
+- **Effect**: `int sum(int a, int b) { return a + b; }` now compiles to 3 instructions - `ADD r0, r1; CASTS.S32 r0; RET` (covered by `tests/Nantuc.Hosting.Tests/Compiler/AbiTests.cs`).
 
 **`VariableAccessAnalyzer`** (`Nantuc.Compiler.C.CodeGenerator.RegistersAlloc`) - `CollectAddressTakenVars`: names `x` to which `&x` is applied (address-taken variables are excluded from coloring); the walk also visits the target expression of `goto *expr`. Def/use positions are now computed by `CfgBuilder` per basic block.
 
@@ -587,7 +587,7 @@ InstructionEncoder.Decode(raw);   // "ADD r1, r2" / "CASTS.S32 r0" / "UNKNOWN" i
 
 ## Module proximity to the user
 
-Medium. The Nantuc C user works through `VmApplication.Compile(source)`; the language/extension author - here.
+Medium. The Nantuc C user works through `Hosting.Compile(source)`; the language/extension author - here.
 
 - Author of new syntax - `Lexer`/`Parser` (partials in `Parser/*.cs`)/`ASTNode` (`C/AST/`).
 - Author of optimizations - `IAstOptimizationRule`/`IOptimizerIRRule`.

@@ -1,4 +1,4 @@
-﻿using Nantuc.VmApplication.Project;
+﻿using Nantuc.Hosting.Project;
 
 namespace Nantuc.CLI.Tests;
 

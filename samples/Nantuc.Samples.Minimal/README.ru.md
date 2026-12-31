@@ -2,8 +2,8 @@
 
 > Минимальный рабочий пример платформы Nantuc: компилирует Nantuc C-программу "Hello world. Привет мир", запускает её на виртуальной машине и выводит UTF-16 строку в `Console.Out` через порт-устройство.
 > Показывает полный путь "исходник -> байткод -> VM -> I/O" на одном экране.
-> Зависит от `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно - `VmApplication`, `Compiler`, `Kernel`).
-> [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
+> Зависит от `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.ru.md)` (транзитивно - `Hosting`, `Compiler`, `Kernel`).
+> [← Корень](../../README.ru.md), [Hosting](../../src/Nantuc.Hosting/README.ru.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md)
 
 ## Содержание
 - [Об этом модуле](#об-этом-модуле)
@@ -16,12 +16,12 @@
 
 ## Об этом модуле
 
-`Nantuc.Samples.Minimal` - это **один файл `Program.cs` с top-level statements** (без `class Program`, без namespace). Проект - `Exe`, `net10.0`, зависит только от `VmApplication.Extensions`. Это "hello world" для платформы: если вы никогда не видели Nantuc, начните отсюда.
+`Nantuc.Samples.Minimal` - это **один файл `Program.cs` с top-level statements** (без `class Program`, без namespace). Проект - `Exe`, `net10.0`, зависит только от `Hosting.Extensions`. Это "hello world" для платформы: если вы никогда не видели Nantuc, начните отсюда.
 
 Что демонстрирует пример:
 
-1. **`VmHostFactory.CreateDefault()`** - создание `VmHost` (проект + эмулятор) одной строкой.
-2. **`SaveFileProject` / `SaveFileInclude`** - запись исходника и include-файлов в `RamFileService` (in-memory, без реальной ФС). Используются `Libraries.print_nc` и `Libraries.io_nanasm` из `VmApplication.Extensions`.
+1. **`HostFactory.CreateDefault()`** - создание `Host` (проект + эмулятор) одной строкой.
+2. **`SaveFileProject` / `SaveFileInclude`** - запись исходника и include-файлов в `RamFileService` (in-memory, без реальной ФС). Используются `Libraries.print_nc` и `Libraries.io_nanasm` из `Hosting.Extensions`.
 3. **`DeviceSpec.Create(RamSize.MB16, name: "ConsoleVM")`** - VM с 16 MiB RAM и именем `"ConsoleVM"`.
 4. **`QueuedIOStream(Console.Out, PortCharEncoding.Utf16)`** - асинхронное устройство вывода, UTF-16LE, регистрируется на `sector 1`.
 5. **`TryRegisterDevice`** - регистрация VM на `sector 0` и I/O на `sector 1`. Возвращает `IdState` вместо `int < 0`.
@@ -49,7 +49,7 @@ void main()
 
 ```
 Nantuc.Samples.Minimal/
-├── Nantuc.Samples.Minimal.csproj   # net10.0, Exe, ref -> VmApplication.Extensions
+├── Nantuc.Samples.Minimal.csproj   # net10.0, Exe, ref -> Hosting.Extensions
 └── Program.cs                       # top-level statements, 60 строк
 ```
 
@@ -63,7 +63,7 @@ Nantuc.Samples.Minimal/
 
 | Шаг | Код | Что делает |
 |---|---|---|
-| 1 | `using var host = VmHostFactory.CreateDefault();` | `VmHost` с `RamFileService` + дефолтный `PortBus` (`PortSize.KB64`, `DevicePortSize.B16`) |
+| 1 | `using var host = HostFactory.CreateDefault();` | `Host` с `RamFileService` + дефолтный `PortBus` (`PortSize.KB64`, `DevicePortSize.B16`) |
 | 2 | `host.Project.SaveFileProject("main.nc", source);` | Кладёт исходник в `RamFileService` под `ProjectPath/main.nc` |
 | 3 | `host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);` | Кладёт asm-lib в `IncludePath/io.nanasm` |
 | 4 | `host.Project.SaveFileInclude("print.nc", Libraries.print_nc);` | Кладёт C-lib в `IncludePath/print.nc` |
@@ -75,7 +75,7 @@ Nantuc.Samples.Minimal/
 | 10 | `ProcessorResult fault = vm.Run();` | Запускает до `END`/fault'а, возвращает `ProcessorResult` (`Fault`, `Elapsed`, `Steps`) |
 | 11 | `if (fault.Fault.Status != BiosStatus.EndProgram) ...` | Проверяет `fault.Fault.Status` и выводит `fault.Fault.InstructionPointer` |
 
-`CompileToIR(ulong, bool)` - extension из `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (`ProjectExtension`). Внутри вызывает `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` и передаёт файлы в `VmHostProject.CompileToIR(files, baseAddress, optimize)` (который использует `ProjectBuilder.Build`).
+`CompileToIR(ulong, bool)` - extension из `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.ru.md)` (`ProjectExtension`). Внутри вызывает `ProjectBuilder.GetSourceFiles(proj.FileService, proj.Paths)` и передаёт файлы в `HostProject.CompileToIR(files, baseAddress, optimize)` (который использует `ProjectBuilder.Build`).
 
 `TryRegisterDevice`/`TryGetDeviceContext` - новый API эмулятора, возвращает `IdState`/`bool` вместо "магических" отрицательных id и `null`. См. раздел "`IdState` vs `int` / `null`" ниже.
 
@@ -116,7 +116,7 @@ fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "project", "main.nc"), source
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "io.nanasm"), Libraries.io_nanasm);
 fs.SaveFile(Path.Combine(AppContext.BaseDirectory, "include", "print.nc"), Libraries.print_nc);
 
-using var host = VmHostFactory.CreateDefault(fileService: fs);
+using var host = HostFactory.CreateDefault(fileService: fs);
 ```
 
 `DefaultFileService.SaveFile` вызывает `File.WriteAllText`, поэтому каталоги `project` и `include` должны уже существовать.
@@ -133,10 +133,10 @@ using var host = VmHostFactory.CreateDefault(fileService: fs);
 - Запустить `dotnet run` в `Nantuc.Samples.Minimal` - на экран выведется `Hello world. Привет мир` (UTF-16).
 - Использовать как шаблон для своих примеров: копировать структуру `SaveFileProject` -> `TryRegisterDevice` -> `TryGetDeviceContext` -> `CompileToIR` -> `TryLoadProgram` -> `Run`.
 - Проверять `IdState` от `TryRegisterDevice` - это заменяет старую проверку `deviceId < 0`.
-- Для отладки заменить `Run()` на `RunStepMode` + `StepDebug`, как в `[VmApplication README](../../src/Nantuc.VmApplication/README.ru.md)`.
+- Для отладки заменить `Run()` на `RunStepMode` + `StepDebug`, как в `[Hosting README](../../src/Nantuc.Hosting/README.ru.md)`.
 
 **Что не стоит делать:**
-- Менять `portsPerDevice` в `VmHostFactory.CreateDefault(...)` без пересчёта `portWrite`/`portFlush` в `print.nc` (см. [Особенная информация](#особенная-информация)).
+- Менять `portsPerDevice` в `HostFactory.CreateDefault(...)` без пересчёта `portWrite`/`portFlush` в `print.nc` (см. [Особенная информация](#особенная-информация)).
 - Рассчитывать, что `optimize: true` изменит сгенерированный код, пока не зарегистрировано ни одного AST-правила (см. [Что исправить, п.2](#что-исправить)).
 - Полагаться на `Console.Out` для кириллицы на Windows без явной настройки `Console.OutputEncoding` (см. [Что исправить, п.3](#что-исправить)).
 
@@ -168,7 +168,7 @@ int portFlush = 0x12;
 - Сектор 1 -> база `1 * 16 = 16 = 0x10`.
 - `Data` (offset 0) -> `0x10`, `Flush` (offset 2) -> `0x12`.
 
-Если поменять `portsPerDevice` в `VmHostFactory.CreateDefault` (например, на `DevicePortSize.B32` = 32), база сектора 1 станет `0x20`, а `portWrite = 0x10` попадёт в **сектор 0** (VM самого себя), и вывод пропадёт или сломается. Это ограничение примера, не платформы.
+Если поменять `portsPerDevice` в `HostFactory.CreateDefault` (например, на `DevicePortSize.B32` = 32), база сектора 1 станет `0x20`, а `portWrite = 0x10` попадёт в **сектор 0** (VM самого себя), и вывод пропадёт или сломается. Это ограничение примера, не платформы.
 
 Адреса вынесены в глобальные переменные `portWrite`/`portFlush`, чтобы их можно было менять под свою топологию секторов.
 
@@ -193,7 +193,7 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 
 ### `optimize: true` - no-op
 
-`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но дефолтный `VmHostProject.Optimizator.VmAstOptimizer` создаётся без правил (`Count == 0`), поэтому вызов ничего не делает. В этом примере `optimize: true` - "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
+`CompileToIR(0, optimize: true)` включает только AST-оптимизации. Но дефолтный `HostProject.Optimizator.CompilerAstOptimizer` создаётся без правил (`Count == 0`), поэтому вызов ничего не делает. В этом примере `optimize: true` - "флаг на будущее". См. [Что исправить, п.2](#что-исправить).
 
 ### `Run()` / `DebugRun()` и `ProcessorResult`
 
@@ -215,11 +215,11 @@ char c = (char)(pendingLowByte.Value | (b << 8));
 ## Что исправить
 
 1. **`QueuedIOStream` в WAsm - фоновый drain.**  
-   Файл: `Nantuc.VmApplication.Extension/Emulator/IO/QueuedIOStream.cs`. В WAsm `Task.Run` может не выполниться до конца синхронного `Main`, потому что нет event loop для фоновой задачи.  
+   Файл: `Nantuc.Hosting.Extension/Emulator/IO/QueuedIOStream.cs`. В WAsm `Task.Run` может не выполниться до конца синхронного `Main`, потому что нет event loop для фоновой задачи.  
    Фикс: для WAsm-примеров использовать `SynchronousIOStream`, либо задокументировать в `README`/`STDLIBRARIES`, что `QueuedIOStream` требует явного `await`/`Dispose`.
 
 2. **`optimize: true` сейчас - no-op.**  
-   Файл: `Program.cs` + `Nantuc.VmApplication/Project/VmCompilerOptimizator.cs`. Дефолтный `AstOptimizer` создаётся без правил (`VmHostProject.Optimizator.VmAstOptimizer.Count == 0`), поэтому `optimize: true` лишь вызывает пустой конвейер `Optimize`.  
+   Файл: `Program.cs` + `Nantuc.Hosting/Project/CompilerOptimizer.cs`. Дефолтный `AstOptimizer` создаётся без правил (`HostProject.Optimizator.CompilerAstOptimizer.Count == 0`), поэтому `optimize: true` лишь вызывает пустой конвейер `Optimize`.  
    Фикс: либо зарегистрировать реальные AST-правила, либо задокументировать `optimize` как зарезервированный флаг и передавать `false` в примере.
 
 3. **Кириллица в `Console.Out`.**  

@@ -1,7 +1,7 @@
 ﻿# Nantuc.Cli - README
 
 > Command-line interface for the Nantuc platform: compile projects to bytecode, run programs in the virtual machine, disassemble binaries, and manage include libraries.
-> [← Root](../../README.md), [Common](../Nantuc.Common/README.md), [Contracts](../Nantuc.Contracts/README.md), [Diagnostics](../Nantuc.Diagnostics/README.md), [Kernel](../Nantuc.Kernel/README.md), [Compiler](../Nantuc.Compiler/README.md), [VmApplication](../Nantuc.VmApplication/README.md)
+> [← Root](../../README.md), [Common](../Nantuc.Common/README.md), [Contracts](../Nantuc.Contracts/README.md), [Diagnostics](../Nantuc.Diagnostics/README.md), [Kernel](../Nantuc.Kernel/README.md), [Compiler](../Nantuc.Compiler/README.md), [Hosting](../Nantuc.Hosting/README.md)
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## About this module
 
-`Nantuc.Cli` is the command-line entry point for the Nantuc platform. The module is a thin wrapper over the public API of `Nantuc.VmApplication` and provides these commands:
+`Nantuc.Cli` is the command-line entry point for the Nantuc platform. The module is a thin wrapper over the public API of `Nantuc.Hosting` and provides these commands:
 
 - **compile** (`compile`, `nancl`, `build`) - compile project source files (Nantuc C / Nanasm) into a binary image `program.bin`;
 - **run** - load and execute a compiled program in the virtual machine emulator;
@@ -34,7 +34,7 @@
 - **help** (`help`, `h`) - print usage help;
 - **version** (`--version`, `version`) - print the package version.
 
-The CLI contains no compilation or execution logic of its own - all operations are delegated to the corresponding services from `Nantuc.VmApplication` and `Nantuc.Compiler`. The module's job is to parse command-line arguments, configure the file service and project paths, invoke the required scenario, and print the result (or error) to the console.
+The CLI contains no compilation or execution logic of its own - all operations are delegated to the corresponding services from `Nantuc.Hosting` and `Nantuc.Compiler`. The module's job is to parse command-line arguments, configure the file service and project paths, invoke the required scenario, and print the result (or error) to the console.
 
 The module targets `net10.0` and uses `Testably.Abstractions` for file system abstraction, which allows commands to be tested with `MockFileSystem`.
 
@@ -95,7 +95,7 @@ Compiles the project into a binary file `program.bin` and saves it to the specif
 
 **Behavior:**
 - Without the optimization flag, `Compile(BaseAddressProgram, false)` is called and the result is saved as-is.
-- With the optimization flag, `CompileToIR(BaseAddressProgram, true)` is called, then `OptimizationIR(res, 5)` and `Build()`. `VmHostProjectBuilder` is built with `WithOptimizator(null)`, so `Build()` creates a default `VmCompilerOptimizator` (standard AST and IR rule sets).
+- With the optimization flag, `CompileToIR(BaseAddressProgram, true)` is called, then `OptimizationIR(res, 5)` and `Build()`. `HostProjectBuilder` is built with `WithOptimizator(null)`, so `Build()` creates a default `CompilerOptimizer` (standard AST and IR rule sets).
 - On compilation errors, prints `code.Errors` to the command's output writer (`wr`; `CliApplication` passes stdout there) and returns code `-1`.
 - On success, saves `<dir>/program.bin` through `IFileService.SaveFile`; missing parent directories are created by `FileSystemLibraryFileService.SaveFile`.
 
@@ -123,7 +123,7 @@ Loads a binary file into the virtual machine emulator and executes it.
 - `-dr`, `-dumpr`, `-dump-registers <file>` - after execution, write a register dump to exactly `<file>`: 32 lines of the form `r0: <value>` (one line per register). Parent directories are created if needed. The same file-path validation as for `-dm` applies.
 
 **Behavior:**
-- Reads the image through `IFileService.ReadFile`, converts it to bytes with Latin1, creates a `VmEmulatorBuilder` and configures the port size and ports per device.
+- Reads the image through `IFileService.ReadFile`, converts it to bytes with Latin1, creates a `EmulatorBuilder` and configures the port size and ports per device.
 - Registers the VM device (`DeviceSpec.Create(ram)`) at sector `0` and the I/O device `SynchronousIOStream(Console.Out, PortCharEncoding.Utf16)` as `"iostream"` at sector `1`.
 - Loads the program at address `0` with `TryLoadProgram`. On load failure, prints the error and returns `-1`.
 - Runs the program with `ctx.Run(new LaunchOptions(0, limit, showTimer))`, which returns `ProcessorResult(Fault, Elapsed, Steps)`. It always prints `Total steps` and `Elapsed`; if `res.Fault.Status != BiosStatus.EndProgram`, it prints the fault status, fault data, instruction pointer and opcode.
@@ -243,8 +243,8 @@ nantuc --version
 
 `Nantuc.Cli` references:
 
-- **`Nantuc.VmApplication.Extensions`** - provides `VmHostProjectBuilder`, `VmEmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `Disassembler`, `DisassemblyResult`, `NanasmDecompiler`, `StringDisassembler`, and other types required for compilation, execution, disassembly, and decompilation.
-- **`Nantuc.Compiler`** (transitively via `VmApplication.Extensions`) - the Nantuc C compiler and assembler.
+- **`Nantuc.Hosting.Extensions`** - provides `HostProjectBuilder`, `EmulatorBuilder`, `CompilationResult`, `DeviceSpec`, `SynchronousIOStream`, `Disassembler`, `DisassemblyResult`, `NanasmDecompiler`, `StringDisassembler`, and other types required for compilation, execution, disassembly, and decompilation.
+- **`Nantuc.Compiler`** (transitively via `Hosting.Extensions`) - the Nantuc C compiler and assembler.
 - **`Nantuc.Kernel`** (transitively) - the virtual machine kernel.
 - **`Nantuc.Common`** - shared types (`RamSize`, `PortSize`, `DevicePortSize`, `BiosStatus`, `RegType`, etc.).
 - **`Testably.Abstractions`** `11.1.0` - file system abstraction for testability.
@@ -257,4 +257,4 @@ nantuc --version
 - **Project and includes** - when reading a file, `FileSystemLibraryFileService` first looks in `IncludePath`, then in `ProjectPath` (the current working directory). `SaveFile` overwrites a file already present in `IncludePath`; otherwise it writes to `ProjectPath`.
 - **Encoding** - project and include files are read and written in UTF-8. Binary images are converted to/from strings using Latin1 encoding (byte-for-byte correspondence).
 - **Return codes** - commands return `0` on success and negative values on errors: `-1` on compilation/execution failure, a decompiler error, `lib` errors, or no command; `-2` on invalid arguments; `-3` on an unknown command; `-4` when `compile`, `run` or `disasm` is invoked with no arguments at all. `lib exist` returns `1` if the include is not found (a check result, not an error). `run` returns `(int)regs[RegType.r0]`, so a successful program can return any integer value.
-- **Optimization** - with `compile -o`, `VmHostProjectBuilder` is given a null optimizator, so `Build()` creates a default `VmCompilerOptimizator` with the standard AST and IR rule sets; `CompileToIR(..., true)` is followed by 5 passes of `OptimizationIR(res, 5)` and `Build()`.
+- **Optimization** - with `compile -o`, `HostProjectBuilder` is given a null optimizator, so `Build()` creates a default `CompilerOptimizer` with the standard AST and IR rule sets; `CompileToIR(..., true)` is followed by 5 passes of `OptimizationIR(res, 5)` and `Build()`.

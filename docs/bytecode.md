@@ -39,7 +39,7 @@ Key requirement: **the base address at which the program is loaded must be a mul
 - `IsRunning` - whether the program is executing.
 - `IsSleeping` - the processor is in `HALT` mode (waiting to be woken).
 
-### 2.3. Initial initialization (`LaunchProgramm`)
+### 2.3. Initial initialization (`LaunchProgram`)
 
 | Field  | Value |
 |--------|-------|
@@ -311,7 +311,7 @@ All instructions modify only `Reg1`.
 3. `if rIP >= RAM.Length -> SegmentationFault`
 4. `rSP += 8` (only after a successful read and target check)
 
-`stackBase` - the value of `rSP` immediately after `LaunchProgramm` (top of RAM, aligned down to 8).
+`stackBase` - the value of `rSP` immediately after `LaunchProgram` (top of RAM, aligned down to 8).
 
 ### 5.7. Stack
 

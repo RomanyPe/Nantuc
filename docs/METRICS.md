@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 2111 |
+| Members analysed | 2151 |
 | C# files | 332 |
-| Total lines | 38072 |
-| C# classes | 307 |
-| C# records | 34 |
-| C# enums | 14 |
-| Analysed LOC | 12678 |
+| Total lines | 38016 |
+| C# classes | 312 |
+| C# records | 35 |
+| C# enums | 15 |
+| Analysed LOC | 12941 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -20,25 +20,25 @@ Path: `Nantuc.slnx`
 | Cyclomatic avg | 2.8 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 6 |
-| Cyclomatic max | 51 |
-| MI avg | 76.2 |
-| MI minimum | 28.5 |
+| Cyclomatic max | 53 |
+| MI avg | 76.1 |
+| MI minimum | 27.9 |
 
 Highest risk member: `Parser.DefineMacro` (cognitive 45, cyclomatic 23) — `Parser.Preprocessor.cs:292`
-Lowest maintainability: `Processor.Step` (MI 28.5) — `Processor.Step.cs:9`
+Lowest maintainability: `Processor.Step` (MI 27.9) — `Processor.Step.cs:9`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1931 |
+| Light | 0-5 | 1969 |
 | Moderate | 6-10 | 106 |
-| High | 11-20 | 64 |
+| High | 11-20 | 66 |
 | Severe | 21+ | 10 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2111 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2151 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -49,7 +49,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2111 m
 | src/Nantuc.Compiler/C/Parser/Parser.Expressions.cs | 229 | Parser | ParseUnary | 21 | 24 | 30 | 2 | 0 | 43.2 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Binary.cs | 169 | ExpressionGenerator | MayAliasWithExpr | 21 | 23 | 21 | 2 | 2 | 47.4 |
 | src/Nantuc.Compiler/C/CodeGenerator/Statement/StatementTypeResolver.cs | 123 | StatementTypeResolver | ResolveRootStructType | 21 | 19 | 26 | 3 | 1 | 45.5 |
-| src/Nantuc.VmApplication/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
+| src/Nantuc.Hosting/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
 | src/Nantuc.Compiler/C/CodeGenerator/FunctionGen/FunctionGenerator.Prologue.cs | 92 | FunctionGenerator | EmitAbiParameterMoves | 21 | 10 | 21 | 4 | 2 | 49.2 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 51 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |
 | src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |

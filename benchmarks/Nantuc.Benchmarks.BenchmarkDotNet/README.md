@@ -1,8 +1,8 @@
 # Nantuc.Benchmarks.BenchmarkDotNet - README
 
 > A benchmark for the Nantuc virtual machine based on **BenchmarkDotNet**: measures execution time and custom VM statistics (steps, MIPS, stability) across 28 cases - 14 **Nantuc C** programs and 14 hand-written **Nanasm** programs for the same algorithms (calls, ALU, memory, bitwise operations, multiplication, branching, division, recursion, pointers, structures, sorting).  
-> Depends on `[Nantuc.Benchmarks.Core](../Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj)`, which references `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)`; the case sources and `Stats`/`StatsResult` are shared with `Nantuc.Benchmarks`.  
-> [← Root](../../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
+> Depends on `[Nantuc.Benchmarks.Core](../Nantuc.Benchmarks.Core/Nantuc.Benchmarks.Core.csproj)`, which references `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)`; the case sources and `Stats`/`StatsResult` are shared with `Nantuc.Benchmarks`.  
+> [← Root](../../README.md), [Hosting](../../src/Nantuc.Hosting/README.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
 ## Table of Contents
 - [About this module](#about-this-module)
@@ -20,7 +20,7 @@
 
 The module:
 
-1. Creates a `VmHost` via `VmHostFactory.CreateDefault` and registers one `Device` (64 MiB RAM) on `sector 0`.
+1. Creates a `Host` via `HostFactory.CreateDefault` and registers one `Device` (64 MiB RAM) on `sector 0`.
 2. Compiles and loads a program in `GlobalSetup` - **outside the measurement** - using the case's `Language` (`NantucC` or `Nanasm`). It also performs one warm-up `ctx.Run` there to record the step count.
 3. For each case in `Cases` (14 C + 14 Asm = 28) executes the `[Benchmark]` method `RunVm`, which runs the VM once (`ctx.Run`), records the executed steps in `NantucStatsStore.StepsPerCase`, and returns them.
 4. Outputs the standard BenchmarkDotNet report plus custom VM columns, writes `nantuc-vm-stats.txt` via `NantucStatsExporter`, and saves artifacts to `BenchmarkDotNet.Artifacts/`. Allocations are **not** measured by default: `[MemoryDiagnoser]` is no longer applied.
@@ -33,7 +33,7 @@ Key roles:
 - **`BenchCase.cs`, `SourceCasesNantucC.cs`, `SourceCasesNanasm.cs`, `Stats.cs`, `StatsResult.cs`** - moved to the shared `Nantuc.Benchmarks.Core` project (used by both `Nantuc.Benchmarks` and this module).
 - **`Program.cs`** - entry point: `BenchmarkRunner.Run<NantucBenchmarks>()`.
 
-This module serves as an example of **how to use `VmApplication` together with BenchmarkDotNet**: it does not touch `Kernel` directly, only through `VmHost`/`DeviceContext`, and demonstrates that the public API is sufficient for benchmarking without hacks.
+This module serves as an example of **how to use `Hosting` together with BenchmarkDotNet**: it does not touch `Kernel` directly, only through `Host`/`DeviceContext`, and demonstrates that the public API is sufficient for benchmarking without hacks.
 
 ## Local project tree
 
@@ -108,12 +108,12 @@ public class NantucBenchmarks
 - `[MemoryDiagnoser]` is **not** applied anymore (it was removed in 0.35.0). The default run reports time statistics and the custom VM columns, but not managed allocations. Add `[MemoryDiagnoser]` back if allocation data is needed.
 - `[ParamsSource]` - BenchmarkDotNet will iterate through all 28 cases (14 C + 14 Asm). The parameter is `BenchCase`; it no longer has a custom `ToString()`, so the report uses the record-generated representation of all fields (including the program text). Custom columns extract the short case name with `NantucStatsHelper.ExtractCaseName`.
 - `GlobalSetup`:
-  - creates a `VmHost` and registers a device;
+  - creates a `Host` and registers a device;
   - compiles `Case.ProgramText` via `Compile(..., optimize: true, Case.Language)`;
   - throws an `InvalidOperationException` with a list of errors if compilation fails;
   - loads the program via `ctx.TryLoadProgram(res.Program, 0, out error)`;
   - performs one unmeasured warm-up run (`ctx.Run(new LaunchOptions(ShowTimer: true)).Steps`) and stores the step count in `NantucStatsStore.StepsPerCase`.
-- `GlobalCleanup` - disposes the `VmHost`.
+- `GlobalCleanup` - disposes the `Host`.
 - `RunVm`:
   - gets the `DeviceContext`;
   - calls `ctx.Run(new LaunchOptions(ShowTimer: true))` and reads `.Steps` from the returned `ProcessorResult` (`Fault`, `Elapsed`, `Steps`);
@@ -326,7 +326,7 @@ These numbers are not reproducible and are lower than in a cold environment; the
 
 ### `optimize: true` for Nantuc C and Nanasm
 
-`GlobalSetup` calls `Compile(..., optimize: true, Case.Language)`. `ProjectBuilder.Build` passes the C AST to `AstOptimizer.Optimize` only when `optimize` is `true`, and `Compile` does not apply IR optimizations. However, the default `VmCompilerOptimizator` creates an empty `AstOptimizer` with no registered rules, so `optimize: true` is currently effectively a no-op for both Nantuc C and Nanasm. The **IR optimizer is not applied** at all: the benchmark uses `Compile` (direct assembler), not `CompileToIR` + `OptimizationIR`. The measured code is therefore the direct codegen result, not a fully optimized pipeline.
+`GlobalSetup` calls `Compile(..., optimize: true, Case.Language)`. `ProjectBuilder.Build` passes the C AST to `AstOptimizer.Optimize` only when `optimize` is `true`, and `Compile` does not apply IR optimizations. However, the default `CompilerOptimizer` creates an empty `AstOptimizer` with no registered rules, so `optimize: true` is currently effectively a no-op for both Nantuc C and Nanasm. The **IR optimizer is not applied** at all: the benchmark uses `Compile` (direct assembler), not `CompileToIR` + `OptimizationIR`. The measured code is therefore the direct codegen result, not a fully optimized pipeline.
 
 ### C vs Asm: integer width and overflow
 
@@ -415,7 +415,7 @@ In descending order of severity.
    Fix: remove the `PackageReference` if you do not use VS diagnostics (or keep it with a comment).
 
 6. **`optimize: true` is hardcoded while the AST optimizer has no rules, so optimization contribution cannot be measured.**  
-   Files: `NantucBenchmarks.cs`, `GlobalSetup` + `BenchCase.cs` + `src/Nantuc.VmApplication/Project/VmCompilerOptimizator.cs`.  
+   Files: `NantucBenchmarks.cs`, `GlobalSetup` + `BenchCase.cs` + `src/Nantuc.Hosting/Project/CompilerOptimizer.cs`.  
    `BenchCase` lets you choose the language but not the optimization mode; `Compile` is always called with `optimize: true`. In the default host `AstOptimizer` has an empty rule list, so the flag currently has no effect, and there is no `OptimizeAst` switch to compare modes once rules exist.  
    Fix: register AST rules (if intended) and add an `OptimizeAst` property to `BenchCase` (default `true`) passed to `Compile`; otherwise document that the flag is reserved.
 

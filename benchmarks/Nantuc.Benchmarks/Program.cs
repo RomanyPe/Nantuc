@@ -1,9 +1,9 @@
 ﻿using Nantuc.Benchmarks.Core;
 using Nantuc.Common;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.Disassembler;
-using Nantuc.VmApplication.Project;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.Disassembler;
+using Nantuc.Hosting.Project;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
@@ -121,7 +121,7 @@ internal class Program
             return 2;
         }
 
-        using var host = VmHostFactory.CreateDefault();
+        using var host = HostFactory.CreateDefault();
         int deviceId = host.Emulator.RegisterDevice(
             DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM"), 0);
 
@@ -156,7 +156,7 @@ internal class Program
     // ─────────── Родитель: in-process (как раньше) ───────────
     private static int RunParentInProcess(BenchCase[] cases)
     {
-        using var host = VmHostFactory.CreateDefault();
+        using var host = HostFactory.CreateDefault();
         int deviceId = host.Emulator.RegisterDevice(
             DeviceSpec.Create(ramSize: RamSize.MB64, name: "ConsoleVM"), 0);
 

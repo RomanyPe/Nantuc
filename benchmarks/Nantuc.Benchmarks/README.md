@@ -1,8 +1,8 @@
 # Nantuc.Benchmarks - README
 
 > Console benchmark for the Nantuc virtual machine: measures MIPS (million instructions per second), stability, JIT/warmup impact, and statistics over a series of runs on typical workloads (memory, ALU, calls, stack, bit operations, multiplication, branches, recursion, pointers, structs, sorting). Each algorithm is measured **twice**: once compiled from **Nantuc C** (`SourceCasesNantucC`) and once as a hand-written **Nanasm** program (`SourceCasesNanasm`) - 28 cases in total.  
-> `Nantuc.Benchmarks` references `Nantuc.Benchmarks.Core`, which references `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively on `VmApplication`, `Compiler`, `Kernel`); `Core` is shared with `Nantuc.Benchmarks.BenchmarkDotNet`.  
-> [← Root](../../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
+> `Nantuc.Benchmarks` references `Nantuc.Benchmarks.Core`, which references `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)` (transitively on `Hosting`, `Compiler`, `Kernel`); `Core` is shared with `Nantuc.Benchmarks.BenchmarkDotNet`.  
+> [← Root](../../README.md), [Hosting](../../src/Nantuc.Hosting/README.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.md), [Kernel](../../src/Nantuc.Kernel/README.md), [Compiler](../../src/Nantuc.Compiler/README.md)
 
 ## Contents
 - [About this module](#about-this-module)
@@ -19,12 +19,12 @@
 `Nantuc.Benchmarks` is not a library but a **console application** (`<OutputType>Exe</OutputType>`) that:
 
 1. Prints per-test reports and a comparative summary, writes the full report to `logs/result_Benchmark_Logs_YYYY-MM-DD_HH-mm-ss.txt`, and with `--csv` writes a per-iteration CSV next to it. Interactive in-process runs also draw a progress bar (`PrintProgress`); `--isolate` prints `[run ]`/`[done]` lines instead.
-2. Creates a `VmHost` via `VmHostFactory.CreateDefault` and registers one `Device` (RAM 64 MiB) at `sector 0`; in `--isolate` every child process creates its own host and device for its single case.
+2. Creates a `Host` via `HostFactory.CreateDefault` and registers one `Device` (RAM 64 MiB) at `sector 0`; in `--isolate` every child process creates its own host and device for its single case.
 3. Runs **28 fixed programs** - 14 **Nantuc C** programs (`SourceCasesNantucC.cs`) and 14 **Nanasm** programs for the same algorithms (`SourceCasesNanasm.cs`), named `<Case>` and `<Case>_Asm`. By default each program runs `WarmupRuns=40` + `Runs=40` times (defaults in `Program`; see the `launchSettings.json` note below).
 4. Collects MIPS, elapsed, and steps for each measured run, and computes statistics (`Stats`/`StatsResult`): mean, median, trimmed means, percentiles, CV, skewness, JIT impact; the summary also reports steps, CV, ns/instruction, total/mean/min elapsed and Asm/C ratios.
 5. Accepts command-line flags: `-r <N>` (runs per case), `-w <N>` (warmup runs per case), `-d` (append disassembly), `-q`/`-v` (output mode), `--csv`, `--isolate`, `--parallel <N>`, and the internal `--child <Name>`/`--json <path>` pair; see the table below.
 
-The module is an example of **how to use `VmApplication` for measurements**: it does not touch `Kernel` directly, only through `VmHost`/`DeviceContext`, and shows that the public API is sufficient for benchmarking without hacks. Comparing the `X` and `X_Asm` pairs shows the price of the **C frontend/codegen** on top of the same VM.
+The module is an example of **how to use `Hosting` for measurements**: it does not touch `Kernel` directly, only through `Host`/`DeviceContext`, and shows that the public API is sufficient for benchmarking without hacks. Comparing the `X` and `X_Asm` pairs shows the price of the **C frontend/codegen** on top of the same VM.
 
 Key roles:
 - **`Program.cs`** - entry point and dispatcher (`RunChildMode` / `RunParentIsolated` / `RunParentInProcess`) + `AllCases(...)` array (28 entries, C and `_Asm` interleaved) + argument parsing + reports, summary and CSV export.
@@ -45,7 +45,7 @@ benchmarks/
 │   ├── Program.cs                           # Main dispatcher + AllCases + args + reports/summary/CSV
 │   ├── BenchRunner.cs                       # BenchRunner + ListExtensions.ComputeVariance
 │   └── Properties/launchSettings.json       # "Nantuc.Benchmarks" profile: --isolate -q
-└── Nantuc.Benchmarks.Core/                  # net10.0 library; ref -> VmApplication.Extensions
+└── Nantuc.Benchmarks.Core/                  # net10.0 library; ref -> Hosting.Extensions
     ├── Nantuc.Benchmarks.Core.csproj
     ├── SourceCasesNantucC.cs                # all 14 Nantuc C sources (callMc...sortMc)
     ├── SourceCasesNanasm.cs                 # the same 14 algorithms in Nanasm (callMc...sortMc)
@@ -72,10 +72,10 @@ The project is an `Exe` and has no public API. Below is the internal structure u
 1. `ParseArgs(args)` parses all flags and validates `-r`/`-w`.
 2. If `--child <Name>` is given, `RunChildMode()` runs only that case and returns its exit code.
 3. Otherwise it builds `AllCases(_runs, _runsWarmup)` (28 cases: 14 C + 14 Asm; Asm entries pass `Language: SourceLanguage.Nanasm`) and calls `RunParentIsolated(cases)` with `--isolate` or `RunParentInProcess(cases)` by default.
-4. `RunParentInProcess` creates one `VmHost` via `VmHostFactory.CreateDefault()` and one `Device` (`DeviceSpec.Create(RamSize.MB64, "ConsoleVM")`, `sector: 0`), creates a `BenchRunner` per case, then for each case does `TryPrepare()`, the warmup loop, the measured loop and `AppendBenchReport(...)`; at the end it calls `PrintSummary` and `SaveAndPrint` and returns `0`.
+4. `RunParentInProcess` creates one `Host` via `HostFactory.CreateDefault()` and one `Device` (`DeviceSpec.Create(RamSize.MB64, "ConsoleVM")`, `sector: 0`), creates a `BenchRunner` per case, then for each case does `TryPrepare()`, the warmup loop, the measured loop and `AppendBenchReport(...)`; at the end it calls `PrintSummary` and `SaveAndPrint` and returns `0`.
 5. `RunParentIsolated` starts one child process **of the same binary** per case (via `MakeChildPsi`, limited by `--parallel`), reads back a `ChildResult` JSON, builds reports in the original case order, prints the summary and calls `SaveAndPrint`; it returns `0` when all children succeeded and `1` otherwise.
 
-`RunChildMode` (`--child <Name> --json <path>`) is the internal child entry point: it requires `--json` (exit code `4` otherwise), looks up the case in `AllCases` (unknown name -> exit code `2`), creates its own `VmHost`/`Device`, runs the same warmup/measured loop, writes `ChildResult` as camelCase JSON (`name`, `isAsm`, `runs`, `warmup`, `stepsOnce`, `elapsedSeconds`, `mips`, `disassembly`; the last is `null` without `-d`) to `--json`, and exits (prepare failure -> exit code `3`). It prints no per-test report, summary or `logs/` files. The parent puts the temporary JSON in `Path.GetTempPath()` and deletes it after reading.
+`RunChildMode` (`--child <Name> --json <path>`) is the internal child entry point: it requires `--json` (exit code `4` otherwise), looks up the case in `AllCases` (unknown name -> exit code `2`), creates its own `Host`/`Device`, runs the same warmup/measured loop, writes `ChildResult` as camelCase JSON (`name`, `isAsm`, `runs`, `warmup`, `stepsOnce`, `elapsedSeconds`, `mips`, `disassembly`; the last is `null` without `-d`) to `--json`, and exits (prepare failure -> exit code `3`). It prints no per-test report, summary or `logs/` files. The parent puts the temporary JSON in `Path.GetTempPath()` and deletes it after reading.
 
 Command-line flags:
 
@@ -139,7 +139,7 @@ Test programs (`public const string` in `SourceCasesNantucC.cs` / `SourceCasesNa
 ### `BenchRunner`
 
 ```csharp
-public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
+public class BenchRunner(Host host, int deviceId, BenchCase benchCase)
 {
     public BenchCase Case { get; }
     public IReadOnlyList<double> MipsLogs { get; }
@@ -266,10 +266,10 @@ new BenchCase("XorSelf_Asm", SourceCasesNanasm.myNewMc, runs, warmup,
 ```csharp
 using Nantuc.Benchmarks;
 using Nantuc.Benchmarks.Core;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 int deviceId = host.Emulator.RegisterDevice(
     DeviceSpec.Create(RamSize.MB64, "Bench"), sector: 0);
 
@@ -357,14 +357,14 @@ These numbers are not reproducible and are lower than in a cold environment; the
 
 - Never compare cold-environment numbers with real-work numbers, or numbers from different machines: frequency, affinity, JIT, GC, and thermal throttling dominate.
 - Warmup is not a substitute for a fresh environment: it removes JIT effects, but not background load or a hot CPU.
-- Execution mode is part of the conditions: in-process shares one `VmHost`/`Device` and JIT/GC effects between cases; `--isolate` gives each case a new process (removes cross-case influence, adds process-startup overhead to wall time, does not remove JIT tiering inside a case); `--parallel N` makes children compete for cores, so absolute MIPS are lower than with `--parallel 1`. Do not compare numbers across these modes or parallelism settings.
+- Execution mode is part of the conditions: in-process shares one `Host`/`Device` and JIT/GC effects between cases; `--isolate` gives each case a new process (removes cross-case influence, adds process-startup overhead to wall time, does not remove JIT tiering inside a case); `--parallel N` makes children compete for cores, so absolute MIPS are lower than with `--parallel 1`. Do not compare numbers across these modes or parallelism settings.
 - Record the conditions (CPU model, OS, runtime version, power plan, uptime, what was running) next to the results - without them the numbers cannot be compared. `logs/*.txt` contains the stats, but not the machine state.
 
 ## Special notes
 
 ### `optimize: true`, AST, and IR
 
-`BenchRunner.TryPrepare` calls `_host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, _case.Language)`. `Compile` goes through `ProjectBuilder.Build` and, when `optimize` is true, calls `AstOptimizer.Optimize(combinedAst)`. However, the default `VmCompilerOptimizator` creates `AstOptimizer` and `IROptimizer` with empty rule lists (no optimization rules are registered in the repo), so currently the flag has no effect for either Nantuc C or pure Nanasm. **The IR optimizer is not applied**: the benchmark uses `Compile` (direct assembler), not `CompileToIR` + `IROptimizer`, so the numbers are codegen without additional optimizations; `optimize` is a hook for future rules.
+`BenchRunner.TryPrepare` calls `_host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, _case.Language)`. `Compile` goes through `ProjectBuilder.Build` and, when `optimize` is true, calls `AstOptimizer.Optimize(combinedAst)`. However, the default `CompilerOptimizer` creates `AstOptimizer` and `IROptimizer` with empty rule lists (no optimization rules are registered in the repo), so currently the flag has no effect for either Nantuc C or pure Nanasm. **The IR optimizer is not applied**: the benchmark uses `Compile` (direct assembler), not `CompileToIR` + `IROptimizer`, so the numbers are codegen without additional optimizations; `optimize` is a hook for future rules.
 
 ### C vs Asm: integer width and overflow
 
@@ -431,7 +431,7 @@ Child mode (`--child`) writes only the camelCase JSON described above to `--json
 - It does not publish results to external storage (BenchmarkDotNet-style baseline) - only `logs/*.txt` (plus optional `.csv`); the child JSON is temporary.
 - It does not compare Nantuc versions with each other - it only measures the current one.
 - It does not provide a user-facing case or language filter: parent modes always run all 28 cases; `--child <Name>` is an internal single-case JSON path, not a filter for reports.
-- It does not use `BenchmarkDotNet` - everything is manual so that `LaunchOptions(ShowTimer: true)` and the returned `ProcessorResult` can be controlled, with no dependency on `VmHost` inside a third-party framework.
+- It does not use `BenchmarkDotNet` - everything is manual so that `LaunchOptions(ShowTimer: true)` and the returned `ProcessorResult` can be controlled, with no dependency on `Host` inside a third-party framework.
 - It does not test multithreading - each case is single-threaded; in-process uses one `Device` for everything, isolated mode uses one per child, and `--parallel` only runs independent child processes concurrently.
 
 ## What to fix

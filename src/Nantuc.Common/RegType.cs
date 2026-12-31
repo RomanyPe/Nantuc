@@ -107,7 +107,7 @@ public enum RegType : byte
     /// Указатель стека (Stack Pointer).
     /// </summary>
     /// <remarks>
-    /// Инициализируется в <c>Processor.LaunchProgramm</c> вершиной ОЗУ, выровненной
+    /// Инициализируется в <c>Processor.LaunchProgram</c> вершиной ОЗУ, выровненной
     /// по границе 8 байт. Уменьшается на 8 при <see cref="OpCode.PUSH"/> / <see cref="OpCode.CALL"/>
     /// и увеличивается на 8 при <see cref="OpCode.POP"/> / <see cref="OpCode.RET"/>.
     /// При коллизии с областью кучи (<see cref="rHP"/>) возвращается

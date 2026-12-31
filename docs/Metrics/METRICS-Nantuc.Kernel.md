@@ -6,13 +6,13 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 227 |
+| Members analysed | 231 |
 | C# files | 24 |
-| Total lines | 2821 |
+| Total lines | 2818 |
 | C# classes | 26 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 988 |
+| Analysed LOC | 996 |
 | Cognitive avg | 1.0 |
 | Cognitive median | 0 |
 | Cognitive p90 | 3 |
@@ -20,31 +20,31 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | Cyclomatic avg | 2.2 |
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 4 |
-| Cyclomatic max | 49 |
+| Cyclomatic max | 53 |
 | MI avg | 78.5 |
-| MI minimum | 28.5 |
+| MI minimum | 27.9 |
 
-Highest risk member: `Processor.InstructionBodyLOAD` (cognitive 9, cyclomatic 9) — `Processor.Memory.cs:87`
-Lowest maintainability: `Processor.Step` (MI 28.5) — `Processor.Step.cs:9`
+Highest risk member: `Processor.InstructionBodyLOAD` (cognitive 9, cyclomatic 9) — `Processor.Memory.cs:86`
+Lowest maintainability: `Processor.Step` (MI 27.9) — `Processor.Step.cs:9`
 
 ## Risk bands
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 221 |
+| Light | 0-5 | 225 |
 | Moderate | 6-10 | 6 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 227 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 231 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 87 | Processor | InstructionBodyLOAD | 9 | 9 | 24 | 2 | 3 | 48.6 |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 124 | Processor | InstructionBodySTORE | 9 | 9 | 20 | 2 | 3 | 50.8 |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.Step.cs | 9 | Processor | Step | 8 | 49 | 72 | 2 | 0 | 28.5 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 86 | Processor | InstructionBodyLOAD | 9 | 9 | 24 | 2 | 3 | 48.6 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Memory.cs | 123 | Processor | InstructionBodySTORE | 9 | 9 | 20 | 2 | 3 | 50.8 |
+| src/Nantuc.Kernel/ProcessorSystem/Processor.Step.cs | 9 | Processor | Step | 8 | 53 | 70 | 2 | 0 | 27.9 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.MpscRingBuffer.cs | 32 | Processor.MpscRingBuffer | TryEnqueue | 7 | 5 | 12 | 3 | 1 | 57.6 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.MpscRingBuffer.cs | 59 | Processor.MpscRingBuffer | TryDequeue | 7 | 5 | 13 | 3 | 1 | 56.5 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 165 | ManagerDevices | TryAddDevice | 6 | 7 | 33 | 1 | 4 | 45.7 |

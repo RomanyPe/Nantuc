@@ -1,4 +1,4 @@
-﻿using Nantuc.VmApplication.Project;
+﻿using Nantuc.Hosting.Project;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 

@@ -1,9 +1,9 @@
 ﻿using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
-using Nantuc.VmApplication.Emulator;
-using Nantuc.VmApplication.Extensions.DeviceCtx;
-using Nantuc.VmApplication.Extensions.Emulator.IO;
-using Nantuc.VmApplication.Project;
+using Nantuc.Hosting.Emulation;
+using Nantuc.Hosting.Extensions.DeviceCtx;
+using Nantuc.Hosting.Extensions.Emulation.IO;
+using Nantuc.Hosting.Project;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 using System.Text;
@@ -53,7 +53,7 @@ public class RunCommand(string path, PortSize portSize, DevicePortSize devicePor
     {
         ReadOnlySpan<byte> prog = CLIHelper.GetBytesFromText(file.ReadFile(path));
 
-        using var emulator = new VmEmulatorBuilder()
+        using var emulator = new EmulatorBuilder()
             .WithPortBusSize(portSize)
             .WithPortsPerDevice(devicePortSize)
             .Build();

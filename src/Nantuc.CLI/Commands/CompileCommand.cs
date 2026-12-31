@@ -1,6 +1,6 @@
-﻿using Nantuc.VmApplication.Extensions.Host;
-using Nantuc.VmApplication.Extensions.Optimizations;
-using Nantuc.VmApplication.Project;
+﻿using Nantuc.Hosting.Extensions.Execution;
+using Nantuc.Hosting.Extensions.Optimizations;
+using Nantuc.Hosting.Project;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
@@ -37,13 +37,13 @@ public class CompileCommand(bool needOpt, string pathToSave, IFileService fileSe
 
     public int Execute()
     {
-        VmCompilerOptimizator? opt = null;
+        CompilerOptimizer? opt = null;
         if (needOpt)
         {
             // сейчас no-op оптимизаций нет
         }
 
-        var proj = new VmHostProjectBuilder()
+        var proj = new HostProjectBuilder()
             .WithFileService(fileService)
             .WithPaths(config)
             .WithOptimizator(opt)

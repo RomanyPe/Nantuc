@@ -56,34 +56,33 @@ public sealed partial class Processor
         return InstructionBodySTORE(sizeT, reg1, _registers[reg2]);
     }
 
-#if ENABLE_UNSAFE_OPCODES
+
     private BiosStatus InstructionLOAD_UNSAFE(OpCodeSize sizeT, RegType reg)
     {
-        if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
+        if (!_allowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
         ulong adress = Get64IntDataUnSafe();
         return InstructionBodyLOAD_UNSAFE(sizeT, reg, adress);
     }
 
     private BiosStatus InstructionSTORE_UNSAFE(OpCodeSize sizeT, RegType reg)
     {
-        if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
+        if (!_allowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
         ulong adress = Get64IntDataUnSafe();
         return InstructionBodySTORE_UNSAFE(sizeT, reg, adress);
     }
 
     private BiosStatus InstructionLOAD_IND_UNSAFE(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
-        if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
+        if (!_allowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
         return InstructionBodyLOAD_UNSAFE(sizeT, reg1, _registers[reg2]);
     }
 
     private BiosStatus InstructionSTORE_IND_UNSAFE(OpCodeSize sizeT, RegType reg1, RegType reg2)
     {
-        if (!_processorPolicy.AllowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
+        if (!_allowUnsafeOpCodes) return BiosStatus.UnsafeOpCodeForbidden;
         return InstructionBodySTORE_UNSAFE(sizeT, reg1, _registers[reg2]);
     }
 
-#endif
     private BiosStatus InstructionBodyLOAD(OpCodeSize sizeT, RegType reg, ulong adress)
     {
         switch (sizeT)

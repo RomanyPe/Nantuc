@@ -8,11 +8,11 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 | --- | ---: |
 | Members analysed | 748 |
 | C# files | 127 |
-| Total lines | 12211 |
+| Total lines | 12208 |
 | C# classes | 130 |
 | C# records | 7 |
 | C# enums | 1 |
-| Analysed LOC | 5264 |
+| Analysed LOC | 5258 |
 | Cognitive avg | 3.1 |
 | Cognitive median | 1 |
 | Cognitive p90 | 9 |
@@ -20,12 +20,12 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 | Cyclomatic avg | 3.9 |
 | Cyclomatic median | 2 |
 | Cyclomatic p90 | 9 |
-| Cyclomatic max | 44 |
+| Cyclomatic max | 48 |
 | MI avg | 72.9 |
-| MI minimum | 32.2 |
+| MI minimum | 32.1 |
 
 Highest risk member: `Parser.DefineMacro` (cognitive 45, cyclomatic 23) — `Parser.Preprocessor.cs:292`
-Lowest maintainability: `Parser.ProcessDirective` (MI 32.2) — `Parser.Preprocessor.cs:158`
+Lowest maintainability: `AssemblerParser.DispatchInstruction` (MI 32.1) — `AssemblerParser.Instructions.cs:43`
 
 ## Risk bands
 

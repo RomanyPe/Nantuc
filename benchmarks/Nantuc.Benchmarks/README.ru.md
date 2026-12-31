@@ -1,8 +1,8 @@
 # Nantuc.Benchmarks - README
 
 > Консольный бенчмарк виртуальной машины Nantuc: измеряет MIPS (million instructions per second), стабильность, JIT/warmup impact и статистику по серии прогонов на типовых нагрузках (память, ALU, вызовы, стек, битовые операции, умножение, ветвления, рекурсия, указатели, структуры, сортировка). Каждый алгоритм измеряется **дважды**: один раз - из **Nantuc C** (`SourceCasesNantucC`), второй - из рукописной программы на **Nanasm** (`SourceCasesNanasm`), всего 28 кейсов.  
-> `Nantuc.Benchmarks` ссылается на `Nantuc.Benchmarks.Core`, а он - на `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md)` (транзитивно на `VmApplication`, `Compiler`, `Kernel`); `Core` также используют `Nantuc.Benchmarks` и `Nantuc.Benchmarks.BenchmarkDotNet`.  
-> [← Корень](../../README.ru.md), [VmApplication](../../src/Nantuc.VmApplication/README.ru.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
+> `Nantuc.Benchmarks` ссылается на `Nantuc.Benchmarks.Core`, а он - на `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.ru.md)` (транзитивно на `Hosting`, `Compiler`, `Kernel`); `Core` также используют `Nantuc.Benchmarks` и `Nantuc.Benchmarks.BenchmarkDotNet`.  
+> [← Корень](../../README.ru.md), [Hosting](../../src/Nantuc.Hosting/README.ru.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.ru.md), [Kernel](../../src/Nantuc.Kernel/README.ru.md), [Compiler](../../src/Nantuc.Compiler/README.ru.md)
 
 ## Содержание
 - [Об этом модуле](#об-этом-модуле)
@@ -19,12 +19,12 @@
 `Nantuc.Benchmarks` - это не библиотека, а **консольное приложение** (`<OutputType>Exe</OutputType>`), которое:
 
 1. Печатает отчёты по тестам и сравнительную сводку, пишет полный отчёт в `logs/result_Benchmark_Logs_YYYY-MM-DD_HH-mm-ss.txt`, а с `--csv` - ещё и CSV по итерациям рядом с ним. Интерактивный in-process запуск также рисует прогресс-бар (`PrintProgress`); `--isolate` печатает строки `[run ]`/`[done]` вместо него.
-2. Создаёт `VmHost` через `VmHostFactory.CreateDefault`, регистрирует одну `Device` (RAM 64 MiB) на `sector 0`; в `--isolate` каждый дочерний процесс создаёт свой `VmHost` и `Device` для одного кейса.
+2. Создаёт `Host` через `HostFactory.CreateDefault`, регистрирует одну `Device` (RAM 64 MiB) на `sector 0`; в `--isolate` каждый дочерний процесс создаёт свой `Host` и `Device` для одного кейса.
 3. Гоняет **28 фиксированных программ** - 14 программ на **Nantuc C** (`SourceCasesNantucC.cs`) и 14 программ на **Nanasm** для тех же алгоритмов (`SourceCasesNanasm.cs`), с именами `<Case>` и `<Case>_Asm`. По умолчанию каждая программа выполняется `WarmupRuns=40` + `Runs=40` раз (значения по умолчанию в `Program`; см. примечание про `launchSettings.json` ниже).
 4. Собирает MIPS, elapsed, steps по каждому измеряемому прогону, считает статистику (`Stats`/`StatsResult`): mean, median, trimmed means, перцентили, CV, skewness, JIT-impact; сводка также показывает steps, CV, ns/instruction, total/mean/min elapsed и отношения Asm/C.
 5. Принимает аргументы командной строки: `-r <N>` (прогонов на кейс), `-w <N>` (прогонов warmup на кейс), `-d` (добавлять дизассемблер), `-q`/`-v` (режим вывода), `--csv`, `--isolate`, `--parallel <N>` и внутреннюю пару `--child <Name>`/`--json <path>`; см. таблицу ниже.
 
-Модуль - образец того, **как использовать `VmApplication` для измерений**: он не трогает `Kernel` напрямую, только через `VmHost`/`DeviceContext`, и показывает, что публичного API хватает для бенчмарка без хаков. Сравнение пар `X` и `X_Asm` показывает цену **C-фронтенда/кодогенерации** поверх той же VM.
+Модуль - образец того, **как использовать `Hosting` для измерений**: он не трогает `Kernel` напрямую, только через `Host`/`DeviceContext`, и показывает, что публичного API хватает для бенчмарка без хаков. Сравнение пар `X` и `X_Asm` показывает цену **C-фронтенда/кодогенерации** поверх той же VM.
 
 Ключевые роли:
 - **`Program.cs`** - точка входа и диспетчер (`RunChildMode` / `RunParentIsolated` / `RunParentInProcess`) + массив `AllCases(...)` (28 записей, C и `_Asm` вперемешку) + разбор аргументов + отчёты, сводка и CSV.
@@ -45,7 +45,7 @@ benchmarks/
 │   ├── Program.cs                           # Main-диспетчер + AllCases + аргументы + отчёты/сводка/CSV
 │   ├── BenchRunner.cs                       # BenchRunner + ListExtensions.ComputeVariance
 │   └── Properties/launchSettings.json       # профиль "Nantuc.Benchmarks": --isolate -q
-└── Nantuc.Benchmarks.Core/                  # net10.0, библиотека; ссылка -> VmApplication.Extensions
+└── Nantuc.Benchmarks.Core/                  # net10.0, библиотека; ссылка -> Hosting.Extensions
     ├── Nantuc.Benchmarks.Core.csproj
     ├── SourceCasesNantucC.cs                # все 14 Nantuc C-источников (callMc...sortMc)
     ├── SourceCasesNanasm.cs                 # те же 14 алгоритмов на Nanasm (callMc...sortMc)
@@ -72,10 +72,10 @@ benchmarks/
 1. `ParseArgs(args)` разбирает все флаги и валидирует `-r`/`-w`.
 2. Если задан `--child <Name>`, `RunChildMode()` выполняет только этот кейс и возвращает его код выхода.
 3. Иначе строится `AllCases(_runs, _runsWarmup)` (28 кейсов: 14 C + 14 Asm; Asm-записи передают `Language: SourceLanguage.Nanasm`), и вызывается `RunParentIsolated(cases)` при `--isolate` или `RunParentInProcess(cases)` по умолчанию.
-4. `RunParentInProcess` создаёт один `VmHost` через `VmHostFactory.CreateDefault()` и одну `Device` (`DeviceSpec.Create(RamSize.MB64, "ConsoleVM")`, `sector: 0`), создаёт `BenchRunner` на кейс, затем для каждого кейса делает `TryPrepare()`, цикл warmup, цикл измерений и `AppendBenchReport(...)`; в конце вызывает `PrintSummary` и `SaveAndPrint` и возвращает `0`.
+4. `RunParentInProcess` создаёт один `Host` через `HostFactory.CreateDefault()` и одну `Device` (`DeviceSpec.Create(RamSize.MB64, "ConsoleVM")`, `sector: 0`), создаёт `BenchRunner` на кейс, затем для каждого кейса делает `TryPrepare()`, цикл warmup, цикл измерений и `AppendBenchReport(...)`; в конце вызывает `PrintSummary` и `SaveAndPrint` и возвращает `0`.
 5. `RunParentIsolated` запускает по одному дочернему процессу **того же бинарника** на кейс (через `MakeChildPsi`, ограничение - `--parallel`), читает обратно JSON `ChildResult`, собирает отчёты в исходном порядке кейсов, печатает сводку и вызывает `SaveAndPrint`; возвращает `0`, если все дочерние процессы успешны, иначе `1`.
 
-`RunChildMode` (`--child <Name> --json <path>`) - внутренняя точка входа дочернего процесса: требует `--json` (иначе код выхода `4`), ищет кейс в `AllCases` (неизвестное имя -> код `2`), создаёт свои `VmHost`/`Device`, выполняет тот же цикл warmup/измерений, пишет `ChildResult` в camelCase JSON (`name`, `isAsm`, `runs`, `warmup`, `stepsOnce`, `elapsedSeconds`, `mips`, `disassembly`; последнее - `null` без `-d`) в `--json` и завершается (провал подготовки -> код `3`). Он не печатает отчёт по тесту, сводку и не пишет `logs/`. Родитель кладёт временный JSON в `Path.GetTempPath()` и удаляет его после чтения.
+`RunChildMode` (`--child <Name> --json <path>`) - внутренняя точка входа дочернего процесса: требует `--json` (иначе код выхода `4`), ищет кейс в `AllCases` (неизвестное имя -> код `2`), создаёт свои `Host`/`Device`, выполняет тот же цикл warmup/измерений, пишет `ChildResult` в camelCase JSON (`name`, `isAsm`, `runs`, `warmup`, `stepsOnce`, `elapsedSeconds`, `mips`, `disassembly`; последнее - `null` без `-d`) в `--json` и завершается (провал подготовки -> код `3`). Он не печатает отчёт по тесту, сводку и не пишет `logs/`. Родитель кладёт временный JSON в `Path.GetTempPath()` и удаляет его после чтения.
 
 Флаги командной строки:
 
@@ -139,7 +139,7 @@ dotnet run --project benchmarks/Nantuc.Benchmarks -c Release --no-launch-profile
 ### `BenchRunner`
 
 ```csharp
-public class BenchRunner(VmHost host, int deviceId, BenchCase benchCase)
+public class BenchRunner(Host host, int deviceId, BenchCase benchCase)
 {
     public BenchCase Case { get; }
     public IReadOnlyList<double> MipsLogs { get; }
@@ -266,10 +266,10 @@ new BenchCase("XorSelf_Asm", SourceCasesNanasm.myNewMc, runs, warmup,
 ```csharp
 using Nantuc.Benchmarks;
 using Nantuc.Benchmarks.Core;
-using Nantuc.VmApplication;
-using Nantuc.VmApplication.Emulator;
+using Nantuc.Hosting;
+using Nantuc.Hosting.Emulation;
 
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 int deviceId = host.Emulator.RegisterDevice(
     DeviceSpec.Create(RamSize.MB64, "Bench"), sector: 0);
 
@@ -357,14 +357,14 @@ if (runner.Program is { } comp)
 
 - Никогда не сравнивайте числа холодной среды с числами реальной работы или числа с разных машин: частота, affinity, JIT, GC и thermal throttling доминируют.
 - Warmup - не замена свежей среде: он убирает эффекты JIT, но не фоновую нагрузку и не горячий CPU.
-- Режим выполнения - часть условий: in-process делит один `VmHost`/`Device` и эффекты JIT/GC между кейсами; `--isolate` даёт каждому кейсу новый процесс (убирает взаимное влияние кейсов, добавляет накладные расходы на запуск процессов в общее время, но не убирает JIT tiering внутри кейса); `--parallel N` заставляет дочерние процессы конкурировать за ядра, поэтому абсолютные MIPS ниже, чем при `--parallel 1`. Не сравнивайте числа между этими режимами и значениями параллелизма.
+- Режим выполнения - часть условий: in-process делит один `Host`/`Device` и эффекты JIT/GC между кейсами; `--isolate` даёт каждому кейсу новый процесс (убирает взаимное влияние кейсов, добавляет накладные расходы на запуск процессов в общее время, но не убирает JIT tiering внутри кейса); `--parallel N` заставляет дочерние процессы конкурировать за ядра, поэтому абсолютные MIPS ниже, чем при `--parallel 1`. Не сравнивайте числа между этими режимами и значениями параллелизма.
 - Фиксируйте условия (модель CPU, ОС, версию рантайма, план питания, uptime, что работало) рядом с результатами - без них числа нельзя сравнить. `logs/*.txt` содержит статистику, но не состояние машины.
 
 ## Особенная информация
 
 ### `optimize: true`, AST и IR
 
-`BenchRunner.TryPrepare` вызывает `_host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, _case.Language)`. `Compile` проходит через `ProjectBuilder.Build` и при `optimize == true` вызывает `AstOptimizer.Optimize(combinedAst)`. Однако стандартный `VmCompilerOptimizator` создаёт `AstOptimizer` и `IROptimizer` с пустыми списками правил (в репозитории не зарегистрировано ни одного правила оптимизации), поэтому сейчас флаг ни на что не влияет ни для Nantuc C, ни для чистого Nanasm. **IR-оптимизатор не применяется**: бенчмарк использует `Compile` (прямо в ассемблер), а не `CompileToIR` + `IROptimizer`, поэтому числа отражают кодогенерацию без дополнительных оптимизаций; `optimize` - задел под будущие правила.
+`BenchRunner.TryPrepare` вызывает `_host.Project.Compile(_case.ProgramText, ProjectBuilder.BaseAddressProgram, optimize: true, _case.Language)`. `Compile` проходит через `ProjectBuilder.Build` и при `optimize == true` вызывает `AstOptimizer.Optimize(combinedAst)`. Однако стандартный `CompilerOptimizer` создаёт `AstOptimizer` и `IROptimizer` с пустыми списками правил (в репозитории не зарегистрировано ни одного правила оптимизации), поэтому сейчас флаг ни на что не влияет ни для Nantuc C, ни для чистого Nanasm. **IR-оптимизатор не применяется**: бенчмарк использует `Compile` (прямо в ассемблер), а не `CompileToIR` + `IROptimizer`, поэтому числа отражают кодогенерацию без дополнительных оптимизаций; `optimize` - задел под будущие правила.
 
 ### C vs Asm: ширина целых и переполнение
 
@@ -409,7 +409,7 @@ if (runner.Program is { } comp)
 - Не публикует результаты во внешнее хранилище (BenchmarkDotNet-style baseline) - только `logs/*.txt`.
 - Не сравнивает версии Nantuc между собой - только измеряет текущую.
 - Не фильтрует кейсы: `-r`/`-w`/`-d` - единственные флаги, все 28 кейсов запускаются всегда.
-- Не использует `BenchmarkDotNet` - всё вручную, чтобы контролировать `LaunchOptions(ShowTimer: true)` и не зависеть от `VmHost` в чужом фреймворке.
+- Не использует `BenchmarkDotNet` - всё вручную, чтобы контролировать `LaunchOptions(ShowTimer: true)` и не зависеть от `Host` в чужом фреймворке.
 - Не тестирует многопоточность - все кейсы однопоточные, один `Device` на всё.
 
 ## Что исправить

@@ -37,7 +37,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11.0.x' # Или '10.0.x' для консистентности с остальным решением
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: '**/*.csproj'
 

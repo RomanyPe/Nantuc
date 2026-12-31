@@ -3,9 +3,9 @@
 [Русская версия](README.ru.md)
 
 > A demo module of the Nantuc platform, built as a **Blazor WebAssembly** application and running **in the browser**. It contains two pages: `/` - a multi-file editor and universal runner for Nantuc C/Nanasm programs (compilation, disassembly and execution in WAsm, separate compiler and VM outputs, live UART output, registers) and `/snake` - an interactive "Snake" game with a monochrome 32×16 monitor, controlled by keyboard arrows or the on-screen D-pad.
-> Depends on `[Nantuc.VmApplication.Extensions](../../src/Nantuc.VmApplication.Extension/README.md)` (transitively - `VmApplication`, `Compiler`, `Kernel`).
+> Depends on `[Nantuc.Hosting.Extensions](../../src/Nantuc.Hosting.Extension/README.md)` (transitively - `Hosting`, `Compiler`, `Kernel`).
 > Related to the console sample: [`Nantuc.Samples.Scratch`](../Nantuc.Samples.Scratch/README.md) - the same snake "engine", but without a browser.
-> [← Root](../../README.md), [VmApplication](../../src/Nantuc.VmApplication/README.md), [Extensions](../../src/Nantuc.VmApplication.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
+> [← Root](../../README.md), [Hosting](../../src/Nantuc.Hosting/README.md), [Extensions](../../src/Nantuc.Hosting.Extension/README.md), [Compiler](../../src/Nantuc.Compiler/README.md), [Kernel](../../src/Nantuc.Kernel/README.md)
 
 > [!IMPORTANT]
 > The project builds with `<WasmEnableThreads>false</WasmEnableThreads>` and runs without a separate multithreaded WAsm runtime. Both pages use the asynchronous CPU context `AsyncDeviceContext`: `Home.razor` calls `TryRegisterAsyncDevice` / `TryGetAsyncDeviceContext` and then `await vm.Run(launchOptions)`; `Snake.razor` calls `RegisterAsyncDevice` / `GetAsyncDeviceContext` and drives the CPU via `RunStepMode` / `await BatchStep(...)`. The port devices remain synchronous: `SynchronousIOStream` in `Home.razor`, `MonochromeMonitor` and `SnakeCommander` in `Snake.razor`.
@@ -35,7 +35,7 @@
    - the bottom has two separate outputs - "Вывод компилятора" and "Вывод ВМ (UART/console)"; after a run it also shows a register table and an `exit-info` line.
 
    When "Скомпилировать и запустить" is pressed:
-   - `VmHostFactory.CreateDefault()`;
+   - `HostFactory.CreateDefault()`;
    - built-in libraries are saved as includes first: `io.nanasm`, `print.nc`, `alloc.nc`, `bitops.nc`, `heap.nanasm`, `imath.nc`, `ovf.nc`;
    - user files are saved after them (so a user file can override a built-in one): the first file marked `main` - or the first file if none is marked - becomes `SaveFileProject`, all other files become `SaveFileInclude`;
    - `host.Project.Compile(baseAddress: startAddress, optimize: false)` returns a `CompilationResult` directly;
@@ -73,10 +73,10 @@ dotnet run
 **How to run (dev-loop):** `dotnet watch run` - rebuild on changes to `.razor`/`.cs` (including `LibCode.cs`) and static assets.
 
 **What the module demonstrates:**
-- how to integrate `VmApplication` into the browser with the asynchronous CPU context and without `Console` or `Thread.Sleep`;
+- how to integrate `Hosting` into the browser with the asynchronous CPU context and without `Console` or `Thread.Sleep`;
 - the continuous pattern `TryRegisterAsyncDevice` / `TryGetAsyncDeviceContext` + `await vm.Run(launchOptions)` with live UART output, `ProcessorResult` diagnostics, registers and disassembly (`Home.razor`);
 - the pattern **RunStepMode + `await BatchStep` + cooperative yield through a port** - the VM itself says "I've rendered a frame, wake me on the next tick" (`Snake.razor`);
-- a multi-file Nantuc C/Nanasm editor with extension-based syntax highlighting using the `VmHostProject` regex facade;
+- a multi-file Nantuc C/Nanasm editor with extension-based syntax highlighting using the `HostProject` regex facade;
 - integration with **JS Interop** (`snake.js` + `<canvas>`) - the VM knows nothing about `CanvasRenderingContext2D`, the monitor returns `byte[]`, and JS draws it;
 - two approaches to input: **Blazor keyboard/pointer events** (Snake) vs **text editor** (Home);
 - the safe `TryRegisterAsyncDevice` / `TryGetAsyncDeviceContext` / `TryRegisterDevice` API in `Home.razor`; in `Snake.razor` for the CPU, `RegisterAsyncDevice` + `GetAsyncDeviceContext` is used, and for monitor/commander - `RegisterDevice` (see [What to fix](#what-to-fix)).
@@ -87,7 +87,7 @@ Namespace `Nantuc.Samples.InWeb` (all page classes are in `Nantuc.Samples.InWeb.
 
 ```
 Nantuc.Samples.InWeb/
-├── Nantuc.Samples.InWeb.csproj       # net11.0, Blazor WebAssembly 11.0.1, ref -> VmApplication.Extensions; AOT only in Release
+├── Nantuc.Samples.InWeb.csproj       # net11.0, Blazor WebAssembly 11.0.1, ref -> Hosting.Extensions; AOT only in Release
 ├── Program.cs                        # WAsm entry point: CreateDefault + RootComponents
 ├── App.razor                         # Router: Found / NotFound
 ├── _Imports.razor                    # @using Microsoft.AspNetCore.Components.Web
@@ -147,7 +147,7 @@ Page `@page "/"`, injects `IJSRuntime JS`. State and UI:
 The core pipeline (`ExecutePipelineAsync`, shortened to the main calls):
 
 ```csharp
-using var host = VmHostFactory.CreateDefault();
+using var host = HostFactory.CreateDefault();
 host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
 host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
 host.Project.SaveFileInclude("alloc.nc", Libraries.alloc_nc);
@@ -209,7 +209,7 @@ finally
 ```
 
 Features:
-- **Compilation API:** `host.Project.Compile(baseAddress, optimize)` (extension from `Nantuc.VmApplication.Extensions.Host`) returns `CompilationResult` directly, without the old `CompileToIR(...).Build()` step. The sample passes `optimize: false` for both run and disassembly because ready-made optimizers are currently absent; the flag is reserved for future use.
+- **Compilation API:** `host.Project.Compile(baseAddress, optimize)` (extension from `Nantuc.Hosting.Extensions.Execuiton`) returns `CompilationResult` directly, without the old `CompileToIR(...).Build()` step. The sample passes `optimize: false` for both run and disassembly because ready-made optimizers are currently absent; the flag is reserved for future use.
 - **Current launch/result API:** `LaunchOptions(StartAddress, StepLimit, ShowTimer)` is a readonly record struct. `Run` (and `DebugRun`) now return `ProcessorResult` = `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`. `Elapsed` is measured only when `ShowTimer` is enabled, while `Steps` is returned by the counter. The old `TimeSimulationResult` and the `OnLaunch`/`OnEnd` callbacks are gone from `LaunchOptions`/`DebugRun`/context methods; `Home.razor` recognizes the fault via `result.Fault.Status != BiosStatus.EndProgram` and the IP via `result.Fault.InstructionPointer`.
 - **Async CPU, synchronous UART:** `TryRegisterAsyncDevice` / `TryGetAsyncDeviceContext` obtain an `AsyncDeviceContext`; `await vm.Run(launchOptions)` uses the continuous asynchronous runner. `SynchronousIOStream(live, PortCharEncoding.Utf16)` writes 16-bit characters from `print` into `LiveTextWriter` (a nested thread-safe `TextWriter` using `StringBuilder` + `lock`). `PumpUiAsync` waits 80 ms, takes `Snapshot()` and posts it with `InvokeAsync` to `VmOutput` until cancellation; the final snapshot is taken in `finally`. This is cooperative on the Blazor UI thread, not a background VM thread.
 - **Separate outputs:** on a successful compile, `CompilerOutput = "Компиляция успешна."`. A VM fault (`result.Fault.Status != BiosStatus.EndProgram`) adds `VM fault: ... at IP=0x...` to the VM output and sets `HasVmError`; UART text is appended after it. An exception from `Run` becomes `VM error: ...` with `HasVmError`; if there is no UART text and no fault, the VM output is `(пустой вывод)`. `HasCompilerError`/`HasVmError` are set explicitly, not inferred from the text prefix; `IsBusy` is cleared in `finally`.
@@ -220,14 +220,14 @@ Features:
 
 **Syntax highlighting.** Two compiled regexes are selected by file suffix:
 
-- `NantucCRegex` groups: `comment` (`//...` and `/*...*/`), `string`, `directive` (`#include`), `control` (`VmHostProject.NantucCControlFlow`), `keyword` (`VmHostProject.NantucCKeyword`), `type` (`VmHostProject.NantucCTypeAndStorage`), `method` (identifier before `(`), `number` (hex, binary, decimal). Colors: comment `#6a9955`, string `#ce9178`, directive/control `#c586c0`, keyword `#569cd6`, type `#4ec9b0`, method `#dcdcaa`, number `#b5cea8`.
-- `NanasmRegex` groups: `comment` (`//...`), `string`, `directive` (`VmHostProject.NanasmDirectives`), `mnemonic` (`VmHostProject.NanasmMnemonics`), `opcodesize` (`VmHostProject.NanasmOpCodeSizes`), `register` (`VmHostProject.AsmRegisters`), `number`. Mnemonics are `#569cd6` bold, opcode sizes `#4ec9b0`, registers `#9cdcfe`; there is no separate call/method group in this profile. The group is named `opcodesize` (no hyphen) because `(?<opcode-size>...)` is a balanced-group expression in .NET.
+- `NantucCRegex` groups: `comment` (`//...` and `/*...*/`), `string`, `directive` (`#include`), `control` (`HostProject.NantucCControlFlow`), `keyword` (`HostProject.NantucCKeyword`), `type` (`HostProject.NantucCTypeAndStorage`), `method` (identifier before `(`), `number` (hex, binary, decimal). Colors: comment `#6a9955`, string `#ce9178`, directive/control `#c586c0`, keyword `#569cd6`, type `#4ec9b0`, method `#dcdcaa`, number `#b5cea8`.
+- `NanasmRegex` groups: `comment` (`//...`), `string`, `directive` (`HostProject.NanasmDirectives`), `mnemonic` (`HostProject.NanasmMnemonics`), `opcodesize` (`HostProject.NanasmOpCodeSizes`), `register` (`HostProject.AsmRegisters`), `number`. Mnemonics are `#569cd6` bold, opcode sizes `#4ec9b0`, registers `#9cdcfe`; there is no separate call/method group in this profile. The group is named `opcodesize` (no hyphen) because `(?<opcode-size>...)` is a balanced-group expression in .NET.
 
-`HighlightedCode` runs the selected regex over `SelectedFile.Content`, `WebUtility.HtmlEncode`s both gaps and matches, wraps colored matches in `<span style="color:...">`, and appends a space for a trailing newline. It is recomputed on each render. The library facade used by the sample is `VmHostProject.NantucCKeyword`, `NantucCControlFlow`, `NantucCTypeAndStorage`, `NanasmMnemonics`, `NanasmOpCodeSizes`, `NanasmDirectives`, and `AsmRegisters`; `NanasmDirectives` contains unescaped dots and can produce occasional false matches.
+`HighlightedCode` runs the selected regex over `SelectedFile.Content`, `WebUtility.HtmlEncode`s both gaps and matches, wraps colored matches in `<span style="color:...">`, and appends a space for a trailing newline. It is recomputed on each render. The library facade used by the sample is `HostProject.NantucCKeyword`, `NantucCControlFlow`, `NantucCTypeAndStorage`, `NanasmMnemonics`, `NanasmOpCodeSizes`, `NanasmDirectives`, and `AsmRegisters`; `NanasmDirectives` contains unescaped dots and can produce occasional false matches.
 
 ### `Pages/Snake.razor` - the game
 
-Page `@page "/snake"`, `@implements IAsyncDisposable`, `@inject IJSRuntime JS`. Additionally, `@using Nantuc.VmApplication.Extensions.AsyncDeviceExtensions` is included.
+Page `@page "/snake"`, `@implements IAsyncDisposable`, `@inject IJSRuntime JS`. Additionally, `@using Nantuc.Hosting.Extensions.AsyncDeviceExtensions` is included.
 
 The markup renders a "Перейти назад" link to `./`, the 32×16 `<canvas>` (backing size 640×320) with a `GAME OVER` overlay, **Start**/**Stop** buttons (disabled according to `_running`), status and score, and an on-screen D-pad made of four buttons. The D-pad buttons are disabled while `!_running` and call `EnqueueInput` with the same codes as the keyboard; the wrapper `div[tabindex="0"]` handles keydown and receives focus.
 
@@ -251,7 +251,7 @@ State fields:
 - `_score`, `_status`, `_running`, `_showGameOver`, `_disposed`.
 
 `StartAsync`:
-1. `_host = VmHostFactory.CreateDefault()`.
+1. `_host = HostFactory.CreateDefault()`.
 2. `SaveFileProject("snake.nc", LibCode.snake_nc)` and `SaveFileInclude` for `monitor.nanasm` and `commander.nanasm`.
 3. `_frameBuffer = new byte[W*H]`, `_monitor = new MonochromeMonitor(W, H, OnFrameProduced)`, `_commander = new SnakeCommander()`.
 4. `RegisterAsyncDevice(DeviceSpec.Create(ramSize: RamSize.MB16, name: "SnakeVM"), sector: 0)` - CPU/VM; `RegisterDevice(_monitor, name: "monitor", sector: 1)`, `RegisterDevice(_commander, name: "commander", sector: 2)`; `_ctx = GetAsyncDeviceContext(cpuId)` with a `null` check.
@@ -506,7 +506,7 @@ and click the button - you get `Nantuc in WAsm`.
 1. Open `/snake`, press **Start** - compilation of `snake_nc` begins, then `RunStepMode` and the game loop.
 2. Controls: **arrows** (Up/Down/Left/Right) or the on-screen D-pad, exit - **Q** / **Escape** or **Stop**.
 3. **Stop** - stops the VM (`await EndStepMode()`) and releases `_host`.
-4. **Start** after Stop - a new `VmHost`, a new VM, score from 0.
+4. **Start** after Stop - a new `Host`, a new VM, score from 0.
 
 **Add your own example of using the VM in the browser:**
 
@@ -515,12 +515,12 @@ Create `Pages/MyDemo.razor`:
 ```razor
 @page "/my-demo"
 @using Nantuc.Common
-@using Nantuc.VmApplication
-@using Nantuc.VmApplication.Emulator
-@using Nantuc.VmApplication.Extensions.AsyncDeviceExtensions
-@using Nantuc.VmApplication.Extensions.Emulator.IO
-@using Nantuc.VmApplication.Extensions.Host
-@using Nantuc.VmApplication.Extensions.StdLibraries
+@using Nantuc.Hosting
+@using Nantuc.Hosting.Emulation
+@using Nantuc.Hosting.Extensions.AsyncDeviceExtensions
+@using Nantuc.Hosting.Extensions.Emulation.IO
+@using Nantuc.Hosting.Extensions.Execuiton
+@using Nantuc.Hosting.Extensions.StdLibraries
 
 <button @onclick="RunAsync">Run</button>
 <pre>@_out</pre>
@@ -530,7 +530,7 @@ Create `Pages/MyDemo.razor`:
 
     async Task RunAsync()
     {
-        using var host = VmHostFactory.CreateDefault();
+        using var host = HostFactory.CreateDefault();
         host.Project.SaveFileProject("main.nc", "#include \"print.nc\"\nvoid main(){ print(\"hi\"); }");
         host.Project.SaveFileInclude("io.nanasm", Libraries.io_nanasm);
         host.Project.SaveFileInclude("print.nc", Libraries.print_nc);
@@ -574,7 +574,7 @@ For a continuous async run, see `Home.razor`: `TryRegisterAsyncDevice` + `TryGet
 
 **Medium** for "I want to write my own games on Nantuc": `Snake.razor` is a dense example, but with noticeable specifics - step mode, cooperative yield, `AsyncDeviceContext`, double frame buffering. The author of their own game will have to figure out why `RunStepMode`/`await BatchStep` and not `Run()`.
 
-**Low** for "I want to study the VM internals": this sample is about integration, not architecture (for that - `Nantuc.VmApplication`, `Nantuc.Compiler`, `Nantuc.Kernel`).
+**Low** for "I want to study the VM internals": this sample is about integration, not architecture (for that - `Nantuc.Hosting`, `Nantuc.Compiler`, `Nantuc.Kernel`).
 
 **What you should do:**
 - Run `dotnet run` and open both pages - they show two different scenarios.
@@ -646,7 +646,7 @@ This makes `MonochromeMonitor` safe with a **synchronous** renderer. If tomorrow
 - `sector 1` (monitor) -> base `0x10`;
 - `sector 2` (commander) -> base `0x20`.
 
-If `portsPerDevice` is changed in `VmHostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
+If `portsPerDevice` is changed in `HostFactory.CreateDefault(...)` (e.g. to `B32`), the base of `sector 1` becomes `0x20`, and `monitor_nanasm` will start writing to **sector 2** (commander) instead of the monitor. This is a fragile spot inherited from Scratch.
 
 ### `commander_nanasm`: `R_INPUT` and `W_YIELD` - one offset
 
@@ -697,7 +697,7 @@ Suppresses **all** default keyboard actions, including `Tab` (navigation), `F5` 
 In descending order of severity.
 
 1. **`Snake.razor.StartAsync` / `DisposeAsync` leak `_host` on early errors or exceptions.**
-   File: `Pages/Snake.razor`. After `_host = VmHostFactory.CreateDefault()`, early returns for a missing context, compile errors and load errors leave `_host` alive; `catch (Exception ex)` only sets `_running = false` and `_status`. A second Start overwrites `_host` without disposing the previous one. `DisposeAsync` sets `_disposed = true`, then calls `StopAsync()`, whose `if (!_running) return;` skips host disposal in this state.
+   File: `Pages/Snake.razor`. After `_host = HostFactory.CreateDefault()`, early returns for a missing context, compile errors and load errors leave `_host` alive; `catch (Exception ex)` only sets `_running = false` and `_status`. A second Start overwrites `_host` without disposing the previous one. `DisposeAsync` sets `_disposed = true`, then calls `StopAsync()`, whose `if (!_running) return;` skips host disposal in this state.
    Fix: central cleanup in `catch`/`finally` (dispose the host and null the fields), and make component disposal release the host even when `_running` is false.
 
 2. **`Snake.razor` - CPU and port devices are registered without checking the result.**
@@ -761,7 +761,7 @@ In descending order of severity.
     Fix (preventively): either document the "single-threaded assumption", or use `volatile` / `lock`.
 
 14. **`Snake.razor` - no pause.**
-    File: `Pages/Snake.razor`. Only Start/Stop. "Pause" is implemented as Stop+Start (recreating `VmHost` and the VM, the score is lost). For debugging - inconvenient.
+    File: `Pages/Snake.razor`. Only Start/Stop. "Pause" is implemented as Stop+Start (recreating `Host` and the VM, the score is lost). For debugging - inconvenient.
     Fix: stop feeding the loop without disposing the host/context, or add a separate Pause/Resume button.
 
 15. **`Snake.razor` - `lastFrame` is declared but not used.**
