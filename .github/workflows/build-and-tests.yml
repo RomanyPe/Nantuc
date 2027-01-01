@@ -36,14 +36,21 @@ jobs:
           dotnet test Nantuc.slnx --configuration Release --no-build --verbosity normal
           -p:RunAOTCompilation=false
 
-      - name: Install dotnet-script
-        run: dotnet tool install -g dotnet-script
+      - name: Restore / install dotnet-script
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f .config/dotnet-tools.json ]; then
+            dotnet tool restore
+          else
+            dotnet tool install -g dotnet-script
+            echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          fi
 
       - name: Verify syntax files are up to date
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet script scripts/generate-syntax.csx
           if ! git diff --quiet -- syntaxes/; then
             echo "::error::syntaxes/ устарел(и). Запустите локально 'dotnet script scripts/generate-syntax.csx' и закоммитьте изменения."
