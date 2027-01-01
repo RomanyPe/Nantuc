@@ -6,13 +6,13 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 231 |
+| Members analysed | 233 |
 | C# files | 24 |
-| Total lines | 2818 |
+| Total lines | 2867 |
 | C# classes | 26 |
 | C# records | 0 |
 | C# enums | 0 |
-| Analysed LOC | 996 |
+| Analysed LOC | 1017 |
 | Cognitive avg | 1.0 |
 | Cognitive median | 0 |
 | Cognitive p90 | 3 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.Kernel/Nantuc.Kernel.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 4 |
 | Cyclomatic max | 53 |
-| MI avg | 78.5 |
+| MI avg | 78.3 |
 | MI minimum | 27.9 |
 
 Highest risk member: `Processor.InstructionBodyLOAD` (cognitive 9, cyclomatic 9) — `Processor.Memory.cs:86`
@@ -31,14 +31,14 @@ Lowest maintainability: `Processor.Step` (MI 27.9) — `Processor.Step.cs:9`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 225 |
+| Light | 0-5 | 227 |
 | Moderate | 6-10 | 6 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 231 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 233 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -57,9 +57,9 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 231 me
 | src/Nantuc.Kernel/DeviceSystem/Device.Execution.cs | 21 | Device | Run | 4 | 4 | 10 | 1 | 3 | 61.3 |
 | src/Nantuc.Kernel/DeviceSystem/Device.Step.cs | 26 | Device | Step | 4 | 4 | 7 | 2 | 1 | 66.8 |
 | src/Nantuc.Kernel/ProcessorSystem/Processor.Interrupts.cs | 27 | Processor | ProcessExternalCommandsSlow | 4 | 4 | 7 | 2 | 0 | 66.7 |
+| src/Nantuc.Kernel/RamSystem/NativeMemoryBuffer.cs | 167 | NativeMemoryBuffer | TryAcquire | 4 | 4 | 10 | 2 | 0 | 61.8 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 262 | ManagerDevices | Dispose | 3 | 5 | 13 | 1 | 0 | 57.2 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 96 | ManagerDevices | FindEntry | 3 | 4 | 2 | 1 | 1 | 79.2 |
 | src/Nantuc.Kernel/Managers/ManagerDevices.cs | 244 | ManagerDevices | ChangeSector | 3 | 4 | 8 | 1 | 2 | 63.6 |
 | src/Nantuc.Kernel/PortBusSystem/PortBus.cs | 38 | PortBus | PortBus.ctor | 3 | 4 | 11 | 1 | 2 | 59.6 |
-| src/Nantuc.Kernel/ProcessorSystem/Processor.ControlFlow.cs | 23 | Processor | InstructionJZ | 3 | 4 | 6 | 1 | 0 | 66.6 |
 

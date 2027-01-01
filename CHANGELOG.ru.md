@@ -10,6 +10,22 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [0.54.0] - 2026-01-01
+
+### Изменено
+- **BREAKING `Nantuc.Kernel`: `NativeMemoryBuffer`:** метод `LoadProgram(ReadOnlySpan<byte>, ulong)` переименован в `WriteBytes(ReadOnlySpan<byte>, ulong)` — фактически он записывает произвольные байты по смещению и не связан с семантикой загрузки программы; параметр `startProg` переименован в `offset` для единообразия с `CopyTo`
+- **`NativeMemoryBuffer`:** доступ к памяти в `CopyTo`, `WriteBytes` и `Clear` переведён на подсчёт ссылок (`TryAcquire`/`Release` через `Interlocked.CompareExchange`/`Interlocked.Decrement`), а не на пару `ObjectDisposedException.ThrowIf(IsDisposed)` + последующее обращение к `_ptrRam`; освобождение памяти откладывается до завершения всех активных операций чтения/записи
+- **`NativeMemoryBuffer.Dispose`:** идемпотентность обеспечена через `Interlocked.Exchange(ref _disposed, 1)` — владельческая ссылка отпускается ровно один раз; фактическое `NativeMemory.Free` выполняется либо в `Dispose`, если активных пользователей нет, либо в `Release` последнего активного пользователя
+- **`NativeMemoryBuffer.TryAcquire`:** порядок «сначала CAS-инкремент `_refCount`, потом `Volatile.Read(_disposed)`» с откатом через `Release` при обнаружении освобождённого буфера — это гарантирует, что `_refCount` не «воскреснет» после `NativeMemory.Free` (в отличие от наивной схемы `Interlocked.Increment` + проверка `_disposed`)
+
+### Исправлено
+- **use-after-free в `NativeMemoryBuffer.CopyTo` (ранее `LoadProgram`):** гонка между проверкой `IsDisposed` и обращением к `_ptrRam` могла привести к чтению/записи освобождённой нативной памяти при конкурентном `Dispose`; теперь память гарантированно жива на протяжении всей операции
+- **гонка в `NativeMemoryBuffer.Clear`:** пара `Interlocked.CompareExchange(ref _disposed, 0, 0)` + `NativeMemory.Clear` могла проскочить между проверкой и обращением к уже освобождённой памяти; теперь операция выполняется под защитой счётчика ссылок и бросает `ObjectDisposedException` при освобождённом буфере
+
+### Известные ограничения
+- **`NativeMemoryBuffer.Read*`/`Write*` и индексатор** остались без проверки `IsDisposed` и без подсчёта ссылок (горячий путь, проверки вынесены на уровень `MemoryBus`) — при прямом обращении к буферу в обход шины use-after-free всё ещё возможен
+- **`NativeReadOnlyView`** проверяет `buffer.IsDisposed` отдельно от `buffer.CopyTo`, который теперь использует счётчик ссылок; для `CopyTo`-пути гонка закрыта, но `this[index]` по-прежнему полагается на неатомарную проверку `IsDisposed` перед обращением к буферу
+
 ## [0.53.0] - 2026-12-31
 
 ### Изменено

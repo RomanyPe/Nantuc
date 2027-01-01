@@ -127,7 +127,7 @@ The only native-memory `unsafe` class. After `Dispose` all `Read*`/`Write*`/the 
 
 ### `NativeReadOnlyView` - read-only view
 
-`IReadOnlyNativeBuffer` from `Contracts`. `Length` checks `IsDisposed` and throws `ObjectDisposedException`; the indexer first checks `index >= Length` (`ArgumentOutOfRangeException`) and then `IsDisposed` (`ObjectDisposedException`), so an out-of-range index after `Dispose` reports the range error. `CopyTo` is forwarded to `NativeMemoryBuffer.CopyTo` (ODE when disposed, range checks). Together with `NativeMemoryBuffer.LoadProgram`/`CopyTo`, these are the guarded entry points after `Dispose` - direct `NativeMemoryBuffer` reads, writes, and indexing remain UB.
+`IReadOnlyNativeBuffer` from `Contracts`. `Length` checks `IsDisposed` and throws `ObjectDisposedException`; the indexer first checks `index >= Length` (`ArgumentOutOfRangeException`) and then `IsDisposed` (`ObjectDisposedException`), so an out-of-range index after `Dispose` reports the range error. `CopyTo` is forwarded to `NativeMemoryBuffer.CopyTo` (ODE when disposed, range checks). Together with `NativeMemoryBuffer.WriteBytes`/`CopyTo`, these are the guarded entry points after `Dispose` - direct `NativeMemoryBuffer` reads, writes, and indexing remain UB.
 
 `ReadOnlyNativeBufferExtensions` lives outside `Kernel`, in `Nantuc.Hosting.Extension` (namespace `Nantuc.Hosting.Extensions.DeviceCtx`). It extends `IReadOnlyNativeBuffer` with `ToArray` overloads, `CopyTo` to `byte[]`/`Memory<byte>`/`Stream`, `TryCopyTo`, typed `Read<T>`, and typed `CopyTo<T>`; its guards and copies go through `Length`/`CopyTo`, so a disposed buffer surfaces `ObjectDisposedException`.
 

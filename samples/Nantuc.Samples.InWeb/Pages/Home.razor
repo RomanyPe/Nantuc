@@ -17,6 +17,7 @@
 @using Nantuc.Hosting.Project
 
 @inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Nantuc VM - WebAssembly Demo</PageTitle>
 
@@ -103,14 +104,14 @@
 
             <div class="code-editor-wrapper">
                 <pre id="codeHighlight"
+                     @ref="_codeHighlightRef"
                      aria-hidden="true"><code>@((MarkupString)HighlightedCode)</code></pre>
 
                 <textarea id="codeEditor"
+                          @ref="_codeEditorRef"
                           @bind="CurrentContent"
                           @bind:event="oninput"
-                          spellcheck="false"
-                          onscroll="document.getElementById('codeHighlight').scrollTop = this.scrollTop; document.getElementById('codeHighlight').scrollLeft = this.scrollLeft;"
-                          onkeydown="if (event.key === 'Tab') { event.preventDefault(); const s = this.selectionStart; const e = this.selectionEnd; this.value = this.value.substring(0, s) + '    ' + this.value.substring(e); this.selectionStart = this.selectionEnd = s + 4; this.dispatchEvent(new Event('input', { bubbles: true })); }">
+                          spellcheck="false">
                 </textarea>
             </div>
         </section>
@@ -287,6 +288,11 @@
     private static bool IsNanasm(string? name) =>
         name is not null && name.EndsWith(".nanasm", StringComparison.OrdinalIgnoreCase);
 
+    private ElementReference _codeEditorRef;
+    private ElementReference _codeHighlightRef;
+    private IJSObjectReference? _editorModule;
+    private IJSObjectReference? _editorHandlers;
+
     // ---- Files ----
     private List<EditorFile> Files { get; } = new();
     private EditorFile? SelectedFile { get; set; }
@@ -329,11 +335,21 @@
             }
             catch (JSException)
             {
-                // Игнорируем ошибку при отключённом JS или пререндеринге
+                // Игнорируем при отключённом JS или пререндеринге
+            }
+
+            try
+            {
+                _editorModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/editor.js");
+                _editorHandlers = await _editorModule.InvokeAsync<IJSObjectReference>(
+                    "attachEditorHandlers", _codeEditorRef, _codeHighlightRef);
+            }
+            catch (JSException)
+            {
+                // Игнорируем, если модуль не загрузился
             }
         }
     }
-
     private string HighlightedCode
     {
         get
@@ -762,5 +778,22 @@
         }
 
         return sb.ToString();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_editorHandlers is not null)
+            {
+                await _editorHandlers.InvokeVoidAsync("dispose");
+                await _editorHandlers.DisposeAsync();
+            }
+
+            if (_editorModule is not null)
+                await _editorModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
     }
 }

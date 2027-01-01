@@ -127,7 +127,7 @@ Nantuc.Kernel/
 
 ### `NativeReadOnlyView` - read-only представление
 
-`IReadOnlyNativeBuffer` из `Contracts`. `Length` проверяет `IsDisposed` и бросает `ObjectDisposedException`; индексатор сначала проверяет `index >= Length` (`ArgumentOutOfRangeException`), а затем `IsDisposed` (`ObjectDisposedException`), поэтому выход за диапазон после `Dispose` сообщает именно ошибку диапазона. `CopyTo` делегируется в `NativeMemoryBuffer.CopyTo` (ODE после Dispose, проверки диапазонов). Вместе с `NativeMemoryBuffer.LoadProgram`/`CopyTo` это защищённые точки после `Dispose` - прямые `Read*`/`Write*`/индексация `NativeMemoryBuffer` остаются UB.
+`IReadOnlyNativeBuffer` из `Contracts`. `Length` проверяет `IsDisposed` и бросает `ObjectDisposedException`; индексатор сначала проверяет `index >= Length` (`ArgumentOutOfRangeException`), а затем `IsDisposed` (`ObjectDisposedException`), поэтому выход за диапазон после `Dispose` сообщает именно ошибку диапазона. `CopyTo` делегируется в `NativeMemoryBuffer.CopyTo` (ODE после Dispose, проверки диапазонов). Вместе с `NativeMemoryBuffer.WriteBytes`/`CopyTo` это защищённые точки после `Dispose` - прямые `Read*`/`Write*`/индексация `NativeMemoryBuffer` остаются UB.
 
 `ReadOnlyNativeBufferExtensions` живёт вне `Kernel`, в `Nantuc.Hosting.Extension` (namespace `Nantuc.Hosting.Extensions.DeviceCtx`). Он расширяет `IReadOnlyNativeBuffer` методами `ToArray`, `CopyTo` в `byte[]`/`Memory<byte>`/`Stream`, `TryCopyTo`, типизированными `Read<T>` и `CopyTo<T>`; его проверки и копирование идут через `Length`/`CopyTo`, поэтому освобождённый буфер даёт `ObjectDisposedException`.
 

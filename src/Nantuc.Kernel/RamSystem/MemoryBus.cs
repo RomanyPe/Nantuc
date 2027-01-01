@@ -114,7 +114,7 @@ public class MemoryBus : IDisposable
     /// </exception>
     public void LoadProgram(ReadOnlySpan<byte> prog, ulong startAdresProg)
     {
-        _memory.LoadProgram(prog, startAdresProg);
+        _memory.WriteBytes(prog, startAdresProg);
     }
 
     /// <summary>

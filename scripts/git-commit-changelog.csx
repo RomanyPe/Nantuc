@@ -137,37 +137,12 @@ static class Program
             return 0;
         }
 
-        string compilerProj = Environment.GetEnvironmentVariable("COMPILER_PROJECT")
-                              ?? "src/Nantuc.Compiler/Nantuc.Compiler.csproj";
-        bool skipBuild = Environment.GetEnvironmentVariable("SKIP_COMPILER_BUILD") == "1";
-
-        if (!skipBuild && File.Exists(compilerProj))
-        {
-            Console.WriteLine($"build: {compilerProj} (Release)");
-            // -nodeReuse:false и -p:UseSharedCompilation=false не дают
-            // MSBuild-нодам и VBCSCompiler пережить дочерний процесс:
-            // иначе они наследуют пайпы и держат их открытыми, из-за чего
-            // ReadToEnd/чтение stderr может блокироваться навсегда.
-            int brc = RunVisible("dotnet", "build", compilerProj,
-                "-c", "Release", "--nologo", "-v", "minimal",
-                "-nodeReuse:false",
-                "-p:UseSharedCompilation=false");
-            if (brc != 0)
-            {
-                Console.Error.WriteLine("error: не удалось собрать Nantuc.Compiler для генерации синтаксиса");
-                return brc;
-            }
-        }
-        else if (!File.Exists(compilerProj))
-        {
-            Console.Error.WriteLine($"warning: проект компилятора не найден: {compilerProj}");
-            Console.Error.WriteLine("         используется существующий DLL (может быть устаревшим)");
-        }
-
+        // generate-syntax.csx сам собирает Nantuc.Compiler в изолированный
+        // temp-каталог (со свойствами, совпадающими с CI), поэтому отдельный
+        // dotnet build здесь не нужен — это была дублирующая сборка.
         Console.WriteLine($"generate-syntax: {script}");
         return RunVisible("dotnet", "script", script);
     }
-
     // ---------- основной сценарий ----------
     private static int Run()
     {
@@ -504,9 +479,7 @@ Environment:
   INCLUDE_UNRELEASED      Если 1 - предпочесть секцию [Unreleased] (по умолчанию: 0)
   REMOTE, BRANCH          То же, что -r и -b
   CODEMETRICS_SCRIPT      Путь к create-code-metrics.csx (по умолчанию: scripts/create-code-metrics.csx)
-  GENERATE_SYNTAX_SCRIPT  Путь к generate-syntax.csx (по умолчанию: scripts/generate-syntax.csx)
-  COMPILER_PROJECT        Путь к Nantuc.Compiler.csproj (по умолчанию: src/Nantuc.Compiler/Nantuc.Compiler.csproj)
-  SKIP_COMPILER_BUILD     1 - не пересобирать компилятор перед генерацией");
+  GENERATE_SYNTAX_SCRIPT  Путь к generate-syntax.csx (по умолчанию: scripts/generate-syntax.csx)");
     }
 
     // ---------- запуск процессов ----------

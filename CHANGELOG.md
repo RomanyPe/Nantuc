@@ -10,6 +10,22 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.54.0] - 2026-01-01
+
+### Changed
+- **BREAKING `NativeMemoryBuffer`:** the `LoadProgram(ReadOnlySpan<byte>, ulong)` method has been renamed to `WriteBytes(ReadOnlySpan<byte>, ulong)` — it actually writes arbitrary bytes at an offset and is not related to program-loading semantics; the `startProg` parameter has been renamed to `offset` for consistency with `CopyTo`
+- **`NativeMemoryBuffer`:** memory access in `CopyTo`, `WriteBytes`, and `Clear` has been switched to reference counting (`TryAcquire`/`Release` via `Interlocked.CompareExchange`/`Interlocked.Decrement`), rather than the pair `ObjectDisposedException.ThrowIf(IsDisposed)` + subsequent access to `_ptrRam`; memory freeing is deferred until all active read/write operations complete
+- **`NativeMemoryBuffer.Dispose`:** idempotency is ensured via `Interlocked.Exchange(ref _disposed, 1)` — the ownership reference is released exactly once; the actual `NativeMemory.Free` is performed either in `Dispose` if there are no active users, or in `Release` of the last active user
+- **`NativeMemoryBuffer.TryAcquire`:** the order “first CAS-increment `_refCount`, then `Volatile.Read(_disposed)`” with rollback via `Release` when a disposed buffer is detected — this guarantees that `_refCount` cannot “resurrect” after `NativeMemory.Free` (unlike the naive scheme `Interlocked.Increment` + check `_disposed`)
+
+### Fixed
+- **use-after-free in `NativeMemoryBuffer.CopyTo` (formerly `LoadProgram`):** a race between the `IsDisposed` check and access to `_ptrRam` could lead to reading/writing freed native memory during a concurrent `Dispose`; now the memory is guaranteed to remain alive throughout the entire operation
+- **race in `NativeMemoryBuffer.Clear`:** the pair `Interlocked.CompareExchange(ref _disposed, 0, 0)` + `NativeMemory.Clear` could slip between the check and access to already freed memory; now the operation is performed under refcount protection and throws `ObjectDisposedException` if the buffer is disposed
+
+### Known limitations
+- **`NativeMemoryBuffer.Read*`/`Write*` and the indexer** remain without an `IsDisposed` check and without reference counting (hot path, checks moved to the `MemoryBus` level) — direct access to the buffer bypassing the bus can still cause use-after-free
+- **`NativeReadOnlyView`** checks `buffer.IsDisposed` separately from `buffer.CopyTo`, which now uses a refcount; for the `CopyTo` path the race is closed, but `this[index]` still relies on a non-atomic `IsDisposed` check before accessing the buffer
+
 ## [0.53.0] - 2026-12-31
 
 ### Changed

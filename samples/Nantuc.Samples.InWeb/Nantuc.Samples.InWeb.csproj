@@ -2,8 +2,6 @@
 
 	<PropertyGroup>
 		<TargetFramework>net11.0</TargetFramework>
-		<Nullable>enable</Nullable>
-		<ImplicitUsings>enable</ImplicitUsings>
 		<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
 		<WasmEnableThreads>false</WasmEnableThreads>
 	</PropertyGroup>
@@ -19,7 +17,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\Nantuc.Hosting.Extension\Nantuc.Hosting.Extensions.csproj" />
+	  <ProjectReference Include="..\..\src\Nantuc.Hosting.Extension\Nantuc.Hosting.Extensions.csproj" />
 	</ItemGroup>
 
 </Project>

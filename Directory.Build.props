@@ -7,5 +7,7 @@
 	<RepositoryType>git</RepositoryType>
 	<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
 	<PublishRepositoryUrl>true</PublishRepositoryUrl>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<Nullable>enable</Nullable>
   </PropertyGroup>
 </Project>

@@ -28,8 +28,13 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
 
     private byte* _ptrRam;
     private readonly nuint _sizeRam;
-    private int _disposed = 0;
 
+    // Активные пользователи + владельческая ссылка (стартует с 1).
+    // Пока > 0 - память жива; когда достигает 0 - освобождается.
+    private int _refCount = 1;
+
+    // 0 = жив, 1 = Dispose вызван (новые TryAcquire должны провалиться).
+    private int _disposed = 0;
     /// <summary>
     /// Признак того, что буфер уже освобождён.
     /// </summary>
@@ -157,18 +162,54 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
     }
 
     /// <summary>
-    /// Заполняет буфер нулями.
+    /// Атомарно пытается захватить ссылку на буфер. Возвращает false, если он уже освобождён.
     /// </summary>
-    public void Clear()
+    private bool TryAcquire()
     {
-        if (Interlocked.CompareExchange(ref _disposed, 0, 0) == 0)
-            NativeMemory.Clear(_ptrRam, _sizeRam);
+        int current;
+        do
+        {
+            current = Volatile.Read(ref _refCount);
+            if (current <= 0)
+                return false;
+        }
+        while (Interlocked.CompareExchange(ref _refCount, current + 1, current) != current);
+
+        // Проверяем disposed ПОСЛЕ инкремента. Если Dispose успел раньше - откат.
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            Release();
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
-    /// Освобождает нативную память.
+    /// Отпускает захваченную ссылку. Когда счётчик доходит до нуля - освобождает память.
     /// </summary>
-    /// <remarks>Повторный вызов безопасен.</remarks>
+    private void Release()
+    {
+        if (Interlocked.Decrement(ref _refCount) == 0)
+        {
+            NativeMemory.Free(_ptrRam);
+            _ptrRam = null;
+        }
+    }
+
+    public void Clear()
+    {
+        ObjectDisposedException.ThrowIf(!TryAcquire(), nameof(NativeMemoryBuffer));
+
+        try
+        {
+            NativeMemory.Clear(_ptrRam, _sizeRam);
+        }
+        finally
+        {
+            Release();
+        }
+    }
+
     public void Dispose()
     {
         DisposeCore();
@@ -182,48 +223,56 @@ public unsafe sealed class NativeMemoryBuffer : IDisposable
 
     private void DisposeCore()
     {
+        // Идемпотентность: только первый вызов идёт дальше.
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
             return;
 
-        NativeMemory.Free(_ptrRam);
-        _ptrRam = null;
+        // Отпускаем владельческую ссылку. Если нет активных пользователей -
+        // _refCount дойдёт до 0 и память освободится прямо здесь.
+        // Иначе это сделает последний Release() активного пользователя.
+        Release();
     }
 
-    /// <summary>
-    /// Копирует байты программы в буфер по указанному смещению.
-    /// </summary>
-    /// <param name="prog">Байты программы.</param>
-    /// <param name="startProg">Смещение в буфере.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// Если диапазон выходит за пределы буфера.
-    /// </exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void LoadProgram(ReadOnlySpan<byte> prog, ulong startProg)
+    public void WriteBytes(ReadOnlySpan<byte> prog, ulong startProg)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(!TryAcquire(), nameof(NativeMemoryBuffer));
 
-        if (prog.Length == 0) return;
+        try
+        {
+            if (prog.Length == 0) return;
 
-        if (startProg > _sizeRam || (ulong)prog.Length > _sizeRam - startProg)
-            throw new ArgumentOutOfRangeException(nameof(startProg));
+            if (startProg > _sizeRam || (ulong)prog.Length > _sizeRam - startProg)
+                throw new ArgumentOutOfRangeException(nameof(startProg));
 
-        fixed (byte* src = prog)
-            NativeMemory.Copy(src, _ptrRam + startProg, (nuint)prog.Length);
+            fixed (byte* src = prog)
+                NativeMemory.Copy(src, _ptrRam + startProg, (nuint)prog.Length);
+        }
+        finally
+        {
+            Release();
+        }
     }
-
 
     public void CopyTo(Span<byte> destination, nuint start, nuint length)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, (nuint)destination.Length);
+        ObjectDisposedException.ThrowIf(!TryAcquire(), nameof(NativeMemoryBuffer));
 
-        if (start > _sizeRam|| length > _sizeRam- start)
-            throw new ArgumentOutOfRangeException(nameof(start), "Выход за пределы выделенной памяти.");
+        try
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(length, (nuint)destination.Length);
 
-        if (length == 0)
-            return;
+            if (start > _sizeRam || length > _sizeRam - start)
+                throw new ArgumentOutOfRangeException(nameof(start), "Выход за пределы выделенной памяти.");
 
-        fixed (byte* dst = destination)
-            NativeMemory.Copy(_ptrRam + start, dst, length);
+            if (length == 0)
+                return;
+
+            fixed (byte* dst = destination)
+                NativeMemory.Copy(_ptrRam + start, dst, length);
+        }
+        finally
+        {
+            Release();
+        }
     }
 }

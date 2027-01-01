@@ -6,13 +6,13 @@ Path: `Nantuc.slnx`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 2151 |
-| C# files | 332 |
-| Total lines | 38016 |
+| Members analysed | 2152 |
+| C# files | 333 |
+| Total lines | 38067 |
 | C# classes | 312 |
 | C# records | 35 |
 | C# enums | 15 |
-| Analysed LOC | 12941 |
+| Analysed LOC | 12961 |
 | Cognitive avg | 1.6 |
 | Cognitive median | 0 |
 | Cognitive p90 | 5 |
@@ -31,14 +31,14 @@ Lowest maintainability: `Processor.Step` (MI 27.9) — `Processor.Step.cs:9`
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 1969 |
+| Light | 0-5 | 1970 |
 | Moderate | 6-10 | 106 |
 | High | 11-20 | 66 |
 | Severe | 21+ | 10 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2151 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2152 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 2151 m
 | src/Nantuc.Hosting/Default/RamFileService.cs | 80 | RamFileService | Normalize | 21 | 16 | 27 | 3 | 1 | 45.3 |
 | src/Nantuc.Compiler/C/CodeGenerator/FunctionGen/FunctionGenerator.Prologue.cs | 92 | FunctionGenerator | EmitAbiParameterMoves | 21 | 10 | 21 | 4 | 2 | 49.2 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 51 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |
-| src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
+| src/Nantuc.Compiler/ASM/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
 | src/Nantuc.Compiler/C/Parser/Parser.Preprocessor.cs | 60 | Parser | Preprocess | 19 | 13 | 42 | 3 | 1 | 40.2 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 87 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
 | src/Nantuc.Compiler/C/Parser/Parser.DirectiveExpression.cs | 170 | Parser.DirectiveExpressionEvaluator | ParseRelational | 19 | 10 | 12 | 3 | 0 | 58.1 |

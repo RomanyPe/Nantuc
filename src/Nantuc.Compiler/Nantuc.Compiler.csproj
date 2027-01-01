@@ -1,15 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+	</PropertyGroup>
 
-  <PropertyGroup>
-	<TargetFrameworks>net10.0</TargetFrameworks>
-	<ImplicitUsings>enable</ImplicitUsings>
-	<Nullable>enable</Nullable>
-  </PropertyGroup>
-  <ItemGroup>
-	<ProjectReference Include="..\Nantuc.Contracts\Nantuc.Contracts.csproj" />
-	<ProjectReference Include="..\Nantuc.Diagnostics\Nantuc.Diagnostics.csproj" />
-  </ItemGroup>
-  
-
+	<ItemGroup>
+		<ProjectReference Include="..\Nantuc.Contracts\Nantuc.Contracts.csproj" />
+		<ProjectReference Include="..\Nantuc.Diagnostics\Nantuc.Diagnostics.csproj" />
+	</ItemGroup>
 </Project>
-	

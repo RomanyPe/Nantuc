@@ -6,13 +6,13 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 748 |
-| C# files | 127 |
-| Total lines | 12208 |
+| Members analysed | 747 |
+| C# files | 128 |
+| Total lines | 12210 |
 | C# classes | 130 |
 | C# records | 7 |
 | C# enums | 1 |
-| Analysed LOC | 5258 |
+| Analysed LOC | 5257 |
 | Cognitive avg | 3.1 |
 | Cognitive median | 1 |
 | Cognitive p90 | 9 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.Compiler/Nantuc.Compiler.csproj`
 | Cyclomatic median | 2 |
 | Cyclomatic p90 | 9 |
 | Cyclomatic max | 48 |
-| MI avg | 72.9 |
+| MI avg | 72.8 |
 | MI minimum | 32.1 |
 
 Highest risk member: `Parser.DefineMacro` (cognitive 45, cyclomatic 23) — `Parser.Preprocessor.cs:292`
@@ -31,14 +31,14 @@ Lowest maintainability: `AssemblerParser.DispatchInstruction` (MI 32.1) — `Ass
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 616 |
+| Light | 0-5 | 615 |
 | Moderate | 6-10 | 73 |
 | High | 11-20 | 50 |
 | Severe | 21+ | 9 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 748 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 747 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -51,7 +51,7 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 748 me
 | src/Nantuc.Compiler/C/CodeGenerator/Statement/StatementTypeResolver.cs | 123 | StatementTypeResolver | ResolveRootStructType | 21 | 19 | 26 | 3 | 1 | 45.5 |
 | src/Nantuc.Compiler/C/CodeGenerator/FunctionGen/FunctionGenerator.Prologue.cs | 92 | FunctionGenerator | EmitAbiParameterMoves | 21 | 10 | 21 | 4 | 2 | 49.2 |
 | src/Nantuc.Compiler/C/StructLayout.cs | 51 | StructLayout | Resolve | 21 | 10 | 23 | 4 | 2 | 48.4 |
-| src/Nantuc.Compiler/Asm/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
+| src/Nantuc.Compiler/ASM/Parser/AssemblerParser.DataSection.cs | 85 | AssemblerParser | TryAddStringData | 19 | 23 | 43 | 4 | 3 | 38.5 |
 | src/Nantuc.Compiler/C/Parser/Parser.Preprocessor.cs | 60 | Parser | Preprocess | 19 | 13 | 42 | 3 | 1 | 40.2 |
 | src/Nantuc.Compiler/C/CodeGenerator/Expression/ExpressionGenerator.Sizeof.cs | 87 | ExpressionGenerator | GetIndexedElemSizeBytes | 19 | 12 | 15 | 3 | 1 | 52.6 |
 | src/Nantuc.Compiler/C/Parser/Parser.DirectiveExpression.cs | 170 | Parser.DirectiveExpressionEvaluator | ParseRelational | 19 | 10 | 12 | 3 | 0 | 58.1 |
