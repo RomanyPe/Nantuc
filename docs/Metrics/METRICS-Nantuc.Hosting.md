@@ -6,13 +6,13 @@ Path: `src/Nantuc.Hosting/Nantuc.Hosting.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 139 |
+| Members analysed | 141 |
 | C# files | 31 |
-| Total lines | 2164 |
+| Total lines | 2181 |
 | C# classes | 20 |
 | C# records | 8 |
 | C# enums | 2 |
-| Analysed LOC | 444 |
+| Analysed LOC | 451 |
 | Cognitive avg | 0.8 |
 | Cognitive median | 0 |
 | Cognitive p90 | 2 |
@@ -21,7 +21,7 @@ Path: `src/Nantuc.Hosting/Nantuc.Hosting.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 3 |
 | Cyclomatic max | 16 |
-| MI avg | 83.6 |
+| MI avg | 83.5 |
 | MI minimum | 40.3 |
 
 Highest risk member: `RamFileService.Normalize` (cognitive 21, cyclomatic 16) — `RamFileService.cs:80`
@@ -31,14 +31,14 @@ Lowest maintainability: `ProjectBuilder.Build` (MI 40.3) — `ProjectBuilder.cs:
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 136 |
+| Light | 0-5 | 138 |
 | Moderate | 6-10 | 1 |
 | High | 11-20 | 1 |
 | Severe | 21+ | 1 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 139 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 141 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

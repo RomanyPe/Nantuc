@@ -6,13 +6,13 @@ Path: `tests/Nantuc.Hosting.Tests/Nantuc.Tests.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 343 |
-| C# files | 43 |
-| Total lines | 8796 |
-| C# classes | 58 |
+| Members analysed | 373 |
+| C# files | 44 |
+| Total lines | 9470 |
+| C# classes | 62 |
 | C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2779 |
+| Analysed LOC | 3159 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,7 +21,7 @@ Path: `tests/Nantuc.Hosting.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 71.2 |
+| MI avg | 70.4 |
 | MI minimum | 29.9 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
@@ -31,14 +31,14 @@ Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleIn
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 341 |
+| Light | 0-5 | 371 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 343 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 373 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,16 +50,16 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 343 me
 | tests/Nantuc.Hosting.Tests/Compiler/AbiTests.cs | 25 | AbiTests | ParseDisassembly | 5 | 4 | 15 | 2 | 1 | 54.6 |
 | tests/Nantuc.Hosting.Tests/Kernel/KernelTestHelpers.cs | 37 | KernelTestHelpers | RunToCompletion | 4 | 4 | 5 | 2 | 2 | 69.5 |
 | tests/Nantuc.Hosting.Tests/Compiler/AbiTests.cs | 58 | AbiTests | FunctionAt | 3 | 4 | 7 | 2 | 2 | 63.1 |
+| tests/Nantuc.Hosting.Tests/Emulation/BulkMemoryDeviceTests.cs | 633 | BulkMemoryDeviceTests.FakeTarget | TryWrite | 3 | 4 | 9 | 1 | 3 | 62.9 |
 | tests/Nantuc.Hosting.Tests/HaltWakeTests.cs | 40 | HaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun | 3 | 4 | 38 | 2 | 0 | 43.0 |
 | tests/Nantuc.Hosting.Tests/Vm/AsyncHaltWakeTests.cs | 45 | AsyncHaltWakeTests | HALT_SetsSleepingFlagAndDoesNotAdvanceFurther_DebugRun_Async | 3 | 4 | 38 | 2 | 0 | 43.1 |
 | tests/Nantuc.Hosting.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 91 | 2 | 0 | 29.9 |
 | tests/Nantuc.Hosting.Tests/Vm/UnsafeOpCodeTests.cs | 63 | UnsafeOpCodeTests | StepDebug_WithAllowUnsafeOpCodesFalse_StopsAtUnsafeOpCode | 3 | 3 | 12 | 2 | 0 | 57.9 |
+| tests/Nantuc.Hosting.Tests/Emulation/BulkMemoryDeviceTests.cs | 610 | BulkMemoryDeviceTests.StubSelector | TryGetSelectedArray | 2 | 3 | 7 | 1 | 1 | 67.9 |
+| tests/Nantuc.Hosting.Tests/Emulation/BulkMemoryDeviceTests.cs | 659 | BulkMemoryDeviceTests.RecordingTarget | TryWrite | 2 | 3 | 7 | 1 | 3 | 66.3 |
 | tests/Nantuc.Hosting.Tests/TestHost.cs | 56 | TestHost | ErrorCode_AllValuesDefined_AndNamesMatch | 2 | 3 | 17 | 2 | 0 | 52.2 |
 | tests/Nantuc.Hosting.Tests/Compiler/SourceSpanTests.cs | 186 | SourceSpanTests | Collect | 2 | 2 | 3 | 1 | 2 | 77.6 |
 | tests/Nantuc.Hosting.Tests/Vm/AsyncVmReuseTests.cs | 81 | AsyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.6 |
 | tests/Nantuc.Hosting.Tests/Vm/SyncVmReuseTests.cs | 79 | SyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.5 |
 | tests/Nantuc.Hosting.Tests/VMHostTests.cs | 15 | HostTests | RunProgramWithIO | 1 | 3 | 14 | 1 | 4 | 54.5 |
-| tests/Nantuc.Hosting.Tests/Compiler/CompileTestBase.cs | 110 | CompileTestBase | RunCompile_Error | 1 | 2 | 10 | 1 | 1 | 60.6 |
-| tests/Nantuc.Hosting.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 8 | DefaultErrorMessageProviderTests | AllDefinedCodes | 1 | 2 | 4 | 1 | 0 | 72.7 |
-| tests/Nantuc.Hosting.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 26 | DefaultErrorMessageProviderTests | DefaultTemplates_HasEntryForEveryDefinedCode | 1 | 2 | 3 | 1 | 0 | 75.4 |
 

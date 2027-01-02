@@ -10,6 +10,20 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.57.0] - 2027-01-02
+
+### Added
+- **`BulkMemoryDevice` block write:** the device now copies a selected memory array into the RAM of a target device itself. Ports follow `BulkMemoryPortLayout`: `TargetAddress` (0), `Length` (1), `Trigger` (2), and read-only `Status` (3). The target address and length are 64-bit values assembled byte-by-byte into an 8-byte little-endian circular buffer: the first written byte is the least significant one, and every ninth and subsequent byte overwrites the oldest one, so each new value requires eight writes. Writing any value to `Trigger` starts the copy from the beginning of the selected array; `ReadPort(Status)` returns `BulkMemoryTransferStatus`. Host-side reports are exposed via `LastTransferStatus`, `LastError`, `BytesTransferred`, and `TransferCount`.
+- **Replaceable array selection:** added `IMemoryArraySelector` (the source of the selected array) and `IBulkMemoryTarget` (the destination RAM abstraction). `BulkMemoryDevice` accepts either a `DeviceContext` (wrapped by `DeviceContextMemoryTarget`) or a custom `IBulkMemoryTarget`, and its `Selector` can be replaced at runtime. `DeviceContextMemoryTarget` uses `DeviceContext.TryLoadData`, so the write does not change the heap pointer and can be performed from the port handler while the target program is running.
+- **`MemoryArraySelectorDevice`:** a separate port device implementing `IMemoryArraySelector`. It maintains an ID/name registry of arrays (`RegisterArray`, `TryRegisterArray`, `UnregisterArray`, `TrySelect(uint)`, `TrySelect(string)`, `ClearSelection`). Port protocol in `ArraySelectorPortLayout`: `Data` (0) accepts either a 4-byte little-endian ID ring or UTF-8 name bytes, `Commit` (1) applies the selection, `Mode` (2) switches between ID and name input, `Reset` (3) clears input/selection, and `Status` (4, read-only) reports none/selected/error. Auto IDs start at 0.
+- **Tests:** added `BulkMemoryDeviceTests` covering byte-wise value accumulation and wrapping, successful/failed transfers, source and target bounds, zero-length transfers, selector replacement, selector registration/selection by ID and name (including UTF-8), reset, and end-to-end VM programs that trigger block writes into their own RAM.
+
+### Known limitations
+- The array ID in `MemoryArraySelectorDevice` remains 32-bit (4 bytes); only the destination address and length accept full 64-bit values.
+- A transfer always copies from the start of the selected array; there is no source offset port.
+- The device is intended for synchronous port-handler use on the thread executing the target program and is not thread-safe for concurrent host access.
+- Names entered through selector ports are limited to 256 bytes of UTF-8.
+
 ## [0.56.0] - 2026-01-02
 
 ### Added

@@ -103,7 +103,6 @@ public sealed class DeviceCore : IDisposable
     public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
     {
         ThrowIfDisposed();
-
         ulong ramLength = Ram.Length;
         ulong programLength = (ulong)program.Length;
 
@@ -112,6 +111,33 @@ public sealed class DeviceCore : IDisposable
 
         Ram.WriteBytes(program, loadAddress);
         Processor.InitHeap(loadAddress, (ulong)program.Length);
+        return true;
+    }
+
+    public void LoadData(ReadOnlySpan<byte> program, ulong startAddress, ulong length)
+    {
+        ThrowIfDisposed();
+        ulong ramLength = Ram.Length;
+        ulong programLength = (ulong)program.Length;
+
+        if (programLength < length || startAddress > ramLength || programLength > ramLength - startAddress)
+            throw new InvalidOperationException(
+                $"Failed to write the program to the address 0x{startAddress:X}");
+
+        Ram.WriteBytes(program, startAddress);
+        Processor.InitHeap(startAddress, (ulong)program.Length);
+    }
+
+    public bool TryLoadData(ReadOnlySpan<byte> program, ulong startAddress, ulong length)
+    {
+        ThrowIfDisposed();
+        ulong ramLength = Ram.Length;
+        ulong programLength = (ulong)program.Length;
+
+        if (programLength < length || startAddress > ramLength || programLength > ramLength - startAddress)
+            return false;
+
+        Ram.WriteBytes(program, startAddress);
         return true;
     }
 

@@ -111,6 +111,23 @@ public class DeviceContext
 		return false;
 	}
 
+	public bool TryLoadData(ReadOnlySpan<byte> program, ulong loadAddress, ulong length, [NotNullWhen(false)] out string? error)
+	{
+
+		if (_device.TryLoadData(program, loadAddress, length))
+		{
+			error = null;
+			return true;
+		}
+		error = $"Failed to load the data: memory out of bounds ({loadAddress} + {length} > RAM) or other unexpected error.";
+		return false;
+	}
+
+	public void LoadData(ReadOnlySpan<byte> program, ulong loadAddress, ulong length) =>
+		_device.LoadData(program, loadAddress, length);
+	
+
+
 	/// <summary>
 	/// Запускает цикл устройства в непрерывном режиме; метод оптимизирован для скорости выполнения (Release).
 	/// </summary>
