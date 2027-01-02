@@ -113,17 +113,18 @@ public partial class Parser
         {
             while (true)
             {
+                int parameterStart = _position;
                 var (paramType, paramLevel, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
                 var (paramIsPtr, paramPointed) = DeclaratorShape(paramType, paramLevel);
                 string paramName = Expect(TokenType.Identifier).Value;
 
-                parameters.Add(new ParameterNode(paramType, paramName)
+                parameters.Add(WithSpan(new ParameterNode(paramType, paramName)
                 {
                     IsPointer = paramIsPtr,
                     PointedType = paramPointed,
                     IsConst = paramIsPtr ? paramPtrConst : paramPrefixConst,
                     IsPointedConst = paramIsPtr && paramPrefixConst,
-                });
+                }, parameterStart));
 
                 if (Current.Value != ",") break;
                 Expect(TokenType.Punctuation, ",");
@@ -131,8 +132,10 @@ public partial class Parser
         }
 
         Expect(TokenType.Punctuation, ")");
+        int bodyStart = _position;
         Expect(TokenType.Punctuation, "{");
         var body = ParseBlock();
+        body.SourceSpan = SpanFromPositions(bodyStart, _position);
 
         return new FunctionNode(name, returnType, body)
         {
@@ -144,17 +147,18 @@ public partial class Parser
     private List<VariableNode> ParseDeclarators(
         string type, string firstName,
         bool firstIsPointer, string? firstPointedType,
-        bool firstPrefixConst, bool firstPtrConst)
+        bool firstPrefixConst, bool firstPtrConst, int declarationStart)
     {
         var result = new List<VariableNode>
         {
             ParseVariableTail(type, firstName, firstIsPointer, firstPointedType,
-                              firstPrefixConst, firstPtrConst),
+                              firstPrefixConst, firstPtrConst, declarationStart),
         };
 
         while (Current.Type == TokenType.Punctuation && Current.Value == ",")
         {
             Advance();
+            int declaratorStart = _position;
 
             int level = 0;
             bool ptrConst = false;
@@ -173,23 +177,23 @@ public partial class Parser
             string name = Expect(TokenType.Identifier).Value;
             var (isPtr, pointed) = DeclaratorShape(type, level);
             // prefixConst применяется к каждому декларатору: const int *a, b; -> b тоже const
-            result.Add(ParseVariableTail(type, name, isPtr, pointed, firstPrefixConst, ptrConst));
+            result.Add(ParseVariableTail(type, name, isPtr, pointed, firstPrefixConst, ptrConst, declaratorStart));
         }
         return result;
     }
 
     private VariableNode ParseVariableTail(
         string type, string name, bool isPointer, string? pointedType,
-        bool prefixConst, bool ptrConst)
+        bool prefixConst, bool ptrConst, int start)
     {
         if (Current.Type == TokenType.Punctuation && Current.Value == "[")
-            return ParseArrayVariableTail(type, name, isPointer, pointedType, prefixConst, ptrConst);
-        return ParseScalarVariableTail(type, name, isPointer, pointedType, prefixConst, ptrConst);
+            return ParseArrayVariableTail(type, name, isPointer, pointedType, prefixConst, ptrConst, start);
+        return ParseScalarVariableTail(type, name, isPointer, pointedType, prefixConst, ptrConst, start);
     }
 
     private VariableNode ParseArrayVariableTail(
         string type, string name, bool isPointer, string? pointedType,
-        bool prefixConst, bool ptrConst)
+        bool prefixConst, bool ptrConst, int start)
     {
         Expect(TokenType.Punctuation, "[");
         int size = -1;
@@ -223,7 +227,7 @@ public partial class Parser
                 DiagnosticData.Of(name));
         }
 
-        return varNode;
+        return WithSpan(varNode, start);
     }
 
     private void ParseArrayInitializer(VariableNode varNode, string type, string name, int size)
@@ -231,7 +235,7 @@ public partial class Parser
         // char s[] = "..." - строковый литерал
         if (type == "char" && Current.Type == TokenType.String)
         {
-            var initList = ParseStringToNodes(Current.Value);
+            var initList = ParseStringToNodes(Current.Value, Current.SourceSpan);
             Advance();
             varNode.ArrayInitializer = initList;
 
@@ -265,7 +269,7 @@ public partial class Parser
 
     private VariableNode ParseScalarVariableTail(
         string type, string name, bool isPointer, string? pointedType,
-        bool prefixConst, bool ptrConst)
+        bool prefixConst, bool ptrConst, int start)
     {
         ASTNode? initializer = null;
         if (Current.Type == TokenType.Operator && Current.Value == "=")
@@ -274,12 +278,12 @@ public partial class Parser
             initializer = ParseAssignment();
         }
 
-        return new VariableNode(type, name, initializer)
+        return WithSpan(new VariableNode(type, name, initializer)
         {
             IsPointer = isPointer,
             PointedType = pointedType,
             IsConst = isPointer ? ptrConst : prefixConst,
             IsPointedConst = isPointer && prefixConst,
-        };
+        }, start);
     }
 }

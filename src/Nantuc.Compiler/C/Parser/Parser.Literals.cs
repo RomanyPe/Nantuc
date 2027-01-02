@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.C.AST;
+using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -67,14 +67,14 @@ public partial class Parser
     }
 
     /// <summary>char s[] = "..." - литерал как список числовых инициализаторов + NUL.</summary>
-    private List<ASTNode> ParseStringToNodes(string raw)
+    private List<ASTNode> ParseStringToNodes(string raw, SourceSpan span = default)
     {
         string text = ParseStringText(raw);
         var nodes = new List<ASTNode>(text.Length + 1);
         foreach (char c in text)
-            nodes.Add(new NumberNode(c));
+            nodes.Add(new NumberNode(c) { SourceSpan = span });
 
-        nodes.Add(new NumberNode('\0'));   // NUL-терминатор
+        nodes.Add(new NumberNode('\0') { SourceSpan = span });   // NUL-терминатор
         return nodes;
     }
 

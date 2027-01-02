@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Base;
 using Nantuc.Diagnostics;
 
@@ -11,8 +11,9 @@ public class DirectAssembler : AssemblerBase
 {
     private readonly MemoryStream _stream;
     private readonly BinaryWriter _writer;
-    private readonly Dictionary<string, long> _labels = [];
-    private readonly List<(long pos, string label)> _patches = [];
+    private readonly Dictionary<string, (long Pos, SourceSpan Span)> _labels = [];
+    private readonly List<(long Pos, string Label, SourceSpan Span)> _patches = [];
+    private readonly List<DebugSymbol> _debugSymbols = [];
 
     private int _dataStart = -1;
 
@@ -22,15 +23,25 @@ public class DirectAssembler : AssemblerBase
         _writer = new BinaryWriter(_stream);
     }
 
+    public override IReadOnlyList<DebugSymbol> DebugSymbols => _debugSymbols;
+
+    private void RecordDebugSymbol(long startOffset, int length)
+    {
+        SourceSpan span = CurrentSourceSpan;
+        if (span.HasValue)
+            _debugSymbols.Add(new DebugSymbol((int)startOffset, length, span));
+    }
+
     /// <summary>Пометить текущую позицию меткой.</summary>
     public override void MarkLabel(string name)
     {
-        if (_labels.TryGetValue(name, out long existingPos))
-            ErrorReporter.Throw(ErrorCode.Asm_DuplicateLabel, 
+        if (_labels.TryGetValue(name, out var existing))
+            ErrorReporter.Throw(ErrorCode.Asm_DuplicateLabel, CurrentSourceSpan,
                 DiagnosticData.Of(name), 
-                DiagnosticData.Of(existingPos));
+                DiagnosticData.Of(existing.Pos));
         
-        _labels[name] = _stream.Position;
+        _labels[name] = (_stream.Position, CurrentSourceSpan);
+        RecordDebugSymbol(_stream.Position, 0);
     }
 
     /// <summary>Записать 32-битную инструкцию (без дополнительных данных).</summary>
@@ -38,7 +49,9 @@ public class DirectAssembler : AssemblerBase
     {
         if (InstructionDecoder.GetOpCode(instruction) == OpCode.END)
             HasEndInstruction = true;
+        long start = _stream.Position;
         _writer.Write(instruction);
+        RecordDebugSymbol(start, 4);
     }
 
     /// <summary>Записать инструкцию с последующим 64-битным операндом (выравнивание по 8).</summary>
@@ -46,27 +59,33 @@ public class DirectAssembler : AssemblerBase
     {
         if (InstructionDecoder.GetOpCode(instruction) == OpCode.END)
             HasEndInstruction = true;
+        long start = _stream.Position;
         _writer.Write(instruction);
         Align8();
         _writer.Write(data);
+        RecordDebugSymbol(start, (int)(_stream.Position - start));
     }
 
     /// <summary>Записать инструкцию перехода с меткой (адрес будет подставлен при сборке).</summary>
     public override void EmitJump(uint jmpOpcode, string label)
     {
+        long start = _stream.Position;
         _writer.Write(jmpOpcode);
         Align8();
         long pos = _stream.Position;
-        _patches.Add((pos, label));
+        _patches.Add((pos, label, CurrentSourceSpan));
         _writer.Write(0UL); // placeholder
+        RecordDebugSymbol(start, (int)(_stream.Position - start));
     }
 
     /// <summary>Записать инструкцию перехода на абсолютный адрес (без патча).</summary>
     public override void EmitJumpToAbsolute(uint jmpOpcode, ulong absoluteTarget)
     {
+        long start = _stream.Position;
         _writer.Write(jmpOpcode);
         Align8();
         _writer.Write(absoluteTarget);
+        RecordDebugSymbol(start, (int)(_stream.Position - start));
     }
 
     private void Align8()
@@ -90,9 +109,10 @@ public class DirectAssembler : AssemblerBase
 
         long basePos = _stream.Position;
         _writer.Write(data);
+        RecordDebugSymbol(basePos, data.Length);
 
         foreach (var rel in relocations)
-            _patches.Add((basePos + rel.Offset, rel.Label));
+            _patches.Add((basePos + rel.Offset, rel.Label, CurrentSourceSpan));
     }
 
     /// <summary>Собрать байт-код, подставить адреса меток.</summary>
@@ -113,14 +133,14 @@ public class DirectAssembler : AssemblerBase
         }
 
         byte[] bytes = _stream.ToArray();
-        foreach (var (pos, label) in _patches)
+        foreach (var (pos, label, span) in _patches)
         {
-            if (!_labels.TryGetValue(label, out long targetPos))
-                ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel, 
+            if (!_labels.TryGetValue(label, out var target))
+                ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel, span,
                     DiagnosticData.Of(label), 
                     DiagnosticData.Of(pos));
 
-            ulong absoluteAddr = BaseAddress + (ulong)targetPos;
+            ulong absoluteAddr = BaseAddress + (ulong)target.Pos;
             BitConverter.GetBytes(absoluteAddr).CopyTo(bytes, (int)pos);
         }
         _stream.Dispose();
@@ -135,10 +155,12 @@ public class DirectAssembler : AssemblerBase
         if (!InstructionDecoder.HasNeed64IntData(op))
             ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, DiagnosticData.Of($"{op.AsText} does not support labels"));
 
+        long start = _stream.Position;
         _writer.Write(instruction);
         Align8();
         long pos = _stream.Position;
-        _patches.Add((pos, label));
+        _patches.Add((pos, label, CurrentSourceSpan));
         _writer.Write(0UL); // placeholder
+        RecordDebugSymbol(start, (int)(_stream.Position - start));
     }
 }

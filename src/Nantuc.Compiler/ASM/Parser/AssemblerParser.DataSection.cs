@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Base;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -161,7 +161,13 @@ public partial class AssemblerParser
 
     private void AddPendingData(byte[] bytes, IReadOnlyList<DataRelocation>? relocations = null)
     {
-        _pendingData.Add(new PendingData(_pendingLabel, bytes, relocations ?? []));
+        _pendingData.Add(new PendingData(
+            _pendingLabel,
+            bytes,
+            relocations ?? [],
+            _currentSpan,
+            _pendingLabelSpan));
         _pendingLabel = null;
+        _pendingLabelSpan = default;
     }
 }

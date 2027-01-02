@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
@@ -71,6 +71,7 @@ public partial class StatementGenerator
     // ---------- Инициализация в for-init ----------
     private void GenerateSingleInit(ASTNode init)
     {
+        using var spanScope = _asm.PushSourceSpan(init.SourceSpan);
         switch (init)
         {
             case VariableNode varInit:

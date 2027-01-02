@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 
 namespace Nantuc.Compiler.Asm.IR;
 public sealed class AsmInstruction(uint rawInstruction) : AsmItem
@@ -26,5 +26,13 @@ public sealed class AsmInstruction(uint rawInstruction) : AsmItem
 
     public bool HasImmediate => Immediate.HasValue;
     public bool IsJump => TargetLabel != null;
-}
 
+    /// <summary>Байтовый размер инструкции в образе (с учётом padding и 64-битного операнда).</summary>
+    public int ByteLength => HasImmediate || IsJump ? 4 + PaddingLength(4) + 8 : 4;
+
+    private static int PaddingLength(int offset)
+    {
+        int aligned = (offset + 7) & ~7;
+        return aligned - offset;
+    }
+}

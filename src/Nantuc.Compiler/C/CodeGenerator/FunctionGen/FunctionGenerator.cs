@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
@@ -40,6 +40,7 @@ public partial class FunctionGenerator(
 
 	public void Generate(ProgramNode program)
 	{
+		using var programScope = _asm.PushSourceSpan(program.SourceSpan);
 		_globalMem = new GlobalMemoryManager();
 		_stringLiterals = new StringLiteralPool();
 
@@ -60,6 +61,7 @@ public partial class FunctionGenerator(
 		foreach (var f in program.FunctionNodes)
 		{
 			if (f.IsExternal) continue;
+			using var functionScope = _asm.PushSourceSpan(f.SourceSpan);
 			var localVarNodes = LocalVarCollector.Collect(f.Body);
 			_contexts[f.Name] = FunctionContext.Create(f, localVarNodes, _structTable, _erRep, _functionTable);
 		}
@@ -82,6 +84,7 @@ public partial class FunctionGenerator(
 
 	private void GenerateFunction(FunctionNode func)
 	{
+		using var functionScope = _asm.PushSourceSpan(func.SourceSpan);
 		_asm.MarkLabel($"func_{func.Name}");
 
 		// Контекст
@@ -114,6 +117,7 @@ public partial class FunctionGenerator(
 
 		foreach (var g in program.GlobalVarNodes)
 		{
+			using var globalScope = _asm.PushSourceSpan(g.SourceSpan);
 			if (g.ArrayInitializer != null && g.IsPointer)
 				EmitPointerArrayGlobalInit(g, exprGen, dummyCtx.Registers);
 

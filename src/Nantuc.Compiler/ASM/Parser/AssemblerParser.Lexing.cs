@@ -9,8 +9,12 @@ public partial class AssemblerParser
     // ============================================================
     private void ProcessLines(string code)
     {
-        foreach (string line in SplitStatements(code))
+        foreach (AssembledStatement statement in SplitStatements(code))
         {
+            _currentSpan = CreateSpan(statement);
+            _asm.CurrentSourceSpan = _currentSpan;
+            string line = statement.Text;
+
             if (line.StartsWith('.'))
             {
                 if (ProcessSectionDirective(line)) continue;
@@ -34,7 +38,24 @@ public partial class AssemblerParser
                 DiagnosticData.Of($"Label '{_pendingLabel}' has no data"));
     }
 
-    private static IEnumerable<string> SplitStatements(string code)
+    private SourceSpan CreateSpan(AssembledStatement statement)
+    {
+        int line = _baseLine + statement.Line - 1;
+        int column = statement.Line == 1
+            ? _baseColumn + statement.Column - 1
+            : statement.Column;
+        int offset = _baseOffset + statement.Offset;
+        return new SourceSpan(
+            _fileName,
+            line,
+            column,
+            line,
+            column + statement.Length,
+            offset,
+            statement.Length);
+    }
+
+    private static IEnumerable<AssembledStatement> SplitStatements(string code)
         => new StatementScanner(code).Scan();
 
     private bool ProcessSectionDirective(string line)
@@ -65,6 +86,7 @@ public partial class AssemblerParser
                 _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
                     DiagnosticData.Of($"Label '{_pendingLabel}' has no data before next label"));
             _pendingLabel = line[..^1].Trim();
+            _pendingLabelSpan = _currentSpan;
             return;
         }
 
@@ -78,6 +100,7 @@ public partial class AssemblerParser
                 _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction,
                     DiagnosticData.Of($"Label '{_pendingLabel}' has no data"));
             _pendingLabel = label;
+            _pendingLabelSpan = _currentSpan;
 
             if (!string.IsNullOrEmpty(rest))
             {
@@ -147,9 +170,15 @@ public partial class AssemblerParser
     {
         if (_pendingData.Count == 0) return;
         foreach (var item in _pendingData)
+        {
+            _asm.CurrentSourceSpan = item.LabelSpan.HasValue ? item.LabelSpan : item.Span;
             _asm.EmitData(item.Label ?? "", item.Data, item.Relocations);
+        }
         _pendingData.Clear();
+        _pendingLabelSpan = default;
     }
+
+    private sealed record AssembledStatement(string Text, int Line, int Column, int Offset, int Length);
 
     /// <summary>
     /// Однопроходный сканер инструкций: учитывает строковые/символьные литералы,
@@ -158,11 +187,11 @@ public partial class AssemblerParser
     private sealed class StatementScanner(string code)
     {
         private readonly string _code = code;
-        private readonly List<string> _statements = [];
+        private readonly List<AssembledStatement> _statements = [];
         private int _start;
         private char _quoteChar; // '\0' - вне кавычек, '"' или '\'' - внутри литерала
 
-        public IEnumerable<string> Scan()
+        public IEnumerable<AssembledStatement> Scan()
         {
             for (int i = 0; i < _code.Length; i++)
             {
@@ -234,9 +263,39 @@ public partial class AssemblerParser
 
         private void AddStatement(int start, int end)
         {
-            string statement = _code[start..end].Trim();
-            if (statement.Length > 0)
-                _statements.Add(statement);
+            int rawStart = start;
+            int rawEnd = end;
+            while (rawStart < rawEnd && char.IsWhiteSpace(_code[rawStart])) rawStart++;
+            while (rawEnd > rawStart && char.IsWhiteSpace(_code[rawEnd - 1])) rawEnd--;
+            if (rawStart >= rawEnd) return;
+
+            string statement = _code[rawStart..rawEnd];
+            (int line, int column) = GetLineAndColumn(rawStart);
+            _statements.Add(new AssembledStatement(
+                statement,
+                line,
+                column,
+                rawStart,
+                rawEnd - rawStart));
+        }
+
+        private (int Line, int Column) GetLineAndColumn(int offset)
+        {
+            int line = 1;
+            int column = 1;
+            for (int i = 0; i < offset; i++)
+            {
+                if (_code[i] == '\n')
+                {
+                    line++;
+                    column = 1;
+                }
+                else
+                {
+                    column++;
+                }
+            }
+            return (line, column);
         }
     }
 }

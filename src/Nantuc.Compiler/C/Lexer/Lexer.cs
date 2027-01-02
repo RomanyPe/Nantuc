@@ -33,6 +33,7 @@ public partial class Lexer(string source, ErrorReporter errorReporter, string fi
             if (TryReadIdentifierOrLiteral(c)) continue;
             if (TryReadOperatorOrPunctuation(c)) continue;
 
+            _erRep.CurrentSourceSpan = SourceSpan.FromStart(_fileName, _line, _column, _position, 1);
             _erRep.Throw(ErrorCode.Lexer_UnexpectedCharacter,
                 DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(c),
@@ -40,8 +41,29 @@ public partial class Lexer(string source, ErrorReporter errorReporter, string fi
                 DiagnosticData.Of(_column));
         }
 
-        _tokens.Add(new Token(TokenType.EOF, "", _line, _column));
+        AddToken(TokenType.EOF, "", _position, _line, _column, 0);
         return _tokens;
+    }
+
+    private void AddToken(
+        TokenType type,
+        string value,
+        int startOffset,
+        int startLine,
+        int startColumn,
+        int length = -1)
+    {
+        if (length < 0) length = value.Length;
+        _tokens.Add(new Token(
+            type,
+            value,
+            startLine,
+            startColumn,
+            _fileName,
+            startOffset,
+            length,
+            _line,
+            _column));
     }
 
     private bool TryReadTrivia(char c)
@@ -67,8 +89,11 @@ public partial class Lexer(string source, ErrorReporter errorReporter, string fi
 
         if (NantucCLanguageDefinition.Punctuation.Contains(c))
         {
-            _tokens.Add(new Token(TokenType.Punctuation, c.ToString(), _line, _column));
+            int start = _position;
+            int startLine = _line;
+            int startColumn = _column;
             Advance();
+            AddToken(TokenType.Punctuation, c.ToString(), start, startLine, startColumn);
             return true;
         }
         return false;

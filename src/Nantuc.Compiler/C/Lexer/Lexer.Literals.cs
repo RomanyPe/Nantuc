@@ -1,4 +1,4 @@
-﻿namespace Nantuc.Compiler.C.Lexer;
+namespace Nantuc.Compiler.C.Lexer;
 
 public partial class Lexer
 {
@@ -8,6 +8,7 @@ public partial class Lexer
     private void ReadIdentifier()
     {
         int start = _position;
+        int startLine = _line;
         int startCol = _column;
 
         while (_position < _source.Length
@@ -20,12 +21,13 @@ public partial class Lexer
         TokenType type = NantucCLanguageDefinition.Keywords.Contains(value)
             ? TokenType.Keyword
             : TokenType.Identifier;
-        _tokens.Add(new Token(type, value, _line, startCol));
+        AddToken(type, value, start, startLine, startCol);
     }
 
     private void ReadNumber()
     {
         int start = _position;
+        int startLine = _line;
         int startCol = _column;
         bool isHex = false, isFloat = false;
 
@@ -50,7 +52,7 @@ public partial class Lexer
             else break;
         }
 
-        _tokens.Add(new Token(TokenType.Number, _source[start.._position], _line, startCol));
+        AddToken(TokenType.Number, _source[start.._position], start, startLine, startCol);
     }
 
     private static bool IsHexDigit(char c)
@@ -59,6 +61,7 @@ public partial class Lexer
     private void ReadString()
     {
         int start = _position;
+        int startLine = _line;
         int startCol = _column;
         Advance();                                      // открывающая '"'
 
@@ -69,12 +72,13 @@ public partial class Lexer
         }
 
         Advance();                                      // закрывающая '"'
-        _tokens.Add(new Token(TokenType.String, _source[start.._position], _line, startCol));
+        AddToken(TokenType.String, _source[start.._position], start, startLine, startCol);
     }
 
     private void ReadChar()
     {
         int start = _position;
+        int startLine = _line;
         int startCol = _column;
         Advance();                                      // открывающая '\''
 
@@ -82,6 +86,6 @@ public partial class Lexer
         else Advance();      // обычный символ
 
         Advance();                                      // закрывающая '\''
-        _tokens.Add(new Token(TokenType.Char, _source[start.._position], _line, startCol));
+        AddToken(TokenType.Char, _source[start.._position], start, startLine, startCol);
     }
 }

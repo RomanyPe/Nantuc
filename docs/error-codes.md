@@ -42,6 +42,18 @@
 5. **Localization** - via `IErrorMessageProvider` (see
    [How to override text](#how-to-override-text)). The built-in set is
    English only.
+6. **Source locations.** `CodeException.SourceSpan` carries the source range
+   (`FileName`, start/end line and column, offset and length) when it is known.
+   The C parser fills `ASTNode.SourceSpan`, the assembler fills
+   `AsmItem.SourceSpan`, and code generation/assembly errors propagate the
+   active span through `ErrorReporter.CurrentSourceSpan` (or an explicit
+   `Throw(..., SourceSpan, ...)` overload). Hosting preserves it in
+   `DiagnosticResult.SourceSpan`, and the CLI appends the location to the
+   diagnostic text. `ErrorReporter` also passes the span to
+   `IErrorMessageProvider.GetMessage(code, sourceSpan, args)`; the default
+   provider prepends `file:line:column` when the formatted message does not
+   already contain a file prefix, while the legacy overload and templates are
+   unchanged.
 
 ## Ranges
 

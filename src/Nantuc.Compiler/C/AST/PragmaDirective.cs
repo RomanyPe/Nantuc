@@ -13,4 +13,8 @@ namespace Nantuc.Compiler.C.AST;
 /// <param name="Arguments">Остальные токены директивы, разделённые пробелом.</param>
 /// <param name="Line">Строка, на которой расположен <c>#pragma</c>.</param>
 /// <param name="Column">Колонка символа <c>#</c>.</param>
-public sealed record PragmaDirective(string Name, string Arguments, int Line, int Column);
+public sealed record PragmaDirective(string Name, string Arguments, int Line, int Column)
+{
+    /// <summary>Участок исходного кода директивы (файл, строка, колонка).</summary>
+    public Nantuc.Diagnostics.SourceSpan SourceSpan { get; init; }
+}

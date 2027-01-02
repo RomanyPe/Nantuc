@@ -56,7 +56,17 @@ public partial class Parser
             }
 
             bool isDefined = _macros.ContainsKey(macroName);
-            result.Add(new Token(TokenType.Number, isDefined ? "1" : "0", token.Line, token.Column));
+            string value = isDefined ? "1" : "0";
+            result.Add(new Token(
+                TokenType.Number,
+                value,
+                token.Line,
+                token.Column,
+                token.FileName,
+                token.Offset,
+                value.Length,
+                token.Line,
+                token.Column + value.Length));
             i = j - 1;
         }
 
@@ -68,12 +78,15 @@ public partial class Parser
 
     [DoesNotReturn]
     private void ThrowInvalidDirectiveExpression(Token hash, string directive, string detail)
-        => _erRep.Throw(ErrorCode.Parser_InvalidDirectiveExpression,
+    {
+        _erRep.CurrentSourceSpan = hash.SourceSpan;
+        _erRep.Throw(ErrorCode.Parser_InvalidDirectiveExpression,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(directive),
             DiagnosticData.Of(hash.Line),
             DiagnosticData.Of(hash.Column),
             DiagnosticData.Of(detail));
+    }
 
     private sealed class DirectiveExpressionEvaluator(
         Parser owner,

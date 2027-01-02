@@ -1,4 +1,4 @@
-﻿using Nantuc.Diagnostics;
+using Nantuc.Diagnostics;
 using System.Collections.Frozen;
 
 namespace Nantuc.Tests.Diagnostics;
@@ -75,6 +75,45 @@ public class DefaultErrorMessageProviderTests
             DiagnosticData.Of(10),
             DiagnosticData.Of(5));
         Assert.Equal("main.nc: expected ';', got '}' at 10:5", message);
+    }
+
+    [Fact]
+    public void GetMessage_WithSourceSpan_PrependsLocation()
+    {
+        var provider = new DefaultErrorMessageProvider();
+        var span = new SourceSpan("main.nc", 10, 5, 10, 11);
+
+        Assert.Equal(
+            "main.nc:10:5-11: Operator \"break\" outside loop",
+            provider.GetMessage(ErrorCode.CodeGen_BreakOutsideLoop, span));
+    }
+
+    [Fact]
+    public void GetMessage_WithSourceSpan_DoesNotDuplicateExistingFileLocation()
+    {
+        var provider = new DefaultErrorMessageProvider();
+        var span = new SourceSpan("main.nc", 10, 5, 10, 6);
+
+        var message = provider.GetMessage(
+            ErrorCode.Parser_ExpectedToken,
+            span,
+            DiagnosticData.Of("main.nc"),
+            DiagnosticData.Of(";"),
+            DiagnosticData.Of("}"),
+            DiagnosticData.Of(10),
+            DiagnosticData.Of(5));
+
+        Assert.Equal("main.nc: expected ';', got '}' at 10:5", message);
+    }
+
+    [Fact]
+    public void GetMessage_WithEmptySourceSpan_UsesLegacyFormatting()
+    {
+        var provider = new DefaultErrorMessageProvider();
+
+        Assert.Equal(
+            "Not supported: x",
+            provider.GetMessage(ErrorCode.NotSupported, SourceSpan.Empty, DiagnosticData.Of("x")));
     }
 
     // ── overrides: регресс на "замена vs мерж" ───────────────────────

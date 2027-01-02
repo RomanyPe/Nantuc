@@ -112,6 +112,7 @@ public partial class Parser
         if (conditionals.Count > 0)
         {
             ConditionalFrame unclosed = conditionals[^1];
+            _erRep.CurrentSourceSpan = unclosed.Opener.SourceSpan;
             _erRep.Throw(ErrorCode.Parser_UnclosedDirective,
                 DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(unclosed.Directive),
@@ -259,6 +260,7 @@ public partial class Parser
                 break;
 
             default:
+                _erRep.CurrentSourceSpan = hash.SourceSpan;
                 _erRep.Throw(ErrorCode.Parser_UnknownDirective,
                     DiagnosticData.Of(_fileName),
                     DiagnosticData.Of(directive));
@@ -382,6 +384,7 @@ public partial class Parser
         if (expanded.Count == 0 || expanded[0].Type != TokenType.String)
         {
             Token? token = expanded.Count > 0 ? expanded[0] : null;
+            _erRep.CurrentSourceSpan = token?.SourceSpan ?? hash.SourceSpan;
             _erRep.Throw(ErrorCode.Parser_ExpectedToken,
                 DiagnosticData.Of(_fileName),
                 DiagnosticData.Of(TokenType.String.AsText),
@@ -399,7 +402,10 @@ public partial class Parser
         // прагмы пока не обрабатываются (неизвестная прагма игнорируется).
         if (args.Count == 0)
         {
-            program.Pragmas.Add(new PragmaDirective("", "", hash.Line, hash.Column));
+            program.Pragmas.Add(new PragmaDirective("", "", hash.Line, hash.Column)
+            {
+                SourceSpan = hash.SourceSpan,
+            });
             return;
         }
 
@@ -407,7 +413,10 @@ public partial class Parser
         string arguments = args.Count > 1
             ? string.Join(" ", args.Skip(1).Select(t => t.Value))
             : "";
-        program.Pragmas.Add(new PragmaDirective(name, arguments, hash.Line, hash.Column));
+        program.Pragmas.Add(new PragmaDirective(name, arguments, hash.Line, hash.Column)
+        {
+            SourceSpan = hash.SourceSpan,
+        });
     }
 
     private static bool IsAdjacent(Token left, Token right)
@@ -456,6 +465,7 @@ public partial class Parser
 
                 if (arguments.Count != macro.Parameters.Count)
                 {
+                    _erRep.CurrentSourceSpan = token.SourceSpan;
                     _erRep.Throw(ErrorCode.Parser_MacroArgumentCountMismatch,
                         DiagnosticData.Of(_fileName),
                         DiagnosticData.Of(macro.Name),
@@ -500,6 +510,7 @@ public partial class Parser
     private void EnsureExpansionLimit(int tokenCount, Token token)
     {
         if (tokenCount <= MaxMacroExpansionTokens) return;
+        _erRep.CurrentSourceSpan = token.SourceSpan;
         _erRep.Throw(ErrorCode.Parser_MacroExpansionTooDeep,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(MaxMacroExpansionTokens),
@@ -579,27 +590,45 @@ public partial class Parser
     }
 
     private static Token CloneTokenAt(Token token, Token location)
-        => new(token.Type, token.Value, location.Line, location.Column);
+        => new(
+            token.Type,
+            token.Value,
+            location.Line,
+            location.Column,
+            location.FileName,
+            location.Offset,
+            token.Value.Length,
+            location.Line,
+            location.Column + token.Value.Length);
 
     private void ThrowInvalidDirectiveSyntax(Token hash, string directive, string detail)
-        => _erRep.Throw(ErrorCode.Parser_InvalidDirectiveSyntax,
+    {
+        _erRep.CurrentSourceSpan = hash.SourceSpan;
+        _erRep.Throw(ErrorCode.Parser_InvalidDirectiveSyntax,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(directive),
             DiagnosticData.Of(hash.Line),
             DiagnosticData.Of(hash.Column),
             DiagnosticData.Of(detail));
+    }
 
     private void ThrowUnexpectedDirective(Token hash, string directive)
-        => _erRep.Throw(ErrorCode.Parser_UnexpectedDirective,
+    {
+        _erRep.CurrentSourceSpan = hash.SourceSpan;
+        _erRep.Throw(ErrorCode.Parser_UnexpectedDirective,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(directive),
             DiagnosticData.Of(hash.Line),
             DiagnosticData.Of(hash.Column));
+    }
 
     private void ThrowDuplicateElse(Token hash, string directive)
-        => _erRep.Throw(ErrorCode.Parser_DuplicateElse,
+    {
+        _erRep.CurrentSourceSpan = hash.SourceSpan;
+        _erRep.Throw(ErrorCode.Parser_DuplicateElse,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(directive),
             DiagnosticData.Of(hash.Line),
             DiagnosticData.Of(hash.Column));
+    }
 }

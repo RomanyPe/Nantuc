@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Parser;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
@@ -65,7 +65,14 @@ public partial class StatementGenerator
             }
         }
 
-        new AssemblerParser().Assemble(asmNode.AsmCode, _asm, allowDataSection: false);
+        new AssemblerParser().Assemble(
+            asmNode.AsmCode,
+            _asm,
+            allowDataSection: false,
+            fileName: asmNode.SourceSpan.FileName,
+            startLine: Math.Max(1, asmNode.SourceSpan.StartLine),
+            startColumn: Math.Max(1, asmNode.SourceSpan.StartColumn),
+            startOffset: asmNode.SourceSpan.StartOffset);
 
         // Выходные bridge: Nanasm registers -> C variables.
         for (int i = stores.Count - 1; i >= 0; i--)

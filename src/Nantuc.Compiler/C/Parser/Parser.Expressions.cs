@@ -28,29 +28,32 @@ public partial class Parser
 
     private CastNode ParseCast()
     {
+        int start = _position;
         Expect(TokenType.Punctuation, "(");
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         string typeName = ParseType();
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         int level = ParsePointerStars();
         Expect(TokenType.Punctuation, ")");
-        return new CastNode(typeName, level, ParseUnary());
+        return WithSpan(new CastNode(typeName, level, ParseUnary()), start);
     }
 
 
     private ASTNode ParseComma()
     {
+        int start = _position;
         ASTNode left = ParseAssignment();
         while (Current.Type == TokenType.Punctuation && Current.Value == ",")
         {
             Advance();
-            left = new BinaryOpNode(",", left, ParseAssignment());
+            left = WithSpan(new BinaryOpNode(",", left, ParseAssignment()), start);
         }
         return left;
     }
 
     private ASTNode ParseAssignment()
     {
+        int start = _position;
         EnterRecursion();
         try
         {
@@ -64,10 +67,10 @@ public partial class Parser
                 ASTNode right = ParseAssignment();
                 return left switch
                 {
-                    IdentifierNode id => new AssignmentNode(id.Name, right) { LValue = left, CompoundOp = op },
-                    ArrayAccessNode arr => new AssignmentNode(arr.ArrayName ?? "", right, arr.Index) { LValue = left, CompoundOp = op },
-                    MemberAccessNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
-                    DereferenceNode => new AssignmentNode(null!, right) { LValue = left, CompoundOp = op },
+                    IdentifierNode id => WithSpan(new AssignmentNode(id.Name, right) { LValue = left, CompoundOp = op }, start),
+                    ArrayAccessNode arr => WithSpan(new AssignmentNode(arr.ArrayName ?? "", right, arr.Index) { LValue = left, CompoundOp = op }, start),
+                    MemberAccessNode => WithSpan(new AssignmentNode(null!, right) { LValue = left, CompoundOp = op }, start),
+                    DereferenceNode => WithSpan(new AssignmentNode(null!, right) { LValue = left, CompoundOp = op }, start),
                     _ => _erRep.Throw<ASTNode>(ErrorCode.Parser_InvalidAssignment, 
                         DiagnosticData.Of(_fileName)),
                 };
@@ -84,13 +87,14 @@ public partial class Parser
     /// </summary>
     private ASTNode ParseConditional()
     {
+        int start = _position;
         ASTNode condition = ParseLogicalOr();
         if (!(Current.Type == TokenType.Operator && Current.Value == "?"))
             return condition;
-        return ParseTernaryTail(condition);
+        return ParseTernaryTail(condition, start);
     }
 
-    private TernaryNode ParseTernaryTail(ASTNode condition)
+    private TernaryNode ParseTernaryTail(ASTNode condition, int start)
     {
         EnterRecursion();
         try
@@ -99,135 +103,146 @@ public partial class Parser
             ASTNode whenTrue = ParseExpression();
             Expect(TokenType.Punctuation, ":");
             ASTNode whenFalse = ParseConditional();
-            return new TernaryNode(condition, whenTrue, whenFalse);
+            return WithSpan(new TernaryNode(condition, whenTrue, whenFalse), start);
         }
         finally { ExitRecursion(); }
     }
 
     private ASTNode ParseLogicalOr()
     {
+        int start = _position;
         ASTNode left = ParseLogicalAnd();
         while (Current.Type == TokenType.Operator && Current.Value == "||")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseLogicalAnd());
+            left = WithSpan(new BinaryOpNode(op, left, ParseLogicalAnd()), start);
         }
         return left;
     }
 
     private ASTNode ParseLogicalAnd()
     {
+        int start = _position;
         ASTNode left = ParseBitwiseOr();
         while (Current.Type == TokenType.Operator && Current.Value == "&&")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseBitwiseOr());
+            left = WithSpan(new BinaryOpNode(op, left, ParseBitwiseOr()), start);
         }
         return left;
     }
 
     private ASTNode ParseBitwiseOr()
     {
+        int start = _position;
         ASTNode left = ParseBitwiseXor();
         while (Current.Type == TokenType.Operator && Current.Value == "|")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseBitwiseXor());
+            left = WithSpan(new BinaryOpNode(op, left, ParseBitwiseXor()), start);
         }
         return left;
     }
 
     private ASTNode ParseBitwiseXor()
     {
+        int start = _position;
         ASTNode left = ParseBitwiseAnd();
         while (Current.Type == TokenType.Operator && Current.Value == "^")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseBitwiseAnd());
+            left = WithSpan(new BinaryOpNode(op, left, ParseBitwiseAnd()), start);
         }
         return left;
     }
 
     private ASTNode ParseBitwiseAnd()
     {
+        int start = _position;
         ASTNode left = ParseEquality();
         while (Current.Type == TokenType.Operator && Current.Value == "&")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseEquality());
+            left = WithSpan(new BinaryOpNode(op, left, ParseEquality()), start);
         }
         return left;
     }
 
     private ASTNode ParseEquality()
     {
+        int start = _position;
         ASTNode left = ParseRelational();
         while (Current.Type == TokenType.Operator && (Current.Value == "==" || Current.Value == "!="))
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseRelational());
+            left = WithSpan(new BinaryOpNode(op, left, ParseRelational()), start);
         }
         return left;
     }
 
     private ASTNode ParseRelational()
     {
+        int start = _position;
         ASTNode left = ParseShift();
         while (Current.Type == TokenType.Operator &&
                Current.Value is "<" or ">" or "<=" or ">=")
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseShift());
+            left = WithSpan(new BinaryOpNode(op, left, ParseShift()), start);
         }
         return left;
     }
 
     private ASTNode ParseShift()
     {
+        int start = _position;
         ASTNode left = ParseAdditive();
         while (Current.Type == TokenType.Operator && (Current.Value == "<<" || Current.Value == ">>"))
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseAdditive());
+            left = WithSpan(new BinaryOpNode(op, left, ParseAdditive()), start);
         }
         return left;
     }
 
     private ASTNode ParseAdditive()
     {
+        int start = _position;
         ASTNode left = ParseMultiplicative();
         while (Current.Type == TokenType.Operator && (Current.Value == "+" || Current.Value == "-"))
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseMultiplicative());
+            left = WithSpan(new BinaryOpNode(op, left, ParseMultiplicative()), start);
         }
         return left;
     }
 
     private ASTNode ParseMultiplicative()
     {
+        int start = _position;
         ASTNode left = ParseUnary();
         while (Current.Type == TokenType.Operator &&
                (Current.Value == "*" || Current.Value == "/" || Current.Value == "%"))
         {
             string op = Current.Value;
             Advance();
-            left = new BinaryOpNode(op, left, ParseUnary());
+            left = WithSpan(new BinaryOpNode(op, left, ParseUnary()), start);
         }
         return left;
     }
 
     private ASTNode ParseUnary()
     {
+        int start = _position;
         EnterRecursion();
         try
         {
@@ -235,8 +250,12 @@ public partial class Parser
             {
                 Advance();
                 if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
-                    return ParseSizeofTypeInParens();
-                return new SizeofExprNode(ParseUnary());
+                {
+                    SizeofTypeNode sizeofType = ParseSizeofTypeInParens();
+                    sizeofType.SourceSpan = SpanFromPositions(start, _position);
+                    return sizeofType;
+                }
+                return WithSpan(new SizeofExprNode(ParseUnary()), start);
             }
 
             if (Current.Type == TokenType.Punctuation && Current.Value == "(" && IsSizeofTypeParen())
@@ -247,7 +266,7 @@ public partial class Parser
                 string op = Current.Value;
                 Advance();
                 ASTNode operand = ParseUnary();
-                return new IncrementNode(operand, op == "++" ? 1 : -1, isPrefix: true);
+                return WithSpan(new IncrementNode(operand, op == "++" ? 1 : -1, isPrefix: true), start);
             }
 
             // GNU C: &&label - адрес метки в выражении (labels as values).
@@ -256,7 +275,7 @@ public partial class Parser
             {
                 Advance();
                 Token label = Expect(TokenType.Identifier);
-                return new LabelAddressNode(label.Value);
+                return WithSpan(new LabelAddressNode(label.Value), start);
             }
 
             if (Current.Type == TokenType.Operator &&
@@ -267,9 +286,9 @@ public partial class Parser
                 ASTNode operand = ParseUnary();
                 return op switch
                 {
-                    "*" => new DereferenceNode(operand),
-                    "&" => new AddressOfNode(operand),
-                    _ => new UnaryOpNode(op, operand),
+                    "*" => WithSpan(new DereferenceNode(operand), start),
+                    "&" => WithSpan(new AddressOfNode(operand), start),
+                    _ => WithSpan(new UnaryOpNode(op, operand), start),
                 };
             }
 
@@ -280,13 +299,14 @@ public partial class Parser
     /// <summary>Разбор (тип) после '('. Поведение - как в исходной версии.</summary>
     private SizeofTypeNode ParseSizeofTypeInParens()
     {
+        int start = _position;
         Expect(TokenType.Punctuation, "(");
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         string typeName = ParseType();
         if (Current.Type == TokenType.Keyword && Current.Value == "const") Advance();
         int level = ParsePointerStars();
         Expect(TokenType.Punctuation, ")");
-        return new SizeofTypeNode(typeName, level);
+        return WithSpan(new SizeofTypeNode(typeName, level), start);
     }
 
     private bool IsSizeofTypeParen()
@@ -300,9 +320,11 @@ public partial class Parser
 
     private ASTNode ParsePrimary()
     {
+        int start = _position;
         ASTNode expr = ParsePrimaryAtom();
-        expr = ParsePostfixMemberAndIncrement(expr);
-        expr = ParsePostfixIndirectCall(expr);
+        expr = ParsePostfixMemberAndIncrement(expr, start);
+        expr = ParsePostfixIndirectCall(expr, start);
+        expr.SourceSpan = SpanFromPositions(start, _position);
         return expr;
     }
 
@@ -316,9 +338,11 @@ public partial class Parser
 
         if (Current.Value == "(")
         {
+            int start = _position;
             Advance();
             ASTNode inner = ParseExpression();
             Expect(TokenType.Punctuation, ")");
+            inner.SourceSpan = SpanFromPositions(start, _position);
             return inner;
         }
 
@@ -340,16 +364,18 @@ public partial class Parser
 
     private NumberNode ParseNumberAtom()
     {
+        int start = _position;
         string numStr = Current.Value;
         long value = numStr.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
             ? Convert.ToInt64(numStr, 16)
             : long.Parse(numStr);
         Advance();
-        return new NumberNode(value);
+        return WithSpan(new NumberNode(value), start);
     }
 
     private ASTNode ParseIdentifierAtom()
     {
+        int start = _position;
         string name = Current.Value;
         Advance();
 
@@ -368,30 +394,32 @@ public partial class Parser
                 }
             }
             Expect(TokenType.Punctuation, ")");
-            return call;
+            return WithSpan(call, start);
         }
 
-        return new IdentifierNode(name);
+        return WithSpan(new IdentifierNode(name), start);
     }
 
     private NumberNode ParseCharAtom()
     {
+        int start = _position;
         string tokenValue = Current.Value;      // 'a' или '\n'
         string inner = tokenValue[1..^1];
         int code = ParseCharLiteral(inner);
         Advance();
-        return new NumberNode(code);
+        return WithSpan(new NumberNode(code), start);
     }
 
     /// <summary>"..." -> StringLiteralNode (адрес NUL-терминированного char[] в .data).</summary>
     private StringLiteralNode ParseStringAtom()
     {
+        int start = _position;
         string text = ParseStringText(Current.Value);
         Advance();
-        return new StringLiteralNode(text);
+        return WithSpan(new StringLiteralNode(text), start);
     }
 
-    private ASTNode ParsePostfixMemberAndIncrement(ASTNode expr)
+    private ASTNode ParsePostfixMemberAndIncrement(ASTNode expr, int start)
     {
         while (true)
         {
@@ -403,8 +431,8 @@ public partial class Parser
                 // Для простого arr[i] сохраняем старую форму с именем,
                 // для obj.field[i] / a[i][j] - индексируем выражение.
                 expr = expr is IdentifierNode id
-                    ? new ArrayAccessNode(id.Name, index)
-                    : new ArrayAccessNode(expr, index);
+                    ? WithSpan(new ArrayAccessNode(id.Name, index), start)
+                    : WithSpan(new ArrayAccessNode(expr, index), start);
                 continue;
             }
 
@@ -414,7 +442,7 @@ public partial class Parser
                 bool isArrow = Current.Type == TokenType.Arrow;
                 Advance();
                 string fieldName = Expect(TokenType.Identifier).Value;
-                expr = new MemberAccessNode(expr, fieldName, isArrow);
+                expr = WithSpan(new MemberAccessNode(expr, fieldName, isArrow), start);
                 continue;
             }
 
@@ -422,7 +450,7 @@ public partial class Parser
             {
                 string op = Current.Value;
                 Advance();
-                expr = new IncrementNode(expr, op == "++" ? 1 : -1, isPrefix: false);
+                expr = WithSpan(new IncrementNode(expr, op == "++" ? 1 : -1, isPrefix: false), start);
                 continue;
             }
 
@@ -430,7 +458,7 @@ public partial class Parser
         }
     }
 
-    private ASTNode ParsePostfixIndirectCall(ASTNode expr)
+    private ASTNode ParsePostfixIndirectCall(ASTNode expr, int start)
     {
         while (Current.Type == TokenType.Punctuation && Current.Value == "(")
         {
@@ -446,7 +474,7 @@ public partial class Parser
                 }
             }
             Expect(TokenType.Punctuation, ")");
-            expr = new IndirectCallNode(expr, args);
+            expr = WithSpan(new IndirectCallNode(expr, args), start);
         }
         return expr;
     }

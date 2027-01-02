@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.FunctionCtx;
@@ -49,6 +49,7 @@ public partial class FunctionGenerator
         for (int i = 0; i < registerParamCount; i++)
         {
             var param = func.Parameters[i];
+            using var paramScope = _asm.PushSourceSpan(param.SourceSpan);
 
             if (!funcCtx.VarMap.TryGetValue(param.Name, out var loc))
                 _erRep.Throw(ErrorCode.CodeGen_ParameterNotInRegister, DiagnosticData.Of(param.Name));
@@ -81,6 +82,7 @@ public partial class FunctionGenerator
         for (int i = 4; i < func.Parameters.Count; i++)
         {
             var param = func.Parameters[i];
+            using var paramScope = _asm.PushSourceSpan(param.SourceSpan);
             if (!funcCtx.VarMap.TryGetValue(param.Name, out var loc))
                 _erRep.Throw(ErrorCode.CodeGen_ParameterNotInRegister, DiagnosticData.Of(param.Name));
             EmitStackParam(param, loc, func.Name);
@@ -131,6 +133,7 @@ public partial class FunctionGenerator
     // Параметры 4+ приходят через pseudo-globals __param_<func>_<name>.
     private void EmitStackParam(ParameterNode param, VarLocation loc, string funcName)
     {
+        using var paramScope = _asm.PushSourceSpan(param.SourceSpan);
         if (!loc.IsRegister)
             _erRep.Throw(ErrorCode.CodeGen_ParameterNotInRegister, DiagnosticData.Of(param.Name));
 

@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.Asm;
+using Nantuc.Compiler.Asm;
 using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.Asm.IR.Emitеer;
 using Nantuc.Compiler.C;
@@ -149,7 +149,7 @@ public sealed class HostProject(CompilerContext ctx)
         catch (Exception ex)
         {
             return ex is CodeException cex 
-                ? createResult(null!, res, [new DiagnosticResult(cex.Message, cex.ErrorCode)])
+                ? createResult(null!, res, [new DiagnosticResult(cex.Message, cex.ErrorCode, cex.SourceSpan)])
                 : createResult(null!, res, [new DiagnosticResult(ex.Message, ErrorCode.NotImplemented)]);
         }
     }
@@ -202,7 +202,7 @@ public sealed class HostProject(CompilerContext ctx)
         catch (Exception ex)
         {
             return ex is CodeException cex
-                ? new CompilationToIRResult(null, resOpt, [new DiagnosticResult(cex.Message, cex.ErrorCode)])
+                ? new CompilationToIRResult(null, resOpt, [new DiagnosticResult(cex.Message, cex.ErrorCode, cex.SourceSpan)])
                 : new CompilationToIRResult(null!, resOpt, [new DiagnosticResult(ex.Message, ErrorCode.NotImplemented)]);
         }
     }

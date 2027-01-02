@@ -1,3 +1,5 @@
+using Nantuc.Diagnostics;
+
 namespace Nantuc.Compiler.C.AST;
 
 // ============================================================
@@ -45,6 +47,12 @@ namespace Nantuc.Compiler.C.AST;
 public abstract class ASTNode
 {
     public abstract string NameNode { get; }
+
+    /// <summary>
+    /// Участок исходного кода, из которого построен узел. Заполняется парсером
+    /// и используется генератором кода как отладочная информация.
+    /// </summary>
+    public SourceSpan SourceSpan { get; set; }
 
     /// <summary>
     /// Непосредственные дочерние узлы в порядке их появления в исходном коде.

@@ -50,21 +50,23 @@ public partial class Lexer
 
     private void ReadOperator()
     {
+        int start = _position;
+        int startLine = _line;
         int startCol = _column;
 
         foreach (var (text, type) in Operators)
         {
             if (_source.AsSpan(_position).StartsWith(text))
             {
-                _tokens.Add(new Token(type, text, _line, startCol));
                 Advance(text.Length);
+                AddToken(type, text, start, startLine, startCol);
                 return;
             }
         }
 
         // Односимвольный оператор
         char c = _source[_position];
-        _tokens.Add(new Token(TokenType.Operator, c.ToString(), _line, startCol));
         Advance();
+        AddToken(TokenType.Operator, c.ToString(), start, startLine, startCol);
     }
 }

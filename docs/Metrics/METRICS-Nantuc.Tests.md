@@ -6,13 +6,13 @@ Path: `tests/Nantuc.Hosting.Tests/Nantuc.Tests.csproj`
 
 | Metric | Value |
 | --- | ---: |
-| Members analysed | 322 |
-| C# files | 42 |
-| Total lines | 8419 |
-| C# classes | 57 |
+| Members analysed | 337 |
+| C# files | 43 |
+| Total lines | 8677 |
+| C# classes | 58 |
 | C# records | 1 |
 | C# enums | 0 |
-| Analysed LOC | 2588 |
+| Analysed LOC | 2715 |
 | Cognitive avg | 0.3 |
 | Cognitive median | 0 |
 | Cognitive p90 | 1 |
@@ -21,7 +21,7 @@ Path: `tests/Nantuc.Hosting.Tests/Nantuc.Tests.csproj`
 | Cyclomatic median | 1 |
 | Cyclomatic p90 | 2 |
 | Cyclomatic max | 9 |
-| MI avg | 71.6 |
+| MI avg | 71.3 |
 | MI minimum | 30.7 |
 
 Highest risk member: `CompileTestBase.EqualResCompile` (cognitive 8, cyclomatic 6) — `CompileTestBase.cs:71`
@@ -31,14 +31,14 @@ Lowest maintainability: `NanasmEncoderCompatibilityTests.ProgramBuilder_SingleIn
 
 | Band | Range | Members |
 | --- | --- | ---: |
-| Light | 0-5 | 320 |
+| Light | 0-5 | 335 |
 | Moderate | 6-10 | 2 |
 | High | 11-20 | 0 |
 | Severe | 21+ | 0 |
 
 ## Members
 
-Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 322 member(s).
+Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 337 member(s).
 
 | File | Line | Type | Member | Cognitive | Cyclomatic | LinesOfCode | MaxNesting | Parameters | MaintainabilityIndex |
 | --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -55,11 +55,11 @@ Ranked by cognitive complexity, then cyclomatic complexity. Showing 20 of 322 me
 | tests/Nantuc.Hosting.Tests/Kernel/NanasmEncoderCompatibilityTests.cs | 13 | NanasmEncoderCompatibilityTests | ProgramBuilder_SingleInstructions_MatchNanasmBytes | 3 | 3 | 85 | 2 | 0 | 30.7 |
 | tests/Nantuc.Hosting.Tests/Vm/UnsafeOpCodeTests.cs | 63 | UnsafeOpCodeTests | StepDebug_WithAllowUnsafeOpCodesFalse_StopsAtUnsafeOpCode | 3 | 3 | 12 | 2 | 0 | 57.9 |
 | tests/Nantuc.Hosting.Tests/TestHost.cs | 56 | TestHost | ErrorCode_AllValuesDefined_AndNamesMatch | 2 | 3 | 17 | 2 | 0 | 52.2 |
+| tests/Nantuc.Hosting.Tests/Compiler/SourceSpanTests.cs | 186 | SourceSpanTests | Collect | 2 | 2 | 3 | 1 | 2 | 77.6 |
 | tests/Nantuc.Hosting.Tests/Vm/AsyncVmReuseTests.cs | 81 | AsyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.6 |
 | tests/Nantuc.Hosting.Tests/Vm/SyncVmReuseTests.cs | 79 | SyncVmReuseTests | MultipleRuns_RestartAfterHalt_RequiresStopAndContinues | 2 | 2 | 38 | 2 | 0 | 43.5 |
 | tests/Nantuc.Hosting.Tests/VMHostTests.cs | 15 | HostTests | RunProgramWithIO | 1 | 3 | 14 | 1 | 4 | 54.5 |
 | tests/Nantuc.Hosting.Tests/Compiler/CompileTestBase.cs | 110 | CompileTestBase | RunCompile_Error | 1 | 2 | 10 | 1 | 1 | 60.6 |
 | tests/Nantuc.Hosting.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 8 | DefaultErrorMessageProviderTests | AllDefinedCodes | 1 | 2 | 4 | 1 | 0 | 72.7 |
 | tests/Nantuc.Hosting.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 26 | DefaultErrorMessageProviderTests | DefaultTemplates_HasEntryForEveryDefinedCode | 1 | 2 | 3 | 1 | 0 | 75.4 |
-| tests/Nantuc.Hosting.Tests/Diagnostics/DefaultErrorMessageProviderTests.cs | 152 | DefaultErrorMessageProviderTests.MarkerProvider | TryGetTemplate | 1 | 2 | 3 | 1 | 1 | 77.7 |
 

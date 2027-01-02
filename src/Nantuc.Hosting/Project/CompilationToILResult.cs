@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.Asm.IR.Emitеer;
+using Nantuc.Compiler.Asm.IR.Emitеer;
 using Nantuc.Diagnostics;
 
 namespace Nantuc.Hosting.Project;
@@ -64,7 +64,8 @@ public readonly record struct CompilationToIRResult
         }
         catch (Exception ex)
         {
-            return new CompilationResult([new DiagnosticResult(ex.Message, ErrorCode.NotImplemented)]);
+            SourceSpan span = ex is CodeException cex ? cex.SourceSpan : default;
+            return new CompilationResult([new DiagnosticResult(ex.Message, ErrorCode.NotImplemented, span)]);
         }
     }
 }

@@ -52,6 +52,8 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
 
     public void GenerateExpression(ASTNode expr, RegType targetReg)
     {
+        using (_asm.PushSourceSpan(expr.SourceSpan))
+        {
         switch (expr)
         {
             case NumberNode num: _asm.EmitLdi(targetReg, (ulong)num.Value); break;
@@ -76,6 +78,7 @@ public partial class ExpressionGenerator(AssemblerBase Asm,
                 _asm.ErrorReporter.Throw(ErrorCode.NotSupported,
                     DiagnosticData.Of($"Unsupported expression: {expr.NameNode}"));
                 break;
+        }
         }
     }
 

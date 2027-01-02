@@ -1,4 +1,4 @@
-﻿using System.Collections.Frozen;
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 
 namespace Nantuc.Diagnostics;
@@ -125,5 +125,28 @@ public class DefaultErrorMessageProvider(FrozenDictionary<ErrorCode, string>? ov
             parts[i] = args[i].Text;
 
         return string.Format(template, parts);
+    }
+
+    /// <summary>
+    /// Формирует сообщение и добавляет к нему участок исходного кода в виде
+    /// <c>file:line:column</c> (или <c>file:line:column-end</c>).
+    /// </summary>
+    /// <remarks>
+    /// Если шаблон уже содержит имя файла (парсер и лексер передают его первым
+    /// аргументом), сообщение не дублирует префикс. Пустой
+    /// <paramref name="sourceSpan"/> даёт результат, полностью совместимый со
+    /// старым <see cref="GetMessage(ErrorCode, ReadOnlySpan{DiagnosticData})"/>.
+    /// </remarks>
+    public string GetMessage(ErrorCode code, SourceSpan sourceSpan, params ReadOnlySpan<DiagnosticData> args)
+    {
+        string message = GetMessage(code, args);
+        if (!sourceSpan.HasValue)
+            return message;
+
+        if (!string.IsNullOrEmpty(sourceSpan.FileName)
+            && message.Contains(sourceSpan.FileName + ":", StringComparison.Ordinal))
+            return message;
+
+        return $"{sourceSpan}: {message}";
     }
 }

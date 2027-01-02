@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // Parser - разбор исходника C-подобного языка.
 //
 // Partial-файлы по зонам ответственности:
@@ -29,16 +29,46 @@ public partial class Parser(List<Token> tokens, ErrorReporter erRep, string file
     private int _recursionDepth;
 
 
-    private Token Current => _tokens[_position];
+    private Token Current
+    {
+        get
+        {
+            Token token = _tokens[_position];
+            _erRep.CurrentSourceSpan = token.SourceSpan;
+            return token;
+        }
+    }
     public Token CurrentToken => Current;
 
     public ProgramNode Parse()
     {
+        int start = _position;
         var program = new ProgramNode();
         Preprocess(program);
         while (Current.Type != TokenType.EOF)
             ParseTopLevelItem(program);
+        int end = _tokens.Count > 0 && _tokens[^1].Type == TokenType.EOF ? _tokens.Count - 1 : _tokens.Count;
+        program.SourceSpan = SpanFromPositions(start, Math.Max(start + 1, end));
         return program;
+    }
+
+    /// <summary>
+    /// Строит участок исходного кода по индексам токенов:
+    /// от <paramref name="start"/> включительно до <paramref name="endExclusive"/>.
+    /// </summary>
+    private SourceSpan SpanFromPositions(int start, int endExclusive)
+    {
+        if (_tokens.Count == 0) return SourceSpan.Empty;
+
+        int first = Math.Clamp(start, 0, _tokens.Count - 1);
+        int last = Math.Clamp(endExclusive - 1, first, _tokens.Count - 1);
+        return SourceSpan.Combine(_tokens[first].SourceSpan, _tokens[last].SourceSpan);
+    }
+
+    private T WithSpan<T>(T node, int start) where T : ASTNode
+    {
+        node.SourceSpan = SpanFromPositions(start, _position);
+        return node;
     }
 
     private void Advance() => _position++;

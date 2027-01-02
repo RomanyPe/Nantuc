@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace Nantuc.Diagnostics;
@@ -14,10 +14,12 @@ namespace Nantuc.Diagnostics;
 /// <c>throw new CodeException(code, provider.GetMessage(code, args))</c>.
 /// </para>
 /// <para>
-/// Экземпляр считается неизменяемым после конструирования: поле
-/// <see cref="ErrorMessageProvider"/> инициализируется один раз в конструкторе
-/// и дальше используется только для чтения. Если требуется горячая замена политики
-/// (например, в тестах), создавайте новый экземпляр <see cref="ErrorReporter"/>.
+/// Политика сообщений (<see cref="ErrorMessageProvider"/>) инициализируется один
+/// раз в конструкторе и дальше используется только для чтения. Если требуется
+/// горячая замена политики (например, в тестах), создавайте новый экземпляр
+/// <see cref="ErrorReporter"/>. При этом <see cref="CurrentSourceSpan"/> - это
+/// изменяемый контекст текущей позиции, который обновляют парсер, генератор кода
+/// и ассемблер.
 /// </para>
 /// <para>
 /// Оба метода помечены <see cref="DoesNotReturnAttribute"/> и
@@ -43,6 +45,18 @@ public sealed class ErrorReporter(IErrorMessageProvider? provider)
     public IErrorMessageProvider ErrorMessageProvider { get; } = provider ?? IErrorMessageProvider.Default;
 
     /// <summary>
+    /// Текущий участок исходного кода, который используется при создании
+    /// <see cref="CodeException"/>. Устанавливается парсером, генератором кода
+    /// и ассемблером на время обработки конкретного узла/инструкции.
+    /// </summary>
+    /// <remarks>
+    /// Свойство изменяемое: это «окружащий» контекст для удобных мест вызова,
+    /// которым не нужно передавать <see cref="SourceSpan"/> явно. Для вложенных
+    /// областей используйте <c>AssemblerBase.PushSourceSpan</c>.
+    /// </remarks>
+    public SourceSpan CurrentSourceSpan { get; set; }
+
+    /// <summary>
     /// Формирует сообщение по коду ошибки и выбрасывает <see cref="CodeException"/>.
     /// </summary>
     /// <param name="code">Код ошибки компилятора.</param>
@@ -57,8 +71,20 @@ public sealed class ErrorReporter(IErrorMessageProvider? provider)
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void Throw(ErrorCode code, params ReadOnlySpan<DiagnosticData> args)
     {
-        var message = ErrorMessageProvider.GetMessage(code, args);
-        throw new CodeException(code, message);
+        var message = ErrorMessageProvider.GetMessage(code, CurrentSourceSpan, args);
+        throw new CodeException(code, message, CurrentSourceSpan);
+    }
+
+    /// <summary>
+    /// Формирует сообщение по коду ошибки и выбрасывает <see cref="CodeException"/>
+    /// с явно указанным участком исходного кода.
+    /// </summary>
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void Throw(ErrorCode code, SourceSpan sourceSpan, params ReadOnlySpan<DiagnosticData> args)
+    {
+        var message = ErrorMessageProvider.GetMessage(code, sourceSpan, args);
+        throw new CodeException(code, message, sourceSpan);
     }
 
     /// <summary>
@@ -83,7 +109,19 @@ public sealed class ErrorReporter(IErrorMessageProvider? provider)
     [MethodImpl(MethodImplOptions.NoInlining)]
     public T Throw<T>(ErrorCode code, params ReadOnlySpan<DiagnosticData> args)
     {
-        var message = ErrorMessageProvider.GetMessage(code, args);
-        throw new CodeException(code, message);
+        var message = ErrorMessageProvider.GetMessage(code, CurrentSourceSpan, args);
+        throw new CodeException(code, message, CurrentSourceSpan);
+    }
+
+    /// <summary>
+    /// Формирует сообщение по коду ошибки и выбрасывает <see cref="CodeException"/>
+    /// с явно указанным участком исходного кода.
+    /// </summary>
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public T Throw<T>(ErrorCode code, SourceSpan sourceSpan, params ReadOnlySpan<DiagnosticData> args)
+    {
+        var message = ErrorMessageProvider.GetMessage(code, sourceSpan, args);
+        throw new CodeException(code, message, sourceSpan);
     }
 }

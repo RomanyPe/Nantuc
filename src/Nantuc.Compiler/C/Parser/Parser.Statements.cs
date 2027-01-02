@@ -15,6 +15,7 @@ public partial class Parser
     // ============================================================
     private BlockNode ParseBlock()
     {
+        int start = _position;
         var block = new BlockNode();
         while (Current.Value != "}")
         {
@@ -33,10 +34,11 @@ public partial class Parser
 
             if (IsTypeSpecifier())
             {
+                int declarationStart = _position;
                 var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
                 var (isPointer, pointedType) = DeclaratorShape(type, level);
                 string name = Expect(TokenType.Identifier).Value;
-                var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst);
+                var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst, declarationStart);
                 block.Statements.AddRange(varNodes);
                 Expect(TokenType.Punctuation, ";");
             }
@@ -46,6 +48,7 @@ public partial class Parser
             }
         }
         Expect(TokenType.Punctuation, "}");
+        block.SourceSpan = SpanFromPositions(start, _position);
         return block;
     }
 
@@ -54,10 +57,13 @@ public partial class Parser
         EnterRecursion();
         try
         {
+            int start = _position;
             if (Current.Value == "{")
             {
                 Expect(TokenType.Punctuation, "{");
-                return ParseBlock();
+                var braced = ParseBlock();
+                braced.SourceSpan = SpanFromPositions(start, _position);
+                return braced;
             }
 
             var block = new BlockNode();
@@ -69,17 +75,21 @@ public partial class Parser
             if (Current.Value == "{")
             {
                 Expect(TokenType.Punctuation, "{");
-                block.Statements.AddRange(ParseBlock().Statements);
+                var inner = ParseBlock();
+                block.Statements.AddRange(inner.Statements);
+                block.SourceSpan = SpanFromPositions(start, _position);
                 return block;
             }
 
             if (Current.Type == TokenType.Punctuation && Current.Value == ";")
             {
                 Advance();
+                block.SourceSpan = SpanFromPositions(start, _position);
                 return block;
             }
 
             block.Statements.Add(ParseBlockType(Current.Value));
+            block.SourceSpan = SpanFromPositions(start, _position);
             return block;
         }
         finally { ExitRecursion(); }
@@ -106,13 +116,15 @@ public partial class Parser
 
     private LabelNode ParseLabel()
     {
+        int start = _position;
         Token label = Expect(TokenType.Identifier);
         Expect(TokenType.Punctuation, ":");
-        return new LabelNode(label.Value);
+        return WithSpan(new LabelNode(label.Value), start);
     }
 
     private ASTNode ParseGoto()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "goto");
 
         // GNU C: goto *expr; - переход по адресу, вычисленному в выражении.
@@ -121,16 +133,17 @@ public partial class Parser
             Advance();
             ASTNode target = ParseExpression();
             Expect(TokenType.Punctuation, ";");
-            return new ComputedGotoNode(target);
+            return WithSpan(new ComputedGotoNode(target), start);
         }
 
         string label = Expect(TokenType.Identifier).Value;
         Expect(TokenType.Punctuation, ";");
-        return new GotoNode(label);
+        return WithSpan(new GotoNode(label), start);
     }
 
     private IfNode ParseIf()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "if");
         Expect(TokenType.Punctuation, "(");
         ASTNode condition = ParseExpression();
@@ -145,22 +158,24 @@ public partial class Parser
             elseBlock = ParseBody();
         }
 
-        return new IfNode(condition, thenBlock, elseBlock);
+        return WithSpan(new IfNode(condition, thenBlock, elseBlock), start);
     }
 
     private WhileNode ParseWhile()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "while");
         Expect(TokenType.Punctuation, "(");
         ASTNode condition = ParseExpression();
         Expect(TokenType.Punctuation, ")");
 
         var body = ParseBody();
-        return new WhileNode(condition, body);
+        return WithSpan(new WhileNode(condition, body), start);
     }
 
     private ForNode ParseFor()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "for");
         Expect(TokenType.Punctuation, "(");
 
@@ -169,10 +184,11 @@ public partial class Parser
         {
             if (IsTypeSpecifier())
             {
+                int initStart = _position;
                 var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
                 var (isPointer, pointedType) = DeclaratorShape(type, level);
                 string name = Expect(TokenType.Identifier).Value;
-                var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst);
+                var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst, initStart);
 
                 if (varNodes.Count == 1)
                 {
@@ -182,6 +198,7 @@ public partial class Parser
                 {
                     var initBlock = new BlockNode();
                     initBlock.Statements.AddRange(varNodes);
+                    initBlock.SourceSpan = SpanFromPositions(initStart, _position);
                     init = initBlock;
                 }
             }
@@ -201,11 +218,12 @@ public partial class Parser
         Expect(TokenType.Punctuation, ")");
 
         var body = ParseBody();
-        return new ForNode(init, condition, increment, body);
+        return WithSpan(new ForNode(init, condition, increment, body), start);
     }
 
     private DoWhileNode ParseDoWhile()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "do");
         var body = ParseBody();
 
@@ -215,30 +233,33 @@ public partial class Parser
         Expect(TokenType.Punctuation, ")");
         Expect(TokenType.Punctuation, ";");
 
-        return new DoWhileNode(body, cond);
+        return WithSpan(new DoWhileNode(body, cond), start);
     }
 
     private ReturnNode ParseReturn()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "return");
         ASTNode? value = null;
         if (Current.Value != ";") value = ParseExpression();
         Expect(TokenType.Punctuation, ";");
-        return new ReturnNode(value);
+        return WithSpan(new ReturnNode(value), start);
     }
 
     private BreakNode ParseBreak()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "break");
         Expect(TokenType.Punctuation, ";");
-        return new BreakNode();
+        return WithSpan(new BreakNode(), start);
     }
 
     private ContinueNode ParseContinue()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "continue");
         Expect(TokenType.Punctuation, ";");
-        return new ContinueNode();
+        return WithSpan(new ContinueNode(), start);
     }
 
     private ASTNode ParseStatement()
@@ -250,6 +271,7 @@ public partial class Parser
 
     private InlineAsmNode ParseInlineAsm()
     {
+        int start = _position;
         Expect(TokenType.Keyword, "asm");
 
         var operands = ParseInlineAsmOperands();
@@ -260,7 +282,7 @@ public partial class Parser
         if (Current.Type == TokenType.Punctuation && Current.Value == ";")
             Advance();
 
-        return new InlineAsmNode(asmCode) { Operands = operands };
+        return WithSpan(new InlineAsmNode(asmCode) { Operands = operands }, start);
     }
 
     private List<InlineAsmOperand> ParseInlineAsmOperands()
@@ -291,16 +313,24 @@ public partial class Parser
 
     private InlineAsmOperand ParseInlineAsmOperand()
     {
+        int start = _position;
         Token first = Expect(TokenType.Identifier);
         if (!NanasmLanguageDefinition.RegisterMap.TryGetValue(first.Value, out var register))
-            return ParseInlineAsmOutputOperand(first);
+        {
+            var output = ParseInlineAsmOutputOperand(first);
+            output.SourceSpan = SpanFromPositions(start, _position);
+            return output;
+        }
 
         ValidateInlineAsmRegister(first, register);
         if (!IsOperator("="))
-            return new InlineAsmOperand(register);
+            return new InlineAsmOperand(register) { SourceSpan = SpanFromPositions(start, _position) };
 
         Advance();
-        return new InlineAsmOperand(register, ParseAssignment());
+        return new InlineAsmOperand(register, ParseAssignment())
+        {
+            SourceSpan = SpanFromPositions(start, _position),
+        };
     }
 
     /// <summary>Разбирает output bridge вида <c>C-переменная = nanasm_register</c>.</summary>
@@ -383,17 +413,23 @@ public partial class Parser
         => Current.Type == TokenType.Operator && Current.Value == value;
 
     private void FailInlineAsmToken(Token token)
-        => _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
+    {
+        _erRep.CurrentSourceSpan = token.SourceSpan;
+        _erRep.Throw(ErrorCode.Parser_UnexpectedToken,
             DiagnosticData.Of(_fileName),
             DiagnosticData.Of(token.Type.AsText),
             DiagnosticData.Of(token.Value),
             DiagnosticData.Of(token.Line),
             DiagnosticData.Of(token.Column));
+    }
 
     private void ValidateInlineAsmRegister(Token token, RegType reg)
     {
         if ((int)reg > (int)RegType.r27)
+        {
+            _erRep.CurrentSourceSpan = token.SourceSpan;
             _erRep.Throw(ErrorCode.NotSupported,
                 DiagnosticData.Of($"inline asm register '{token.Value}'"));
+        }
     }
 }

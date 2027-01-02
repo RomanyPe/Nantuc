@@ -8,8 +8,8 @@ Path: `src/Nantuc.Hosting.Extension/Nantuc.Hosting.Extensions.csproj`
 | --- | ---: |
 | Members analysed | 248 |
 | C# files | 29 |
-| Total lines | 4195 |
-| C# classes | 23 |
+| Total lines | 4202 |
+| C# classes | 24 |
 | C# records | 7 |
 | C# enums | 4 |
 | Analysed LOC | 1271 |

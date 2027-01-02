@@ -1,4 +1,5 @@
 using Nantuc.Common;
+using Nantuc.Diagnostics;
 
 namespace Nantuc.Compiler.C.AST;
 
@@ -21,6 +22,9 @@ public sealed class InlineAsmOperand(RegType register, ASTNode? value = null)
     public bool IsInput => Value is not null;
     public bool IsOutput => OutputVariable is not null;
     public bool IsLock => Value is null && OutputVariable is null;
+
+    /// <summary>Участок исходного кода операнда inline asm.</summary>
+    public SourceSpan SourceSpan { get; set; }
 
     public static InlineAsmOperand Output(string variableName, RegType register)
         => new(register) { OutputVariable = variableName };

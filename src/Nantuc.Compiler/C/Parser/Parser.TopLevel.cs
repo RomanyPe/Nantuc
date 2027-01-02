@@ -46,6 +46,7 @@ public partial class Parser
 
     private StructDeclNode ParseStructDeclaration()
     {
+        int start = _position;
         Advance();                                         // "struct"
         string name = Expect(TokenType.Identifier).Value;
         _structNames.Add(name);
@@ -89,11 +90,12 @@ public partial class Parser
         }
         Expect(TokenType.Punctuation, "}");
         if (Current.Value == ";") Advance();
-        return new StructDeclNode(name, fields);
+        return WithSpan(new StructDeclNode(name, fields), start);
     }
 
     private void ParseExternDeclaration(ProgramNode program)
     {
+        int start = _position;
         Advance();                                            // "extern"
 
         var (type, level, _, _) = ParseDeclSpec();
@@ -102,7 +104,7 @@ public partial class Parser
 
         if (Current.Value == "(")
         {
-            program.FunctionNodes.Add(ParseExternFunction(name, type, level > 0));
+            program.FunctionNodes.Add(ParseExternFunction(name, type, level > 0, start));
             return;
         }
 
@@ -113,7 +115,7 @@ public partial class Parser
         Advance();
     }
 
-    private FunctionNode ParseExternFunction(string name, string returnType, bool returnIsPointer)
+    private FunctionNode ParseExternFunction(string name, string returnType, bool returnIsPointer, int functionStart)
     {
         Expect(TokenType.Punctuation, "(");
         var parameters = new List<ParameterNode>();
@@ -122,17 +124,18 @@ public partial class Parser
         {
             while (true)
             {
+                int parameterStart = _position;
                 var (paramType, paramLevel, paramPrefixConst, paramPtrConst) = ParseDeclSpec();
                 var (paramIsPtr, paramPointed) = DeclaratorShape(paramType, paramLevel);
                 string paramName = Expect(TokenType.Identifier).Value;
 
-                parameters.Add(new ParameterNode(paramType, paramName)
+                parameters.Add(WithSpan(new ParameterNode(paramType, paramName)
                 {
                     IsPointer = paramIsPtr,
                     PointedType = paramPointed,
                     IsConst = paramIsPtr ? paramPtrConst : paramPrefixConst,
                     IsPointedConst = paramIsPtr && paramPrefixConst,
-                });
+                }, parameterStart));
 
                 if (Current.Value != ",") break;
                 Expect(TokenType.Punctuation, ",");
@@ -142,26 +145,27 @@ public partial class Parser
         Expect(TokenType.Punctuation, ")");
         Expect(TokenType.Punctuation, ";");
 
-        return new FunctionNode(name, returnType, null!)
+        return WithSpan(new FunctionNode(name, returnType, null!)
         {
             IsExternal = true,
             Parameters = parameters,
             ReturnIsPointer = returnIsPointer,
-        };
+        }, functionStart);
     }
     private void ParseGlobalOrFunctionDeclaration(ProgramNode program)
     {
+        int start = _position;
         var (type, level, prefixConst, ptrConst) = ParseDeclSpec();
         var (isPointer, pointedType) = DeclaratorShape(type, level);
         string name = Expect(TokenType.Identifier).Value;
 
         if (Current.Type == TokenType.Punctuation && Current.Value == "(")
         {
-            program.FunctionNodes.Add(ParseFunction(type, name, isPointer));
+            program.FunctionNodes.Add(WithSpan(ParseFunction(type, name, isPointer), start));
             return;
         }
 
-        var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst);
+        var varNodes = ParseDeclarators(type, name, isPointer, pointedType, prefixConst, ptrConst, start);
         program.GlobalVarNodes.AddRange(varNodes);
         Expect(TokenType.Punctuation, ";");
     }

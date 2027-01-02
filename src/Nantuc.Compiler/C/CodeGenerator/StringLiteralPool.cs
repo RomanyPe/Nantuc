@@ -23,7 +23,7 @@ public sealed class StringLiteralPool
     private const int CharSize = 2;          // sizeof(char) в Nantuc C
 
     private readonly Dictionary<string, string> _labelsByContent = new(StringComparer.Ordinal);
-    private readonly List<(string Label, byte[] Data)> _literals = [];
+    private readonly List<(string Label, byte[] Data, Nantuc.Diagnostics.SourceSpan SourceSpan)> _literals = [];
 
     /// <summary>Метка литерала в секции данных; литерал регистрируется при первом обращении.</summary>
     public string GetLabel(StringLiteralNode literal)
@@ -34,15 +34,18 @@ public sealed class StringLiteralPool
 
         string label = $"__str_{_literals.Count}";
         _labelsByContent[key] = label;
-        _literals.Add((label, BuildData(literal.Text)));
+        _literals.Add((label, BuildData(literal.Text), literal.SourceSpan));
         return label;
     }
 
     /// <summary>Эмиссия всех зарегистрированных строк (вызывается после кодогенерации тел функций).</summary>
     public void EmitData(AssemblerBase asm)
     {
-        foreach (var (label, data) in _literals)
+        foreach (var (label, data, sourceSpan) in _literals)
+        {
+            using var spanScope = asm.PushSourceSpan(sourceSpan);
             asm.EmitData(label, data);
+        }
     }
 
     /// <summary>

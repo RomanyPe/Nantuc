@@ -1,4 +1,4 @@
-﻿using Nantuc.Diagnostics;
+using Nantuc.Diagnostics;
 using System.Collections.Frozen;
 
 namespace Nantuc.Tests.Diagnostics;
@@ -24,6 +24,32 @@ public class ThrowCompilerTests
         var ex = Assert.Throws<CodeException>(
             () => thrower.Throw(ErrorCode.Parser_InvalidAssignment, DiagnosticData.Of("main.nc")));
         Assert.Equal("main.nc: invalid assignment target", ex.Message);
+    }
+
+    [Fact]
+    public void Throw_UsesCurrentSourceSpanInMessageAndException()
+    {
+        var span = new SourceSpan("main.nc", 3, 5, 3, 11);
+        var thrower = new ErrorReporter(null) { CurrentSourceSpan = span };
+
+        var ex = Assert.Throws<CodeException>(
+            () => thrower.Throw(ErrorCode.CodeGen_BreakOutsideLoop));
+
+        Assert.Equal(span, ex.SourceSpan);
+        Assert.Equal("main.nc:3:5-11: Operator \"break\" outside loop", ex.Message);
+    }
+
+    [Fact]
+    public void Throw_ExplicitSourceSpan_IsPassedToProvider()
+    {
+        var span = new SourceSpan("main.nc", 2, 1, 2, 4);
+        var thrower = new ErrorReporter(null);
+
+        var ex = Assert.Throws<CodeException>(
+            () => thrower.Throw(ErrorCode.NotSupported, span, DiagnosticData.Of("x")));
+
+        Assert.Equal(span, ex.SourceSpan);
+        Assert.Equal("main.nc:2:1-4: Not supported: x", ex.Message);
     }
 
     // ── Throw<T> ─────────────────────────────────────────────────────
@@ -86,5 +112,4 @@ public class ThrowCompilerTests
         Assert.StartsWith("custom:", exB.Message);
     }
 }
-
 

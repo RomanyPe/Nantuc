@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Compiler.C.CodeGenerator.Expression;
@@ -49,30 +49,33 @@ public partial class StatementGenerator(
             var stmt = block.Statements[i];
             bool tail = isFunctionBody && i == block.Statements.Count - 1;
 
-            switch (stmt)
+            using (_asm.PushSourceSpan(stmt.SourceSpan))
             {
-                case VariableNode v: GenerateVariableDeclaration(v); break;
-                case AssignmentNode a: GenerateAssignment(a); break;
-                case IfNode ii: GenerateIf(ii); break;
-                case WhileNode w: GenerateWhile(w); break;
-                case ForNode f: GenerateFor(f); break;
-                case DoWhileNode dw: GenerateDoWhile(dw); break;
-                case ReturnNode r: GenerateReturn(r, tail); break;
-                case BreakNode: GenerateBreak(); break;
-                case ContinueNode: GenerateContinue(); break;
-                case LabelNode label: _asm.MarkLabel(_funcCtx.UserLabels[label.Name]); break;
-                case GotoNode goTo: _asm.EmitJmp(_funcCtx.UserLabels[goTo.Target]); break;
-                case ComputedGotoNode computed:
-                    _exprGen.GenerateExpression(computed.Target, Regs.Scratch0);
-                    _asm.EmitJmpInd(Regs.Scratch0);
-                    break;
-                case InlineAsmNode ia: GenerateInlineAsm(ia); break;
-                case FunctionCallNode c: _exprGen.GenerateExpression(c, Regs.Scratch0); break;
-                case IncrementNode inc: _exprGen.GenerateExpression(inc, Regs.Scratch0); break;
-                case BinaryOpNode b: _exprGen.GenerateExpression(b, Regs.Scratch0); break;
-                case UnaryOpNode u: _exprGen.GenerateExpression(u, Regs.Scratch0); break;
-                // Прочие выражения как инструкция (результат отбрасывается)
-                default: _exprGen.GenerateExpression(stmt, Regs.Scratch0); break;
+                switch (stmt)
+                {
+                    case VariableNode v: GenerateVariableDeclaration(v); break;
+                    case AssignmentNode a: GenerateAssignment(a); break;
+                    case IfNode ii: GenerateIf(ii); break;
+                    case WhileNode w: GenerateWhile(w); break;
+                    case ForNode f: GenerateFor(f); break;
+                    case DoWhileNode dw: GenerateDoWhile(dw); break;
+                    case ReturnNode r: GenerateReturn(r, tail); break;
+                    case BreakNode: GenerateBreak(); break;
+                    case ContinueNode: GenerateContinue(); break;
+                    case LabelNode label: _asm.MarkLabel(_funcCtx.UserLabels[label.Name]); break;
+                    case GotoNode goTo: _asm.EmitJmp(_funcCtx.UserLabels[goTo.Target]); break;
+                    case ComputedGotoNode computed:
+                        _exprGen.GenerateExpression(computed.Target, Regs.Scratch0);
+                        _asm.EmitJmpInd(Regs.Scratch0);
+                        break;
+                    case InlineAsmNode ia: GenerateInlineAsm(ia); break;
+                    case FunctionCallNode c: _exprGen.GenerateExpression(c, Regs.Scratch0); break;
+                    case IncrementNode inc: _exprGen.GenerateExpression(inc, Regs.Scratch0); break;
+                    case BinaryOpNode b: _exprGen.GenerateExpression(b, Regs.Scratch0); break;
+                    case UnaryOpNode u: _exprGen.GenerateExpression(u, Regs.Scratch0); break;
+                    // Прочие выражения как инструкция (результат отбрасывается)
+                    default: _exprGen.GenerateExpression(stmt, Regs.Scratch0); break;
+                }
             }
         }
     }

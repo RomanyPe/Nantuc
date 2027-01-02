@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
@@ -51,7 +51,7 @@ public partial class IRAssembler
 	private ulong ResolveJumpTarget(AsmInstruction instr, Dictionary<string, ulong> labelAddresses)
 	{
 		if (!labelAddresses.TryGetValue(instr.TargetLabel!, out var targetAddr))
-			ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel, 
+			ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel, instr.SourceSpan,
 				DiagnosticData.Of(instr.TargetLabel!),
 				DiagnosticData.Of("unknown (IR mode)")); 
 		return targetAddr;
@@ -69,7 +69,7 @@ public partial class IRAssembler
 			foreach (var rel in data.Relocations)
 			{
 				if (!labelAddresses.TryGetValue(rel.Label, out ulong addr))
-					ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel,
+					ErrorReporter.Throw(ErrorCode.Asm_UndefinedLabel, data.SourceSpan,
 						DiagnosticData.Of(rel.Label), DiagnosticData.Of(rel.Offset));
 				BitConverter.GetBytes(addr).CopyTo(bytes, rel.Offset);
 			}

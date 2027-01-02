@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C.AST;
 using Nantuc.Diagnostics;
@@ -25,6 +25,7 @@ public partial class FunctionGenerator
     {
         foreach (var g in program.GlobalVarNodes)
         {
+            using var globalScope = _asm.PushSourceSpan(g.SourceSpan);
             int size = GetGlobalDataSize(g);
             byte[] data = new byte[(size + 7) & ~7];
 
@@ -43,6 +44,7 @@ public partial class FunctionGenerator
             for (int i = 4; i < func.Parameters.Count; i++)
             {
                 var param = func.Parameters[i];
+                using var paramScope = _asm.PushSourceSpan(param.SourceSpan);
                 string globalName = $"__param_{func.Name}_{param.Name}";
                 _asm.EmitData(GlobalMemoryManager.GetLabel(globalName), new byte[8]);
             }

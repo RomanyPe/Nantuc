@@ -1,4 +1,4 @@
-﻿using Nantuc.Compiler.Asm.Base;
+using Nantuc.Compiler.Asm.Base;
 using Nantuc.Compiler.Asm.Parser;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Compiler.C;
@@ -38,7 +38,11 @@ public static class ProjectBuilder
             ResolveIncludesRecursive(ast.IncludesList, processedIncludes, cAsts, asmIncludes, fileService, paths, ErrorReporter);
         }
 
-        var combinedAst = new ProgramNode();
+        var combinedAst = new ProgramNode
+        {
+            SourceSpan = cAsts.Count > 0 ? cAsts[0].SourceSpan : default
+        };
+
         foreach (var ast in cAsts)
         {
             combinedAst.FunctionNodes.AddRange(ast.FunctionNodes);
@@ -67,18 +71,19 @@ public static class ProjectBuilder
 
         if (mainFunc != null && hasAsmBeforeInit)
         {
+            using var programScope = assembler.PushSourceSpan(combinedAst.SourceSpan);
             assembler.EmitJmp("__global_init");
         }
 
         foreach (string inc in asmIncludes.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string asmCode = ReadInclude(fileService, inc, paths, ErrorReporter);
-            asmParser.Assemble(asmCode, assembler, allowDataSection: true);
+            asmParser.Assemble(asmCode, assembler, allowDataSection: true, fileName: inc);
         }
 
         foreach (SourceFile file in files.Where(file => file.Language == SourceLanguage.Nanasm))
         {
-            asmParser.Assemble(file.Content, assembler, allowDataSection: true);
+            asmParser.Assemble(file.Content, assembler, allowDataSection: true, fileName: file.Name);
         }
 
         var funcGen = new FunctionGenerator(assembler, structLayouts, ErrorReporter);
