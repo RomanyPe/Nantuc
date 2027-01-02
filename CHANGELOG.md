@@ -10,7 +10,7 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
-## [Unreleased]
+## [0.56.0] - 2026-01-02
 
 ### Added
 - **`ABORT` opcode:** added `OpCode.ABORT` (47) with a 64-bit `BiosStatus` immediate. The new `ABORT status` instruction returns the specified status (for example, `ABORT SegmentationFault`), so user code such as a custom allocator can raise a fault explicitly. `NanasmLanguageDefinition.BiosStatusMap` maps `BiosStatus` names to enum values without reflection, and `AssemblerParser` now accepts those names anywhere a numeric operand is expected.
