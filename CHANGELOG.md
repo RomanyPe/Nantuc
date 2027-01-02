@@ -10,6 +10,12 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [0.55.0] - 2026-01-02
+
+### Added
+- **Source spans / debug information:** added `SourceSpan` (`Nantuc.Diagnostics`) with file name, start/end line and column, start offset, and length; `ASTNode.SourceSpan` is populated by the C parser, and `AsmItem.SourceSpan` by the assembler parser and code generator. `AssemblerBase` now tracks the current span (`CurrentSourceSpan`, `PushSourceSpan`), and both assemblers expose `DebugSymbols` (byte offset, length, span): `DirectAssembler` records them during emission, while `IRAssembler` derives them from `AsmItem.SourceSpan` so they survive IR transformations. `CodeException.SourceSpan` exposes the error location to library users, `ErrorReporter.CurrentSourceSpan` and explicit `Throw(..., SourceSpan, ...)` overloads provide the ambient/explicit location, and `DiagnosticResult.SourceSpan` carries it through hosting. The C and Nanasm parsers, inline asm, and generated instructions now fill spans; CLI diagnostics print the source location when available. Added `SourceSpanTests`.
+- **Error message providers:** added `IErrorMessageProvider.GetMessage(ErrorCode, SourceSpan, args)` with a backward-compatible default implementation; `DefaultErrorMessageProvider` now prepends the `SourceSpan` location to messages that do not already contain a file/location prefix, and `ErrorReporter` passes the current or explicit span to the provider. Existing `GetMessage(code, args)` behavior and custom providers remain compatible.
+
 ## [0.54.0] - 2026-01-01
 
 ### Added
