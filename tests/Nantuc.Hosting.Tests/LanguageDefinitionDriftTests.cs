@@ -1,5 +1,6 @@
-﻿using Nantuc.Compiler.Asm;
+using Nantuc.Compiler.Asm;
 using Nantuc.Compiler.C;
+using Nantuc.Common;
 
 namespace Nantuc.Tests;
 
@@ -61,5 +62,34 @@ public class LanguageDefinitionDriftTests
         // \b(r1|r10)\b не должен матчить "r10" как "r1"
         var match = NanasmLanguageDefinition.RegisterRegex.Match("r10");
         Assert.Equal("r10", match.Value);
+    }
+
+    [Fact]
+    public void Asm_BiosStatusMap_matches_every_status()
+    {
+        var values = Enum.GetValues<BiosStatus>();
+
+        Assert.Equal(values.Length, NanasmLanguageDefinition.BiosStatusMap.Count);
+        foreach (var status in values)
+        {
+            Assert.True(NanasmLanguageDefinition.BiosStatusMap.TryGetValue(status.AsText, out var mapped));
+            Assert.Equal(status, mapped);
+        }
+
+        Assert.True(NanasmLanguageDefinition.BiosStatusMap.TryGetValue("segmentationfault", out var caseInsensitive));
+        Assert.Equal(BiosStatus.SegmentationFault, caseInsensitive);
+    }
+
+    [Fact]
+    public void Asm_BiosStatusConstRegex_matches_every_status()
+    {
+        foreach (var status in NanasmLanguageDefinition.BiosStatusConstValues)
+            Assert.Matches(NanasmLanguageDefinition.BiosStatusConstRegex, status);
+    }
+
+    [Fact]
+    public void Asm_BiosStatusConstRegex_does_not_match_prefix()
+    {
+        Assert.DoesNotMatch(NanasmLanguageDefinition.BiosStatusConstRegex, "SegmentationFaultExtra");
     }
 }

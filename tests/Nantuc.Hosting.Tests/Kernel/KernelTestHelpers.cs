@@ -141,11 +141,18 @@ internal sealed class FakePortController : IPortController
     public ulong LastWrittenOffset { get; private set; }
     public int WakeCount { get; private set; }
     public int DisposeCount { get; private set; }
+    public int ReadCount { get; private set; }
+    public int WriteCount { get; private set; }
 
-    public byte ReadPort(ulong offset) => ValueToRead;
+    public byte ReadPort(ulong offset)
+    {
+        ReadCount++;
+        return ValueToRead;
+    }
 
     public void WritePort(ulong offset, byte value)
     {
+        WriteCount++;
         LastWrittenOffset = offset;
         LastWrittenValue = value;
     }

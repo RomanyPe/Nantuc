@@ -202,7 +202,7 @@ Created by the **property** `Processor.CurrentProcessorSnapshot`. Contains `IsRu
 ### `ManagerDevices` - registry
 
 - `CreateDevice(RamSize, IProcessorPolicy)` - a new `Device` (not registered).
-- `TryAddDevice` - `IdState.Valid` on success; otherwise `NotAssigned` (registry full), `SectorBusy` (sector busy), `NoFreeSlot` (no slot and no ID), `Rejected` (`PortBus.RegisterDevice` returned `false`). `out int id` receives `-1`/`-2`/`-3`/`-4`. **The registry does not dispose `device` on failure** (since 0.42.0): the caller owns it and must dispose it. `null` - `ArgumentNullException`; an already disposed registry throws `ObjectDisposedException` (and also does not dispose `device`). On `Valid` the registry takes ownership: `RemoveDevice` and `Dispose` dispose the controller.
+- `TryAddDevice` - `IdState.Valid` on success; otherwise `NotAssigned` (registry full), `SectorBusy` (sector busy), `NoFreeSlot` (no slot and no ID). `out int id` receives `-1`/`-2`/`-3`. **The registry does not dispose `device` on failure** (since 0.42.0): the caller owns it and must dispose it. `null` - `ArgumentNullException`; an already disposed registry throws `ObjectDisposedException` (and also does not dispose `device`). On `Valid` the registry takes ownership: `RemoveDevice` and `Dispose` dispose the controller.
 - Slots (`DeviceEntry`) are reused: `IsFreed = true` keeps the `Id`, so a re-registered device keeps its id.
 - `Count` - a live counter (`_liveCount`) incremented on `TryAddDevice` and decremented on `RemoveDevice`; there is no O(n) recount.
 - `GetAllDevices` - a new `DeviceInfo` list sorted by `Id` (allocates and sorts on every call).
@@ -446,7 +446,7 @@ Medium (higher than `Common`/`Contracts`, lower than `Hosting`).
 
 20. **`Processor` requires the concrete `PortBus`** instead of `IPortBus` (breaking change in 0.32.0). This removes the ability to inject a custom `IPortBus` into `Processor` and makes the processor harder to test in isolation; keep the constructor on the interface unless `PortBus`-specific members become necessary.
 
-21. **`Device.LoadProgram` throws `InvalidOperationException` for an out-of-range address**, while `MemoryBus.LoadProgram` throws `ArgumentOutOfRangeException` for the same condition. Unify the exception type (or document both contracts).
+21. **`Device.LoadProgram` throws `InvalidOperationException` for an out-of-range address**, while `MemoryBus.WriteBytes` throws `ArgumentOutOfRangeException` for the same condition. Unify the exception type (or document both contracts).
 
 22. **`Processor.InitHeap` does not check `loadAddress + length <= Length`** - a public call can set `rHP` beyond RAM.
 

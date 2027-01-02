@@ -1,9 +1,9 @@
-﻿namespace Nantuc.Common;
+namespace Nantuc.Common;
 
 public static class OpCodeExtension
 {
     public const int LastValueInt = (int)LastValue;
-    public const OpCode LastValue = OpCode.JB;
+    public const OpCode LastValue = OpCode.PROBE;
 
     extension(OpCode op)
     {
@@ -59,6 +59,8 @@ public static class OpCodeExtension
             OpCode.CASTS => nameof(OpCode.CASTS),
             OpCode.JA => nameof(OpCode.JA),
             OpCode.JB => nameof(OpCode.JB),
+            OpCode.ABORT => nameof(OpCode.ABORT),
+            OpCode.PROBE => nameof(OpCode.PROBE),
             _ => op.ToUint().ToString()
         };
     }

@@ -1,6 +1,7 @@
 using Nantuc.Common;
 using Nantuc.Compiler.Asm.Base;
 using Nantuc.Diagnostics;
+using System.Buffers.Binary;
 
 namespace Nantuc.Compiler.Asm;
 
@@ -141,7 +142,7 @@ public class DirectAssembler : AssemblerBase
                     DiagnosticData.Of(pos));
 
             ulong absoluteAddr = BaseAddress + (ulong)target.Pos;
-            BitConverter.GetBytes(absoluteAddr).CopyTo(bytes, (int)pos);
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan((int)pos, sizeof(ulong)), absoluteAddr);
         }
         _stream.Dispose();
         _writer.Dispose();

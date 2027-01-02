@@ -54,6 +54,19 @@ public class MemoryBus : IDisposable
     }
 
     /// <summary>
+    /// Загружает байты программы в ОЗУ по указанному адресу.
+    /// </summary>
+    /// <param name="prog">Байты программы.</param>
+    /// <param name="startAdresProg">Адрес размещения.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Если диапазон выходит за границы ОЗУ.
+    /// </exception>
+    public void WriteBytes(ReadOnlySpan<byte> prog, ulong startAdresProg)
+    {
+        _memory.WriteBytes(prog, startAdresProg);
+    }
+
+    /// <summary>
     /// Возвращает статус последней проверяемой операции и сбрасывает его в <see cref="BiosStatus.Success"/>.
     /// </summary>
     /// <returns>Статус предыдущей операции.</returns>
@@ -102,19 +115,6 @@ public class MemoryBus : IDisposable
 
         value = _memory.ReadUInt64(address);
         return BiosStatus.Success;
-    }
-
-    /// <summary>
-    /// Загружает байты программы в ОЗУ по указанному адресу.
-    /// </summary>
-    /// <param name="prog">Байты программы.</param>
-    /// <param name="startAdresProg">Адрес размещения.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// Если диапазон выходит за границы ОЗУ.
-    /// </exception>
-    public void LoadProgram(ReadOnlySpan<byte> prog, ulong startAdresProg)
-    {
-        _memory.WriteBytes(prog, startAdresProg);
     }
 
     /// <summary>

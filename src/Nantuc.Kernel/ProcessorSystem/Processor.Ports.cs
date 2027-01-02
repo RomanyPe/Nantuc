@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 
 namespace Nantuc.Kernel.ProcessorSystem;
 
@@ -38,6 +38,14 @@ public sealed partial class Processor
         {
             return RecordFaultContext(BiosStatus.NullDeviceOutput, _registers[RegType.rIP]);
         }
+
+        return BiosStatus.Success;
+    }
+
+    private BiosStatus InstructionPROBE(RegType regPort, RegType regDest)
+    {
+        ulong portAddress = _registers[regPort];
+        _registers[regDest] = _portBus.HasDevice(portAddress) ? 1UL : 0UL;
 
         return BiosStatus.Success;
     }

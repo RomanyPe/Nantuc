@@ -51,7 +51,7 @@ public class ProcessorTests
 			.Emit(OpCode.ADD, RegType.r2, RegType.r1)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -76,7 +76,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.LOAD, address, RegType.r1, size: OpCodeSize.S64)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -100,7 +100,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.STORE, ram.Length, RegType.r0, size: OpCodeSize.S64)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -116,7 +116,7 @@ public class ProcessorTests
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
 		uint unknown = 0xFE;
-		ram.LoadProgram(new ProgramBuilder().EmitWord(unknown).ToArray(), 0);
+		ram.WriteBytes(new ProgramBuilder().EmitWord(unknown).ToArray(), 0);
 		processor.LaunchProgram(0);
 
 		ProcessorSnapshot snapshot = processor.CurrentProcessorSnapshot;
@@ -141,7 +141,7 @@ public class ProcessorTests
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
 		byte[] program = BuildBranchProgram(OpCode.JZ, left, right);
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -173,7 +173,7 @@ public class ProcessorTests
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
 		byte[] program = BuildBranchProgram(branch, left, right);
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -194,7 +194,7 @@ public class ProcessorTests
 			.Emit(OpCode.POP, RegType.r1)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -216,7 +216,7 @@ public class ProcessorTests
 		builder.PatchUInt64(callImmediate, (ulong)functionAddress);
 		builder.EmitImm(OpCode.LDI, 7, RegType.r0);
 		builder.Emit(OpCode.RET);
-		ram.LoadProgram(builder.ToArray(), 0);
+		ram.WriteBytes(builder.ToArray(), 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -231,7 +231,7 @@ public class ProcessorTests
 	{
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
-		ram.LoadProgram([(byte)OpCode.RET, 0, 0, 0], 0);
+		ram.WriteBytes([(byte)OpCode.RET, 0, 0, 0], 0);
 		processor.LaunchProgram(0);
 
 		processor.Step();
@@ -252,7 +252,7 @@ public class ProcessorTests
 			.Emit(OpCode.PUSH, RegType.r0)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 		processor.InitRegHP(ram.Length - 4);
 
@@ -276,7 +276,7 @@ public class ProcessorTests
 			.Emit(OpCode.PUSH, RegType.r0)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 		processor.InitRegHP(ram.Length - 4);
 
@@ -299,7 +299,7 @@ public class ProcessorTests
 			.Emit(OpCode.DIV, RegType.r0, RegType.r1)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -314,7 +314,7 @@ public class ProcessorTests
 	{
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
-		ram.LoadProgram([(byte)OpCode.END, 0, 0, 0], 0);
+		ram.WriteBytes([(byte)OpCode.END, 0, 0, 0], 0);
 		processor.LaunchProgram(0);
 
 		processor.Step();
@@ -323,6 +323,60 @@ public class ProcessorTests
 		Assert.Equal(BiosStatus.EndProgram, fault.Status);
 		Assert.Equal(OpCode.END, fault.OpCode);
 		Assert.False(processor.IsRunning);
+	}
+
+	[Theory]
+	[InlineData(BiosStatus.SegmentationFault)]
+	[InlineData(BiosStatus.DivOnZero)]
+	[InlineData(BiosStatus.StackUnderflow)]
+	[InlineData(BiosStatus.EndProgram)]
+	public void Abort_ReturnsRequestedStatusAndStops(BiosStatus status)
+	{
+		using var ram = new MemoryBus(RamSize.KB1);
+		var processor = CreateProcessor(ram);
+		var program = new ProgramBuilder()
+			.EmitImm(OpCode.ABORT, (ulong)status)
+			.Emit(OpCode.END)
+			.ToArray();
+		ram.WriteBytes(program, 0);
+		processor.LaunchProgram(0);
+
+		processor.Step();
+
+		ProcessorFault fault = processor.GetDiagnosticData();
+		Assert.Equal(status, fault.Status);
+		Assert.Equal(OpCode.ABORT, fault.OpCode);
+		Assert.Equal(0UL, fault.InstructionPointer);
+		Assert.False(processor.IsRunning);
+	}
+
+	[Fact]
+	public void Probe_SetsRegisterFromDevicePresenceWithoutTouchingDevice()
+	{
+		using var ram = new MemoryBus(RamSize.KB1);
+		var bus = new PortBus(PortSize.B64, DevicePortSize.B8);
+		var device = new FakePortController();
+		Assert.True(bus.RegisterDevice(device, 2));
+		var processor = new Processor(ram, bus, IProcessorPolicy.Default);
+		var program = new ProgramBuilder()
+			.EmitImm(OpCode.LDI, 2 * 8 + 3, RegType.r0)
+			.Emit(OpCode.PROBE, RegType.r0, RegType.r1)
+			.EmitImm(OpCode.LDI, 3 * 8, RegType.r0)
+			.Emit(OpCode.PROBE, RegType.r0, RegType.r2)
+			.Emit(OpCode.END)
+			.ToArray();
+		ram.WriteBytes(program, 0);
+		processor.LaunchProgram(0);
+
+		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
+
+		Assert.Equal(BiosStatus.EndProgram, fault.Status);
+		Assert.Equal(1UL, KernelTestHelpers.GetRegister(processor, RegType.r1));
+		Assert.Equal(0UL, KernelTestHelpers.GetRegister(processor, RegType.r2));
+		Assert.Equal(0, device.ReadCount);
+		Assert.Equal(0, device.WriteCount);
+		Assert.Equal(0, device.WakeCount);
+		Assert.Equal(0, device.DisposeCount);
 	}
 
 	[Fact]
@@ -335,7 +389,7 @@ public class ProcessorTests
 			.Emit(OpCode.NOP)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		processor.Step();
@@ -362,7 +416,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.LDI, 0x1234, RegType.r0)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorSnapshot snapshot = processor.CurrentProcessorSnapshot;
@@ -403,7 +457,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.STORE_UNSAFE, 0x100, RegType.r0, size: OpCodeSize.S64)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		ProcessorFault fault = KernelTestHelpers.RunToCompletion(processor);
@@ -444,7 +498,7 @@ public class ProcessorTests
 	{
 		using var ram = new MemoryBus(RamSize.KB1);
 		var processor = CreateProcessor(ram);
-		ram.LoadProgram([(byte)OpCode.NOP, 0, 0, 0], 0);
+		ram.WriteBytes([(byte)OpCode.NOP, 0, 0, 0], 0);
 
 		processor.LaunchProgram(0);
 
@@ -464,7 +518,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.LDI, 5, RegType.r0)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 		processor.Step();
 
@@ -492,7 +546,7 @@ public class ProcessorTests
 			.EmitImm(OpCode.LOAD, 0x100, RegType.r1, size: OpCodeSize.S64)
 			.Emit(OpCode.END)
 			.ToArray();
-		ram.LoadProgram(program, 0);
+		ram.WriteBytes(program, 0);
 		processor.LaunchProgram(0);
 
 		// Зафиксировали "грязный" статус через OOB-доступ.

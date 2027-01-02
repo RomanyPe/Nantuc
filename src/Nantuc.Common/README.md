@@ -146,7 +146,6 @@ The module has no interfaces and no default implementations. Public surface:
 | `-1` | `NotAssigned` | Id not assigned (registration not performed) |
 | `-2` | `SectorBusy` | Port sector is already occupied by another device |
 | `-3` | `NoFreeSlot` | No free slot |
-| `-4` | `Rejected` | Id rejected by the system |
 | `-5` | `Unknown` | Status undefined (and all values `< -5`) |
 
 `<remarks>` on the enum explicitly states: the default value (`0`) corresponds to `Valid`, so an uninitialized field of type `IdState` is interpreted as a successful status. If you need to distinguish "not initialized" from "valid", use `IdState?`. Numeric values are explicitly fixed and declared part of the contract.
@@ -159,8 +158,7 @@ The module has no interfaces and no default implementations. Public surface:
 | `-1` | `NotAssigned` |
 | `-2` | `SectorBusy` |
 | `-3` | `NoFreeSlot` |
-| `-4` | `Rejected` |
-| any other (incl. `-5`) | `Unknown` |
+| any other (incl. `-4`) | `Unknown` |
 
 Does not throw exceptions; applicable to arbitrary external data.
 

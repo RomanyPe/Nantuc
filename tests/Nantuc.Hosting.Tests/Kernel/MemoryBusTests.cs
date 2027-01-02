@@ -168,7 +168,7 @@ public class MemoryBusTests
         using var ram = new MemoryBus(RamSize.B64);
         byte[] program = [0x11, 0x22, 0x33, 0x44];
 
-        ram.LoadProgram(program, 8);
+        ram.WriteBytes(program, 8);
 
         Assert.True(ram.TryReadInt8LE(8, out byte b0));
         Assert.True(ram.TryReadInt8LE(9, out byte b1));
@@ -188,7 +188,7 @@ public class MemoryBusTests
         byte[] program = new byte[9];
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ram.LoadProgram(program, ram.Length - 8));
+            () => ram.WriteBytes(program, ram.Length - 8));
     }
 
     [Fact]

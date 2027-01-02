@@ -176,7 +176,8 @@ public class ManagerDevices : IDisposable
 			return IdState.NotAssigned;
 		}
 
-		if (!_portBus.IsFreeSector(sector))
+		// no-op проверка, внутри проверяется только IsFreeSector(sector), хотя в коде выше есть проверка
+		if (!_portBus.RegisterDevice(device, sector))
 		{
 			id = -2;
 			return IdState.SectorBusy;
@@ -187,13 +188,6 @@ public class ManagerDevices : IDisposable
 		{
 			id = -3;
 			return IdState.NoFreeSlot;
-		}
-
-		// no-op проверка, внутри проверяется только IsFreeSector(sector), хотя в коде выше есть проверка
-		if (!_portBus.RegisterDevice(device, sector))
-		{
-			id = -4;
-			return IdState.Rejected;
 		}
 
 		_liveCount++;

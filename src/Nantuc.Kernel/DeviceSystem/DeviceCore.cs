@@ -85,6 +85,7 @@ public sealed class DeviceCore : IDisposable
     public void LoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
     {
         ThrowIfDisposed();
+        ThrowIfRunning();
         ulong ramLength = Ram.Length;
         ulong programLength = (ulong)program.Length;
 
@@ -92,7 +93,7 @@ public sealed class DeviceCore : IDisposable
             throw new InvalidOperationException(
                 $"Failed to write the program to the address 0x{loadAddress:X}");
 
-        Ram.LoadProgram(program, loadAddress);
+        Ram.WriteBytes(program, loadAddress);
         Processor.InitHeap(loadAddress, (ulong)program.Length);
     }
 
@@ -102,13 +103,14 @@ public sealed class DeviceCore : IDisposable
     public bool TryLoadProgram(ReadOnlySpan<byte> program, ulong loadAddress)
     {
         ThrowIfDisposed();
+
         ulong ramLength = Ram.Length;
         ulong programLength = (ulong)program.Length;
 
-        if (loadAddress > ramLength || programLength > ramLength - loadAddress)
+        if (Processor.IsRunning || loadAddress > ramLength || programLength > ramLength - loadAddress)
             return false;
 
-        Ram.LoadProgram(program, loadAddress);
+        Ram.WriteBytes(program, loadAddress);
         Processor.InitHeap(loadAddress, (ulong)program.Length);
         return true;
     }
@@ -119,14 +121,16 @@ public sealed class DeviceCore : IDisposable
     public void ResetMemoryRam()
     {
         ThrowIfDisposed();
+        ThrowIfRunning();
         Ram.ClearMemory();
     }
 
-    public void ThrowIfDisposed()
+    public void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(IsDisposed, this);
+    public void ThrowIfRunning()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (Processor.IsRunning)
+            throw new InvalidOperationException("Processor is currently running.");
     }
-
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

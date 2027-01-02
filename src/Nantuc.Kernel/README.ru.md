@@ -202,7 +202,7 @@ Nantuc.Kernel/
 ### `ManagerDevices` - реестр
 
 - `CreateDevice(RamSize, IProcessorPolicy)` - новый `Device` (не регистрирует).
-- `TryAddDevice` - `IdState.Valid` при успехе; иначе `NotAssigned` (реестр заполнен), `SectorBusy` (сектор занят), `NoFreeSlot` (нет слота и ID), `Rejected` (`PortBus.RegisterDevice` вернул `false`). `out int id` получает `-1`/`-2`/`-3`/`-4`. **При отказе реестр не освобождает `device`** (с 0.42.0): владелец - вызывающий код, он обязан освободить устройство. `null` - `ArgumentNullException`; уже освобождённый реестр бросает `ObjectDisposedException` (и тоже не освобождает `device`). При `Valid` реестр забирает владение: `RemoveDevice` и `Dispose` освобождают контроллер.
+- `TryAddDevice` - `IdState.Valid` при успехе; иначе `NotAssigned` (реестр заполнен), `SectorBusy` (сектор занят), `NoFreeSlot` (нет слота и ID). `out int id` получает `-1`/`-2`/`-3`. **При отказе реестр не освобождает `device`** (с 0.42.0): владелец - вызывающий код, он обязан освободить устройство. `null` - `ArgumentNullException`; уже освобождённый реестр бросает `ObjectDisposedException` (и тоже не освобождает `device`). При `Valid` реестр забирает владение: `RemoveDevice` и `Dispose` освобождают контроллер.
 - Слоты (`DeviceEntry`) переиспользуются: `IsFreed = true` сохраняет `Id`, чтобы при повторной регистрации `Id` оставался прежним.
 - `Count` - живой счётчик (`_liveCount`), увеличивается в `TryAddDevice` и уменьшается в `RemoveDevice`; пересчёта O(n) нет.
 - `GetAllDevices` - новый список `DeviceInfo`, отсортированный по `Id` (аллокация и сортировка на каждый вызов).
@@ -446,7 +446,7 @@ if (memoryBus.TryPeekInt32LE(ip, out uint inst) == BiosStatus.Success)
 
 20. **`Processor` требует конкретный `PortBus`** вместо `IPortBus` (breaking change в 0.32.0). Это убирает возможность подставить свою реализацию `IPortBus` в `Processor` и усложняет изолированное тестирование; держите конструктор на интерфейсе, пока не понадобятся члены, специфичные для `PortBus`.
 
-21. **`Device.LoadProgram` бросает `InvalidOperationException` при выходе адреса за границы**, а `MemoryBus.LoadProgram` в той же ситуации - `ArgumentOutOfRangeException`. Нужно унифицировать тип исключения (или описать оба контракта).
+21. **`Device.LoadProgram` бросает `InvalidOperationException` при выходе адреса за границы**, а `MemoryBus.WriteBytes` в той же ситуации - `ArgumentOutOfRangeException`. Нужно унифицировать тип исключения (или описать оба контракта).
 
 22. **`Processor.InitHeap` не проверяет `loadAddress + length <= Length`** - публичный вызов может выставить `rHP` за пределами ОЗУ.
 

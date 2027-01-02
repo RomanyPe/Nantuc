@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Utils;
 using Nantuc.Diagnostics;
 
@@ -67,6 +67,7 @@ public partial class AssemblerParser
             case "MULT_INT":
             case "CMP":
             case "TEST":
+            case "PROBE":
                 FormatR(tokens, baseMnemonic, opCode);
                 break;
 
@@ -84,6 +85,10 @@ public partial class AssemblerParser
 
             case "LDI":
                 FormatLDI(tokens, baseMnemonic);
+                break;
+
+            case "ABORT":
+                FormatABORT(tokens, baseMnemonic);
                 break;
 
 
@@ -168,6 +173,16 @@ public partial class AssemblerParser
             _asm.EmitInstJAbsolute(opCode, addr);
         else
             _asm.EmitInstJ(opCode, target);
+    }
+
+    private void FormatABORT(string[] tokens, string baseMnemonic)
+    {
+        RequireOperands(tokens, 2, baseMnemonic);
+
+        if (!TryParseNumberOperand(tokens[1], out ulong status))
+            _asm.ErrorReporter.Throw(ErrorCode.Asm_InvalidInstruction, DiagnosticData.Of(_currentLine));
+
+        _asm.EmitAbort(status);
     }
 
     private void FormatLOAD_STORE(string[] tokens, OpCodeSize size, string baseMnemonic, OpCode opCode)

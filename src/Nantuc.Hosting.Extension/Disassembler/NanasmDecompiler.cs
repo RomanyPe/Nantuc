@@ -198,7 +198,7 @@ public static class NanasmDecompiler
 
             OpCode.MOV or OpCode.MOD or OpCode.ADD or OpCode.SUB or OpCode.AND or OpCode.OR or
             OpCode.XOR or OpCode.IN or OpCode.OUT or OpCode.SHR or OpCode.SHL or OpCode.DIV or
-            OpCode.MULT_INT or OpCode.CMP or OpCode.TEST
+            OpCode.MULT_INT or OpCode.CMP or OpCode.TEST or OpCode.PROBE
                 => $"{mnemonic} {reg1}, {reg2}",
 
             OpCode.JMP_IND or OpCode.CALL_IND or OpCode.WAKE_INT or OpCode.INC or OpCode.DEC or
@@ -207,6 +207,9 @@ public static class NanasmDecompiler
 
             OpCode.LDI
                 => $"{mnemonic} {reg1}, {FormatOperand(inst, labels)}",
+
+            OpCode.ABORT
+                => $"{mnemonic} {FormatOperand(inst, labels)}",
 
             OpCode.LOAD or OpCode.STORE
                 => $"{mnemonic}.{inst.DataSize.AsText} {reg1}, {FormatOperand(inst, labels)}",
@@ -246,5 +249,5 @@ public static class NanasmDecompiler
         OpCode.LDI or OpCode.LOAD or OpCode.STORE or
         OpCode.CALL or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.JG or OpCode.JL or
         OpCode.JA or OpCode.JB or 
-        OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE;
+        OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE or OpCode.ABORT;
 }

@@ -111,7 +111,7 @@ Used by `LOAD`, `STORE`, `LOAD_IND`, `STORE_IND`, their `_UNSAFE` variants, **as
 
 ## 4. Opcodes (registry)
 
-All values are from 0 to **46**; the original declaration is `OpCode : byte`. The values are fixed by declaration order and cannot be reordered without updating the decoder and saved images.
+All values are from 0 to **48**; the original declaration is `OpCode : byte`. The values are fixed by declaration order and cannot be reordered without updating the decoder and saved images.
 
 | # | Mnemonic | Reg1 | Reg2 | Size | Immediate | Brief meaning |
 |--:|----------|------|------|:----:|:---------:|---------------|
@@ -162,6 +162,8 @@ All values are from 0 to **46**; the original declaration is `OpCode : byte`. Th
 | 44 | `CASTS`          | reg | - | + | - | `reg = sign-extend(reg, size)` - sign extension |
 | 45 | `JA`             | - | - | - | + | if !C && !Z: `rIP = target` |
 | 46 | `JB`             | - | - | - | + | if C: `rIP = target` |
+| 47 | `ABORT`          | - | - | - | + | returns `(BiosStatus)imm` as the instruction status |
+| 48 | `PROBE`          | port | dst | - | - | `dst = 1` if a device is present at `port`, otherwise `0` (no I/O side effects) |
 
 > **Important:** the opcodes `NOP = 0` and `END = 1` are semantically incompatible with the usual "no operation" in the context of `ProcessorFault`; see § 12 item 3.
 
@@ -169,12 +171,12 @@ An immediate operand is present **only** for opcodes marked `HasNeed64IntData = 
 
 ```
 LDI, LOAD, STORE, LOAD_UNSAFE, STORE_UNSAFE,
-CALL, JMP, JZ, JNZ, JG, JL, JB, JA
+CALL, JMP, JZ, JNZ, JG, JL, JB, JA, ABORT
 ```
 
-> **Correction:** in a previous version of the specification, `LOAD_IND`/`STORE_IND` and their `_UNSAFE` variants were erroneously included in this list. Those opcodes take the address from `Reg2` and do **not** read an immediate. The implementation (`InstructionDecoder.HasNeed64IntData`) contains exactly the **13** opcodes listed above; `JA`/`JB` were added together with the opcodes themselves.
+> **Correction:** in a previous version of the specification, `LOAD_IND`/`STORE_IND` and their `_UNSAFE` variants were erroneously included in this list. Those opcodes take the address from `Reg2` and do **not** read an immediate. The implementation (`InstructionDecoder.HasNeed64IntData`) contains exactly the **14** opcodes listed above; `JA`/`JB` were added together with the opcodes themselves, and `ABORT` was added with its status immediate.
 
-> **`HasNeed64IntData` bounds check:** implemented against `OpCodeExtension.LastValue` (`JB`): for `(uint)opCode > LastValue` it throws `ArgumentOutOfRangeException`. Consumers that work with arbitrary 32-bit words (disassembler, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`) must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
+> **`HasNeed64IntData` bounds check:** implemented against `OpCodeExtension.LastValue` (`PROBE`): for `(uint)opCode > LastValue` it throws `ArgumentOutOfRangeException`. Consumers that work with arbitrary 32-bit words (disassembler, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`) must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
 
 ---
 
@@ -186,6 +188,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 |--------|--------|
 | `NOP` | empty operation, `rIP` has already been advanced by 4 |
 | `END` | `IsRunning = false`; returns `BiosStatus.EndProgram`; then - `IProcessorPolicy.ShouldContinue`, whose answer overwrites `IsRunning` |
+| `ABORT` | reads the 64-bit immediate `imm`, returns `(BiosStatus)imm` as the instruction status (e.g. `SegmentationFault`) |
 
 ### 5.2. Moves and load-store
 
@@ -338,6 +341,8 @@ Port space: `PortBus.TotalPorts = 2^ports.Log2`, sector size `2^portsOnDev.Log2`
 
 **`WAKE_INT Reg1`** - `addr = Reg1`; `PortBus.WakeProcessor(addr)`. If the device is not found -> `NullDeviceOutput`. The device receives a `WakeProcessor()` signal that clears `IsSleeping` on the next step.
 
+**`PROBE Reg1, Reg2`** - `addr = Reg1`; `Reg2 = PortBus.HasDevice(addr) ? 1 : 0`. The instruction only checks whether a device is registered for the port sector. It does not call `ReadPort`, `WritePort`, or `WakeProcessor`, does not modify any other register or flags, and always returns `Success` (a missing device is not an error).
+
 ### 5.9. Sleep
 
 **`HALT`** - `IsSleeping = true`. Processing of external commands continues, but program body steps are not executed.
@@ -406,6 +411,8 @@ A device implements `ReadPort(offset) -> byte` and `WritePort(offset, value)`.
 | 11 | `StackUnderflow` | `RET` on an empty stack / stack overflow |
 | 12 | `UnsafeOpCodeForbidden`| use of an unsafe `OpCode` when forbidden in advance by the `IProcessorPolicy.AllowUnsafeOpCodes` policy |
 
+`ABORT` allows a program to return any of these statuses explicitly: `ABORT SegmentationFault`, `ABORT DivOnZero`, etc. `Processor.IsTerminal` returns `true` for `EndProgram`, `NotImplementedOpCode`, `NotSupportedOpCode`, `UnsafeOpCodeForbidden`, `HostStopped`, and `InfinityLoop` (within the defined range up to `BiosStatusExtension.LastValue`), so those statuses stop execution regardless of `IProcessorPolicy.ShouldContinue`. Other non-`Success` statuses (for example, `SegmentationFault` or `DivOnZero`) still go through `IProcessorPolicy.ShouldContinue`; the default policy stops execution for them.
+
 ### 8.2. `ProcessorFault`
 
 When a status ≠ `Success` is obtained (including the "normal" `EndProgram`, `HostStopped`, `InfinityLoop`), a snapshot is formed:
@@ -468,8 +475,10 @@ Implemented in `AssemblerParser` (nanasm-compatible text). **Case-insensitive** 
 - No operands: `NOP`, `END`, `RET`, `HALT`, `WAKE`.
 - One register: `INC`, `DEC`, `NOT`, `PUSH`, `POP`, `JMP_IND`, `CALL_IND`, `WAKE_INT`.
 - **One register + size: `CASTZ[.size] reg`, `CASTS[.size] reg`**.
-- Two registers: `MOV`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `MOD`, `CMP`, `TEST`.
+- Two registers: `MOV`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `MOD`, `CMP`, `TEST`, `PROBE`.
 - `LDI reg, imm`: `imm` - a number (`0x...` or decimal) or a label.
+- `ABORT status`: `status` - a `BiosStatus` name (case-insensitive, e.g. `SegmentationFault`) or a numeric code; it is encoded as a 64-bit immediate. `BiosStatus` names are also accepted anywhere a numeric operand is expected (e.g. `LDI r0, DivOnZero`).
+- `PROBE portReg, destReg`: checks whether a device is present for the port address in `portReg` and writes `1` or `0` to `destReg`; no immediate and no special parsing rules.
 - `LOAD[.size] reg, addr`, `STORE[.size] addr, reg`: `addr` - a number or a label.
 - `LOAD_IND[.size] reg, reg`, `STORE_IND[.size] reg, reg` - similarly.
 - `LOAD_UNSAFE[.size]`, `STORE_UNSAFE[.size]`, `LOAD_IND_UNSAFE[.size]`, `STORE_IND_UNSAFE[.size]` - similarly, without checks.
@@ -566,6 +575,28 @@ Bytes: 2C 05 04 00
 
 Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 
+### 11.7. `ABORT SegmentationFault`
+
+```
+OpCode = 47 (0x2F)
+Size   = S64 (3) in bits 18–19
+raw = 0x2F | (3 << 18) = 0x000C002F
+Occupied: instr (4 bytes), padding (4), imm (8 bytes)
+Bytes (base=0): 2F 00 0C 00 | 00 00 00 00 | 01 00 00 00 00 00 00 00
+```
+
+The immediate is `BiosStatus.SegmentationFault` = 1.
+
+### 11.8. `PROBE r1, r2`
+
+```
+OpCode = 48 (0x30)
+Reg1   = 1
+Reg2   = 2
+raw = 0x30 | (1 << 8) | (2 << 13) = 0x00004130
+Bytes in memory (LE): 30 41 00 00
+```
+
 ---
 
 ## 12. Limitations and known implementation specifics
@@ -573,7 +604,7 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 1. **`NOP` (0) as the "unknown opcode" marker** in `ProcessorFault` (`ProcessSimulationStatusSlow`). A debatable convention; if a real NOP fault appears, it will be impossible to distinguish it from an "empty" value.
 2. **`WAKE` as an instruction in the body - no-op.** Waking from `HALT` is possible only via `EnqueueExternalCommand(OpCode.WAKE)` or `PortBus.WakeProcessor`.
 3. **`InstructionLOAD`/`InstructionSTORE` do not return `AlignmentFault` for an invalid `OpCodeSize`** (there `default` -> `SegmentationFault` for LOAD and `AlignmentFault` for STORE); in practice `OpCodeSize` has exactly 4 values - `default` is unreachable.
-4. **`InstructionDecoder.HasNeed64IntData` validates `opCode` against `OpCodeExtension.LastValue` (`JB`) and throws `ArgumentOutOfRangeException` for larger values.** Byte values outside the enum are therefore the consumer's concern: the disassembler, the snapshot and the bytecode scanner must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
+4. **`InstructionDecoder.HasNeed64IntData` validates `opCode` against `OpCodeExtension.LastValue` (`PROBE`) and throws `ArgumentOutOfRangeException` for larger values.** Byte values outside the enum are therefore the consumer's concern: the disassembler, the snapshot and the bytecode scanner must check `OpCodeExtension.IsDefined()` (or the range) before calling it.
 5. **`AssemblerParser` is not thread-safe.** The fields `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` are instance-level. `StatementGenerator.GenerateInlineAsm` creates `new AssemblerParser()` for each `asm` block, but the contract is not documented.
 6. **`EmitInstruction64WithLabel` validates `HasNeed64IntData`** in both `DirectAssembler` and `IRAssembler`; passing a non-immediate opcode is an `Asm_InvalidInstruction` error.
 7. **`Processor.CurrentProcessorSnapshot` is non-throwing.** It reads through `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, which do not touch `_lastStatus`/`_faultData`, and guards unknown opcodes against `OpCodeExtension.LastValue`; a read failure becomes `FetchStatus`/`DataFault` in the snapshot instead of an exception.
@@ -595,6 +626,8 @@ Disassembler: `CASTS.S16 r5` (previously - `UNKNOWN 0x2C`).
 | Access error | `AlignmentFault` / `SegmentationFault`, not exceptions |
 | Policy | `IProcessorPolicy.ShouldContinue` - last instance, `IProcessorPolicy.AllowUnsafeOpCodes` - permission to use unsafe opcodes |
 | CASTZ/CASTS | 4-byte, size in DataSize, no immediate, do not change `rFL` |
+| ABORT | 12-byte instruction (64-bit status immediate); returns the specified status |
+| PROBE | 4-byte two-register instruction; no immediate; checks device presence only, always `Success` |
 
 ---
 

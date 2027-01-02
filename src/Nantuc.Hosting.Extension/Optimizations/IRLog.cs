@@ -45,6 +45,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
                 .Append(inst.SecondReg.AsText).ToString(),
             OperandKind.RegisterAndImmediate => FormatRegisterAndImmediate(sb, inst),
             OperandKind.JumpTarget => FormatJumpTarget(sb, inst),
+            OperandKind.Immediate => FormatImmediate(sb, inst),
             _ => "???",
         };
     }
@@ -72,7 +73,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
         OpCode.CMP or OpCode.TEST or OpCode.MOD or OpCode.SHL or OpCode.MOV
             or OpCode.ADD or OpCode.SUB or OpCode.AND or OpCode.OR or OpCode.XOR
             or OpCode.IN or OpCode.OUT or OpCode.SHR or OpCode.DIV or OpCode.MULT_INT
-            or OpCode.LOAD_IND or OpCode.STORE_IND
+            or OpCode.LOAD_IND or OpCode.STORE_IND or OpCode.PROBE
             => OperandKind.TwoRegisters,
 
         OpCode.STORE_IND_UNSAFE or OpCode.LOAD_IND_UNSAFE => OperandKind.TwoRegisters,
@@ -81,6 +82,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
         OpCode.LDI or OpCode.LOAD or OpCode.STORE
             => OperandKind.RegisterAndImmediate,
         OpCode.LOAD_UNSAFE or OpCode.STORE_UNSAFE => OperandKind.RegisterAndImmediate,
+        OpCode.ABORT => OperandKind.Immediate,
 
         // Переходы и вызовы
         OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.JG or OpCode.JL or OpCode.CALL
@@ -105,6 +107,11 @@ public class IRLog(OptimizationId id) : IRogOptimization
         return sb.Append("???").ToString();
     }
 
+    private static string FormatImmediate(StringBuilder sb, AsmInstruction inst)
+        => inst.Immediate.HasValue
+            ? sb.Append("0x").Append(inst.Immediate.Value.ToString("X")).ToString()
+            : sb.Append("???").ToString();
+
     private enum OperandKind
     {
         Unknown,
@@ -113,6 +120,7 @@ public class IRLog(OptimizationId id) : IRogOptimization
         TwoRegisters,
         RegisterAndImmediate,
         JumpTarget,
+        Immediate,
     }
 
     private static void AppendImmediateOrLabel(StringBuilder sb, AsmInstruction inst)

@@ -98,6 +98,22 @@ public class PortBusTests
     }
 
     [Fact]
+    public void HasDevice_ChecksPresenceWithoutCallingDevice()
+    {
+        var bus = new PortBus(PortSize.B64, DevicePortSize.B8);
+        var device = new FakePortController();
+        bus.RegisterDevice(device, 2);
+
+        Assert.True(bus.HasDevice(2 * 8));
+        Assert.True(bus.HasDevice(2 * 8 + 7));
+        Assert.False(bus.HasDevice(3 * 8));
+        Assert.False(bus.HasDevice(bus.TotalPorts));
+        Assert.Equal(0, device.ReadCount);
+        Assert.Equal(0, device.WriteCount);
+        Assert.Equal(0, device.WakeCount);
+    }
+
+    [Fact]
     public void UnregisterDevice_FreesSectorAndIgnoresOutOfRange()
     {
         var bus = new PortBus(PortSize.B64, DevicePortSize.B8);

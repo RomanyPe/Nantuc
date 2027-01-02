@@ -91,6 +91,13 @@ public class NanasmEncoderCompatibilityTests
                 new ProgramBuilder().Emit(OpCode.CASTZ, RegType.r0, size: OpCodeSize.S32).ToArray()),
             ("CASTS.16 r0",
                 new ProgramBuilder().Emit(OpCode.CASTS, RegType.r0, size: OpCodeSize.S16).ToArray()),
+
+            ("ABORT SegmentationFault",
+                new ProgramBuilder().EmitImm(OpCode.ABORT, (ulong)BiosStatus.SegmentationFault).ToArray()),
+            ("ABORT 9",
+                new ProgramBuilder().EmitImm(OpCode.ABORT, 9).ToArray()),
+            ("PROBE r1, r2",
+                new ProgramBuilder().Emit(OpCode.PROBE, RegType.r1, RegType.r2).ToArray()),
         ];
 
         var parser = new AssemblerParser();

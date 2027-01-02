@@ -10,6 +10,17 @@ Order of sections within a version:
 Short labels:
 - **BREAKING** - a backward-incompatible change; may break user code when upgrading.
 
+## [Unreleased]
+
+### Added
+- **`ABORT` opcode:** added `OpCode.ABORT` (47) with a 64-bit `BiosStatus` immediate. The new `ABORT status` instruction returns the specified status (for example, `ABORT SegmentationFault`), so user code such as a custom allocator can raise a fault explicitly. `NanasmLanguageDefinition.BiosStatusMap` maps `BiosStatus` names to enum values without reflection, and `AssemblerParser` now accepts those names anywhere a numeric operand is expected.
+- **`PROBE` opcode:** added `OpCode.PROBE` (48). `PROBE Reg1, Reg2` checks whether a device is registered for the port address in `Reg1` and writes `1` to `Reg2` if it is, otherwise `0`; it does not read, write, or wake the device and always returns `Success`. Added `PortBus.HasDevice(ulong)` for the side-effect-free presence check.
+- **Bytecode documentation:** described the `ABORT` and `PROBE` instructions, their encodings, syntax, and behavior in `docs/bytecode.md` and `docs/bytecode.ru.md`.
+- **NaNasm syntax highlighting:** `scripts/generate-syntax.csx` now reads `NanasmLanguageDefinition.BiosStatusConstValues` and emits a dedicated `constant.language.bios-status.nanasm` pattern; the regenerated `syntaxes/nanasm.tmLanguage.json` highlights every `BiosStatus` name.
+
+### Changed
+- **`Processor.IsTerminal`:** now also checks that the status does not exceed `BiosStatusExtension.LastValue`; the terminal statuses remain `EndProgram`, `NotImplementedOpCode`, `NotSupportedOpCode`, `UnsafeOpCodeForbidden`, `HostStopped`, and `InfinityLoop`, while other non-`Success` statuses continue to be decided by `IProcessorPolicy.ShouldContinue`.
+
 ## [0.55.0] - 2026-01-02
 
 ### Added

@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Compiler.Asm.Base;
 
 namespace Nantuc.Compiler.Asm.Utils;
@@ -90,6 +90,8 @@ public static class AsmExtensions
         public void EmitNop() => Asm.EmitInstruction(InstructionEncoder.EncodeNOP());
         public void EmitHalt() => Asm.EmitInstruction(InstructionEncoder.EncodeHALT());
         public void EmitWake() => Asm.EmitInstruction(InstructionEncoder.EncodeWAKE());
+        public void EmitAbort(ulong status)
+            => Asm.EmitInstruction64(InstructionEncoder.EncodeABORT(), status);
 
         public void EmitInst(OpCode op, RegType r1, RegType r2, OpCodeSize size)
             => Asm.EmitInstruction(InstructionEncoder.Encode(op.ToUint(), r1.ToUint(), r2.ToUint(), size.ToUint()));

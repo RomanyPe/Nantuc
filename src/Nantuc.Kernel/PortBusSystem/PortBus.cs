@@ -169,4 +169,14 @@ public sealed class PortBus : IPortBus
         }
         return false;
     }
+
+    /// <summary>
+    /// Проверяет, зарегистрировано ли устройство в секторе адреса.
+    /// </summary>
+    /// <param name="address">Адрес порта.</param>
+    /// <returns>
+    /// <see langword="true"/>, если устройство по адресу есть; иначе <see langword="false"/>.
+    /// Метод только проверяет наличие устройства и не вызывает его методы.
+    /// </returns>
+    public bool HasDevice(ulong address) => ResolveAddress(address).device != null;
 }

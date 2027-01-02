@@ -154,8 +154,8 @@ public class EmulatorBuilder
 ```
 
 Два способа регистрации:
-- `RegisterDevice` - возвращает `int` (ID при успехе, `-1..-4` при ошибке). Для кода, который уже работает с `int`.
-- `TryRegisterDevice` - возвращает `IdState` (`Valid`/`NotAssigned`/`SectorBusy`/`NoFreeSlot`/`Rejected`) и `out int id`. **Рекомендуемый способ** для нового кода.
+- `RegisterDevice` - возвращает `int` (ID при успехе, `-1..-3` при ошибке). Для кода, который уже работает с `int`.
+- `TryRegisterDevice` - возвращает `IdState` (`Valid`/`NotAssigned`/`SectorBusy`/`NoFreeSlot`) и `out int id`. **Рекомендуемый способ** для нового кода.
 
 `TryGetDeviceContext` - безопасный вариант `GetDeviceContext` без `!`: возвращает `bool` и `[NotNullWhen(true)] out DeviceContext?`.
 

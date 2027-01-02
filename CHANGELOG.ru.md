@@ -10,6 +10,17 @@
 Краткие метки:
 - **BREAKING** - обратно несовместимое изменение; может сломать пользовательский код при обновлении.
 
+## [Unreleased]
+
+### Добавлено
+- **Опкод `ABORT`:** добавлен `OpCode.ABORT` (47) с 64-битным immediate-статусом `BiosStatus`. Новая инструкция `ABORT status` возвращает указанный статус (например, `ABORT SegmentationFault`), что позволяет пользовательскому коду, такому как собственный аллокатор, явно возбудить ошибку. `NanasmLanguageDefinition.BiosStatusMap` сопоставляет имена `BiosStatus` со значениями перечисления без рефлексии, а `AssemblerParser` теперь принимает эти имена везде, где ожидается числовой операнд.
+- **Опкод `PROBE`:** добавлен `OpCode.PROBE` (48). `PROBE Reg1, Reg2` проверяет, зарегистрировано ли устройство по адресу порта в `Reg1`, и записывает `1` в `Reg2`, если устройство есть, иначе `0`; инструкция не читает, не записывает и не пробуждает устройство и всегда возвращает `Success`. Добавлен `PortBus.HasDevice(ulong)` для проверки наличия устройства без побочных эффектов.
+- **Документация байт-кода:** инструкции `ABORT` и `PROBE`, их кодирование, синтаксис и поведение описаны в `docs/bytecode.md` и `docs/bytecode.ru.md`.
+- **Подсветка синтаксиса NaNasm:** `scripts/generate-syntax.csx` теперь читает `NanasmLanguageDefinition.BiosStatusConstValues` и создаёт отдельный паттерн `constant.language.bios-status.nanasm`; перегенерированный `syntaxes/nanasm.tmLanguage.json` подсвечивает все имена `BiosStatus`.
+
+### Изменено
+- **`Processor.IsTerminal`:** теперь также проверяет, что статус не превышает `BiosStatusExtension.LastValue`; терминальными остаются `EndProgram`, `NotImplementedOpCode`, `NotSupportedOpCode`, `UnsafeOpCodeForbidden`, `HostStopped` и `InfinityLoop`, а остальные статусы, кроме `Success`, по-прежнему определяются через `IProcessorPolicy.ShouldContinue`.
+
 ## [0.55.0] - 2026-01-02
 
 ### Добавлено

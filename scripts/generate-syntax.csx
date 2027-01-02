@@ -130,7 +130,8 @@ sealed record LanguageData(
     string[] AsmDirectives,
     string[] AsmMnemonics,
     string[] AsmOpCodeSizes,
-    string[] AsmRegisters);
+    string[] AsmRegisters,
+    string[] AsmBiosStatusConstValues);
 
 static T[] ReadValues<T>(Assembly assembly, string typeName, string propertyName)
 {
@@ -163,7 +164,8 @@ static LanguageData ReadDefinitions(string buildDirectory)
             ReadValues<string>(compiler, asmTypeName, "Directives"),
             ReadValues<string>(compiler, asmTypeName, "Mnemonics"),
             ReadValues<string>(compiler, asmTypeName, "OpCodeSizes"),
-            ReadValues<string>(compiler, asmTypeName, "Registers"));
+            ReadValues<string>(compiler, asmTypeName, "Registers"),
+            ReadValues<string>(compiler, asmTypeName, "BiosStatusConstValues"));
     }
     finally
     {
@@ -189,7 +191,6 @@ static string BuildCompilerForSyntax(string repoRoot, string buildDirectory)
     startInfo.ArgumentList.Add("--output");
     startInfo.ArgumentList.Add(buildDirectory);
     startInfo.ArgumentList.Add("--nologo");
-    startInfo.ArgumentList.Add("-p:EnableUnsafeOpcodes=false");
     startInfo.ArgumentList.Add("-p:RunAOTCompilation=false");
 
     using var process = new Process { StartInfo = startInfo };
@@ -359,6 +360,7 @@ var nanasm = new
         new { include = "#instructions" },
         new { include = "#sizes" },
         new { include = "#registers" },
+        new { include = "#bios_status_constants" },
         new { include = "#numbers" }
     },
     repository = new
@@ -410,6 +412,11 @@ var nanasm = new
         {
             name = "variable.language.register.nanasm",
             match = WordGroup(definitions.AsmRegisters, ignoreCase: true)
+        },
+        bios_status_constants = new
+        {
+            name = "constant.language.bios-status.nanasm",
+            match = WordGroup(definitions.AsmBiosStatusConstValues, ignoreCase: true)
         },
         numbers = new
         {

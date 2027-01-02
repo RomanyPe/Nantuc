@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using static Nantuc.Common.InstructionDecoder;
 
 namespace Nantuc.Compiler.Asm.Utils;
@@ -113,6 +113,11 @@ public static class InstructionEncoder
     /// </summary>
     public static uint EncodeNOP() => OpCode.NOP.ToUint();
 
+    /// <summary>
+    /// Кодирует ABORT (статус BIOS передаётся 64-битным immediate)
+    /// </summary>
+    public static uint EncodeABORT() => OpCode.ABORT.ToUint() | (OpCodeSize.S64.ToUint() << 18);
+
 
     extension(BinaryWriter writer)
     {
@@ -209,7 +214,8 @@ public static class InstructionEncoder
             OpCode.MOD or
             OpCode.DIV or
             OpCode.TEST or
-            OpCode.CMP
+            OpCode.CMP or
+            OpCode.PROBE
                 => $"{op} {R1(instruction)}, {R2(instruction)}",
             OpCode.CASTS or
             OpCode.CASTZ
@@ -232,6 +238,7 @@ public static class InstructionEncoder
             OpCode.LOAD_IND_UNSAFE => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
             OpCode.STORE_IND_UNSAFE => $"{op}.{Size(instruction)} {R1(instruction)}, {R2(instruction)}",
             OpCode.LDI => $"{op} {R1(instruction)}, [data64]",
+            OpCode.ABORT => $"{op} [data64]",
 
             _ => $"UNKNOWN 0x{opcode.ToUint():X2}"
         };

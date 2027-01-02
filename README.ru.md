@@ -169,7 +169,7 @@ nantuc lib exist print.nc
 | Пауза/возобновление | - (было только `Stop`) | `Pause()` / `Resume()` - queue-based, безопасно из другого потока |
 | Пошаговое исполнение | - | `Debugger` (в `Hosting.Extensions`) поверх `RunStepMode`/`StepDebug` |
 
-- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - неинициализированное значение трактуется как успех, поэтому инициализируйте явно, если нужно отличать "не присвоено".
+- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) /  `Unknown` (-4). **`default(IdState) == Valid`** - неинициализированное значение трактуется как успех, поэтому инициализируйте явно, если нужно отличать "не присвоено".
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. На успехе `Status == EndProgram`; на падении - `DivOnZero`/`SegmentationFault`/... с точным `IP` и `OpCode`.
 - **`ProcessorResult`** (`Nantuc.Common`) - `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; возвращается из `Run`/`DebugRun`. Итог запуска проверяйте через `result.Fault.Status`, а длительность и число шагов берите из `Elapsed`/`Steps`.
 - **`IProcessorPolicy`** - используется **внутри** VM; `Run`/`DebugRun` возвращают уже `ProcessorResult` с готовым `Fault`, отдельная политика не нужна.

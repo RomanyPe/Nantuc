@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using System.Runtime.CompilerServices;
 using static Nantuc.Common.InstructionDecoder;
 
@@ -91,6 +91,8 @@ public sealed partial class Processor
                 OpCode.CMP      => InstructionCMP(GetReg1(rawInst), GetReg2(rawInst)),
                 OpCode.TEST     => InstructionTEST(GetReg1(rawInst), GetReg2(rawInst)),
                 OpCode.WAKE     => BiosStatus.Success,
+                OpCode.ABORT    => InstructionABORT(),
+                OpCode.PROBE    => InstructionPROBE(GetReg1(rawInst), GetReg2(rawInst)),
 
                 _ => SetStatusNotImplementedOpCode(opCode),
             };

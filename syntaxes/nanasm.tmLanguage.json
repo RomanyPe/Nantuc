@@ -32,6 +32,9 @@
       "include": "#registers"
     },
     {
+      "include": "#bios_status_constants"
+    },
+    {
       "include": "#numbers"
     }
   ],
@@ -74,7 +77,7 @@
     },
     "instructions": {
       "name": "keyword.mnemonic.nanasm",
-      "match": "(?i)\\b(STORE_IND_UNSAFE|LOAD_IND_UNSAFE|STORE_UNSAFE|LOAD_UNSAFE|STORE_IND|CALL_IND|LOAD_IND|MULT_INT|WAKE_INT|JMP_IND|CASTS|CASTZ|STORE|CALL|HALT|LOAD|PUSH|TEST|WAKE|ADD|AND|CMP|DEC|DIV|END|INC|JMP|JNZ|LDI|MOD|MOV|NOP|NOT|OUT|POP|RET|SHL|SHR|SUB|XOR|IN|JA|JB|JG|JL|JZ|OR)\\b"
+      "match": "(?i)\\b(STORE_IND_UNSAFE|LOAD_IND_UNSAFE|STORE_UNSAFE|LOAD_UNSAFE|STORE_IND|CALL_IND|LOAD_IND|MULT_INT|WAKE_INT|JMP_IND|ABORT|CASTS|CASTZ|PROBE|STORE|CALL|HALT|LOAD|PUSH|TEST|WAKE|ADD|AND|CMP|DEC|DIV|END|INC|JMP|JNZ|LDI|MOD|MOV|NOP|NOT|OUT|POP|RET|SHL|SHR|SUB|XOR|IN|JA|JB|JG|JL|JZ|OR)\\b"
     },
     "sizes": {
       "name": "storage.modifier.size.nanasm",
@@ -83,6 +86,10 @@
     "registers": {
       "name": "variable.language.register.nanasm",
       "match": "(?i)\\b(r10|r11|r12|r13|r14|r15|r16|r17|r18|r19|r20|r21|r22|r23|r24|r25|r26|r27|rFL|rHP|rIP|rSP|r0|r1|r2|r3|r4|r5|r6|r7|r8|r9)\\b"
+    },
+    "bios_status_constants": {
+      "name": "constant.language.bios-status.nanasm",
+      "match": "(?i)\\b(UnsafeOpCodeForbidden|NotImplementedOpCode|NotSupportedOpCode|SegmentationFault|NullDeviceOutput|NullDeviceInput|AlignmentFault|StackUnderflow|InfinityLoop|HostStopped|EndProgram|DivOnZero|Success)\\b"
     },
     "numbers": {
       "name": "constant.numeric.nanasm",

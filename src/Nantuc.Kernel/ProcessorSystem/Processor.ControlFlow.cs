@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 
 namespace Nantuc.Kernel.ProcessorSystem;
 
@@ -173,6 +173,14 @@ public sealed partial class Processor
     {
         _isRunning = false;
         return BiosStatus.EndProgram;
+    }
+
+    private BiosStatus InstructionABORT()
+    {
+        BiosStatus status = Get64IntData(out var data);
+        if (status != BiosStatus.Success) return status;
+
+        return (BiosStatus)data;
     }
 
     private BiosStatus InstructionHALT()

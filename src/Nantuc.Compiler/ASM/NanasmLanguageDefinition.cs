@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 
@@ -54,6 +54,19 @@ public static class NanasmLanguageDefinition
         return items.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
+    private static FrozenDictionary<string, BiosStatus> BuildBiosStatusMap()
+    {
+        int count = BiosStatusExtension.LastValueInt + 1;
+        var items = new KeyValuePair<string, BiosStatus>[count];
+        for (int i = 0; i < count; i++)
+        {
+            var status = (BiosStatus)i;
+            items[i] = new KeyValuePair<string, BiosStatus>(status.AsText, status);
+        }
+
+        return items.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
     // ------------------------------------------------------------------
     // Основные словари и множества (Source of Truth)
     // ------------------------------------------------------------------
@@ -66,6 +79,9 @@ public static class NanasmLanguageDefinition
 
     /// <summary>Имя регистра -> RegType. Регистронезависимо.</summary>
     public static FrozenDictionary<string, RegType> RegisterMap { get; } = BuildRegisterMap();
+
+    /// <summary>Имя статуса BIOS -> BiosStatus. Регистронезависимо.</summary>
+    public static FrozenDictionary<string, BiosStatus> BiosStatusMap { get; } = BuildBiosStatusMap();
 
     /// <summary>Директивы объявления секций (.text, .data и т.д.). Регистронезависимо.</summary>
     public static FrozenSet<string> SectionDirectives { get; } = FrozenSet.ToFrozenSet(
@@ -97,6 +113,9 @@ public static class NanasmLanguageDefinition
     public static FrozenSet<string> Mnemonics { get; } =
         MnemonicMap.Keys.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    public static FrozenSet<string> BiosStatusConstValues { get; } =
+        BiosStatusMap.Keys.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Имена регистров (ключи <see cref="RegisterMap"/>).</summary>
     public static FrozenSet<string> Registers { get; } =
         RegisterMap.Keys.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
@@ -108,6 +127,9 @@ public static class NanasmLanguageDefinition
     /// <summary>Все директивы ассемблера (объединение секций и данных).</summary>
     public static FrozenSet<string> Directives { get; } =
         SectionDirectives.Union(DataDirectives).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+
+    public static Regex BiosStatusConstRegex { get; } = WordRegexBuilder.Build(BiosStatusConstValues);
 
     /// <summary>Регекс для распознавания мнемоник (с word-boundary).</summary>
     public static Regex MnemonicRegex { get; } = WordRegexBuilder.Build(Mnemonics);

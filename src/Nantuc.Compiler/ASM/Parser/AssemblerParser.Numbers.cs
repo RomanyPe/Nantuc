@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Nantuc.Common;
 using Nantuc.Diagnostics;
 
@@ -42,7 +42,16 @@ public partial class AssemblerParser
         if (span.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             return ulong.TryParse(span[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value);
 
-        return ulong.TryParse(span, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        if (ulong.TryParse(span, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+            return true;
+
+        if (NanasmLanguageDefinition.BiosStatusMap.TryGetValue(s.Trim(), out BiosStatus status))
+        {
+            value = (ulong)status;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -169,7 +169,7 @@ The public `Nantuc.Hosting` API follows the "Try + IdState + ProcessorResult" pa
 | Pause/resume | - (only `Stop` existed) | `Pause()` / `Resume()` - queue-based, safe from another thread |
 | Step-by-step execution | - | `Debugger` (in `Hosting.Extensions`) on top of `RunStepMode`/`StepDebug` |
 
-- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) / `Rejected` (-4) / `Unknown` (-5). **`default(IdState) == Valid`** - an uninitialized value is treated as success, so initialize explicitly if "not assigned" must be distinguishable.
+- **`IdState`** (`Nantuc.Common`) - `Valid` (0, default) / `NotAssigned` (-1) / `SectorBusy` (-2) / `NoFreeSlot` (-3) /  `Unknown` (-4). **`default(IdState) == Valid`** - an uninitialized value is treated as success, so initialize explicitly if "not assigned" must be distinguishable.
 - **`ProcessorFault`** (`Nantuc.Common`) - `(BiosStatus Status, ulong FaultData, ulong InstructionPointer, OpCode OpCode)`. On success `Status == EndProgram`; on failure - `DivOnZero`/`SegmentationFault`/... with exact `IP` and `OpCode`.
 - **`ProcessorResult`** (`Nantuc.Common`) - `(ProcessorFault Fault, TimeSpan Elapsed, long Steps)`; returned by `Run`/`DebugRun`. Check the outcome via `result.Fault.Status`, and read duration and step count from `Elapsed`/`Steps`.
 - **`IProcessorPolicy`** - used **inside** the VM; `Run`/`DebugRun` already return `ProcessorResult` with the final `Fault`, so a separate policy is not needed.

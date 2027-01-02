@@ -248,8 +248,7 @@ internal class Program
             await sem.WaitAsync();
             try
             {
-                string tmp = Path.Combine(Path.GetTempPath(),
-                    $"nantuc_bench_{Guid.NewGuid():N}.json");
+                string tmp = AllocateChildJsonPath();
                 var sw = Stopwatch.StartNew();
                 try
                 {
@@ -322,6 +321,46 @@ internal class Program
         return failed.Count == 0 ? 0 : 1;
     }
 
+    private static string AllocateChildJsonPath()
+    {
+        // Пробуем сначала каталог рядом с приложением (гарантированно пишем туда же
+        // в SaveAndPrint → logs/*.txt), затем LocalAppData, затем %TEMP% как last resort.
+        var candidates = new List<string>
+    {
+        Path.Combine(AppContext.BaseDirectory, "tmp"),
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Nantuc.Benchmarks", "tmp"),
+        Path.Combine(Path.GetTempPath(), "Nantuc.Benchmarks", "tmp"),
+    };
+
+        var errors = new StringBuilder();
+        foreach (var dir in candidates)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"nantuc_bench_{Guid.NewGuid():N}.json");
+
+                // Pre-create: проверяем, что каталог пишется из родителя.
+                // Дочерний процесс работает с тем же пользователем и теми же правами,
+                // поэтому если родитель смог создать файл — ребёнок сможет перезаписать.
+                File.WriteAllText(path, "");
+                return path;
+            }
+            catch (Exception ex)
+            {
+                errors.AppendLine($"  {dir}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        throw new InvalidOperationException(
+            "Не удалось создать временный файл для передачи результатов между процессами.\n" +
+            "Попробованные каталоги:\n" + errors +
+            "\nЕсли все они недоступны — вероятно, антивирус/EDR блокирует запись, " +
+            "либо TEMP перенаправлен в read-only. Добавьте исключение для приложения " +
+            "или запускайте без --isolate.");
+    }
     private static ProcessStartInfo MakeChildPsi(string name, int runs, int warmup, string jsonPath)
     {
         var psi = new ProcessStartInfo

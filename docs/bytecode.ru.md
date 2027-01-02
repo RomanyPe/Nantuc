@@ -111,7 +111,7 @@
 
 ## 4. Опкоды (реестр)
 
-Все значения - от 0 до **46**; исходное перечисление `OpCode : byte`. Значения зафиксированы порядком объявления и не могут быть переставлены без обновления декодера и сохранённых образов.
+Все значения - от 0 до **48**; исходное перечисление `OpCode : byte`. Значения зафиксированы порядком объявления и не могут быть переставлены без обновления декодера и сохранённых образов.
 
 | # | Мнемоника | Reg1 | Reg2 | Size | Immediate | Краткий смысл |
 |--:|-----------|------|------|:----:|:---------:|---------------|
@@ -162,6 +162,8 @@
 | 44 | `CASTS`          | reg | - | + | - | `reg = sign-extend(reg, size)` - знаковое расширение |
 | 45 | `JA`             | - | - | - | + | if !C && !Z: `rIP = target` |
 | 46 | `JB`             | - | - | - | + | if C: `rIP = target` |
+| 47 | `ABORT`          | - | - | - | + | возвращает `(BiosStatus)imm` как статус инструкции |
+| 48 | `PROBE`          | port | dst | - | - | `dst = 1`, если по адресу `port` есть устройство, иначе `0` (без побочных эффектов ввода-вывода) |
 
 > **Важно:** опкод `NOP = 0` и `END = 1` - семантически несовместимы с обычным "нет операции" в контексте `ProcessorFault`; см. § 12 п. 3.
 
@@ -169,12 +171,12 @@
 
 ```
 LDI, LOAD, STORE, LOAD_UNSAFE, STORE_UNSAFE,
-CALL, JMP, JZ, JNZ, JG, JL, JB, JA
+CALL, JMP, JZ, JNZ, JG, JL, JB, JA, ABORT
 ```
 
-> **Исправление:** в прежней версии спецификации в этот список ошибочно попадали `LOAD_IND`/`STORE_IND` и их `_UNSAFE`-варианты. Эти опкоды берут адрес из `Reg2` и **immediate не читают**. Реализация (`InstructionDecoder.HasNeed64IntData`) содержит ровно **13** опкодов, перечисленных выше; `JA`/`JB` добавлены вместе с самими опкодами.
+> **Исправление:** в прежней версии спецификации в этот список ошибочно попадали `LOAD_IND`/`STORE_IND` и их `_UNSAFE`-варианты. Эти опкоды берут адрес из `Reg2` и **immediate не читают**. Реализация (`InstructionDecoder.HasNeed64IntData`) содержит ровно **14** опкодов, перечисленных выше; `JA`/`JB` добавлены вместе с самими опкодами, а `ABORT` - вместе со своим immediate-статусом.
 
-> **Проверка границ `HasNeed64IntData`:** выполняется по `OpCodeExtension.LastValue` (`JB`): при `(uint)opCode > LastValue` бросается `ArgumentOutOfRangeException`. Потребители, работающие с произвольными 32-битными словами (дизассемблер, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`), обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
+> **Проверка границ `HasNeed64IntData`:** выполняется по `OpCodeExtension.LastValue` (`PROBE`): при `(uint)opCode > LastValue` бросается `ArgumentOutOfRangeException`. Потребители, работающие с произвольными 32-битными словами (дизассемблер, `Processor.CurrentProcessorSnapshot`, `BytecodeExtension`), обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
 
 ---
 
@@ -186,6 +188,7 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 |-------|----------|
 | `NOP` | пустая операция, `rIP` уже сдвинут на 4 |
 | `END` | `IsRunning = false`; возвращается `BiosStatus.EndProgram`; далее - `IProcessorPolicy.ShouldContinue`, её ответ перезаписывает `IsRunning` |
+| `ABORT` | читает 64-битный immediate `imm` и возвращает `(BiosStatus)imm` как статус инструкции (например, `SegmentationFault`) |
 
 ### 5.2. Пересылки и загрузка-сохранение
 
@@ -338,6 +341,8 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 
 **`WAKE_INT Reg1`** - `addr = Reg1`; `PortBus.WakeProcessor(addr)`. Если устройство не найдено -> `NullDeviceOutput`. Устройство получает сигнал `WakeProcessor()`, снимающий `IsSleeping` на следующем шаге.
 
+**`PROBE Reg1, Reg2`** - `addr = Reg1`; `Reg2 = PortBus.HasDevice(addr) ? 1 : 0`. Инструкция только проверяет, зарегистрировано ли устройство в секторе порта. Она не вызывает `ReadPort`, `WritePort` или `WakeProcessor`, не изменяет другие регистры и флаги и всегда возвращает `Success` (отсутствие устройства не является ошибкой).
+
 ### 5.9. Сон
 
 **`HALT`** - `IsSleeping = true`. Обработка внешних команд продолжается, но шаги тела программы не выполняются.
@@ -406,6 +411,8 @@ CALL, JMP, JZ, JNZ, JG, JL, JB, JA
 | 11 | `StackUnderflow` | `RET` на пустом стеке / переполнение стека |
 | 12 | `UnsafeOpCodeForbidden`| использование небезопасного `OpCode` при предварительном запрете политики `IProcessorPolicy.AllowUnsafeOpCodes` |
 
+`ABORT` позволяет программе явно вернуть любой из этих статусов: `ABORT SegmentationFault`, `ABORT DivOnZero` и т.п. `Processor.IsTerminal` возвращает `true` для `EndProgram`, `NotImplementedOpCode`, `NotSupportedOpCode`, `UnsafeOpCodeForbidden`, `HostStopped` и `InfinityLoop` (в пределах определённого диапазона до `BiosStatusExtension.LastValue`), поэтому эти статусы останавливают исполнение независимо от ответа `IProcessorPolicy.ShouldContinue`. Остальные статусы, кроме `Success` (например, `SegmentationFault` или `DivOnZero`), по-прежнему проходят через `IProcessorPolicy.ShouldContinue`; политика по умолчанию останавливает исполнение для них.
+
 ### 8.2. `ProcessorFault`
 
 При получении статуса ≠ `Success` (включая "штатные" `EndProgram`, `HostStopped`, `InfinityLoop`) формируется снимок:
@@ -468,8 +475,10 @@ ProcessorFault(BiosStatus Status,
 - Без операндов: `NOP`, `END`, `RET`, `HALT`, `WAKE`.
 - Один регистр: `INC`, `DEC`, `NOT`, `PUSH`, `POP`, `JMP_IND`, `CALL_IND`, `WAKE_INT`.
 - **Один регистр + size: `CASTZ[.size] reg`, `CASTS[.size] reg`**.
-- Два регистра: `MOV`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `MOD`, `CMP`, `TEST`.
+- Два регистра: `MOV`, `ADD`, `SUB`, `AND`, `OR`, `XOR`, `IN`, `OUT`, `SHR`, `SHL`, `DIV`, `MULT_INT`, `MOD`, `CMP`, `TEST`, `PROBE`.
 - `LDI reg, imm`: `imm` - число (`0x...` или десятичное) или метка.
+- `ABORT status`: `status` - имя `BiosStatus` (регистронезависимо, например `SegmentationFault`) или числовой код; кодируется 64-битным immediate. Имена `BiosStatus` также принимаются везде, где ожидается числовой операнд (например, `LDI r0, DivOnZero`).
+- `PROBE portReg, destReg`: проверяет наличие устройства по адресу порта в `portReg` и записывает `1` или `0` в `destReg`; без immediate и без особых правил разбора.
 - `LOAD[.size] reg, addr`, `STORE[.size] addr, reg`: `addr` - число или метка.
 - `LOAD_IND[.size] reg, reg`, `STORE_IND[.size] reg, reg` - аналогично.
 - `LOAD_UNSAFE[.size]`, `STORE_UNSAFE[.size]`, `LOAD_IND_UNSAFE[.size]`, `STORE_IND_UNSAFE[.size]` - аналогично без проверок.
@@ -566,6 +575,28 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 
 Дизассемблер: `CASTS.S16 r5` (раньше - `UNKNOWN 0x2C`).
 
+### 11.7. `ABORT SegmentationFault`
+
+```
+OpCode = 47 (0x2F)
+Size   = S64 (3) в битах 18–19
+raw = 0x2F | (3 << 18) = 0x000C002F
+Занято: instr (4 байта), паддинг (4), imm (8 байт)
+Байты (base=0): 2F 00 0C 00 | 00 00 00 00 | 01 00 00 00 00 00 00 00
+```
+
+Immediate равен `BiosStatus.SegmentationFault` = 1.
+
+### 11.8. `PROBE r1, r2`
+
+```
+OpCode = 48 (0x30)
+Reg1   = 1
+Reg2   = 2
+raw = 0x30 | (1 << 8) | (2 << 13) = 0x00004130
+Байты в памяти (LE): 30 41 00 00
+```
+
 ---
 
 ## 12. Ограничения и известные особенности реализации
@@ -573,7 +604,7 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 1. **`NOP` (0) как маркер "неизвестного опкода"** в `ProcessorFault` (`ProcessSimulationStatusSlow`). Спорное соглашение; при появлении реального NOP-сбоя отличить его от "пустого" значения будет невозможно.
 2. **`WAKE` как инструкция в теле - no-op.** Пробуждение из `HALT` возможно только через `EnqueueExternalCommand(OpCode.WAKE)` или `PortBus.WakeProcessor`.
 3. **`InstructionLOAD`/`InstructionSTORE` не возвращают `AlignmentFault` для невалидного `OpCodeSize`** (там `default` -> `SegmentationFault` у LOAD и `AlignmentFault` у STORE); на практике `OpCodeSize` имеет ровно 4 значения - `default` недостижим.
-4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `OpCodeExtension.LastValue` (`JB`) и бросает `ArgumentOutOfRangeException` для больших значений.** Поэтому произвольные байты - забота потребителя: дизассемблер, снимок и сканер байткода обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
+4. **`InstructionDecoder.HasNeed64IntData` валидирует `opCode` по `OpCodeExtension.LastValue` (`PROBE`) и бросает `ArgumentOutOfRangeException` для больших значений.** Поэтому произвольные байты - забота потребителя: дизассемблер, снимок и сканер байткода обязаны сначала проверить `OpCodeExtension.IsDefined()` (или диапазон).
 5. **`AssemblerParser` не потокобезопасен.** Поля `_asm`, `_inDataSection`, `_pendingData`, `_pendingLabel`, `_currentLine` - instance-level. `StatementGenerator.GenerateInlineAsm` создаёт `new AssemblerParser()` на каждый `asm`-блок, но контракт не задокументирован.
 6. **`EmitInstruction64WithLabel` валидирует `HasNeed64IntData`** и в `DirectAssembler`, и в `IRAssembler`; неподходящий опкод - ошибка `Asm_InvalidInstruction`.
 7. **`Processor.CurrentProcessorSnapshot` не бросает.** Чтение идёт через `MemoryBus.TryPeekInt32LE`/`TryPeekInt64LE`, которые не трогают `_lastStatus`/`_faultData`, а неизвестные опкоды отсекаются по `OpCodeExtension.LastValue`; сбой чтения попадает в `FetchStatus`/`DataFault` снимка, а не в исключение.
@@ -595,6 +626,8 @@ raw = 0x2C | (5 << 8) | (1 << 18) = 0x0004052C
 | Ошибка доступа | `AlignmentFault` / `SegmentationFault`, не исключения |
 | Политика | `IProcessorPolicy.ShouldContinue` - последняя инстанция, `IProcessorPolicy.AllowUnsafeOpCodes` - разрешение использовать небезопасные опкоды |
 | CASTZ/CASTS | 4-байтные, размер в DataSize, без immediate, не меняют `rFL` |
+| ABORT | 12-байтная инструкция (64-битный immediate-статус); возвращает указанный статус |
+| PROBE | 4-байтная двухрегистровая инструкция; без immediate; только проверка наличия устройства, всегда `Success` |
 
 ---
 

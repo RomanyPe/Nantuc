@@ -1,4 +1,4 @@
-﻿using Nantuc.Common;
+using Nantuc.Common;
 using Nantuc.Contracts;
 using Nantuc.Hosting;
 using Nantuc.Hosting.Emulation;

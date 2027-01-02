@@ -109,7 +109,7 @@ public static class InstructionDecoder
     /// <see langword="true"/> возвращается для кодов
     /// <c>LDI</c>, <c>LOAD</c>, <c>STORE</c>, <c>CALL</c>,
     /// <c>JMP</c>, <c>JZ</c>, <c>JNZ</c>, <c>JG</c>, <c>JL</c>,
-    /// <c>JA</c>, <c>JB</c>, <c>LOAD_UNSAFE</c>, <c>STORE_UNSAFE</c>.
+    /// <c>JA</c>, <c>JB</c>, <c>LOAD_UNSAFE</c>, <c>STORE_UNSAFE</c>, <c>ABORT</c>.
     /// </para>
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -133,7 +133,8 @@ public static class InstructionDecoder
             OpCode.JG or           // адрес перехода
             OpCode.JL or           // адрес перехода
             OpCode.JA or           // адрес перехода
-            OpCode.JB;             // адрес перехода
+            OpCode.JB or           // адрес перехода
+            OpCode.ABORT;          // статус BIOS
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
